@@ -15,31 +15,11 @@ limitations under the License.
 """
 
 import argparse
-import logging
-import math
-import os
-import sys
-import time
-import shutil
-import copy
-from multiprocessing import Pool
-from multiprocessing import Manager
 
-from tqdm import tqdm
-from ais_bench.infer.interface import InferSession, MemorySummary
-from ais_bench.infer.io_oprations import (create_infileslist_from_inputs_list,
-                                    create_intensors_from_infileslist,
-                                    get_narray_from_files_list,
-                                    get_tensor_from_files_list,
-                                    convert_real_files,
-                                    pure_infer_fake_file, save_tensors_to_file)
-from ais_bench.infer.summary import summary
-from ais_bench.infer.utils import logger
-from ais_bench.infer.miscellaneous import dymshape_range_run, get_acl_json_path, version_check, get_batchsize
-from ais_bench.infer.utils import (get_file_content, get_file_datasize,
-                            get_fileslist_from_dir, list_split, logger,
-                            save_data_to_files)
+from ais_bench.infer.benchmark_process import benchmark_process
+from ais_bench.infer.args_adapter import BenchMarkArgsAdapter
 
+<<<<<<< HEAD
 def set_session_options(session, args):
     # 增加校验
     aipp_batchsize = -1
@@ -197,6 +177,8 @@ def infer_loop_array_run(session, args, intensors_desc, infileslist, output_pref
         session.convert_tensors_to_host(outputs)
         if args.output is not None:
             save_tensors_to_file(outputs, output_prefix, infiles, args.outfmt, i, args.output_batchsize_axis)
+=======
+>>>>>>> master_center
 
 def str2bool(v):
     if isinstance(v, bool):
@@ -208,11 +190,13 @@ def str2bool(v):
     else:
         raise argparse.ArgumentTypeError('Boolean value expected true, 1, false, 0 with case insensitive.')
 
+
 def check_positive_integer(value):
     ivalue = int(value)
     if ivalue <= 0:
         raise argparse.ArgumentTypeError("%s is an invalid positive int value" % value)
     return ivalue
+
 
 def check_batchsize_valid(value):
     # default value is None
@@ -222,11 +206,13 @@ def check_batchsize_valid(value):
     else:
         return check_positive_integer(value)
 
+
 def check_nonnegative_integer(value):
     ivalue = int(value)
     if ivalue < 0:
         raise argparse.ArgumentTypeError("%s is an invalid nonnegative int value" % value)
     return ivalue
+
 
 def check_device_range_valid(value):
     # if contain , split to int list
@@ -246,6 +232,7 @@ def check_device_range_valid(value):
             raise argparse.ArgumentTypeError("device:{} is invalid. valid value range is [{}, {}]".format(
                 ivalue, min_value, max_value))
         return ivalue
+
 
 def get_args():
     parser = argparse.ArgumentParser()
@@ -306,30 +293,36 @@ def get_args():
     )
     parser.add_argument(
         "--dymBatch",
+        dest="dym_batch",
         type=int,
         default=0,
         help="dynamic batch size param，such as --dymBatch 2"
     )
     parser.add_argument(
         "--dymHW",
+        dest="dym_hw",
         type=str,
         default=None,
         help="dynamic image size param, such as --dymHW \"300,500\""
     )
     parser.add_argument(
         "--dymDims",
+        dest="dym_dims",
         type=str,
         default=None,
         help="dynamic dims param, such as --dymDims \"data:1,600;img_info:1,600\""
     )
-    parser.add_argument(
+    parser.add_argument(        
         "--dymShape",
+        "--dym-shape",
+        dest="dym_shape",
         type=str,
         default=None,
         help="dynamic shape param, such as --dymShape \"data:1,600;img_info:1,600\""
     )
     parser.add_argument(
         "--outputSize",
+        dest="output_size",
         type=str,
         default=None,
         help="output size for dynamic shape mode"
@@ -398,12 +391,14 @@ def get_args():
     )
     parser.add_argument(
         "--warmup_count",
+        "--warmup-count",
         type=check_nonnegative_integer,
         default=1,
         help="warmup count before inference"
         )
     parser.add_argument(
         "--dymShape_range",
+        dest="dym_shape_range",
         type=str,
         default=None,
         help="dynamic shape range, such as --dymShape_range \"data:1,600~700;img_info:1,600-700\""
@@ -417,38 +412,9 @@ def get_args():
 
     args = parser.parse_args()
 
-    if args.profiler is True and args.dump is True:
-        logger.error("parameter --profiler cannot be true at the same time as parameter --dump, please check them!\n")
-        raise RuntimeError('error bad parameters --profiler and --dump')
-
-    if (args.profiler is True or args.dump is True) and (args.output is None):
-        logger.error("when dump or profiler, miss output path, please check them!")
-        raise RuntimeError('miss output parameter!')
-
-    # 判断--aipp_config 文件是否是存在的.config文件
-    if (args.aipp_config is not None):
-        if (os.path.splitext(args.aipp_config)[-1] == ".config"):
-            if (os.path.isfile(args.aipp_config) is not True):
-                logger.error("can't find the path of config file, please check it!")
-                raise RuntimeError('wrong aipp config file path!')
-        else:
-            logger.error("aipp config file is not a .config file, please check it!")
-            raise RuntimeError('wrong aipp config file type!')
-
-    if args.auto_set_dymshape_mode == False and args.auto_set_dymdims_mode == False:
-        args.no_combine_tensor_mode = False
-    else:
-        args.no_combine_tensor_mode = True
-
-    if args.profiler is True and args.warmup_count != 0 and args.input != None:
-        logger.info("profiler mode with input change warmup_count to 0")
-        args.warmup_count = 0
-
-    if args.output is None and args.output_dirname is not None:
-        logger.error("parameter --output_dirname cann't be used alone. Please use it together with the parameter --output!\n")
-        raise RuntimeError('error bad parameters --output_dirname')
     return args
 
+<<<<<<< HEAD
 def msprof_run_profiling(args):
     cmd = sys.executable + " " + ' '.join(sys.argv) + " --profiler=0 --warmup_count=0"
     msprof_cmd="{} --output={}/profiler --application=\"{}\" --model-execution=on --sys-hardware-mem=on --sys-cpu-profiling=off --sys-profiling=off --sys-pid-profiling=off --dvpp-profiling=on --runtime-api=on --task-time=on --aicpu=on".format(
@@ -614,29 +580,17 @@ def multidevice_run(args):
             tlist.append(ret[1])
     logger.info('summary throughput:{}'.format(sum(tlist)))
     return result
+=======
+>>>>>>> master_center
 
 if __name__ == "__main__":
     args = get_args()
 
-    version_check(args)
-
-    if args.profiler is True:
-        # try use msprof to run
-        msprof_bin = shutil.which('msprof')
-        if msprof_bin is None or os.getenv('GE_PROFILIGN_TO_STD_OUT') == '1':
-            logger.info("find no msprof continue use acl.json mode")
-        else:
-            msprof_run_profiling(args)
-            exit(0)
-
-    if args.dymShape_range is not None and args.dymShape is None:
-        # dymshape range run,according range to run each shape infer get best shape
-        dymshape_range_run(args)
-        exit(0)
-
-    if type(args.device) == list:
-        # args has multiple device, run single process for each device
-        ret = multidevice_run(args)
-        exit(ret)
-
-    main(args)
+    args = BenchMarkArgsAdapter(args.model, args.input, args.output,
+                args.output_dirname, args.outfmt, args.loop, args.debug, args.device,
+                args.dym_batch, args.dym_hw, args.dym_dims, args.dym_shape, args.output_size, args.auto_set_dymshape_mode,
+                args.auto_set_dymdims_mode, args.batchsize, args.pure_data_type, args.profiler, args.dump,
+                args.acl_json_path, args.output_batchsize_axis, args.run_mode, args.display_all_summary,
+                args.warmup_count, args.dym_shape_range, args.aipp_config)
+    ret = benchmark_process(args)
+    exit(ret)
