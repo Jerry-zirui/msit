@@ -12,17 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import math
 import os
-import shutil
 import json
 import sys
 import stat
-import glob
 import logging
 
 import pytest
-from test_common import TestCommonClass
 from ais_bench.infer.benchmark_process import get_legal_json_content
 
 logging.basicConfig(stream = sys.stdout, level = logging.INFO, format = '[%(levelname)s] %(message)s')
