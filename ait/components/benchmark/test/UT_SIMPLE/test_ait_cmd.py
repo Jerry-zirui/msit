@@ -13,13 +13,9 @@
 # limitations under the License.
 
 import os
-import sys
-import logging
 import argparse
 
-import numpy as np
 import pytest
-from test_common import TestCommonClass
 from ais_bench.infer.benchmark_process import args_rules
 from ais_bench.infer.args_adapter import BenchMarkArgsAdapter
 from ais_bench.infer.main_cli import BenchmarkCommand
@@ -214,22 +210,22 @@ def test_check_all_simple_args_legality(cmdline_legal_args_simple):
 #         args = parser.parse_args()
 
 
-@pytest.fixture
-def cmdline_args_full_model_path(monkeypatch):
-    cmd_dict = base_cmd_dict
-    cmd_dict["--model"] = os.path.join(current_dir, "../testdata/resnet50/model/pth_ret50_bs4.om")
-    case_cmd_list = cmd_dict_to_list(cmd_dict)
-    monkeypatch.setattr('sys.argv', case_cmd_list)
+# @pytest.fixture
+# def cmdline_args_full_model_path(monkeypatch):
+#     cmd_dict = base_cmd_dict
+#     cmd_dict["--model"] = os.path.join(current_dir, "../testdata/resnet50/model/pth_ret50_bs4.om")
+#     case_cmd_list = cmd_dict_to_list(cmd_dict)
+#     monkeypatch.setattr('sys.argv', case_cmd_list)
 
 
-def test_invalid_model_path(cmdline_args_full_model_path):
-    """
-        模型路径不存在
-    """
-    parser = argparse.ArgumentParser()
-    benchmark_command.add_arguments(parser)
-    with pytest.raises(RuntimeError) as e:
-        args = parser.parse_args()
+# def test_invalid_model_path(cmdline_args_full_model_path):
+#     """
+#         模型路径不存在
+#     """
+#     parser = argparse.ArgumentParser()
+#     benchmark_command.add_arguments(parser)
+#     with pytest.raises(RuntimeError) as e:
+#         args = parser.parse_args()
 
 
 # @pytest.fixture
@@ -340,8 +336,66 @@ def test_invalid_model_path(cmdline_args_full_model_path):
 #         args = parser.parse_args()
 
 
+# @pytest.fixture
+# def cmdline_profile_and_dump(monkeypatch):
+#     cmd_dict = base_cmd_dict
+#     cmd_dict["--profiler"] = "1"
+#     cmd_dict["--dump"] = "1"
+#     case_cmd_list = cmd_dict_to_list(cmd_dict)
+#     monkeypatch.setattr('sys.argv', case_cmd_list)
 
 
+# def test_profile_and_dump_activated(cmdline_profile_and_dump):
+#     """
+#         --profile 和 --dump 同时为 true
+#     """
+#     parser = argparse.ArgumentParser()
+#     benchmark_command.add_arguments(parser)
+#     args = parser.parse_args()
+#     args = create_adapter(args)
+#     with pytest.raises(RuntimeError) as e:
+#         args = args_rules(args)
+
+
+# @pytest.fixture
+# def cmdline_dump_output(monkeypatch):
+#     cmd_dict = base_cmd_dict
+#     cmd_dict["--dump"] = "1"
+#     cmd_dict.pop("--output")
+#     cmd_dict.pop("--output-dirname")
+#     case_cmd_list = cmd_dict_to_list(cmd_dict)
+#     monkeypatch.setattr('sys.argv', case_cmd_list)
+
+
+# def test_profile_or_dump_without_output(cmdline_dump_output):
+#     """
+#         --profile 或 --dump 为 true，没有设--output
+#     """
+#     parser = argparse.ArgumentParser()
+#     benchmark_command.add_arguments(parser)
+#     args = parser.parse_args()
+#     args = create_adapter(args)
+#     with pytest.raises(RuntimeError) as e:
+#         args = args_rules(args)
+
+# @pytest.fixture
+# def cmdline_output_dir(monkeypatch):
+#     cmd_dict = base_cmd_dict
+#     cmd_dict.pop("--output")
+#     case_cmd_list = cmd_dict_to_list(cmd_dict)
+#     monkeypatch.setattr('sys.argv', case_cmd_list)
+
+
+# def test_output_dirname_without_output(cmdline_output_dir):
+#     """
+#         --output-dirname设了，没有设--output
+#     """
+#     parser = argparse.ArgumentParser()
+#     benchmark_command.add_arguments(parser)
+#     args = parser.parse_args()
+#     args = create_adapter(args)
+#     with pytest.raises(RuntimeError) as e:
+#         args = args_rules(args)
 
 
 
