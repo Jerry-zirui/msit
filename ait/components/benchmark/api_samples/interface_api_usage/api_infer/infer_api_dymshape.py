@@ -16,7 +16,7 @@ import numpy as np
 from ais_bench.infer.interface import InferSession
 
 
-def infer_api_dymdims():
+def infer_api_dymshape():
     device_id = 0
     model_path = "../../sampledata/add_model/model/add_model_dymshape.om"
     # create session of om model for inference
@@ -34,4 +34,4 @@ def infer_api_dymdims():
     session.free_resource()
 
 
-infer_api_dymdims()
+infer_api_dymshape()
