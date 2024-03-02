@@ -13,6 +13,7 @@
 # limitations under the License.
 import os
 import sys
+import re
 
 import numpy as np
 
@@ -20,10 +21,13 @@ from llm.common.log import logger
 
 
 GE_GRAPH_FILE_PREFIX = "dynamo_original_graph_"
+FUSION_OP_TYPE = "AutomaticBufferFusionOp"
 DUMP_FILE_FILTER_SUFIX = [".txt", ".npy", ".bin"]
+IS_MSACCUCMP_PATH_SET = False
 
 
 def set_msaccucmp_path_from_cann():
+    global IS_MSACCUCMP_PATH_SET
     # env TOOLCHAIN_HOME works for both development and product packages.
     cann_path = os.environ.get("TOOLCHAIN_HOME", os.environ.get("ASCEND_TOOLKIT_HOME", ""))
     if not cann_path:
@@ -35,6 +39,7 @@ def set_msaccucmp_path_from_cann():
 
     if msaccucmp_path not in sys.path:
         sys.path.append(msaccucmp_path)
+    IS_MSACCUCMP_PATH_SET = True
 
 
 def get_torchair_ge_graph_path(my_path):
@@ -52,6 +57,8 @@ def is_torchair_dump_data(golden_data_path, my_path):
 
 
 def parse_torchair_bin_dump_data(bin_dump_file):
+    if not IS_MSACCUCMP_PATH_SET:
+        set_msaccucmp_path_from_cann()
     from dump_parse.dump_utils import parse_dump_file  # Parser tool from CANN msaccucmp
     from cmp_utils.constant.const_manager import ConstManager
 
@@ -129,9 +136,9 @@ def init_ge_dump_data_from_bin_path(ge_dump_path):
 
     Return dict:
       {1: {
-            'Add_2': '1/Add.Add_2.44.6.1706596912161941',
-            'Cast_9': '1/Cast.Cast_9.19.6.1706596911887829',
-            'ConcatV2': '1/ConcatV2D.ConcatV2.42.6.1706596912161117',
+            'Add.Add_2': '1/Add.Add_2.44.6.1706596912161941',
+            'Cast.Cast_9': '1/Cast.Cast_9.19.6.1706596911887829',
+            'ConcatV2D.ConcatV2': '1/ConcatV2D.ConcatV2.42.6.1706596912161117',
       }}
     """
     gathered_files = gather_data_with_token_id(ge_dump_path)
@@ -147,12 +154,19 @@ def init_ge_dump_data_from_bin_path(ge_dump_path):
                 logger.warning(f"invalid file name: {file_name}, should contain at least 4 '.'")
                 continue
 
-            cur_op_name = ".".join(split_name[1:-3])
+            cur_op_name = ".".join(split_name[:-3])
             if cur_op_name in cur_dump_data:
-                logger.warning(f"duplicated op name: {cur_op_name}")
-                continue
-
-            cur_dump_data[cur_op_name] = file_name
+                exists_file = cur_dump_data[cur_op_name]
+                exists_file_size = os.path.getsize(exists_file)
+                cur_file_size = os.path.getsize(file_name)
+                keep_one = file_name if cur_file_size > exists_file_size else exists_file
+                cur_dump_data[cur_op_name] = keep_one
+                logger.warning(f"duplicated op name: {cur_op_name}.\n"
+                    f"    [{file_name},\n    {exists_file}].\n"
+                    f"    Will keep the larger one {keep_one}."
+                )
+            else:
+                cur_dump_data[cur_op_name] = file_name
         dump_data_with_token_id[token_id] = cur_dump_data
     return dump_data_with_token_id
 
@@ -201,12 +215,20 @@ def filter_valid_fx_desc_tensor_info(desc_key, desc_value):
     return True
 
 
-def build_metadata_single_token(graph_map, ge_dump_data, fx_dump_data, token_id=0):
+def create_map_item_single(left, right, ):
+    cur_map_item = {
+        "left": {"path": fx_input},
+        "right": {"path": cur_ge_data, "type": "input", "index": idx},
+    }
+    return cur_map_item
+
+
+def build_metadata_ge_fx(graph_map, ge_dump_data, fx_dump_data, token_id=0):
     metadata = {}
     data_id = token_id * len(graph_map)
     for cur_op in graph_map:
         op_info = cur_op.get("op", {})
-        ge_tensor_name = op_info.get("name", None)
+        ge_tensor_name = op_info.get("type", "") + "." + op_info.get("name", "")  # Like "ConcatV2D.ConcatV2"
         if ge_tensor_name not in ge_dump_data:
             logger.warning(f"GE data missing, GE name: {ge_tensor_name}")
             continue
@@ -226,30 +248,69 @@ def build_metadata_single_token(graph_map, ge_dump_data, fx_dump_data, token_id=
                         f"FX data missing, GE tensor name: {ge_tensor_name}, FX tensor name: {fx_tensor_name}"
                     )
                     continue
+                
+                for idx, fx_input in enumerate(fx_dump_data.get(fx_tensor_name, {}).get("input", [])):
+                    cur_map_item = {
+                        "left": {"path": fx_input},
+                        "right": {"path": cur_ge_data, "type": "input", "index": idx},
+                    }
+                    metadata[data_id] = {token_id: cur_map_item}
+                    data_id += 1
 
-                cur_fx_inputs = fx_dump_data.get(fx_tensor_name, {}).get("input", [])
-                cur_fx_outputs = fx_dump_data.get(fx_tensor_name, {}).get("output", [])
-                cur_map_item = [{"inputs": cur_fx_inputs, "outputs": cur_fx_outputs}, cur_ge_data]  # [golden, my]
-                metadata[data_id] = {token_id: cur_map_item}
-                data_id += 1
+                for idx, fx_output in enumerate(fx_dump_data.get(fx_tensor_name, {}).get("output", [])):
+                    cur_map_item = {
+                        "left": {"path": fx_output},
+                        "right": {"path": cur_ge_data, "type": "output", "index": idx},
+                    }
+                    metadata[data_id] = {token_id: cur_map_item}
+                    data_id += 1
     return metadata
+
+
+def build_metadata_ge_ge(graph_map, ge_dump_data, fused_ge_dump_data, token_id=0):
+    metadata = {}
+    data_id = token_id * len(graph_map)
+    for op_name, file_name in fused_ge_dump_data.items():
+        if op_name not in ge_dump_data:
+            logger.warning(f"Golden data missing, My tensor name: {op_name}")
+            continue
+        # [TODO] fused op
+        cur_map_item = {"left": {"path": ge_dump_data[op_name]}, "right": {"path": file_name}}
+        metadata[data_id] = {token_id: cur_map_item}
+        data_id += 1
+    return metadata
+
+
+def is_fx_dump_path(input_path):
+    fx_path_pattern = re.compile(r'^gm_[\d]+_dump')
+    for sub in input_path.split(os.sep):
+        if fx_path_pattern.match(sub):
+            return True
+    return False
 
 
 def build_metadata(golden_path, my_path, ge_graph_path):
     set_msaccucmp_path_from_cann()
     graph_map = parse_pbtxt_to_dict(ge_graph_path)
-    ge_dump_data = init_ge_dump_data_from_bin_path(my_path)
-    fx_dump_data = init_fx_dump_data_from_path(golden_path)
+    my_dump_data = init_ge_dump_data_from_bin_path(my_path)
+    is_golden_fx = is_fx_dump_path(golden_path)
+    if is_golden_fx:
+        golden_dump_data = init_fx_dump_data_from_path(golden_path)
+    else:
+        golden_dump_data = init_ge_dump_data_from_bin_path(golden_path)
 
-    logger.info(f"All token ids in ge_dump_data: {ge_dump_data.keys()}")
-    logger.info(f"All token ids in fx_dump_data: {fx_dump_data.keys()}")
+    logger.info(f"All token ids in my_dump_data: {my_dump_data.keys()}")
+    logger.info(f"All token ids in golden_dump_data: {golden_dump_data.keys()}")
 
     gathered_metadata = {}
-    for token_id in ge_dump_data:
-        if token_id not in fx_dump_data:
-            logger.warning(f"GE token_id {token_id} not found in FX dump data")
+    for token_id in my_dump_data:
+        if token_id not in golden_dump_data:
+            logger.warning(f"My token_id {token_id} not found in golden dump data")
             continue
         logger.info(f"Comparing token_id: {token_id}")
-        meta_data = build_metadata_single_token(graph_map, ge_dump_data[token_id], fx_dump_data[token_id], token_id)
-        gathered_metadata.update(meta_data)
+        if is_golden_fx:
+            metadata = build_metadata_ge_fx(graph_map, my_dump_data[token_id], golden_dump_data[token_id], token_id)
+        else:
+            metadata = build_metadata_ge_ge(graph_map, my_dump_data[token_id], golden_dump_data[token_id], token_id)
+        gathered_metadata.update(metadata)
     return gathered_metadata
