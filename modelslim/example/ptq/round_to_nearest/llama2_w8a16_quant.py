@@ -19,6 +19,7 @@ import time
 
 import mindspore as ms
 from mindspore import log as logger
+from mindformers import LlamaForCausalLM, LlamaTokenizer
 from mindspore import Model
 from mindspore.communication import get_rank
 from mindspore_gs.ptq import PTQMode
@@ -34,6 +35,7 @@ def get_args():
     parser.add_argument('--config_path', '-c', type=str, required=True)
     parser.add_argument('--fp_ckpt_path', '-k', type=str, required=True)
     parser.add_argument('--save_ckpt_path', '-s', type=str, required=True)
+    parser.add_argument('--framework', '-f', type=str, required=True)
     parser.add_argument('--network', '-n', type=str, default="llama2_7b",
                         help="optional: llama2_7b, llama2_13b, llama2_57b, llama2_70b, baichuan2_13b, qwen_14b.")
     args = parser.parse_args()
@@ -45,16 +47,12 @@ if __name__ == "__main__":
     start = time.time()
     uargs = get_args()
     print('------------------------- Creating network...', flush=True)
-    net_mgr: BaseNetwork = NetworkRegister.instance().get(uargs.network)
-    if not uargs.fp_ckpt_path:
-        logger.warning(f'Float checkpoint path is empty, will quantize random init network.')
-    
-    quant_config = QuantConfig(uargs.config_path, uargs.network)
+    quant_config = QuantConfig(uargs.config_path, uargs.network, uargs.framework, mode=PTQMode.QUANTIZE, backend=BackendTarget.ASCEND)
 
-    # config = net_mgr.create_mfconfig(uargs.config_path)
-    network = net_mgr.create_network(quant_config.config)
+    network = LlamaForCausalLM(quant_config.cfg.model.model_config)
     network.set_train(False)
     network.phase = 'predict'
+
     logger.info(f'Create Network cost time is {time.time() - start} s.')
     start = time.time()
     rank_id = get_rank()
@@ -72,17 +70,17 @@ if __name__ == "__main__":
     print('------------------------- Quantize-ing network...', flush=True)
     start = time.time()
 
-    Calibrator = Calibrator(model)
+    Calibrator = Calibrator(model, quant_config)
     Calibrator.run()
     save_path = os.path.join(uargs.save_ckpt_path, f"rank_{rank_id}")
     Calibrator.save(save_path)
 
     # network = net_mgr.quant_network(network, mode=PTQMode.QUANTIZE, backend=BackendTarget.ASCEND)
-    logger.info(f'Quant Network cost time is {time.time() - start} s.')
-    print('------------------------- Saving checkpoint...', flush=True)
-    start = time.time()
+    # logger.info(f'Quant Network cost time is {time.time() - start} s.')
+    # print('------------------------- Saving checkpoint...', flush=True)
+    # start = time.time()
     # save_path = os.path.join(uargs.save_ckpt_path, f"rank_{rank_id}")
-    os.makedirs(save_path, exist_ok=True)
-    ms.save_checkpoint(network.parameters_dict(), os.path.join(save_path, "w8a16.ckpt"),
-                       choice_func=lambda x: "key_cache" not in x and "value_cache" not in x)
-    logger.info(f'Save checkpoint cost time is {time.time() - start} s.')
+    # os.makedirs(save_path, exist_ok=True)
+    # ms.save_checkpoint(network.parameters_dict(), os.path.join(save_path, "w8a16.ckpt"),
+    #                    choice_func=lambda x: "key_cache" not in x and "value_cache" not in x)
+    # logger.info(f'Save checkpoint cost time is {time.time() - start} s.')
