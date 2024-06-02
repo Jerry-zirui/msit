@@ -1,0 +1,120 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""Llama2Network."""
+
+import time
+import math
+import numpy as np
+from mindspore import log as logger
+from mindspore import Tensor
+from mindspore import dtype as mstype
+from mindformers import LlamaForCausalLM, LlamaTokenizer, MindFormerConfig, LlamaConfig, init_context, \
+    TransformerOpParallelConfig
+from mindspore_gs.ptq import PTQConfig, PTQMode
+from mindspore_gs.common import BackendTarget
+from mindspore_gs.ptq import RoundToNearest as RTN
+from .network import BaseNetwork
+
+
+class Llama2Network(BaseNetwork):
+    """Llama2Network."""
+    @staticmethod
+    def create_mfconfig(config_path, device="", device_id=-1, bs=-1, seq_len=-1, tokenizer_path="", ckpt_path="",
+                        ckpt_strategy_file="", model_parallel=1):
+        """Create mindformers config for llama2 network for example."""
+        config = MindFormerConfig(config_path)
+        config.model.model_config = LlamaConfig(**config.model.model_config)
+
+        init_context(use_parallel=config.use_parallel, context_config=config.context, parallel_config=config.parallel)
+
+        parallel_config = TransformerOpParallelConfig(**config.parallel_config)
+        config.model.model_config.parallel_config = parallel_config
+        return config
+
+    @staticmethod
+    def create_network(mindformers_config):
+        network = LlamaForCausalLM(mindformers_config.model.model_config)
+        network.set_train(False)
+        network.phase = 'predict'
+        return network
+
+    @staticmethod
+    def create_tokenizer(vocab_file):
+        return LlamaTokenizer(vocab_file=vocab_file)
+
+    @staticmethod
+    def quant_network(network: LlamaForCausalLM, mode=PTQMode.QUANTIZE, backend=BackendTarget.ASCEND):
+        """Quant llama2 model to w8a16 with RTN algorithm."""
+        start = time.time()
+        if mode == PTQMode.QUANTIZE.value:
+            logger.info("Use RTN algo to quant network and weight.")
+        else:
+            logger.info("Use RTN algo to quant network.")
+        cfg = PTQConfig(mode=mode, backend=backend)
+        ptq = RTN(config=cfg)
+        logger.info(f'Create PTQ cost time is {time.time() - start} s.')
+        start = time.time()
+        qnet = ptq.apply(network.model)
+        logger.info(f'Apply PTQ cost time is {time.time() - start} s.')
+        start = time.time()
+        network(*(Llama2Network.gen_fake_inputs(1, 4096, 128)))
+        logger.info(f'Calibrate cost time is {time.time() - start} s.')
+        start = time.time()
+        qnet = ptq.convert(qnet)
+        logger.info(f'Convert to real quantize cost time is {time.time() - start} s.')
+        network.model = qnet
+        return network
+
+    @staticmethod
+    def get_slots(bs, block_size, prefill_max_len, is_prefill, block_tables, valid_length_example):
+        """get_slots."""
+        slot_mapping = []
+        for i in range(bs):
+            block_table = block_tables[i]
+            if is_prefill:
+                slots = [block_table[k // block_size] * block_size + k % block_size
+                         for k in range(valid_length_example[i])]
+                null_slot_idx = -1
+                num_elements_to_add = prefill_max_len - valid_length_example[i]
+                for _ in range(num_elements_to_add):
+                    slots.append(null_slot_idx)
+            else:
+                current_idx = valid_length_example[i] - 1
+                slots = [block_table[current_idx // block_size] * block_size + current_idx % block_size]
+            slot_mapping = slot_mapping + slots
+
+        return np.array(slot_mapping, copy=False, dtype=np.int32)
+
+    @staticmethod
+    def gen_fake_inputs(bs, seq, block_size):
+        input_seq_len = seq // 2 + 1
+        valid_length_each_example = np.array([input_seq_len])
+        prefill_max_len = max(valid_length_each_example)
+        required_block_num = math.ceil(input_seq_len / block_size)
+        block_tables = np.arange(required_block_num, dtype=np.int32).reshape(bs, -1)
+        slot_mapping = Llama2Network.get_slots(bs, block_size, prefill_max_len, True, block_tables,
+                                               valid_length_each_example)
+        input_ids = np.ones(input_seq_len, dtype=np.int64).reshape(bs, -1)
+
+        input_ids = Tensor(input_ids, mstype.int32)
+        input_position = Tensor(input_seq_len, mstype.int32)
+        init_reset = Tensor([False], mstype.bool_)
+        batch_valid_length = Tensor([valid_length_each_example], mstype.int32)
+        block_tables = Tensor(block_tables, mstype.int32)
+        slot_mapping = Tensor(slot_mapping, mstype.int32)
+
+        return [input_ids, None, input_position, None, None, None, init_reset, batch_valid_length, None, None,
+                block_tables, slot_mapping]
+    
