@@ -24,9 +24,9 @@ from mindspore import Model
 from mindspore.communication import get_rank
 from mindspore_gs.ptq import PTQMode
 from mindspore_gs.common import BackendTarget
-from networks import NetworkRegister, BaseNetwork
-from quant_config import QuantConfig
-from quant_tools import Calibrator
+from mindspore.quant.ptq_quant.quant_config import QuantConfig
+from mindspore.quant.ptq_quant.quant_tools import Calibrator
+from mindspore.quant.ptq_quant.llm_ptq_utils import gen_fake_inputs
 
 
 def get_args():
@@ -48,21 +48,20 @@ if __name__ == "__main__":
     uargs = get_args()
     print('------------------------- Creating network...', flush=True)
     quant_config = QuantConfig(uargs.config_path, uargs.network, uargs.framework, mode=PTQMode.QUANTIZE, backend=BackendTarget.ASCEND)
-
     network = LlamaForCausalLM(quant_config.cfg.model.model_config)
     network.set_train(False)
     network.phase = 'predict'
-
     logger.info(f'Create Network cost time is {time.time() - start} s.')
     start = time.time()
-    rank_id = get_rank()
-    model = Model(network)
-    model.infer_predict_layout(*(net_mgr.gen_fake_inputs(1, 4096, 128)))
-    if os.path.isdir(uargs.fp_ckpt_path):
-        for file in os.listdir(os.path.join(uargs.fp_ckpt_path, f"rank_{rank_id}")):
-            if not file.endswith(".ckpt"):
-                continue
-            uargs.fp_ckpt_path = os.path.join(uargs.fp_ckpt_path, f"rank_{rank_id}", file)
+    rank_id = 0
+    # rank_id = get_rank()
+    # model = Model(network)
+    # model.infer_predict_layout(*(gen_fake_inputs(1, 4096, 128)))
+    # if os.path.isdir(uargs.fp_ckpt_path):
+    #     for file in os.listdir(os.path.join(uargs.fp_ckpt_path, f"rank_{rank_id}")):
+    #         if not file.endswith(".ckpt"):
+    #             continue
+    #         uargs.fp_ckpt_path = os.path.join(uargs.fp_ckpt_path, f"rank_{rank_id}", file)
     logger.info(f'Load ckpt :{uargs.fp_ckpt_path}.')
     ms.load_checkpoint(uargs.fp_ckpt_path, network)
     ms.ms_memory_recycle()
@@ -70,7 +69,7 @@ if __name__ == "__main__":
     print('------------------------- Quantize-ing network...', flush=True)
     start = time.time()
 
-    Calibrator = Calibrator(model, quant_config)
+    Calibrator = Calibrator(network, quant_config.PTQcfg)
     Calibrator.run()
     save_path = os.path.join(uargs.save_ckpt_path, f"rank_{rank_id}")
     Calibrator.save(save_path)
