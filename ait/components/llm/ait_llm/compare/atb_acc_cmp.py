@@ -237,7 +237,7 @@ def search_float_quant_matches(golden_path, my_path, golden_topo_json_path, my_t
                 (len(value) == len(golden_type_map['LinearOperation'])):
                 for my_name, golden_name in zip(my_type_map[key], golden_type_map['LinearOperation']):
                     my_legal_opname[my_name] = golden_name
-             elif (key == 'LinearDequantOnly') and ('LinearNoQuant' in golden_type_map) and \
+            elif (key == 'LinearDequantOnly') and ('LinearNoQuant' in golden_type_map) and \
                 (len(value) == len(golden_type_map['LinearNoQuant'])):
                 for my_name, golden_name in zip(my_type_map[key], golden_type_map['LinearNoQuant']):
                     my_legal_opname[my_name] = golden_name
