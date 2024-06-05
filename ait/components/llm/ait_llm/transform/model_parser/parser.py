@@ -105,5 +105,6 @@ def build_model_tree(module: nn.Module):
 
 
 def model_to_json(model: nn.Module, name: str):
-    with open(f"{name}.json", "w") as o:
-        dump(build_model_tree(model), o)
+    children = build_model_tree(model)
+    with open(f"{name}.json", "w") as ff:
+        dump({"name": mname(module), "children": children}, ff)
