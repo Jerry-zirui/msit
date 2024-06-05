@@ -1,4 +1,4 @@
-cpp_copyright_header = """/*
+copyright_header = """/*
  * Copyright (c) Huawei Technologies Co., Ltd. {year}. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -28,7 +28,7 @@ all_atb_operation_headers = [
     "layers/operations/word_embedding.h",
 ]
 
-cpp_include_header_formater = """
+include_header_formater = """
 #include "nlohmann/json.hpp"
 #include "vector"
 #include "atb/atb_infer.h"
@@ -495,7 +495,7 @@ build_graph_post_process_lmhead_formatter = """
         &graph_.internalTensors.at(INTERNAL_HIDDENSTATES),
         // shape: [vocabSizePerRank, hiddenSize]
         &graph_.weightTensors.at(finalLinearWeightTensorId),
-        // LmHead未接入量化，量化权重使用placeholder代替
+        // LmHead not quantized, using placeholder for weights
         &graph_.inTensors.at(IN_PLACEHOLDER),
         &graph_.inTensors.at(IN_PLACEHOLDER),
         &graph_.inTensors.at(IN_PLACEHOLDER),
