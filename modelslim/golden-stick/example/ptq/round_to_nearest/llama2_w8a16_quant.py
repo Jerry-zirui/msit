@@ -18,7 +18,7 @@ import argparse
 import time
 import sys
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
 import mindspore as ms
 from mindspore import log as logger
@@ -57,32 +57,14 @@ if __name__ == "__main__":
     logger.info(f'Create Network cost time is {time.time() - start} s.')
     start = time.time()
     rank_id = 0
-    # rank_id = get_rank()
-    # model = Model(network)
-    # model.infer_predict_layout(*(gen_fake_inputs(1, 4096, 128)))
-    # if os.path.isdir(uargs.fp_ckpt_path):
-    #     for file in os.listdir(os.path.join(uargs.fp_ckpt_path, f"rank_{rank_id}")):
-    #         if not file.endswith(".ckpt"):
-    #             continue
-    #         uargs.fp_ckpt_path = os.path.join(uargs.fp_ckpt_path, f"rank_{rank_id}", file)
     logger.info(f'Load ckpt :{uargs.fp_ckpt_path}.')
     ms.load_checkpoint(uargs.fp_ckpt_path, network)
     ms.ms_memory_recycle()
     logger.info(f'Load ckpt cost time is {time.time() - start} s.')
     print('------------------------- Quantize-ing network...', flush=True)
-    start = time.time()
-
     Calibrator = Calibrator(network, quant_config.PTQcfg)
     Calibrator.run()
+    print('------------------------- Saving checkpoint...', flush=True)
     save_path = os.path.join(uargs.save_ckpt_path, f"rank_{rank_id}")
     Calibrator.save(save_path)
-
-    # network = net_mgr.quant_network(network, mode=PTQMode.QUANTIZE, backend=BackendTarget.ASCEND)
-    # logger.info(f'Quant Network cost time is {time.time() - start} s.')
-    # print('------------------------- Saving checkpoint...', flush=True)
-    # start = time.time()
-    # save_path = os.path.join(uargs.save_ckpt_path, f"rank_{rank_id}")
-    # os.makedirs(save_path, exist_ok=True)
-    # ms.save_checkpoint(network.parameters_dict(), os.path.join(save_path, "w8a16.ckpt"),
-    #                    choice_func=lambda x: "key_cache" not in x and "value_cache" not in x)
-    # logger.info(f'Save checkpoint cost time is {time.time() - start} s.')
+    print('------------------------- Saving checkpoint success...', flush=True)
