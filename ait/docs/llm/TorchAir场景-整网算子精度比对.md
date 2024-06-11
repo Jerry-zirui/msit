@@ -1,9 +1,12 @@
 
-# 2. 基于torch图模式（torchair）推理场景
+# 基于torch图模式（torchair）推理场景
 
-## 2.1 GE dump 数据与 FX dump 数据精度比对
+## 1 GE dump 数据与 FX dump 数据精度比对
+GE：Graph Engine，基于昇腾AI软件栈对不同的机器学习框架提供统一的IR接口，对接上层网络模型框架，例如Tensorflow、PyTorch等，GE的主要功能包括图准备、图拆分、图优化、图编译、图加载、图执行和图管理等。
 
-### 1）Dump 数据
+FX：功能类似于pytorch框架的FX工具包，用于消除动态图和静态图之间的gap，使我们对于nn.Model的各种操作变得更加简单。
+
+### 1.1 Dump 数据
 
 - **GE 模式 dump 数据** 添加 `get_ge_dump_config`，获取配置后的 `CompilerConfig` 实例，配置模型 compile，并执行推理
 
@@ -20,6 +23,20 @@
   ```
 
   输出路径为指定的 `{dump_path}/dump_{time_stamp}`
+         
+    dump_path： dump数据的存放路径（若设置的是相对路径，则为拼接后的全路径），默认为当前目录；
+    例：config.dump_config.dump_path ='./dump'
+
+    dump_mode：data dump模式，用于指定dump算子输入还是输出数据。如下：
+            1. input：仅dump算子输入数据。
+            2. output：仅dump算子输出数据。
+            3. all：dump算子输入和输出数据。
+            默认值为"all"。
+    例：config.dump_config.dump_mode ="all"
+
+    fusion_switch_file：是否关闭融合dump功能，默认为false。
+
+    例：fusion_switch_file="fusion_switch.json"
 
 - **FX 模式 dump 数据** 添加 `get_fx_dump_config`，获取配置后的 `CompilerConfig` 实例，配置模型 compile，并执行推理
 
@@ -38,7 +55,7 @@
   - 输出路径与 torchair 版本相关，新版本中为当前文件夹下的 `data_dump/{token_id}/gm_{time stamp}_dump`，老版本中为 `gm_{time stamp}_dump`
   - **其中 `{token_id}` 是从 1 开始的，相对于 GE 模式是从 0 开始的，比对时会将 FX 模式的 token_id 减 1**
 
-### 2）Compare 精度比对
+### 1.2 Compare 精度比对
 
   - 执行 `ait llm compare --my-path [GE dump data] --golden-path [FX dump data]`，输出比对结果 csv 文件
 
@@ -48,9 +65,9 @@
 
 ***
 
-## 2.2 融合的 GE dump 数据与关闭融合的 GE dump 数据精度比对
+## 2 融合的 GE dump 数据与关闭融合的 GE dump 数据精度比对
 
-### 1）Dump 数据
+### 2.1 Dump 数据
 
 - **GE 模式 dump 数据** 添加 `get_ge_dump_config`，获取配置后的 `CompilerConfig` 实例，配置模型 compile，并执行推理
 
@@ -96,10 +113,14 @@
     }
   }
   ```
+   GraphFusion：根据融合规则进行改图的过程，该过程主要通过拆分/合并计算图中的算子来提升计算效率，以实现加速运算的目的，与硬件无关。
+
+    UBFusion：指对图上算子进行硬件UB相关的融合，UB是昇腾AI处理器上的UnifiedBuffer。例如两个算子a和b单独运行时，算子a的计算结果在UB上，需要搬移到DDR（Double Data Rate，双倍速率同步动态随机存储器）。算子b再执行时，需要将算子a的输出由DDR再搬移到UB，进行算子b的计算逻辑，计算完之后，又从
+UB搬移回DDR。
 
   输出路径为指定的 `{dump_path}/dump_{time_stamp}`
 
-### 2）Compare 比对
+### 2.2 Compare 比对
 
 - 执行 `ait llm compare --my-path [GE dump data] --golden-path [fusion off GE dump data]`，输出比对结果 csv 文件
 
@@ -113,7 +134,7 @@
 
 ***
 
-## 2.3 将 dump 数据转化为指定信息以压缩数据量
+## 3 将 dump 数据转化为指定信息以压缩数据量
 - dump 过程中生成的数据量可能占用大量磁盘空间，可以在 dump 过程中启用后台进程，将完整的数据提取为指定的信息。以下参考脚本将数据转化为最大最小值，并删除原数据
   ```py
   #!/bin/env python3
