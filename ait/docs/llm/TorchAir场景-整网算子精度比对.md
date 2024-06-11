@@ -1,9 +1,9 @@
 
-# 2. 基于torch图模式（torchair）推理场景
+# 基于torch图模式（torchair）推理场景
 
-## 2.1 GE dump 数据与 FX dump 数据精度比对
+## 1 GE dump 数据与 FX dump 数据精度比对
 
-### 1）Dump 数据
+### 1.1 Dump 数据
 
 - **GE 模式 dump 数据** 添加 `get_ge_dump_config`，获取配置后的 `CompilerConfig` 实例，配置模型 compile，并执行推理
 
@@ -38,7 +38,7 @@
   - 输出路径与 torchair 版本相关，新版本中为当前文件夹下的 `data_dump/{token_id}/gm_{time stamp}_dump`，老版本中为 `gm_{time stamp}_dump`
   - **其中 `{token_id}` 是从 1 开始的，相对于 GE 模式是从 0 开始的，比对时会将 FX 模式的 token_id 减 1**
 
-### 2）Compare 精度比对
+### 1.2 Compare 精度比对
 
   - 执行 `ait llm compare --my-path [GE dump data] --golden-path [FX dump data]`，输出比对结果 csv 文件
 
@@ -48,9 +48,9 @@
 
 ***
 
-## 2.2 融合的 GE dump 数据与关闭融合的 GE dump 数据精度比对
+## 2 融合的 GE dump 数据与关闭融合的 GE dump 数据精度比对
 
-### 1）Dump 数据
+### 2.1 Dump 数据
 
 - **GE 模式 dump 数据** 添加 `get_ge_dump_config`，获取配置后的 `CompilerConfig` 实例，配置模型 compile，并执行推理
 
@@ -99,7 +99,7 @@
 
   输出路径为指定的 `{dump_path}/dump_{time_stamp}`
 
-### 2）Compare 比对
+### 2.2 Compare 比对
 
 - 执行 `ait llm compare --my-path [GE dump data] --golden-path [fusion off GE dump data]`，输出比对结果 csv 文件
 
@@ -113,7 +113,7 @@
 
 ***
 
-## 2.3 将 dump 数据转化为指定信息以压缩数据量
+## 3 将 dump 数据转化为指定信息以压缩数据量
 - dump 过程中生成的数据量可能占用大量磁盘空间，可以在 dump 过程中启用后台进程，将完整的数据提取为指定的信息。以下参考脚本将数据转化为最大最小值，并删除原数据
   ```py
   #!/bin/env python3
