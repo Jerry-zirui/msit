@@ -18,7 +18,7 @@ import argparse
 import time
 import sys
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 import mindspore as ms
 from mindspore import log as logger
@@ -27,9 +27,9 @@ from mindspore import Model
 from mindspore.communication import get_rank
 from mindspore_gs.ptq import PTQMode
 from mindspore_gs.common import BackendTarget
-from mindspore.quant.ptq_quant.quant_config import QuantConfig
-from mindspore.quant.ptq_quant.quant_tools import Calibrator
-from mindspore.quant.ptq_quant.llm_ptq_utils import gen_fake_inputs
+from Mindspore.quant.ptq_quant.quant_config import QuantConfig
+from Mindspore.quant.ptq_quant.quant_tools import Calibrator
+from Mindspore.quant.ptq_quant.llm_ptq_utils import gen_fake_inputs
 
 
 def get_args():

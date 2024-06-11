@@ -13,7 +13,6 @@ class Calibrator(object):
     
     def run(self):
         qnet = self.ptq.apply(self.network.model)
-        # self.network(*(gen_fake_inputs(1, 4096, 128)))
         qnet = self.ptq.convert(qnet)
         self.network.model = qnet
     
