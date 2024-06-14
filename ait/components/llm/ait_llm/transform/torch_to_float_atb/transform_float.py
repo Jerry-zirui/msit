@@ -17,7 +17,9 @@ import json
 from ait_llm.common.log import logger
 from ait_llm.transform.model_parser import parser
 
+
 SMALL_NUM_HIDDEN_LAYERS = 4
+
 
 def try_setting_small_num_hidden_layers(config):
     if hasattr(config, "num_hidden_layers"):
