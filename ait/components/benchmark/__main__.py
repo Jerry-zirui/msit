@@ -17,8 +17,8 @@ import re
 import argparse
 
 from components.utils.parser import BaseCommand
-from ais_bench.infer.benchmark_process import benchmark_process
-from ais_bench.infer.args_adapter import BenchMarkArgsAdapter
+from ais_bench.infer.infer_process import infer_process
+from ais_bench.infer.args_adapter import AISBenchInferArgsAdapter
 from ais_bench.infer.args_check import (
     check_dym_string, check_dym_range_string, check_number_list, str2bool, check_positive_integer,
     check_batchsize_valid, check_nonnegative_integer, check_npu_id_range_vaild, check_device_range_valid, check_om_path_legality,
@@ -292,7 +292,7 @@ class BenchmarkCommand(BaseCommand):
         )
 
     def handle(self, args):
-        args = BenchMarkArgsAdapter(args.om_model, args.input, args.output, args.output_dirname, args.outfmt,
+        args = AISBenchInferArgsAdapter(args.om_model, args.input, args.output, args.output_dirname, args.outfmt,
                                     args.loop, args.debug, args.device, args.dym_batch, args.dym_hw, args.dym_dims,
                                     args.dym_shape, args.output_size, args.auto_set_dymshape_mode,
                                     args.auto_set_dymdims_mode, args.batch_size, args.pure_data_type, args.profiler,
@@ -300,10 +300,9 @@ class BenchmarkCommand(BaseCommand):
                                     args.display_all_summary, args.warmup_count, args.dym_shape_range,
                                     args.aipp_config, args.energy_consumption, args.npu_id, args.backend, args.perf,
                                     args.pipeline, args.profiler_rename, args.dump_npy, args.divide_input, args.threads)
-        benchmark_process(args)
+        infer_process(args)
 
 
 def get_cmd_instance():
     help_info = "benchmark tool to get performance data including latency and throughput"
-    cmd_instance = BenchmarkCommand("benchmark", help_info)
-    return cmd_instance
+    return BenchmarkCommand("benchmark", help_info)
