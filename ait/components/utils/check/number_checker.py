@@ -1,6 +1,8 @@
 import math
 
 from ait.ait.components.utils.check.checker import Checker, Rule
+
+
 class NumberChecker(Checker):
     def __init__(self, num):
         super().__init__()
@@ -79,15 +81,17 @@ class NumberChecker(Checker):
     def is_fibonacci(self):
         a, b = 0, 1
         while a < self.num:
-            a, b = b, a+b
+            a, b = b, a + b
         if a == self.num:
             return True, ""
         else:
             return False, "Not Fibonacci"
 
+
 class NumberRule(Rule):
     def __init__(self):
         super().__init__()
+
     def number(self):
         self.is_number = True
         return self
@@ -182,8 +186,6 @@ class NumberRule(Rule):
             if not self.res:
                 raise ValueError(self.msg)
         return self.res, self.msg
-
-
 
 # def main():
 #     print(NumberRule().number().check(20))
