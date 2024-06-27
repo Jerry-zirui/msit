@@ -15,7 +15,7 @@
 import torch
 from tabulate import tabulate
 
-valid_dtypes = [
+VALID_DTYPES = [
     torch.float,
     torch.float16,
     torch.float32,
@@ -29,7 +29,7 @@ valid_dtypes = [
 
 def print_stat(tensor: torch.Tensor):
     tmp = tensor
-    if tensor.dtype not in valid_dtypes:
+    if tensor.dtype not in VALID_DTYPES:
         tmp = tensor.clone().to(torch.float32)
 
     table = [
