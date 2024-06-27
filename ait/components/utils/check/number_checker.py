@@ -1,194 +1,89 @@
 import math
 
-from ait.ait.components.utils.check.checker import Checker, Rule
+import ait.ait.components.utils.check.checker
+from ait.ait.components.utils.check.checker import Checker, CheckResult, WaitingChecker
 
 
 class NumberChecker(Checker):
-    def __init__(self, num):
-        super().__init__()
-        self.num = num
+    def __init__(self, instance):
+        super().__init__(instance)
 
     # 判断是否为数值
+    @ait.ait.components.utils.check.checker.rule()
     def is_number(self):
-        if isinstance(self.num, (int, float)):
-            return True, ""
-        else:
-            return False, "Not number"
+        return CheckResult(isinstance(self.instance, (int, float)), "not number")
 
     # 判断是否为正数
+    @ait.ait.components.utils.check.checker.rule()
     def is_positive(self):
-        if self.num > 0:
-            return True, ""
-        else:
-            return False, "Not Positive"
+        return CheckResult(self.instance > 0, "not positive")
 
     # 判断是否为负数
+    @ait.ait.components.utils.check.checker.rule()
     def is_negative(self):
-        if self.num < 0:
-            return True, ""
-        else:
-            return False, "Not Negative"
+        return CheckResult(self.instance < 0, "not negative")
 
     # 判断是否为0
+    @ait.ait.components.utils.check.checker.rule()
     def is_zero(self):
-        if self.num == 0:
-            return True, ""
-        else:
-            return False, "Not Zero"
+        return CheckResult(self.instance == 0, "not zero")
 
     # 判断是否为偶数
+    @ait.ait.components.utils.check.checker.rule()
     def is_even(self):
-        if self.num % 2 == 0:
-            return True, ""
-        else:
-            return False, "Not even"
+        return CheckResult(self.instance % 2 == 0, "not even")
 
     # 判断是否为奇数
+    @ait.ait.components.utils.check.checker.rule()
     def is_odd(self):
-        return not self.is_even()
+        return CheckResult(not self.is_even(), "not odd")
 
     # 判断是否为质数
+    @ait.ait.components.utils.check.checker.rule()
     def is_prime(self):
-        if self.num <= 1:
-            return False, "Not Prime"
-        for i in range(2, int(self.num ** 0.5) + 1):
-            if self.num % i == 0:
-                return False, "Not Prime"
-        return True, ""
+        if self.instance <= 1:
+            return CheckResult(False, "not prime")
+        for i in range(2, int(self.instance ** 0.5) + 1):
+            if self.instance % i == 0:
+                return CheckResult(False, "not prime")
+        return CheckResult(True, "")
 
     # 判断一个数能否被另一个数整除
+    @ait.ait.components.utils.check.checker.rule()
     def is_divisible_by(self, target):
-        if self.num % target == 0:
-            return True, ""
-        else:
-            return False, "Not Divisible"
+        return CheckResult(target % self.instance == 0, f"not divisible by {target}")
 
     # 判断一个数是否在指定的范围内
+    @ait.ait.components.utils.check.checker.rule()
     def is_within_range(self, min_value, max_value):
-        if min_value <= self.num <= max_value:
-            return True, ""
-        else:
-            return False, "Not Within Range"
+        return CheckResult(min_value <= self.instance <= max_value, f"not between {min_value} and  {max_value}")
 
     # 判断一个数是否为完全平方数
+    @ait.ait.components.utils.check.checker.rule()
     def is_perfect_square(self):
-        if isinstance(math.sqrt(self.num), int):
-            return True, ""
+        if self.instance < 0:
+            return CheckResult(False, "not perfect square")
         else:
-            return False, "Not Perfect Square"
+            return CheckResult(math.sqrt(self.instance) == int(math.sqrt(self.instance)), "not perfect square")
 
     # 判断一个数是否为斐波那契数
+    @ait.ait.components.utils.check.checker.rule()
     def is_fibonacci(self):
         a, b = 0, 1
-        while a < self.num:
+        while a < self.instance:
             a, b = b, a + b
-        if a == self.num:
-            return True, ""
-        else:
-            return False, "Not Fibonacci"
+        return CheckResult(a == self.instance, "not fibonacci")
 
 
-class NumberRule(Rule):
-    def __init__(self):
-        super().__init__()
-
-    def number(self):
-        self.is_number = True
-        return self
-
-    def positive(self):
-        self.is_positive = True
-        return self
-
-    def negative(self):
-        self.is_negative = True
-        return self
-
-    def zero(self):
-        self.is_zero = True
-        return self
-
-    def even(self):
-        self.is_even = True
-        return self
-
-    def odd(self):
-        self.is_odd = True
-        return self
-
-    def prime(self):
-        self.is_prime = True
-        return self
-
-    def divisible_by(self, target):
-        self.is_divisible_by = True
-        self.target = target
-        return self
-
-    def within_range(self, min_num, max_num):
-        self.is_within_range = True
-        self.min = min_num
-        self.max = max_num
-        return self
-
-    def perfect_square(self):
-        self.is_perfect_square = True
-        return self
-
-    def fibonacci(self):
-        self.is_fibonacci = True
-        return self
-
-    def check(self, num):
-        number_checker = NumberChecker(num)
-        if self.is_number:
-            self.res, self.msg = number_checker.is_number()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_positive:
-            self.res, self.msg = number_checker.is_positive()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_negative:
-            self.res, self.msg = number_checker.is_negative()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_zero:
-            self.res, self.msg = number_checker.is_zero()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_even:
-            self.res, self.msg = number_checker.is_even()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_odd:
-            self.res, self.msg = number_checker.is_odd()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_prime:
-            self.res, self.msg = number_checker.is_prime()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_divisible_by:
-            self.res, self.msg = number_checker.is_divisible_by(self.target)
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_within_range:
-            self.res, self.msg = number_checker.is_within_range(self.min, self.max)
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_perfect_square:
-            self.res, self.msg = number_checker.is_perfect_square()
-            if not self.res:
-                raise ValueError(self.msg)
-        if self.is_fibonacci:
-            self.res, self.msg = number_checker.is_fibonacci()
-            if not self.res:
-                raise ValueError(self.msg)
-        return self.res, self.msg
-
-# def main():
-#     print(NumberRule().number().check(20))
-#
 # if __name__ == "__main__":
-#     main()
+#     print(NumberChecker("232").is_number())
+#     print(NumberChecker(-2).is_positive())
+#     print(NumberChecker(2).is_negative())
+#     print(NumberChecker(1).is_zero())
+#     print(NumberChecker(231).is_even())
+#     print(NumberChecker(232).is_odd())
+#     print(NumberChecker(4).is_prime())
+#     print(NumberChecker(3).is_divisible_by(16))
+#     print(NumberChecker(-16).is_perfect_square())
+#     print(NumberChecker(7).is_fibonacci())
+#     print(NumberChecker(7).is_within_range(4, 5))
