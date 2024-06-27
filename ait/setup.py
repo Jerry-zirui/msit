@@ -27,6 +27,7 @@ ait_sub_tasks = [
         "help_info": "debug a wide variety of model issues",
         "module": "components.debug.__init__",
         "attr": "debug_task",
+        "a":"b"
     }
 ]
 
