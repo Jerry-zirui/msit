@@ -15,6 +15,7 @@
 import os
 import sys
 import re
+from collections import OrderedDict
 
 import numpy as np
 from ait_llm.common.log import logger
@@ -452,7 +453,7 @@ def gather_fused_op_data(fused_op_name, op_map, fused_ge_dump_data, ge_dump_data
 
 
 def compare_ge_with_ge(graph_map, fused_ge_dump_data, ge_dump_data, token_id=0):
-    ge_dump_data = sort_ge_dump_data(ge_dump_data, graph_map)
+    fused_ge_dump_data = sort_ge_dump_data(fused_ge_dump_data, graph_map)
     graph_map_dict = {ii["op"]["name"]: ii["op"] for ii in graph_map if "op" in ii and "name" in ii["op"]}
     gathered_row_data = []
     for op_name, my_path in fused_ge_dump_data.items():
@@ -493,10 +494,10 @@ def compare_ge_with_ge(graph_map, fused_ge_dump_data, ge_dump_data, token_id=0):
     return gathered_row_data
 
 
-def sort_ge_dump_data(ge_dump_data, graph_map):
+def sort_ge_dump_data(dump_data, graph_map):
     graph_map_sort = {graph["op"]["name"]: id for id, graph in enumerate(graph_map)}
-    sort_ops_list = sorted(ge_dump_data, key=lambda x: graph_map_sort.get(x, -1))
-    ge_dump_data = {op_name: ge_dump_data[op_name] for op_name in sort_ops_list}
+    sort_ops_list = sorted(dump_data, key=lambda x: graph_map_sort.get(x, -1))
+    ge_dump_data = OrderedDict((op_name, dump_data[op_name]) for op_name in sort_ops_list)
     return ge_dump_data
 
 
