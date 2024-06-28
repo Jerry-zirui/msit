@@ -20,7 +20,6 @@ import numpy as np
 
 from ait_llm.compare import torchair_acc_cmp
 
-
 FILE_PERMISSION = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP
 FAKE_GE_DUMP_DATA_NAME = "test_torchair_acc_cmp_fake_ge_dump_data"
 FAKE_FX_DUMP_DATA_NAME = "test_torchair_acc_cmp_fake_fx_dump_data"
@@ -32,6 +31,7 @@ FAKE_PBTXT_FILE_PATH = os.path.join(FAKE_GE_DUMP_DATA_NAME, FAKE_PBTXT_FILE_NAME
 def set_fake_parse_torchair_dump_data():
     def fake_parse_torchair_dump_data(my_path):
         return [np.ones([2, 3]).astype(np.float32)], [np.ones([2, 3]).astype(np.float32)]
+
     setattr(torchair_acc_cmp, "parse_torchair_dump_data", fake_parse_torchair_dump_data)
 
 
@@ -116,7 +116,7 @@ def fake_fx_dump_data():
     ]
     for file_name in file_names:
         np.save(os.path.join(base_path, file_name), np.zeros([]))
-    
+
     yield
 
     if os.path.exists(FAKE_FX_DUMP_DATA_NAME):
@@ -187,3 +187,25 @@ def test_acc_compare_given_ge_with_fused_op_when_valid_then_pass():
     csv_path = torchair_acc_cmp.acc_compare(FAKE_GE_DUMP_DATA_NAME, FAKE_GE_DUMP_DATA_NAME)
     assert os.path.exists(csv_path)
     assert os.path.getsize(csv_path) > 1900  # result with mostly matched comparing data, 284 if empty
+
+
+def test_sort_ge_dump_data():
+    graph_map = [{'op': {'name': 'Add_5'}}, {'op': {'name': 'Add_4'}}, {'op': {'name': 'Add_3'}},
+                 {'op': {'name': 'Add_2'}}, {'op': {'name': 'Add_1'}}]
+    dump_data = {'Add_1': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_1.354.20.1818268541338513',
+                 'Add_2': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_2.355.21.1018268541338513',
+                 'Add_3': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_3.356.22.918268541338513',
+                 'Add_4': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_4.357.23.8718268541338513',
+                 'Add_5': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_5.358.24.7718268541338513'}
+    sort_ge_dump_data = torchair_acc_cmp.sort_ge_dump_data(dump_data, graph_map)
+    expected_sort_ge_dump_data = {'Add_5': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_5.358.24'
+                                           '.7718268541338513',
+                                  'Add_4': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_4.357.23'
+                                           '.8718268541338513',
+                                  'Add_3': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_3.356.22'
+                                           '.918268541338513',
+                                  'Add_2': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_2.355.21'
+                                           '.1018268541338513',
+                                  'Add_1': 'ait_ge_dump/dump_20240613_084745/20240613084839/gragh_1_0/1/0/Add_1.354.20'
+                                           '.1818268541338513'}
+    assert sort_ge_dump_data == expected_sort_ge_dump_data
