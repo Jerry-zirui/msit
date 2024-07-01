@@ -135,30 +135,30 @@ class Checker:
 
 # 正常判断
 
-print(Checker(10).not_eq(10))  # False
-print(Checker(10).not_none())  # True
-print(Checker(None).not_eq(10))  # True
-print(Checker(None).not_none())  # False
-
-# rule 判断
-my_rule = Checker().not_none().not_eq(10)
-print("======== rule 判断 =========")
-print(my_rule.check(10))  # False
-print(my_rule.check(None))  # False
-print(my_rule.check(8))  # True
-
-# rule 冲突修改
-
-print("======== rule 冲突修改 =========")
-my_rule = Checker().not_none().not_eq(10).not_eq(9).not_eq(8)
-
-my_rule2 = Checker().union_checker()
-my_rule3 = Checker().union_checker().not_eq(8)
-
-print(my_rule.check(10))  # True
-print(my_rule.check(8))  # False
-print(my_rule2.check(10))  # False
-print(my_rule2.check(8))  # True
-# 没跑过
-print(my_rule3.check(10))  # True
-print(my_rule3.check(8))  # False
+# print(Checker(10).not_eq(10))  # False
+# print(Checker(10).not_none())  # True
+# print(Checker(None).not_eq(10))  # True
+# print(Checker(None).not_none())  # False
+#
+# # rule 判断
+# my_rule = Checker().not_none().not_eq(10)
+# print("======== rule 判断 =========")
+# print(my_rule.check(10))  # False
+# print(my_rule.check(None))  # False
+# print(my_rule.check(8))  # True
+#
+# # rule 冲突修改
+#
+# print("======== rule 冲突修改 =========")
+# my_rule = Checker().not_none().not_eq(10).not_eq(9).not_eq(8)
+#
+# my_rule2 = Checker().union_checker()
+# my_rule3 = Checker().union_checker().not_eq(8)
+#
+# print(my_rule.check(10))  # True
+# print(my_rule.check(8))  # False
+# print(my_rule2.check(10))  # False
+# print(my_rule2.check(8))  # True
+# # 没跑过
+# print(my_rule3.check(10))  # True
+# print(my_rule3.check(8))  # False
