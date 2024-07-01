@@ -15,6 +15,7 @@
 import os
 import sys
 import re
+from collections import OrderedDict
 
 import numpy as np
 from ait_llm.common.log import logger
@@ -273,6 +274,7 @@ def get_all_ops_from_fusion_op(op_name, graph_map_dict, ge_dump_data):
 
 def compare_ge_with_fx(graph_map, ge_dump_data, fx_dump_data, token_id=0):
     gathered_row_data = []
+    ge_dump_data = sort_ge_dump_data(ge_dump_data, graph_map)
     graph_map_dict = {graph["op"]["name"]: graph["op"] for graph in graph_map if "op" in graph and "name" in graph["op"]}
     for op_name, my_path in ge_dump_data.items():
         all_ops = get_all_ops_from_fusion_op(op_name, graph_map_dict, ge_dump_data)
@@ -451,6 +453,7 @@ def gather_fused_op_data(fused_op_name, op_map, fused_ge_dump_data, ge_dump_data
 
 
 def compare_ge_with_ge(graph_map, fused_ge_dump_data, ge_dump_data, token_id=0):
+    fused_ge_dump_data = sort_ge_dump_data(fused_ge_dump_data, graph_map)
     graph_map_dict = {ii["op"]["name"]: ii["op"] for ii in graph_map if "op" in ii and "name" in ii["op"]}
     gathered_row_data = []
     for op_name, my_path in fused_ge_dump_data.items():
@@ -474,21 +477,28 @@ def compare_ge_with_ge(graph_map, fused_ge_dump_data, ge_dump_data, token_id=0):
 
         for cur_id, (golden_input, my_input, golden_input_path) in enumerate(
                 zip(golden_inputs, my_inputs, golden_input_pathes)):
-            my_path = "{},{},{}".format(my_path, "inputs", cur_id)
+            cur_ge_data = "{},{},{}".format(my_path, "inputs", cur_id)
             if ",inputs," not in golden_output_path:
                 golden_output_path = "{},{},{}".format(golden_output_path, "inputs", cur_id)
             row_data = compare_single_data(
-                golden_input_path, my_path, token_id, golden_data=golden_input, my_data=my_input
+                golden_input_path, cur_ge_data, token_id, golden_data=golden_input, my_data=my_input
             )
             gathered_row_data.append(row_data)
         for cur_id, (golden_output, my_output) in enumerate(zip(golden_outputs, my_outputs)):
-            my_path = "{},{},{}".format(my_path, "outputs", cur_id)
+            cur_ge_data = "{},{},{}".format(my_path, "outputs", cur_id)
             golden_output_path = "{},{},{}".format(golden_output_path, "outputs", cur_id)
             row_data = compare_single_data(
-                golden_output_path, my_path, token_id, golden_data=golden_output, my_data=my_output
+                golden_output_path, cur_ge_data, token_id, golden_data=golden_output, my_data=my_output
             )
             gathered_row_data.append(row_data)
     return gathered_row_data
+
+
+def sort_ge_dump_data(dump_data, graph_map):
+    graph_map_sort = {graph["op"]["name"]: id for id, graph in enumerate(graph_map)}
+    sort_ops_list = sorted(dump_data, key=lambda x: graph_map_sort.get(x, -1))
+    ge_dump_data = OrderedDict((op_name, dump_data[op_name]) for op_name in sort_ops_list)
+    return ge_dump_data
 
 
 """ Main entrance """
