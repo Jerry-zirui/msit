@@ -23,11 +23,12 @@ class CheckResult:
 
 
 class WaitingChecker:
-    def __init__(self, func, checker: "Checker", args, kwargs) -> None:
+    def __init__(self, func, checker: "Checker", args, kwargs, err_msg=None) -> None:
         self.func = func
         self.checker: "Checker" = checker
         self.args = args
         self.kwargs = kwargs
+        self.err_msg = f"{self.name} check failed." if err_msg is None else err_msg
 
     @property
     def name(self):
@@ -35,18 +36,24 @@ class WaitingChecker:
 
     def check(self):
         if self.checker.is_checked(self.func.__name__):
-            return CheckResult(True, "")
+            return CheckResult(True, self.err_msg)
         else:
             self.checker.add_checked_name(self.func.__name__)
-        return self.func(self.checker, *self.args, **self.kwargs)
+        is_pass = self.func(self.checker, *self.args, **self.kwargs)
+        if isinstance(is_pass, CheckResult):
+            return is_pass
+        elif isinstance(is_pass, tuple) and len(is_pass) == 2:
+            return CheckResult(is_pass[0], is_pass[1])
+        else:
+            return CheckResult(bool(is_pass), self.err_msg)
 
 
-def rule():
+def rule(err_msg=None):
     def make_rule_wrapper(func: Callable):
 
         @wraps(func)
         def wrapper(checker: "Checker", *args, **kwargs):
-            waiting_checker = WaitingChecker(func, checker, args, kwargs)
+            waiting_checker = WaitingChecker(func, checker, args, kwargs, err_msg)
             if checker.has_instance():
                 return waiting_checker.check()
 
@@ -88,30 +95,40 @@ class Checker:
         if self.checking:
             self.checked_names.add(name)
 
-    def check(self, value):
+    def check(self, value, will_raise=False):
         self.instance = value
         self.checking = True
         self.checked_names = set()  # 同样的rule不重复执行
-        res = CheckResult()
+        is_pass = CheckResult()
         for waiting_checker in reversed(self.waiting_checkers):
-            res = waiting_checker.check()
-            if not res:
+            is_pass = waiting_checker.check()
+            if not is_pass:
                 break
 
         self.checking = False
-        return res
+        if not is_pass and will_raise:
+            raise ValueError(is_pass)
+        return is_pass
 
-    @rule()
-    def not_none(self) -> Union["Checker", Tuple[bool, str]]:
-        return CheckResult(self.instance is not None, "value is None")
+    @rule(err_msg="value is None")
+    def not_none(self) -> Union["Checker", CheckResult]:
+        return self.instance is not None
 
     @rule()
     def not_eq(self, cmp_value):
-        return CheckResult(self.instance != cmp_value, f"why is {cmp_value}?")
+        return self.instance != cmp_value, f"why is {cmp_value}?"
 
     @rule()
     def union_checker(self):
         return CheckResult(self.not_none() and self.not_eq(10), "is None or is 10")
+
+    @rule(err_msg="too small")
+    def more_then_100(self):
+        is_pass = self.not_none() and self.not_eq(100)
+        if not is_pass:
+            return is_pass
+
+        return self.instance > 100
 
 
 ###### 测试代码 ###
