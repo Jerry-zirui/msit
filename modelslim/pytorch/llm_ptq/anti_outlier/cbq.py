@@ -62,15 +62,11 @@ def otsu(data, pos=True):
 
 def calcu_outlier_mask(per_channel_min, per_channel_max, alpha=1.5, smooth_rate=0.7):
     total_channel = per_channel_max.size()[0]
-    per_channel_max = per_channel_max
-    per_channel_min = per_channel_min
 
     outlier_mask = torch.ones(total_channel).to(per_channel_min.device)
     outlier_mask_pos = torch.ones(total_channel).to(per_channel_min.device)
     outlier_mask_neg = torch.ones(total_channel).to(per_channel_min.device)
 
-    per_channel_max = per_channel_max
-    per_channel_min = per_channel_min
 
     # corse detect ## 
     q1_neg = torch.quantile(per_channel_min.float(), 0.20)
