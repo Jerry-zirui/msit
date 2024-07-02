@@ -11,7 +11,7 @@ Ascend Inference Tools，昇腾推理工具链。 【Powered by MindStudio】
 ![模型推理迁移全流程](/ait_flow.png)
 
 ### 大模型推理迁移全流程
-![大模型推理迁移全流程](/ait-llm-flow.png)
+![大模型推理迁移全流程](/ait-llm-flow.png) 
 
 ## 使用说明
 
