@@ -12,12 +12,12 @@ class DictChecker(Checker):
         return CheckResult(bool(self.instance), f"Dict is empty.")
 
     @rule()
-    def check_key_in_dict(self, key):
+    def is_key_exists_in_dict(self, key):
         res = self._find_key_in_dict(self.instance, key)
         return CheckResult(res, f"Key='{key}' is not in the dict.")
 
     @rule()
-    def check_value_validate(self, key, check_rule):
+    def is_value_valid(self, key, check_rule):
         return check_rule.check(self.instance[key])
 
     def _find_key_in_dict(self, my_dict, my_key):
@@ -35,6 +35,6 @@ class DictChecker(Checker):
 # test
 # aa = {"a": {"ab": 7}, "b": 2, "c": -3}
 # bb = {}
-# print(DictChecker(aa).check_key_in_dict("d"))
+# print(DictChecker(aa).is_key_exists_in_dict("d"))
 # print(DictChecker().is_dict().is_dict_empty().check(bb))
-# print(DictChecker(aa).check_value_validate(key="c", check_rule=DictChecker().is_dict().check_key_in_dict("y")))
+# print(DictChecker(aa).is_value_valid(key="c", check_rule=DictChecker().is_dict().is_key_exists_in_dict("y")))
