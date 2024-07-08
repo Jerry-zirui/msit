@@ -34,7 +34,7 @@ class NumberChecker(Checker):
     # 判断一个数是否在指定的范围内
     @rule()
     def is_within_range(self, min_value, max_value):
-        return CheckResult(min_value <= self.instance <= max_value, f"not between {min_value} and  {max_value}")
+        return CheckResult(min_value <= self.instance <= max_value, f"not between {min_value} and {max_value}")
 
 
 if __name__ == "__main__":
