@@ -2,12 +2,12 @@ import unittest
 import os
 import tempfile
 import sys
-sys.path.append(os.path.realpath("/root/workspace/3rd_parties/ait/ait/components/utils"))
+sys.path.append("/root/workspace/tools/msit/ait/components/utils")
 
 from check import path_checker
 
 
-class PathTest(unittest.TestCase):
+class TestPathChecker(unittest.TestCase):
     
     def setUp(self) -> None:
         self.fp = tempfile.NamedTemporaryFile()

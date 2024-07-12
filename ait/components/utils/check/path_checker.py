@@ -134,8 +134,6 @@ class PathChecker(Checker):
   
     @rule("executable to others")
     def is_not_executable_to_others(self):
-        print(os.st.filemode(self.f_status._status_mode))
-        print(self.f_status._status_mode & os.st.S_IXOTH)
         return CheckResult(not bool(self.f_status._status_mode & os.st.S_IXOTH), "File is executable to others")
     
     @rule("permission higher than expected")
