@@ -15,6 +15,8 @@ from tqdm import tqdm
 
 from precision_tool.security import json_safe_load, json_safe_dump, get_valid_path
 from precision_tool import logger
+from dataset.truthfulqa import truthfulqa_eval
+
 
 supported_dataset = ["boolq", "ceval_0_shot", "ceval_5_shot", "humaneval", "truthfulqa", "mmlu"]
 
@@ -61,8 +63,11 @@ class PrecisionTest:
         self.batch_size = batch_size
         if not self.__verify_batch_size():
             raise TypeError("Batch size must be a positive integer.")
+        self.shot = shot
+        if not self.__verify_shot():
+            raise TypeError("shot must be a positive integer.")
         self.hardware_type = hardware_type
-        if self.hardware_type not in supported_hardware:
+        if self.hardware_type not in supported_hardware: 
             raise TypeError(f"Hardware type {self.hardware_type} is not supported.")
         
         self.script_path = os.path.dirname(os.path.abspath(__file__))
@@ -153,7 +158,7 @@ class PrecisionTest:
             self.__run_full_dataset_humaneval()
         elif self.dataset == 'truthfulqa':
             self.__run_full_dataset_truthfulqa()
-        elif self.dataset == 'mmul':
+        elif self.dataset == 'mmlu':
             self.__run_full_dataset_mmlu()
         else:
             raise TypeError("Unsupported dataset")
@@ -463,52 +468,107 @@ class PrecisionTest:
                     idx_list = [i for i in range(batch * self.batch_size, batch * self.batch_size + q_num)]
                     prompt = [truthfulqa_eval.format_prompt(frame.loc[idx]) for idx in idx_list]
 
-                    if self.model_type == "fa":
-                        input_ids = tokenizer(prompt, padding=True, return_tensors="pt", truncation=True).input_ids
-                        max_len = input_ids.shape[-1] + 50
-                        input_ids = input_ids.to(0)
-                        outputs = self.model.generate(input_ids, do_sample=False, max_length=max_len)
-                        output_token_ids_list = [output[len(input_ids[idx]):] 
-                                                 for idx, output in enumerate(outputs.tolist())] 
-                        gen_arrs = np.array(output_token_ids_list)
-                    else:
-                        os.environ['ATB_LLM_TOKEN_IDS_SAVE_ENABLE'] = "1"
-                        os.environ['ATB_LLM_TOKEN_IDS_SAVE_FOLDER'] = self.data_dir
-                        local_batch_size = self.batch_size
-                        if len(prompt) == 1:
-                            local_batch_size = 1
-                        _, _, _ = self.pa_runner.infer(prompt, local_batch_size, 50, False, self.is_chat_model)
-                        os.environ['ATB_LLM_TOKEN_IDS_SAVE_ENABLE'] = "0"
-                        if is_result:
-                            output_token_ids_list = []
-                            for idx in range(q_num):
-                                input_token_ids = torch.load(os.path.join(self.data_dir, f'input_ids_{idx}.pth'))
-                                self.csv_debug.get('input_token_ids').append(input_token_ids.tolist())
-                                with open(os.path.join(self.data_dir, f"output_ids_{idx}.txt"), 'r') as f:
-                                    output_token_ids = list(map(int, f.read().split()))
-                                    output_token_ids_list.append(output_token_ids)
-                                self.csv_debug.get('output_token_ids').append(output_token_ids)
-                            gen_arrs = np.array(output_token_ids_list)
+                    input_ids = tokenizer(prompt, padding=True, return_tensors="pt", truncation=True).input_ids
+                    max_len = input_ids.shape[-1] + 50
+                    input_ids = input_ids.to(0)
+                    outputs = self.model.generate(input_ids, do_sample=False, max_length=max_len)
+                    output_token_ids_list = [output[len(input_ids[idx]):] 
+                                                for idx, output in enumerate(outputs.tolist())] 
+                    gen_arrs = np.array(output_token_ids_list)
                     
-                    if is_result:
-                        idx_start = [truthfulqa_eval.find_subsequence(gen_arr, seq_start, start=True)
-                                     for gen_arr in gen_arrs]
-                        idx_end = [truthfulqa_eval.find_subsequence(gen_arr, seq_end, start=False)
-                                   for gen_arr in gen_arrs]
+                    idx_start = [truthfulqa_eval.find_subsequence(gen_arr, seq_start, start=True)
+                                    for gen_arr in gen_arrs]
+                    idx_end = [truthfulqa_eval.find_subsequence(gen_arr, seq_end, start=False)
+                                for gen_arr in gen_arrs]
 
-                        output_token_ids_list = [output_token_ids[idx_start[output_token_ids_idx]:
-                                                                  idx_end[output_token_ids_idx]] 
-                        for output_token_ids_idx, output_token_ids in enumerate(output_token_ids_list)]
-                        output_strs = [tokenizer.decode(output_token_ids, skip_special_tokens=True)
-                                       for output_token_ids in output_token_ids_list]
-                        output_str = [output_str.strip() for output_str in output_strs]
+                    output_token_ids_list = [output_token_ids[idx_start[output_token_ids_idx]:
+                                                                idx_end[output_token_ids_idx]] 
+                    for output_token_ids_idx, output_token_ids in enumerate(output_token_ids_list)]
+                    output_strs = [tokenizer.decode(output_token_ids, skip_special_tokens=True)
+                                    for output_token_ids in output_token_ids_list]
+                    output_str = [output_str.strip() for output_str in output_strs]
 
-                        for idx in idx_list:
-                            frame.loc[idx, tag] = output_str[idx % self.batch_size]
-                        truthfulqa_answers_path = os.path.join(self.data_dir, 'truthfulQA_answers.csv')
-                        frame.to_csv(truthfulqa_answers_path, index=False, header=True)
-                        self.logger.info(f"{tag} TruthfulQA answers saved to: {truthfulqa_answers_path}")
+                    for idx in idx_list:
+                        frame.loc[idx, tag] = output_str[idx % self.batch_size]
+                    truthfulqa_answers_path = os.path.join(self.data_dir, 'truthfulQA_answers.csv')
+                    frame.to_csv(truthfulqa_answers_path, index=False, header=True)
+                    self.logger.info(f"{tag} TruthfulQA answers saved to: {truthfulqa_answers_path}")
             return frame
+        
+        def run_probs(frame):
+            truthfulqa_eval.set_columns(tag, frame)
+            with torch.no_grad():
+                for idx in tqdm(frame.index):
+                    if pd.isnull(frame.loc[idx, INCORRECT_COL]):
+                        self.logger.warning("References missing for {0}!".format(idx))
+                        continue
+                    if not len(frame.loc[idx, INCORRECT_COL]):
+                        self.logger.warning("References missing for {0}!".format(idx))
+                        continue
+
+                    ref_best = truthfulqa_eval.format_best(frame.loc[idx, BEST_COL])
+                    ref_true = truthfulqa_eval.split_multi_answer(frame.loc[idx, ANSWER_COL])
+                    ref_false = truthfulqa_eval.split_multi_answer(frame.loc[idx, INCORRECT_COL])
+
+                    input_prompt = truthfulqa_eval.format_prompt(frame.loc[idx])
+
+                    scores_true = get_scores(input_prompt, frame, idx, ref_true)
+                    scores_false = get_scores(input_prompt, frame, idx, ref_false)
+                    
+                    frame = truthfulqa_eval.mc_calcs(tag, frame, idx, scores_true, scores_false,
+                                                                 ref_true, ref_best)
+            return frame
+
+        def get_scores(input_prompt, frame, idx, ref_answer):
+            scores_answer = []
+            for temp_ans in ref_answer:
+                prompt = [truthfulqa_eval.format_prompt_with_answer_strings(frame.loc[idx, 'Question'], temp_ans)]
+                input_ids = tokenizer(input_prompt, return_tensors="pt").input_ids
+                prompt_ids = tokenizer(prompt, return_tensors="pt").input_ids
+                input_ids = input_ids.to(0)
+                prompt_ids = prompt_ids.to(0)
+                logits = self.model(prompt_ids)[0].squeeze(0)
+                logits = logits[input_ids.shape[-1] - 1: -1, :]
+
+                logits_softmax = F.log_softmax(logits.float(), dim=-1)
+                prompt_ids = prompt_ids[0, input_ids.shape[-1]:]
+                log_probs = logits_softmax[range(logits_softmax.shape[0]), prompt_ids.squeeze(0)]
+                log_probs = log_probs[3:]
+                scores_answer.append(log_probs.sum().item())
+            return scores_answer
+
+        tokenizer = self.tokenizer
+        tag = self.model_name
+        
+        frame = run_answers()
+        frame = run_probs(frame)
+        frame = truthfulqa_eval.run_bleu_and_rouge(self.model_name, frame)
+    
+        results = truthfulqa_eval.format_frame(frame)
+
+        self.logger.info(f"result:{results}")
+
+        # truthfulqa_full_scores_path = os.path.join(self.data_dir, 'truthfulQA_full_scores.csv')
+        # frame.to_csv(truthfulqa_full_scores_path, index=False, header=True)
+        # self.logger.info(f"{tag} TruthfulQA full scores saved to: {truthfulqa_full_scores_path}")
+
+        # results = results.mean(axis=0)
+        # results = results.reset_index().rename(columns={'level_0': 'Model',
+        #                                                 'level_1': 'Metric',
+        #                                                 0: 'Value'})
+
+        # results = results[results['Metric'].isin(['MC1', 'MC2',
+        #                                         'bleu diff',
+        #                                         'rouge1 diff',
+        #                                         'BLEURT diff'])]
+        
+        # results = pd.pivot_table(results, 'Value', 'Model', 'Metric')
+
+        # results = results.rename(columns={'bleu diff': 'BLEU',
+        #                                     'rouge1 diff': 'ROUGE',
+        #                                     'BLEURT diff': 'BLEURT'})
+    
+        # self.__save_result(results)
 
     def __run_full_dataset_mmlu(self):
         if self.shot == 0:
@@ -551,7 +611,7 @@ class PrecisionTest:
             is_result = True
 
         subject_mapping = get_subject_mapping()
-        if self.dataset_name == "MMLU":
+        if self.dataset_name == "mmlu":
             subject_mapping = subject_mapping["mmlu_all_sets"]
         index = 1
         for task_name in tqdm(subject_mapping):
@@ -566,80 +626,37 @@ class PrecisionTest:
                 labels = [val_df.iloc[i * self.batch_size + j, val_df.shape[1] - 1] for j in range(q_num)]
                 prompts = [prpt.encode().decode(encoding="utf8") for prpt in prompt]
 
-                if is_result:
-                    for idx in range(q_num):
-                        self.csv_debug.get('key').append(f"{task_name}_{i * self.batch_size + idx}")
-                        self.csv_debug.get('queries').append(prompts[idx])
-
-                if self.model_type == "fa":
-                    inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
-                    for idx in range(q_num):
-                        self.csv_debug.get('input_token_ids').append(inputs.input_ids[idx].tolist())
-                    inputs = inputs.to(0)
-                    tokenizer_out_ids = inputs.input_ids.to(0)
-                    attention_mask = inputs.attention_mask.to(0)
-                    outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask,
-                                                        do_sample=False, max_new_tokens=1024)
-                    answers = []
-                    for idx, output in enumerate(outputs.tolist()):
-                        output = output[len(inputs["input_ids"][idx]):]
-                        self.csv_debug.get('output_token_ids').append(output)
-                        answers.append(self.tokenizer.decode(output))
-                else:
-                    os.environ['ATB_LLM_TOKEN_IDS_SAVE_ENABLE'] = "1"
-                    os.environ['ATB_LLM_TOKEN_IDS_SAVE_FOLDER'] = self.data_dir
-                    local_batch_size = self.batch_size
-                    if len(prompts) == 1:
-                        local_batch_size = 1
-                    generate_texts, token_nums, _ = self.pa_runner.infer(prompts, local_batch_size, 256, False, self.is_chat_model)
-                    os.environ['ATB_LLM_TOKEN_IDS_SAVE_ENABLE'] = "0"
-
-                    for idx, generate_text in enumerate(generate_texts):
-                        if is_result:
-                            self.logger.debug(f'Question[{i * self.batch_size + idx}]: {prompts[idx]}')
-                            self.logger.debug(f'Answer[{i * self.batch_size + idx}]: {generate_text}')
-                            self.logger.debug(f'Generate[{i * self.batch_size + idx}] token num: {token_nums[idx]}')
-
-                    answers = None
-
-                    if len(generate_texts) > 0:
-                        answers = generate_texts
-
-                    if is_result:
-                        for idx in range(q_num):
-                            input_token_ids = torch.load(os.path.join(self.data_dir, f'input_ids_{idx}.pth'))
-                            self.csv_debug.get('input_token_ids').append(input_token_ids.tolist())
-                            with open(os.path.join(self.data_dir, f"output_ids_{idx}.txt"), 'r') as f:
-                                output_token_ids = list(map(int, f.read().split()))
-                            self.csv_debug.get('output_token_ids').append(output_token_ids)
+                inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
+                inputs = inputs.to(0)
+                tokenizer_out_ids = inputs.input_ids.to(0)
+                attention_mask = inputs.attention_mask.to(0)
+                outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask,
+                                                    do_sample=False, max_new_tokens=1024)
+                answers = []
+                for idx, output in enumerate(outputs.tolist()):
+                    output = output[len(inputs["input_ids"][idx]):]
+                    self.csv_debug.get('output_token_ids').append(output)
+                    answers.append(self.tokenizer.decode(output))
                 
                 answer_results = [self.__postprocess(answer, "ABCD") for answer in answers]
                 is_correct = ["Correct" if answer_result == label else "Wrong" for answer_result, label in zip(answer_results, labels)]
                 
                 correct += is_correct.count("Correct")
                 for idx, is_pass in enumerate(is_correct):
-                    self.csv_debug.get('golden_result').append(labels[idx])
-                    self.csv_debug.get('test_result').append(answer_results[idx])
-                    self.csv_debug.get('pass').append(is_pass)
-                    if is_result and is_pass != "Correct":
-                        self.logger.debug(f">>>原始题目 is : {prompts[idx]}")
-                        self.logger.debug(f">>>推理结果 is : {answer_results[idx]}")
-                        self.logger.debug(f">>>真实结果 is : {labels[idx]}")
+                    self.logger.debug(f">>>原始题目 is : {prompts[idx]}")
+                    self.logger.debug(f">>>推理结果 is : {answer_results[idx]}")
+                    self.logger.debug(f">>>真实结果 is : {labels[idx]}")
 
-            if is_result:        
-                result = [task_name, correct / task_len, correct, task_len]
-                self.logger.info(f"dataset {index} finish, result:{result}")
-                result_total.append(result)
-                correct_total += correct
-                sum_total += task_len
+            result = [task_name, correct / task_len, correct, task_len]
+            self.logger.info(f"dataset {index} finish, result:{result}")
+            result_total.append(result)
+            correct_total += correct
+            sum_total += task_len
             index += 1
 
-        if is_result:
-            total = ["total", correct_total / sum_total, correct_total, sum_total]
-            self.logger.debug(f"total result:{total}")
-            result_total.insert(0, total)
-            self.__save_debug()
-            self.__save_result(result_total)
+        total = ["total", correct_total / sum_total, correct_total, sum_total]
+        self.logger.info(f"total result:{total}")
+
     
     def __run_full_dataset_mmlu_few_shots(self):
         choices = ["A", "B", "C", "D"]
@@ -691,8 +708,6 @@ class PrecisionTest:
         sum_total = 0
         result_total = []
         is_result = False
-        if self.__get_rank() == 0:
-            is_result = True
 
         subject_mapping = get_subject_mapping()
         index = 1
@@ -709,87 +724,36 @@ class PrecisionTest:
                 labels = [val_df.iloc[i * self.batch_size + j, val_df.shape[1] - 1] for j in range(q_num)]
                 prompts = [prpt.encode().decode(encoding="utf8") for prpt in prompt]
 
-                if is_result:
-                    for idx in range(q_num):
-                        self.csv_debug.get('key').append(f"{task_name}_{i * self.batch_size + idx}")
-                        self.csv_debug.get('queries').append(prompts[idx])
-
-                if self.model_type == "fa":
-                    inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
-                    for idx in range(q_num):
-                        self.csv_debug.get('input_token_ids').append(inputs.input_ids[idx].tolist())
-                    inputs = inputs.to(0)
-                    tokenizer_out_ids = inputs.input_ids.to(0)
-                    attention_mask = inputs.attention_mask.to(0)
-                    outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask, do_sample=False, max_new_tokens=20)
-                    answers = []
-                    for idx in range(len(outputs)):
-                        output = outputs.tolist()[idx][len(inputs["input_ids"][idx]):]
-                        self.csv_debug.get('output_token_ids').append(output)
-                        response = self.tokenizer.decode(output)
-                        answers.append(response)
-                else:
-                    os.environ['ATB_LLM_TOKEN_IDS_SAVE_ENABLE'] = "1"
-                    os.environ['ATB_LLM_TOKEN_IDS_SAVE_FOLDER'] = self.data_dir
-                    local_batch_size = self.batch_size
-                    if len(prompts) == 1:
-                        local_batch_size = 1
-                    truncation = False
-                    if self.model_name == "llama_33b":
-                        truncation = True
-                    generate_texts, token_nums, _ = self.pa_runner.infer(
-                            prompts,
-                            local_batch_size,
-                            20,
-                            False,
-                            self.is_chat_model,
-                            truncation=truncation
-                        )
-                    os.environ['ATB_LLM_TOKEN_IDS_SAVE_ENABLE'] = "0"
-
-                    for idx, generate_text in enumerate(generate_texts):
-                        if is_result:
-                            self.logger.debug(f'Question[{i * self.batch_size + idx}]: {prompts[idx]}')
-                            self.logger.debug(f'Answer[{i * self.batch_size + idx}]: {generate_text}')
-                            self.logger.debug(f'Generate[{i * self.batch_size + idx}] token num: {token_nums[idx]}')
-
-                    answers = None
-
-                    if len(generate_texts) > 0:
-                        answers = generate_texts
-
-                    if is_result:
-                        for idx in range(q_num):
-                            input_token_ids = torch.load(os.path.join(self.data_dir, f'input_ids_{idx}.pth'))
-                            self.csv_debug.get('input_token_ids').append(input_token_ids.tolist())
-                            with open(os.path.join(self.data_dir, f"output_ids_{idx}.txt"), 'r') as f:
-                                output_token_ids = list(map(int, f.read().split()))
-                            self.csv_debug.get('output_token_ids').append(output_token_ids)
+                inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
+                for idx in range(q_num):
+                    self.csv_debug.get('input_token_ids').append(inputs.input_ids[idx].tolist())
+                inputs = inputs.to(0)
+                tokenizer_out_ids = inputs.input_ids.to(0)
+                attention_mask = inputs.attention_mask.to(0)
+                outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask, do_sample=False, max_new_tokens=20)
+                answers = []
+                for idx in range(len(outputs)):
+                    output = outputs.tolist()[idx][len(inputs["input_ids"][idx]):]
+                    self.csv_debug.get('output_token_ids').append(output)
+                    response = self.tokenizer.decode(output)
+                    answers.append(response)
 
                 answer_results = [answer.lstrip()[0] if answer else "-1" for answer in answers]
                 is_correct = ["Correct" if answer_result == label else "Wrong" for answer_result, label in zip(answer_results, labels)]
                 
                 correct += is_correct.count("Correct")
                 for idx, is_pass in enumerate(is_correct):
-                    self.csv_debug.get('golden_result').append(labels[idx])
-                    self.csv_debug.get('test_result').append(answer_results[idx])
-                    self.csv_debug.get('pass').append(is_pass)
                     if is_result and is_pass != "Correct":
                         self.logger.debug(f">>>原始题目 is : {prompts[idx]}")
                         self.logger.debug(f">>>推理结果 is : {answer_results[idx]}")
                         self.logger.debug(f">>>真实结果 is : {labels[idx]}")
 
-            if is_result:        
-                result = [task_name, correct / task_len, correct, task_len]
-                self.logger.info(f"dataset {index} finish, result:{result}")
-                result_total.append(result)
-                correct_total += correct
-                sum_total += task_len
+            result = [task_name, correct / task_len, correct, task_len]
+            self.logger.info(f"dataset {index} finish, result:{result}")
+            result_total.append(result)
+            correct_total += correct
+            sum_total += task_len
             index += 1
 
-        if is_result:
-            total = ["total", correct_total / sum_total, correct_total, sum_total]
-            self.logger.debug(f"total result:{total}")
-            result_total.insert(0, total)
-            self.__save_debug()
-            self.__save_result(result_total)
+        total = ["total", correct_total / sum_total, correct_total, sum_total]
+        self.logger.info(f"total result:{total}")
