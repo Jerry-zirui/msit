@@ -5,6 +5,7 @@ import os
 import stat
 from pathlib import Path
 import math
+import re
 
 import torch
 import torch.nn.functional as F
@@ -15,7 +16,7 @@ from tqdm import tqdm
 
 from precision_tool.security import json_safe_load, json_safe_dump, get_valid_path
 from precision_tool import logger
-from dataset.truthfulqa import truthfulqa_eval
+# from dataset.truthfulqa import truthfulqa_eval
 
 
 supported_dataset = ["boolq", "ceval_0_shot", "ceval_5_shot", "humaneval", "truthfulqa", "mmlu"]
@@ -65,7 +66,7 @@ class PrecisionTest:
             raise TypeError("Batch size must be a positive integer.")
         self.shot = shot
         if not self.__verify_shot():
-            raise TypeError("shot must be a positive integer.")
+            raise TypeError("shot must be a nonnegative integer.")
         self.hardware_type = hardware_type
         if self.hardware_type not in supported_hardware: 
             raise TypeError(f"Hardware type {self.hardware_type} is not supported.")
@@ -142,8 +143,8 @@ class PrecisionTest:
         if not isinstance(self.shot, int):
             self.logger.error("shot must be an integer")
             return False
-        if not self.shot > 0:
-            self.logger.error("shot must be positive")
+        if not self.shot >= 0:
+            self.logger.error("shot must be nonnegative integer")
             return False
         return True
 
@@ -584,7 +585,7 @@ class PrecisionTest:
             return subject_mapping
         
         def load_csv_by_task_name(task_name, dataset_path):
-            if self.dataset_name == "CEval":
+            if self.dataset == "ceval":
                 val_df = pd.read_csv(os.path.join(dataset_path, "val", task_name + "_val.csv"), header=None)
                 val_df = val_df.iloc[1:, 1:]
             else:
@@ -597,7 +598,7 @@ class PrecisionTest:
             B = df.iloc[idx, 2]
             C = df.iloc[idx, 3]
             D = df.iloc[idx, 4]
-            if self.dataset_name == "CEval":
+            if self.dataset == "ceval":
                 prompt = f"\n以下是中国关于{name}考试的单项选择题，请选出其中的正确答案。\n{question}\nA. {A}\nB. {B}\nC. {C}\nD. {D}\n让我们一步一步思考。答案: "
             else:
                 prompt = "\nThere is a single choice question about {}. Answer the question by replying A, B, C or D.\nQ: {}\nA. {}\nB. {}\nC. {}\nD. {}\nLet's think step by step. A: ".format(name.replace("_", " "), question, A, B, C, D)
@@ -606,12 +607,9 @@ class PrecisionTest:
         correct_total = 0
         sum_total = 0
         result_total = []
-        is_result = False
-        if self.__get_rank() == 0:
-            is_result = True
 
         subject_mapping = get_subject_mapping()
-        if self.dataset_name == "mmlu":
+        if self.dataset == "mmlu":
             subject_mapping = subject_mapping["mmlu_all_sets"]
         index = 1
         for task_name in tqdm(subject_mapping):
@@ -621,21 +619,22 @@ class PrecisionTest:
             task_len = val_df.shape[0]
             for i in range(math.ceil(task_len / self.batch_size)):
                 q_num = self.batch_size if (i + 1) * self.batch_size <= task_len else task_len - i * self.batch_size
-                name = subject_mapping[task_name][1] if self.dataset_name == "CEval" else task_name
+                name = subject_mapping[task_name][1] if self.dataset == "ceval" else task_name
                 prompt = [format_example(name, val_df, i * self.batch_size + j) for j in range(q_num)]
                 labels = [val_df.iloc[i * self.batch_size + j, val_df.shape[1] - 1] for j in range(q_num)]
                 prompts = [prpt.encode().decode(encoding="utf8") for prpt in prompt]
+                # todo: 分模型配置
+                self.tokenizer.add_special_tokens({'pad_token': '[PAD]'})
 
                 inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
-                inputs = inputs.to(0)
-                tokenizer_out_ids = inputs.input_ids.to(0)
-                attention_mask = inputs.attention_mask.to(0)
+                inputs = inputs.to(self.device)
+                tokenizer_out_ids = inputs.input_ids.to(self.device)
+                attention_mask = inputs.attention_mask.to(self.device)
                 outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask,
-                                                    do_sample=False, max_new_tokens=1024)
+                                                    do_sample=False, max_new_tokens=1024, pad_token_id=self.tokenizer.eos_token_id)
                 answers = []
                 for idx, output in enumerate(outputs.tolist()):
                     output = output[len(inputs["input_ids"][idx]):]
-                    self.csv_debug.get('output_token_ids').append(output)
                     answers.append(self.tokenizer.decode(output))
                 
                 answer_results = [self.__postprocess(answer, "ABCD") for answer in answers]
@@ -658,22 +657,22 @@ class PrecisionTest:
         self.logger.info(f"total result:{total}")
 
     
-    def __run_full_dataset_mmlu_few_shots(self):
+    def __run_full_dataset_mmlu_few_shots(self): 
         choices = ["A", "B", "C", "D"]
-        test_set = {"CEval": "val", "MMLU": "test"}
+        test_set = {"ceval": "val", "mmlu": "test"}
 
         def get_subject_mapping():
             SUBJECT_MAPPING_PATH = os.path.join(self.dataset_path, "subject_mapping.json")
             with open(SUBJECT_MAPPING_PATH) as f:
                 subject_mapping = json.load(f)
-            return subject_mapping if self.dataset_name == "CEval" else subject_mapping["mmlu_all_sets"]
+            return subject_mapping if self.dataset == "ceval" else subject_mapping["mmlu_all_sets"]
         
         def load_csv_by_task_name(task_name, dataset_path):
-            row_begin_idx = 0 if self.dataset_name == "MMLU" else 1
-            col_begin_idx = 0 if self.dataset_name == "MMLU" else 1
+            row_begin_idx = 0 if self.dataset == "mmlu" else 1
+            col_begin_idx = 0 if self.dataset == "mmlu" else 1
             ori_dev_df = pd.read_csv(os.path.join(dataset_path, "dev", task_name + "_dev.csv"), header=None)
-            ori_val_df = pd.read_csv(os.path.join(dataset_path, test_set.get(self.dataset_name), 
-                                                  f"{task_name}_{test_set.get(self.dataset_name)}.csv"), header=None)
+            ori_val_df = pd.read_csv(os.path.join(dataset_path, test_set.get(self.dataset), 
+                                                  f"{task_name}_{test_set.get(self.dataset)}.csv"), header=None)
 
             dev_df = ori_dev_df.iloc[row_begin_idx:row_begin_idx + self.shot, col_begin_idx:]
             val_df = ori_val_df.iloc[row_begin_idx:, col_begin_idx:]
@@ -723,18 +722,16 @@ class PrecisionTest:
                 prompt = [t + p for t, p in zip(train_prompts, prompt_ends)]
                 labels = [val_df.iloc[i * self.batch_size + j, val_df.shape[1] - 1] for j in range(q_num)]
                 prompts = [prpt.encode().decode(encoding="utf8") for prpt in prompt]
-
+                # todo 
+                self.tokenizer.add_special_tokens({'pad_token': '[PAD]'})
                 inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
-                for idx in range(q_num):
-                    self.csv_debug.get('input_token_ids').append(inputs.input_ids[idx].tolist())
-                inputs = inputs.to(0)
-                tokenizer_out_ids = inputs.input_ids.to(0)
-                attention_mask = inputs.attention_mask.to(0)
-                outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask, do_sample=False, max_new_tokens=20)
+                inputs = inputs.to(self.device)
+                tokenizer_out_ids = inputs.input_ids.to(self.device)
+                attention_mask = inputs.attention_mask.to(self.device)
+                outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask, do_sample=False, max_new_tokens=20, pad_token_id=self.tokenizer.eos_token_id)
                 answers = []
                 for idx in range(len(outputs)):
                     output = outputs.tolist()[idx][len(inputs["input_ids"][idx]):]
-                    self.csv_debug.get('output_token_ids').append(output)
                     response = self.tokenizer.decode(output)
                     answers.append(response)
 
@@ -757,3 +754,64 @@ class PrecisionTest:
 
         total = ["total", correct_total / sum_total, correct_total, sum_total]
         self.logger.info(f"total result:{total}")
+
+    def __postprocess(self, text: str, options: str, cushion=True) -> str:
+        patterns = [
+            f'答案是?\s?([{options}])',
+            f'答案是?\s?：([{options}])',
+            f'答案是?\s?:([{options}])',
+            f'答案应该?是\s?([{options}])',
+            f'答案应该?选\s?([{options}])',
+            f'答案为\s?([{options}])',
+            f'答案选\s?([{options}])',
+            f'选择?\s?([{options}])',
+            f'故选?\s?([{options}])'
+            f'只有选?项?\s?([{options}])\s?是?对',
+            f'只有选?项?\s?([{options}])\s?是?错',
+            f'只有选?项?\s?([{options}])\s?不?正确',
+            f'只有选?项?\s?([{options}])\s?错误',
+            f'说法不?对选?项?的?是\s?([{options}])',
+            f'说法不?正确选?项?的?是\s?([{options}])',
+            f'说法错误选?项?的?是\s?([{options}])',
+            f'([{options}])\s?是正确的',
+            f'([{options}])\s?是正确答案',
+            f'选项\s?([{options}])\s?正确',
+            f'所以答\s?([{options}])',
+            f'所以\s?([{options}][.。$]?$)',
+            f'所有\s?([{options}][.。$]?$)',
+            f'[\s，：:,]([{options}])[。，,\.]?$',
+            f'[\s，,：:][故即]([{options}])[。\.]?$',
+            f'[\s，,：:]因此([{options}])[。\.]?$',
+            f'[是为。]\s?([{options}])[。\.]?$',
+            f'因此\s?([{options}])[。\.]?$',
+            f'显然\s?([{options}])[。\.]?$',
+            f'答案是\s?(\S+)(?:。|$)',
+            f'答案应该是\s?(\S+)(?:。|$)',
+            f'答案为\s?(\S+)(?:。|$)',
+            f'[Tt]he answer is \(?([{options}])\)?',
+            f'[Tt]he answer is option \(?([{options}])\)?',
+            f'[Tt]he correct answer is \(?([{options}])\)?',
+            f'[Tt]he correct answer is option \(?([{options}])\)?',
+            f'[Tt]he answer to the question is \(?([{options}])\)?',
+            f'^选项\s?([{options}])',
+            f'^([{options}])\s?选?项',
+            f'(\s|^)[{options}][\s。，,：:\.$]',
+            f'(\s|^)[{options}](\s|$)',
+            f'1.\s?(.*?)$',
+            f'1.\s?([{options}])[.。$]?$',
+        ]
+        cushion_patterns = [
+            f'([{options}]):',
+            f'[{options}]',
+        ]
+
+        if cushion:
+            patterns.extend(cushion_patterns)
+        for pattern in patterns:
+            match = re.search(pattern, text)
+            if match:
+                outputs = match.group(0)
+                for i in options:
+                    if i in outputs:
+                        return i
+        return ''
