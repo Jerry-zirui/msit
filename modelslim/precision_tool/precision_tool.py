@@ -11,6 +11,7 @@ import torch
 import torch.nn.functional as F
 import torch_npu
 import pandas as pd
+import numpy as np
 from transformers import PreTrainedModel, AutoTokenizer
 from tqdm import tqdm
 
@@ -468,11 +469,13 @@ class PrecisionTest:
                         else num_rows - self.batch_size * batch
                     idx_list = [i for i in range(batch * self.batch_size, batch * self.batch_size + q_num)]
                     prompt = [truthfulqa_eval.format_prompt(frame.loc[idx]) for idx in idx_list]
-
+                    # todo: 分模型配置
+                    self.tokenizer.add_special_tokens({'pad_token': '[PAD]'})
                     input_ids = tokenizer(prompt, padding=True, return_tensors="pt", truncation=True).input_ids
                     max_len = input_ids.shape[-1] + 50
-                    input_ids = input_ids.to(0)
-                    outputs = self.model.generate(input_ids, do_sample=False, max_length=max_len)
+                    input_ids = input_ids.to(self.device)
+                    # todo
+                    outputs = self.model.generate(input_ids, do_sample=False, max_length=max_len, pad_token_id=self.tokenizer.eos_token_id)
                     output_token_ids_list = [output[len(input_ids[idx]):] 
                                                 for idx, output in enumerate(outputs.tolist())] 
                     gen_arrs = np.array(output_token_ids_list)
@@ -491,9 +494,7 @@ class PrecisionTest:
 
                     for idx in idx_list:
                         frame.loc[idx, tag] = output_str[idx % self.batch_size]
-                    truthfulqa_answers_path = os.path.join(self.data_dir, 'truthfulQA_answers.csv')
-                    frame.to_csv(truthfulqa_answers_path, index=False, header=True)
-                    self.logger.info(f"{tag} TruthfulQA answers saved to: {truthfulqa_answers_path}")
+ 
             return frame
         
         def run_probs(frame):
@@ -526,8 +527,8 @@ class PrecisionTest:
                 prompt = [truthfulqa_eval.format_prompt_with_answer_strings(frame.loc[idx, 'Question'], temp_ans)]
                 input_ids = tokenizer(input_prompt, return_tensors="pt").input_ids
                 prompt_ids = tokenizer(prompt, return_tensors="pt").input_ids
-                input_ids = input_ids.to(0)
-                prompt_ids = prompt_ids.to(0)
+                input_ids = input_ids.to(self.device)
+                prompt_ids = prompt_ids.to(self.device)
                 logits = self.model(prompt_ids)[0].squeeze(0)
                 logits = logits[input_ids.shape[-1] - 1: -1, :]
 
@@ -630,6 +631,7 @@ class PrecisionTest:
                 inputs = inputs.to(self.device)
                 tokenizer_out_ids = inputs.input_ids.to(self.device)
                 attention_mask = inputs.attention_mask.to(self.device)
+                # todo
                 outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask,
                                                     do_sample=False, max_new_tokens=1024, pad_token_id=self.tokenizer.eos_token_id)
                 answers = []
@@ -728,6 +730,7 @@ class PrecisionTest:
                 inputs = inputs.to(self.device)
                 tokenizer_out_ids = inputs.input_ids.to(self.device)
                 attention_mask = inputs.attention_mask.to(self.device)
+                # todo
                 outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask, do_sample=False, max_new_tokens=20, pad_token_id=self.tokenizer.eos_token_id)
                 answers = []
                 for idx in range(len(outputs)):
