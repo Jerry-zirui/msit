@@ -18,7 +18,7 @@ class DictChecker(Checker):
         return CheckResult(res, f"Key='{key}' is not in the dict.")
 
     @rule()
-    def is_value_valid(self, key, check_rule) -> Union["DictChecker", CheckResult]:
+    def is_value_valid(self, key, check_rule:Checker) -> Union["DictChecker", CheckResult]:
         return check_rule.check(self.instance[key])
 
     @rule()

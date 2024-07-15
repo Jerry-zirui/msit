@@ -1,5 +1,6 @@
 import re
 import os
+from typing import Union
 
 from .checker import Checker, CheckResult, rule, EnumInstance
 
@@ -33,9 +34,14 @@ class StringChecker(Checker):
     def check(self, value, will_raise=False):
         self._satinize_params(will_raise)
         return super().check(value, will_raise)
-    
+
+    # 判断是否为字符串
+    @rule("is not str")
+    def is_str(self) -> Union["StringChecker", CheckResult]:
+        return isinstance(self.instance, str)
+
     @rule()
-    def is_file_name_too_long(self)-> CheckResult:
+    def is_file_name_too_long(self) -> Union["StringChecker", CheckResult]:
         err_msg = "File name too long"
         ret = len(self.instance) > 4095 or any(map(lambda s: len(s) > 255, self.instance.split(self._get_sep())))
         return CheckResult(not ret, err_msg)

@@ -118,6 +118,34 @@ class Checker:
         return self.instance > 1000
 
 
+class AndChecker:
+    def __init__(self, *rules:Checker) -> None:
+        self.rules: List[Checker] = list(rules)
+
+    def check(self, value, will_raise=False) -> CheckResult:
+        self.instance = value
+        for rule in self.rules:
+            is_pass = rule.check(value, will_raise)
+            if not is_pass:
+                return is_pass
+        
+        return CheckResult()
+
+
+class OrChecker:
+    def __init__(self, *rules:Checker) -> None:
+        self.rules: List[Checker] = list(rules)
+
+    def check(self, value, will_raise=False) -> CheckResult:
+        self.instance = value
+        is_pass = CheckResult()
+        for rule in self.rules:
+            is_pass = rule.check(value, will_raise)
+            if is_pass:
+                return is_pass
+        
+        return is_pass
+    
 ###### 测试代码 ###
 
 # 正常判断
