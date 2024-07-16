@@ -1,36 +1,31 @@
 from functools import wraps
 
-from typing import Callable, Union, List
-
-from ait.components.utils.check.checker import EnumInstance
-
-from .number_checker import NumberChecker
-from .string_checker import StringChecker
-from .dict_checker import DictChecker
-from .checker import AndChecker
+from typing import Any, Callable, Union, List
 
 
-class StrNumberChecker(NumberChecker):
-    def __init__(self, instance=EnumInstance.NO_INSTANCE, convert_type=None):
+from components.utils.check.number_checker import NumberChecker
+from components.utils.check.string_checker import StringChecker
+from components.utils.check.dict_checker import DictChecker
+from components.utils.check.checker import AndChecker
+
+
+class NumConverter:
+    def __init__(self, convert_type=float):
         self.convert_type = convert_type
-        super().__init__(self.convert(instance))
-        self.is_number()
         
     def convert(self, value: str):
-        if not StringChecker(value).is_str():
-            return value
         try:
-            if self.convert_type == int or (self.convert_type == None and value.isdigit()):
-                return int(value)
-            elif self.convert_type == float or self.convert_type == None:
-                return float(value)
+            if self.convert_type == int:
+                return int(value), True, ""
+            elif self.convert_type == float:
+                return float(value), True, ""
             else:
-                return value
-        except ValueError as ignore:
-            return value
+                return value, True, ""
+        except ValueError as er:
+            return value, False, str(er) 
     
-    def check(self, value : str, will_raise=False):
-        return super().check(self.convert(value), will_raise)
+    def __call__(self, value) -> Any:
+        return self.convert(value)
 
 
 class Rule:
@@ -42,14 +37,19 @@ class Rule:
     
     def dict() -> DictChecker:
         return DictChecker.is_dict()
-    
-    def str_num() -> NumberChecker:
-        return StrNumberChecker()
 
-    def str_int() -> NumberChecker:
-        return StrNumberChecker(convert_type=int)
+    def to_int() -> NumberChecker:
+        return NumberChecker(converter=NumConverter(int))
 
-    def str_float() -> NumberChecker:
-        return StrNumberChecker(convert_type=float)
+    def to_float() -> NumberChecker:
+        return NumberChecker(converter=NumConverter(float))
     
-    
+
+print("Rule  =========== >")
+print(Rule.to_float().is_within_range(1.2, 3.4).check(2.0))
+print(Rule.to_float().is_within_range(1.2, 3.4).check("2"))
+print(Rule.to_float().is_within_range(1.2, 3.4).check(5.0))
+print(Rule.to_float().is_within_range(1.2, 3.4).check("5.2"))
+print(Rule.to_int().is_within_range(1.2, 3.4).check("2"))
+print(Rule.to_int().is_within_range(1.2, 3.4).check("5.2"))
+print(Rule.to_float().is_within_range(1.2, 3.4).check("EE5.2"))

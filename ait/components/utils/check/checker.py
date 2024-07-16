@@ -51,6 +51,9 @@ def rule(err_msg=None) -> Callable:
         def wrapper(checker: "Checker", *args, **kwargs) -> Union["Checker", CheckResult]:
             waiting_checker = WaitingChecker(func, checker, args, kwargs, err_msg)
             if checker.has_instance():
+                convert_pass = checker.convert_instance()
+                if not convert_pass:
+                    return convert_pass
                 return waiting_checker.check()
 
             checker.add_waiting_checker(waiting_checker)
@@ -67,23 +70,32 @@ class EnumInstance(Enum):
 
 
 class Checker:
-    def __init__(self, instance=EnumInstance.NO_INSTANCE):
+    def __init__(self, instance=EnumInstance.NO_INSTANCE, converter=None):
         self.instance = instance
         self.waiting_checkers: List[WaitingChecker] = []
+        self.converter = converter
 
     def has_instance(self):
         return self.instance != EnumInstance.NO_INSTANCE
 
     def add_waiting_checker(self, waiting_checker: WaitingChecker):
         self.waiting_checkers.append(waiting_checker)
+        
+    def convert_instance(self):
+        if self.converter is None:
+            return CheckResult()
+        
+        self.instance, is_pass, err_msg = self.converter(self.instance)
+        return CheckResult(is_pass, err_msg)
 
     def check(self, value, will_raise=False) -> CheckResult:
         self.instance = value
-        is_pass = CheckResult()
-        for waiting_checker in self.waiting_checkers:
-            is_pass = waiting_checker.check()
-            if not is_pass:
-                break
+        is_pass = self.convert_instance()
+        if is_pass:
+            for waiting_checker in self.waiting_checkers:
+                is_pass = waiting_checker.check()
+                if not is_pass:
+                    break
 
         if not is_pass and will_raise:
             raise ValueError(is_pass)
@@ -150,31 +162,31 @@ class OrChecker:
 
 # 正常判断
 
-# print(Checker(10).not_eq(10))  # False
-# print(Checker(10).not_none())  # True
-# print(Checker(None).not_eq(10))  # True
-# print(Checker(None).not_none())  # False
+print(Checker(10).not_eq(10))  # False
+print(Checker(10).not_none())  # True
+print(Checker(None).not_eq(10))  # True
+print(Checker(None).not_none())  # False
 
-# # rule 判断
-# my_rule = Checker().not_none().not_eq(10)
-# print("======== rule 判断 =========")
-# print(my_rule.check(10))  # False
-# print(my_rule.check(None))  # False
-# print(my_rule.check(8))  # True
+# rule 判断
+my_rule = Checker().not_none().not_eq(10)
+print("======== rule 判断 =========")
+print(my_rule.check(10))  # False
+print(my_rule.check(None))  # False
+print(my_rule.check(8))  # True
 
-# # rule 冲突修改
+# rule 冲突修改
 
-# print("======== rule 冲突修改 =========")
-# my_rule = Checker().not_none().not_eq(10).not_eq(9).not_eq(8)
+print("======== rule 冲突修改 =========")
+my_rule = Checker().not_none().not_eq(10).not_eq(9).not_eq(8)
 
-# my_rule2 = Checker().union_checker()
-# my_rule3 = Checker().union_checker().not_eq(8)
+my_rule2 = Checker().union_checker()
+my_rule3 = Checker().union_checker().not_eq(8)
 
-# print(my_rule.check(10))  # False
-# print(my_rule.check(8))  # False
-# print(my_rule2.check(10))  # False
-# print(my_rule2.check(8))  # True
-# # 没跑过
-# print(my_rule3.check(10))  # False
-# print(my_rule3.check(11))  # True
+print(my_rule.check(10))  # False
+print(my_rule.check(8))  # False
+print(my_rule2.check(10))  # False
+print(my_rule2.check(8))  # True
+# 没跑过
+print(my_rule3.check(10))  # False
+print(my_rule3.check(11))  # True
 
