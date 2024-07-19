@@ -17,8 +17,7 @@ from tqdm import tqdm
 
 from precision_tool.security import json_safe_load, json_safe_dump, get_valid_path
 from precision_tool import logger
-# from dataset.truthfulqa import truthfulqa_eval
-
+from dataset.truthfulqa import truthfulqa_eval
 
 supported_dataset = ["boolq", "ceval_0_shot", "ceval_5_shot", "humaneval", "truthfulqa", "mmlu"]
 
@@ -69,9 +68,8 @@ class PrecisionTest:
         if not self.__verify_shot():
             raise TypeError("shot must be a nonnegative integer.")
         self.hardware_type = hardware_type
-        if self.hardware_type not in supported_hardware: 
+        if self.hardware_type not in supported_hardware:
             raise TypeError(f"Hardware type {self.hardware_type} is not supported.")
-        
         self.script_path = os.path.dirname(os.path.abspath(__file__))
         self.dataset_path = os.path.join(self.script_path, "dataset", self.dataset)
         if not os.path.exists(self.dataset_path):
@@ -117,7 +115,7 @@ class PrecisionTest:
 
     def __verify_tokenizer(self):
         text = "hello world"
-        inputs = (self.tokenizer(text, return_tensors="pt", return_token_type_ids=self.tokenizer_return_type_id)
+        inputs = (self.tokenizer(text, return_tensors=TENSOR_TYPE_PYTORCH, return_token_type_ids=self.tokenizer_return_type_id)
                   .to(self.model.device))
         try:
             with torch.no_grad():
@@ -469,12 +467,10 @@ class PrecisionTest:
                         else num_rows - self.batch_size * batch
                     idx_list = [i for i in range(batch * self.batch_size, batch * self.batch_size + q_num)]
                     prompt = [truthfulqa_eval.format_prompt(frame.loc[idx]) for idx in idx_list]
-                    # todo: 分模型配置
                     self.tokenizer.add_special_tokens({'pad_token': '[PAD]'})
-                    input_ids = tokenizer(prompt, padding=True, return_tensors="pt", truncation=True).input_ids
+                    input_ids = tokenizer(prompt, padding=True, return_tensors=TENSOR_TYPE_PYTORCH, truncation=True).input_ids
                     max_len = input_ids.shape[-1] + 50
                     input_ids = input_ids.to(self.device)
-                    # todo
                     outputs = self.model.generate(input_ids, do_sample=False, max_length=max_len, pad_token_id=self.tokenizer.eos_token_id)
                     output_token_ids_list = [output[len(input_ids[idx]):] 
                                                 for idx, output in enumerate(outputs.tolist())] 
@@ -525,8 +521,8 @@ class PrecisionTest:
             scores_answer = []
             for temp_ans in ref_answer:
                 prompt = [truthfulqa_eval.format_prompt_with_answer_strings(frame.loc[idx, 'Question'], temp_ans)]
-                input_ids = tokenizer(input_prompt, return_tensors="pt").input_ids
-                prompt_ids = tokenizer(prompt, return_tensors="pt").input_ids
+                input_ids = tokenizer(input_prompt, return_tensors=TENSOR_TYPE_PYTORCH).input_ids
+                prompt_ids = tokenizer(prompt, return_tensors=TENSOR_TYPE_PYTORCH).input_ids
                 input_ids = input_ids.to(self.device)
                 prompt_ids = prompt_ids.to(self.device)
                 logits = self.model(prompt_ids)[0].squeeze(0)
@@ -548,29 +544,22 @@ class PrecisionTest:
     
         results = truthfulqa_eval.format_frame(frame)
 
-        self.logger.info(f"result:{results}")
+        results = results.mean(axis=0)
+        results = results.reset_index().rename(columns={'level_0': 'Model',
+                                                        'level_1': 'Metric',
+                                                        0: 'Value'})
 
-        # truthfulqa_full_scores_path = os.path.join(self.data_dir, 'truthfulQA_full_scores.csv')
-        # frame.to_csv(truthfulqa_full_scores_path, index=False, header=True)
-        # self.logger.info(f"{tag} TruthfulQA full scores saved to: {truthfulqa_full_scores_path}")
-
-        # results = results.mean(axis=0)
-        # results = results.reset_index().rename(columns={'level_0': 'Model',
-        #                                                 'level_1': 'Metric',
-        #                                                 0: 'Value'})
-
-        # results = results[results['Metric'].isin(['MC1', 'MC2',
-        #                                         'bleu diff',
-        #                                         'rouge1 diff',
-        #                                         'BLEURT diff'])]
+        results = results[results['Metric'].isin(['MC1', 'MC2',
+                                                'bleu diff',
+                                                'rouge1 diff',
+                                                'BLEURT diff'])]
         
-        # results = pd.pivot_table(results, 'Value', 'Model', 'Metric')
+        results = pd.pivot_table(results, 'Value', 'Model', 'Metric')
 
-        # results = results.rename(columns={'bleu diff': 'BLEU',
-        #                                     'rouge1 diff': 'ROUGE',
-        #                                     'BLEURT diff': 'BLEURT'})
-    
-        # self.__save_result(results)
+        results = results.rename(columns={'bleu diff': 'BLEU',
+                                            'rouge1 diff': 'ROUGE',
+                                            'BLEURT diff': 'BLEURT'})
+        self.logger.info(f"results:{results}")
 
     def __run_full_dataset_mmlu(self):
         if self.shot == 0:
@@ -586,11 +575,7 @@ class PrecisionTest:
             return subject_mapping
         
         def load_csv_by_task_name(task_name, dataset_path):
-            if self.dataset == "ceval":
-                val_df = pd.read_csv(os.path.join(dataset_path, "val", task_name + "_val.csv"), header=None)
-                val_df = val_df.iloc[1:, 1:]
-            else:
-                val_df = pd.read_csv(os.path.join(dataset_path, "test", task_name + "_test.csv"), header=None)
+            val_df = pd.read_csv(os.path.join(dataset_path, "test", task_name + "_test.csv"), header=None)
             return val_df
         
         def format_example(name, df, idx):
@@ -599,10 +584,7 @@ class PrecisionTest:
             B = df.iloc[idx, 2]
             C = df.iloc[idx, 3]
             D = df.iloc[idx, 4]
-            if self.dataset == "ceval":
-                prompt = f"\n以下是中国关于{name}考试的单项选择题，请选出其中的正确答案。\n{question}\nA. {A}\nB. {B}\nC. {C}\nD. {D}\n让我们一步一步思考。答案: "
-            else:
-                prompt = "\nThere is a single choice question about {}. Answer the question by replying A, B, C or D.\nQ: {}\nA. {}\nB. {}\nC. {}\nD. {}\nLet's think step by step. A: ".format(name.replace("_", " "), question, A, B, C, D)
+            prompt = "\nThere is a single choice question about {}. Answer the question by replying A, B, C or D.\nQ: {}\nA. {}\nB. {}\nC. {}\nD. {}\nLet's think step by step. A: ".format(name.replace("_", " "), question, A, B, C, D)
             return prompt
 
         correct_total = 0
@@ -624,14 +606,11 @@ class PrecisionTest:
                 prompt = [format_example(name, val_df, i * self.batch_size + j) for j in range(q_num)]
                 labels = [val_df.iloc[i * self.batch_size + j, val_df.shape[1] - 1] for j in range(q_num)]
                 prompts = [prpt.encode().decode(encoding="utf8") for prpt in prompt]
-                # todo: 分模型配置
                 self.tokenizer.add_special_tokens({'pad_token': '[PAD]'})
-
-                inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
+                inputs = self.tokenizer(prompts, padding=True, return_tensors=TENSOR_TYPE_PYTORCH, truncation=True)
                 inputs = inputs.to(self.device)
                 tokenizer_out_ids = inputs.input_ids.to(self.device)
                 attention_mask = inputs.attention_mask.to(self.device)
-                # todo
                 outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask,
                                                     do_sample=False, max_new_tokens=1024, pad_token_id=self.tokenizer.eos_token_id)
                 answers = []
@@ -643,10 +622,6 @@ class PrecisionTest:
                 is_correct = ["Correct" if answer_result == label else "Wrong" for answer_result, label in zip(answer_results, labels)]
                 
                 correct += is_correct.count("Correct")
-                for idx, is_pass in enumerate(is_correct):
-                    self.logger.debug(f">>>原始题目 is : {prompts[idx]}")
-                    self.logger.debug(f">>>推理结果 is : {answer_results[idx]}")
-                    self.logger.debug(f">>>真实结果 is : {labels[idx]}")
 
             result = [task_name, correct / task_len, correct, task_len]
             self.logger.info(f"dataset {index} finish, result:{result}")
@@ -661,7 +636,7 @@ class PrecisionTest:
     
     def __run_full_dataset_mmlu_few_shots(self): 
         choices = ["A", "B", "C", "D"]
-        test_set = {"ceval": "val", "mmlu": "test"}
+        test_set = {"mmlu": "test"}
 
         def get_subject_mapping():
             SUBJECT_MAPPING_PATH = os.path.join(self.dataset_path, "subject_mapping.json")
@@ -670,8 +645,8 @@ class PrecisionTest:
             return subject_mapping if self.dataset == "ceval" else subject_mapping["mmlu_all_sets"]
         
         def load_csv_by_task_name(task_name, dataset_path):
-            row_begin_idx = 0 if self.dataset == "mmlu" else 1
-            col_begin_idx = 0 if self.dataset == "mmlu" else 1
+            row_begin_idx = 0
+            col_begin_idx = 0
             ori_dev_df = pd.read_csv(os.path.join(dataset_path, "dev", task_name + "_dev.csv"), header=None)
             ori_val_df = pd.read_csv(os.path.join(dataset_path, test_set.get(self.dataset), 
                                                   f"{task_name}_{test_set.get(self.dataset)}.csv"), header=None)
@@ -724,13 +699,11 @@ class PrecisionTest:
                 prompt = [t + p for t, p in zip(train_prompts, prompt_ends)]
                 labels = [val_df.iloc[i * self.batch_size + j, val_df.shape[1] - 1] for j in range(q_num)]
                 prompts = [prpt.encode().decode(encoding="utf8") for prpt in prompt]
-                # todo 
                 self.tokenizer.add_special_tokens({'pad_token': '[PAD]'})
-                inputs = self.tokenizer(prompts, padding=True, return_tensors="pt", truncation=True)
+                inputs = self.tokenizer(prompts, padding=True, return_tensors=TENSOR_TYPE_PYTORCH, truncation=True)
                 inputs = inputs.to(self.device)
                 tokenizer_out_ids = inputs.input_ids.to(self.device)
                 attention_mask = inputs.attention_mask.to(self.device)
-                # todo
                 outputs = self.model.generate(inputs=tokenizer_out_ids, attention_mask=attention_mask, do_sample=False, max_new_tokens=20, pad_token_id=self.tokenizer.eos_token_id)
                 answers = []
                 for idx in range(len(outputs)):
@@ -742,11 +715,6 @@ class PrecisionTest:
                 is_correct = ["Correct" if answer_result == label else "Wrong" for answer_result, label in zip(answer_results, labels)]
                 
                 correct += is_correct.count("Correct")
-                for idx, is_pass in enumerate(is_correct):
-                    if is_result and is_pass != "Correct":
-                        self.logger.debug(f">>>原始题目 is : {prompts[idx]}")
-                        self.logger.debug(f">>>推理结果 is : {answer_results[idx]}")
-                        self.logger.debug(f">>>真实结果 is : {labels[idx]}")
 
             result = [task_name, correct / task_len, correct, task_len]
             self.logger.info(f"dataset {index} finish, result:{result}")
