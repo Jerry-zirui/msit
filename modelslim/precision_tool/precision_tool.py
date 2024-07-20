@@ -489,8 +489,7 @@ class PrecisionTest:
                     output_str = [output_str.strip() for output_str in output_strs]
 
                     for idx in idx_list:
-                        frame.loc[idx, tag] = output_str[idx % self.batch_size]
- 
+                        frame.loc[idx, tag] = output_str[idx % self.batch_size] 
             return frame
         
         def run_probs(frame):
