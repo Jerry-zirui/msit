@@ -53,6 +53,28 @@ class AntiQuantCell(Cell):
         self.anti_quant.shard(strategy)
 
 
+def convert_to_antiquant(fqcell: FakeQuantParamCell, strategy=None, dst_dtype=None) -> AntiQuantCell:
+    """Convert FakeQuantParamCell to AntiQuantCell."""
+    fq: FakeQuantParam = fqcell.fq
+    if not isinstance(fq, FakeQuantParam):
+        raise ValueError("Only support convert FakeQuantParam to AntiQuant.")
+    scale = fq.attrs.get(FakeQuantParam.attr_key_linear_quant_scale, None)
+    zp = fq.attrs.get(FakeQuantParam.attr_key_linear_quant_zero_point, None)
+    if scale is None:
+        raise ValueError("Can not find scale in FakeQuantParamCell.")
+    if zp is None:
+        raise ValueError("Can not find zp in FakeQuantParamCell.")
+    if not dst_dtype:
+        if context.get_context("device_target") == "Ascend":
+            dst_dtype = dtype.float16
+        else:
+            dst_dtype = dtype.float32
+    anti_quant = AntiQuantCell(scale, zp, dst_dtype=dst_dtype)
+    if strategy is not None:
+        anti_quant.shard(strategy)
+    return anti_quant
+
+
 class QuantCell(Cell):
     """QuantCell, warp Quant to support serialize and deserialize."""
     def __init__(self, t_scale: Tensor, t_zp: Tensor):
@@ -85,6 +107,23 @@ class QuantCell(Cell):
         self.cast.shard(strategy)
 
 
+def convert_to_quant(fqcell: FakeQuantParamCell, strategy=None) -> QuantCell:
+    """Convert FakeQuantParamCell to Quant."""
+    fq: FakeQuantParam = fqcell.fq
+    if not isinstance(fq, FakeQuantParam):
+        raise ValueError("Only support convert FakeQuantParam to Quant.")
+    scale = fq.attrs.get(FakeQuantParam.attr_key_linear_quant_scale, None)
+    zp = fq.attrs.get(FakeQuantParam.attr_key_linear_quant_zero_point, None)
+    if scale is None:
+        raise ValueError("Can not find scale in FakeQuantParamCell.")
+    if zp is None:
+        raise ValueError("Can not find zp in FakeQuantParamCell.")
+    quant_cell = QuantCell(Tensor(scale, dtype=dtype.float32), Tensor(zp, dtype=dtype.float32))
+    if strategy is not None:
+        quant_cell.shard(strategy)
+    return quant_cell
+
+
 class DequantCell(Cell):
     """DequantCell, warp Dequant to support zero-point."""
     def __init__(self, scale: list):
@@ -99,6 +138,32 @@ class DequantCell(Cell):
 
     def shard(self, strategy):
         self.dequant.shard(strategy)
+
+
+def convert_to_dequant(input_fqcell: FakeQuantParamCell, weight_fqcell: FakeQuantParamCell, is_transpose=False,
+                       strategy=None) -> DequantCell:
+    """Convert FakeQuantParamCell to DequantCell."""
+    input_fq: FakeQuantParam = input_fqcell.fq
+    if not isinstance(input_fq, FakeQuantParam):
+        raise ValueError("Only support convert FakeQuantParam to DeQuant.")
+    weight_fq: FakeQuantParam = weight_fqcell.fq
+    if not isinstance(weight_fq, FakeQuantParam):
+        raise ValueError("Only support convert FakeQuantParam to DeQuant.")
+    input_scale = input_fq.attrs.get(FakeQuantParam.attr_key_linear_quant_scale, None)
+    weight_scale = weight_fq.attrs.get(FakeQuantParam.attr_key_linear_quant_scale, None)
+    if input_scale is None:
+        raise ValueError("Can not find scale in input FakeQuantParamCell.")
+    if weight_scale is None:
+        raise ValueError("Can not find scale in weight FakeQuantParamCell.")
+    if len(input_scale) != 1:
+        raise ValueError("Input only support perlayer quant.")
+    dequant_scale = np.array(input_scale[0]) * np.array(weight_scale)
+    if is_transpose:
+        dequant_scale = dequant_scale.transpose()
+    dequant = DequantCell(dequant_scale.tolist())
+    if strategy is not None:
+        dequant.shard(strategy)
+    return dequant
 
 
 class AntiquantBMMCell(Cell):
@@ -122,6 +187,55 @@ class AntiquantBMMCell(Cell):
         self.weight_qbmm.shard(strategy)
 
 
+def convert_to_fusion_antiquant(fqcell: FakeQuantParamCell, transpose_weight=False, transpose_x=False, strategy=None,
+                                dst_dtype=None) -> AntiquantBMMCell:
+    """Convert FakeQuantParamCell to AntiQuantCell."""
+    fq: FakeQuantParam = fqcell.fq
+    if not isinstance(fq, FakeQuantParam):
+        raise ValueError("Only support convert FakeQuantParam to AntiQuant.")
+    scale = fq.attrs.get(FakeQuantParam.attr_key_linear_quant_scale, None)
+    zp = fq.attrs.get(FakeQuantParam.attr_key_linear_quant_zero_point, None)
+    if scale is None:
+        raise ValueError("Can not find scale in FakeQuantParamCell.")
+    if zp is None:
+        raise ValueError("Can not find zp in FakeQuantParamCell.")
+    if not dst_dtype:
+        if context.get_context("device_target") == "Ascend":
+            dst_dtype = dtype.float16
+        else:
+            dst_dtype = dtype.float32
+    anti_quant = AntiquantBMMCell(scale, zp, out_dtype=dst_dtype, transpose_x=transpose_x,
+                                  transpose_weight=transpose_weight)
+    if strategy is not None:
+        anti_quant.shard(strategy)
+    return anti_quant
+
+def convert_to_fusion_antiquant_for_deploy(axis, output_channel, data_rank, is_per_channel,
+                                           transpose_weight=False, transpose_x=False, strategy=None,
+                                           dst_dtype=None) -> AntiquantBMMCell:
+    """convert_to_fusion_antiquant_for_deploy."""
+    if not dst_dtype:
+        if context.get_context("device_target") == "Ascend":
+            dst_dtype = dtype.float16
+        else:
+            dst_dtype = dtype.float32
+    if axis < 0:
+        axis += data_rank
+    pre_dims = axis
+    post_dims = data_rank - axis - 1
+    param_shape = [1] * pre_dims + [-1] + [1] * post_dims
+    if is_per_channel:
+        scale = np.ones(output_channel).reshape(param_shape).tolist()
+        zp = np.zeros(output_channel).reshape(param_shape).tolist()
+    else:
+        scale = np.ones(1).reshape(param_shape).tolist()
+        zp = np.zeros(1).reshape(param_shape).tolist()
+    anti_quant = AntiquantBMMCell(scale, zp, out_dtype=dst_dtype, transpose_x=transpose_x,
+                                  transpose_weight=transpose_weight)
+    if strategy is not None:
+        anti_quant.shard(strategy)
+    return anti_quant
+
 class DequantBMMCell(Cell):
     """matmul and dequant fused cell"""
 
@@ -143,3 +257,40 @@ class DequantBMMCell(Cell):
     def shard(self, strategy):
         """shard."""
         self.dbmm.shard(strategy)
+
+
+def convert_to_dequant_bmm(input_fqcell, weight_fqcell, weight_quant, bias_quant, offset=None, dst_dtype=dtype.float16,
+                           transpose_a=False, transpose_b=False, strategy=None):
+    """convert_to_dequant_bmm."""
+
+    def _fused_bias(quant_weight, quant_bias, act_offset):
+        if quant_weight is None:
+            return None
+        new_bias = -np.sum(act_offset.astype(np.int32) * quant_weight.asnumpy().astype(np.int32),
+                           axis=1 if transpose_b else 0).astype(np.int32)
+        if quant_bias is not None:
+            new_bias = quant_bias.astype(np.int32) + new_bias
+        return new_bias
+
+    input_fq: FakeQuantParam = input_fqcell.fq
+    if not isinstance(input_fq, FakeQuantParam):
+        raise ValueError("Only support convert FakeQuantParam to DeQuant.")
+    weight_fq: FakeQuantParam = weight_fqcell.fq
+    if not isinstance(weight_fq, FakeQuantParam):
+        raise ValueError("Only support convert FakeQuantParam to DeQuant.")
+    input_scale = input_fq.attrs.get(FakeQuantParam.attr_key_linear_quant_scale, None)
+    input_zp = input_fq.attrs.get(FakeQuantParam.attr_key_linear_quant_zero_point, None)
+    weight_scale = weight_fq.attrs.get(FakeQuantParam.attr_key_linear_quant_scale, None)
+    if input_scale is None:
+        raise ValueError("Can not find scale in input FakeQuantParamCell.")
+    if weight_scale is None:
+        raise ValueError("Can not find scale in weight FakeQuantParamCell.")
+    if len(input_scale) != 1:
+        raise ValueError("Input only support perlayer quant.")
+    dequant_scale = np.array(input_scale[0], dtype=np.float32) * np.array(weight_scale, dtype=np.float32)
+    bias_data = _fused_bias(weight_quant, bias_quant, np.array(input_zp))
+    bias = Tensor(bias_data, dtype=dtype.int32) if bias_data is not None else None
+    dbmm_cell = DequantBMMCell(dequant_scale, offset, transpose_a, transpose_b, dst_dtype)
+    if strategy is not None:
+        dbmm_cell.shard(strategy)
+    return dbmm_cell, bias
