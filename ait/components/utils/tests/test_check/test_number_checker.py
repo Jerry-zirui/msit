@@ -52,7 +52,7 @@ def test_is_divisible_by(param1, param2, value):
     (3, 2, 4, "pass"),
     (4, 1, 2, "not between 1 and 2")
 ])
-def test_is_within_range(param1, param2, param3, value):
+def test_in_range(param1, param2, param3, value):
     within_range_checker = NumberChecker(param1)
-    assert str(within_range_checker.is_within_range(param2, param3)) == value
+    assert str(within_range_checker.in_range(param2, param3)) == value
 

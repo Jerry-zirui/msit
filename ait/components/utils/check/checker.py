@@ -4,6 +4,11 @@ from typing import Callable, Union, List
 from enum import Enum, unique
 
 
+@unique
+class EnumInstance(Enum):
+    NO_INSTANCE = 0
+
+
 class CheckResult:
     def __init__(self, is_pass=True, msg="") -> None:
         self.is_pass = bool(is_pass)
@@ -22,10 +27,9 @@ class CheckResult:
         return f"{self.is_pass}:{self.msg}"
 
 
-class WaitingChecker:
-    def __init__(self, func, checker: "Checker", args, kwargs, err_msg=None) -> None:
+class WaitingRule:
+    def __init__(self, func, args, kwargs, err_msg=None) -> None:
         self.func = func
-        self.checker = checker
         self.args = args
         self.kwargs = kwargs
         self.err_msg = f"{self.name} check failed." if err_msg is None else err_msg
@@ -34,8 +38,8 @@ class WaitingChecker:
     def name(self):
         return self.func.__name__
 
-    def check(self):
-        is_pass = self.func(self.checker, *self.args, **self.kwargs)
+    def check(self, instence: "CheckerInstence"):
+        is_pass = self.func(instence, *self.args, **self.kwargs)
         if isinstance(is_pass, CheckResult):
             return is_pass
         elif isinstance(is_pass, tuple) and len(is_pass) == 2:
@@ -44,19 +48,101 @@ class WaitingChecker:
             return CheckResult(bool(is_pass), self.err_msg)
 
 
+class Recorder:
+    def __init__(self) -> None:
+        self.record_set = set()
+
+    def add_record(self, *names) -> None:
+        self.record_set.update(names)
+
+    def in_records(self, name) -> bool:
+        return name in self.record_set
+
+    def union(self, recorder: "Recorder"):
+        self.record_set.update(recorder.record_set)
+
+
+class RuleRunner:
+    def __init__(self) -> None:
+        self.waiting_rules: List[WaitingRule] = []
+        self.default_rules: List[WaitingRule] = []
+        self.running_default = False
+        self.instence = None
+        self.recorder = Recorder()
+
+    def add_rule(self, rule):
+        self.waiting_rules.append(rule)
+
+    def set_recorder(self, recorder: Recorder):
+        self.recorder = recorder
+
+    def get_recorder(self) -> Recorder:
+        return self.recorder
+
+    def run_rule(self, rule: WaitingRule):
+        if self.running_default and self.recorder.in_records(rule.name):
+            return CheckResult()
+        self.recorder.add_record(rule.name)
+        return rule.check(self.instence)
+
+    def implement_check(self, instence: "CheckerInstence"):
+        self.instence = instence
+        self.running_default = False
+
+        for rule in self.waiting_rules:
+            is_pass = self.run_rule(rule)
+            if not is_pass:
+                return is_pass
+
+        self.running_default = True
+        for rule in self.default_rules:
+            is_pass = self.run_rule(rule)
+            if not is_pass:
+                return is_pass
+        return CheckResult()
+
+    def is_running(self):
+        return self.instence is not None
+
+    def as_default(self):
+        self.default_rules = self.waiting_rules
+        self.waiting_rules = []
+        return self
+
+
+class CheckerInstence:
+    def __init__(self, instance=EnumInstance.NO_INSTANCE, converter=None):
+        self.instance = instance
+        self.converter = converter
+
+    def has_instance(self):
+        return self.instance != EnumInstance.NO_INSTANCE
+
+    def get_instance(self):
+        return self.instance
+
+    def convert_instance(self):
+        if self.converter is None:
+            return CheckResult()
+
+        self.instance, is_pass, err_msg = self.converter(self.instance)
+        return CheckResult(is_pass, err_msg)
+
+
 def rule(err_msg=None) -> Callable:
     def make_rule_wrapper(func: Callable) -> Callable:
 
         @wraps(func)
         def wrapper(checker: "Checker", *args, **kwargs) -> Union["Checker", CheckResult]:
-            waiting_checker = WaitingChecker(func, checker, args, kwargs, err_msg)
-            if checker.has_instance():
-                convert_pass = checker.convert_instance()
-                if not convert_pass:
-                    return convert_pass
-                return waiting_checker.check()
+            waiting_rule = WaitingRule(func, args, kwargs, err_msg)
+            if checker.is_running():
+                return checker.run_rule(waiting_rule)
+            else:
+                checker.add_rule(waiting_rule)
 
-            checker.add_waiting_checker(waiting_checker)
+            if checker.has_instance():
+                return checker.check(checker.get_instance())
+
             return checker
 
         return wrapper
@@ -64,39 +150,14 @@ def rule(err_msg=None) -> Callable:
     return make_rule_wrapper
 
 
-@unique
-class EnumInstance(Enum):
-    NO_INSTANCE = 0
+class Checker(RuleRunner, CheckerInstence):
+    def __init__(self, instance=EnumInstance.NO_INSTANCE, converter=None) -> None:
+        RuleRunner.__init__(self)
+        CheckerInstence.__init__(self, instance, converter)
 
-
-class Checker:
-    def __init__(self, instance=EnumInstance.NO_INSTANCE, converter=None):
-        self.instance = instance
-        self.waiting_checkers: List[WaitingChecker] = []
-        self.converter = converter
-
-    def has_instance(self):
-        return self.instance != EnumInstance.NO_INSTANCE
-
-    def add_waiting_checker(self, waiting_checker: WaitingChecker):
-        self.waiting_checkers.append(waiting_checker)
-        
-    def convert_instance(self):
-        if self.converter is None:
-            return CheckResult()
-        
-        self.instance, is_pass, err_msg = self.converter(self.instance)
-        return CheckResult(is_pass, err_msg)
-
-    def check(self, value, will_raise=False) -> CheckResult:
+    def check(self, value, will_raise=False):
         self.instance = value
-        is_pass = self.convert_instance()
-        if is_pass:
-            for waiting_checker in self.waiting_checkers:
-                is_pass = waiting_checker.check()
-                if not is_pass:
-                    break
-
+        is_pass = self.convert_instance() and self.implement_check(self)
         if not is_pass and will_raise:
             raise ValueError(is_pass)
         return is_pass
@@ -105,88 +166,32 @@ class Checker:
     def not_none(self) -> Union["Checker", CheckResult]:
         return self.instance is not None
 
-    @rule()
-    def not_eq(self, cmp_value)-> Union["Checker", CheckResult]:
-        return self.instance != cmp_value, f"why is {cmp_value}?"
+    @rule(err_msg="value is not None")
+    def is_none(self) -> Union["Checker", CheckResult]:
+        return self.instance is None
 
     @rule()
-    def union_checker(self)-> Union["Checker", CheckResult]:
-        return CheckResult(self.not_none() and self.not_eq(10), "is None or is 10")
+    def not_eq(self, cmp_value) -> Union["Checker", CheckResult]:
+        return self.instance != cmp_value, f"equal {cmp_value}"
 
-    @rule(err_msg="too small")
-    def more_then_100(self)-> Union["Checker", CheckResult]:
-        is_pass = self.not_none() and self.not_eq(100)
-        if not is_pass:
-            return is_pass
+    @rule()
+    def eq(self, cmp_value) -> Union["Checker", CheckResult]:
+        return self.instance == cmp_value, f"not equal {cmp_value}?"
 
-        return self.instance > 100
+    @rule()
+    def is_type(self, *types) -> Union["Checker", CheckResult]:
+        return self.not_none() and isinstance(self.instance, types), f"is not {types}"
 
-    @rule(err_msg="too small")
-    def more_then_1000(self) -> Union["Checker", CheckResult]:
-        is_pass = self.not_none() and self.not_eq(100)
-        if not is_pass:
-            return is_pass
-
-        return self.instance > 1000
-
-
-class AndChecker:
-    def __init__(self, *rules:Checker) -> None:
-        self.rules: List[Checker] = list(rules)
-
-    def check(self, value, will_raise=False) -> CheckResult:
-        self.instance = value
-        for rule in self.rules:
-            is_pass = rule.check(value, will_raise)
-            if not is_pass:
-                return is_pass
-        
-        return CheckResult()
-
-
-class OrChecker:
-    def __init__(self, *rules:Checker) -> None:
-        self.rules: List[Checker] = list(rules)
-
-    def check(self, value, will_raise=False) -> CheckResult:
-        self.instance = value
+    @rule()
+    def any(self, *rules: "Checker") -> Union["Checker", CheckResult]:
         is_pass = CheckResult()
-        for rule in self.rules:
-            is_pass = rule.check(value, will_raise)
+        for rule in rules:
+            if self.running_default:
+                rule.set_recorder(self.recorder)
+            is_pass = rule.check(self.instance)
             if is_pass:
+                if not self.running_default:
+                    self.recorder.union(rule.get_recorder())
                 return is_pass
-        
+
         return is_pass
-    
-###### 测试代码 ###
-
-# 正常判断
-
-print(Checker(10).not_eq(10))  # False
-print(Checker(10).not_none())  # True
-print(Checker(None).not_eq(10))  # True
-print(Checker(None).not_none())  # False
-
-# rule 判断
-my_rule = Checker().not_none().not_eq(10)
-print("======== rule 判断 =========")
-print(my_rule.check(10))  # False
-print(my_rule.check(None))  # False
-print(my_rule.check(8))  # True
-
-# rule 冲突修改
-
-print("======== rule 冲突修改 =========")
-my_rule = Checker().not_none().not_eq(10).not_eq(9).not_eq(8)
-
-my_rule2 = Checker().union_checker()
-my_rule3 = Checker().union_checker().not_eq(8)
-
-print(my_rule.check(10))  # False
-print(my_rule.check(8))  # False
-print(my_rule2.check(10))  # False
-print(my_rule2.check(8))  # True
-# 没跑过
-print(my_rule3.check(10))  # False
-print(my_rule3.check(11))  # True
-

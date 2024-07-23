@@ -46,10 +46,10 @@ class Rule:
     
 
 print("Rule  =========== >")
-print(Rule.to_float().is_within_range(1.2, 3.4).check(2.0))
-print(Rule.to_float().is_within_range(1.2, 3.4).check("2"))
-print(Rule.to_float().is_within_range(1.2, 3.4).check(5.0))
-print(Rule.to_float().is_within_range(1.2, 3.4).check("5.2"))
-print(Rule.to_int().is_within_range(1.2, 3.4).check("2"))
-print(Rule.to_int().is_within_range(1.2, 3.4).check("5.2"))
-print(Rule.to_float().is_within_range(1.2, 3.4).check("EE5.2"))
+print(Rule.to_float().in_range(1.2, 3.4).check(2.0))
+print(Rule.to_float().in_range(1.2, 3.4).check("2"))
+print(Rule.to_float().in_range(1.2, 3.4).check(5.0))
+print(Rule.to_float().in_range(1.2, 3.4).check("5.2"))
+print(Rule.to_int().in_range(1.2, 3.4).check("2"))
+print(Rule.to_int().in_range(1.2, 3.4).check("5.2"))
+print(Rule.to_float().in_range(1.2, 3.4).check("EE5.2"))
