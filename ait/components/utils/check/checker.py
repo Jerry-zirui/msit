@@ -121,6 +121,10 @@ class CheckerInstence:
     def get_instance(self):
         return self.instance
 
+    def get_value(self):
+        # for args type
+        return self.instance
+
     def convert_instance(self):
         if self.converter is None:
             return CheckResult()

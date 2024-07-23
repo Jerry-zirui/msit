@@ -1,10 +1,15 @@
-from components.utils.check.checker import Checker, CheckResult, rule
+from typing import Any
+from components.utils.check.checker import Checker
 
 
-class ArgsChecker(Checker):
-    @rule()
-    def is_args_type_valid(self, exp_type):
-        return CheckResult(isinstance(self.instance, exp_type), f"The type of input is not {exp_type}")
+class ArgsChecker:
+    """
+    parser.add_argument(..., type=ArgsChecker(Rule.to_int()), ...)
+    """
 
-# test
-# print(ArgsChecker(5).is_args_type_valid(float))
+    def __init__(self, rule: Checker) -> None:
+        self.rule = rule
+
+    def __call__(self, value) -> Any:
+        self.rule.check(value, will_raise=True)
+        return self.rule.get_value()
