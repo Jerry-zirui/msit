@@ -89,19 +89,19 @@ class TestPathChecker(unittest.TestCase):
         self.assertEqual(str(self.pc.is_not_executable_to_others().check(self.fp.name)), "pass")
 
     def test_higher_perm(self):
-        self.assertEqual(str(self.pc.check_perm(0o777).check(self.fp.name)), "pass")
+        self.assertEqual(str(self.pc.max_perm(0o777).check(self.fp.name)), "pass")
     
     def test_lower_perm(self):
-        self.assertRegex(str(self.pc.check_perm(0o000).check(self.fp.name)), "should not have")
+        self.assertRegex(str(self.pc.max_perm(0o000).check(self.fp.name)), "should not have")
 
     def test_invalid_perm(self):
-        self.assertRaises(ValueError, self.pc.check_perm(-1).check, self.fp.name)
+        self.assertRaises(ValueError, self.pc.max_perm(-1).check, self.fp.name)
 
     def test_smaller_size(self):
-        self.assertEqual(str(self.pc.check_size(2048).check(self.fp.name)), "pass")
+        self.assertEqual(str(self.pc.max_size(2048).check(self.fp.name)), "pass")
     
     def test_larger_size(self):
-        self.assertRegex(str(self.pc.check_size(0).check(self.dp.name)), "File size larger than expected")
+        self.assertRegex(str(self.pc.max_size(0).check(self.dp.name)), "File size larger than expected")
 
     def test_right_extension(self):
         self.assertEqual(str(self.pc.check_extensions("").check(self.fp.name)), "pass")

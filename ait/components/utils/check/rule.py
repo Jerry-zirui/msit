@@ -52,8 +52,48 @@ class Rule:
         return PathChecker()
 
     @staticmethod
+    def config_file() -> PathChecker:
+        return (
+            PathChecker()
+            .exists()
+            .is_file()
+            .is_readable()
+            .is_not_writable_to_others()
+            .max_size(10 * 1000 * 1000)
+            .as_default()
+        )
+
+    @staticmethod
+    def input_file() -> PathChecker:
+        return (
+            PathChecker()
+            .exists()
+            .is_file()
+            .is_readable()
+            .is_not_writable_to_others()
+            .max_size(2 * 1000 * 1000 * 1000)
+            .as_default()
+        )
+
+    @staticmethod
+    def input_dir() -> PathChecker:
+        return PathChecker().exists().is_dir().is_readable().is_uid_matched().is_not_writable_to_others().as_default()
+
+    @staticmethod
+    def output_dir() -> PathChecker:
+        return (
+            Rule.path()
+            .any(Rule.anti(PathChecker().exists()), PathChecker().is_dir().is_writable().is_not_writable_to_others())
+            .as_default()
+        )
+
+    @staticmethod
     def any(*rules: Checker) -> Checker:
         return Checker().any(*rules)
+
+    @staticmethod
+    def anti(rule: Checker) -> Checker:
+        return Checker().anti(rule)
 
     @staticmethod
     def to_int() -> NumberChecker:

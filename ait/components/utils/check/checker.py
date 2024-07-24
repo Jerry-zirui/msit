@@ -202,3 +202,10 @@ class Checker(RuleRunner, CheckerInstence):
                 return is_pass
 
         return is_pass
+
+    @rule()
+    def anti(self, rule: "Checker") -> Union["Checker", CheckResult]:
+        rule.set_recorder(self.recorder)
+        is_pass = rule.check(self.instance)
+
+        return not is_pass, f"not {str(is_pass)}"

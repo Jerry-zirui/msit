@@ -73,113 +73,114 @@ class FileStatus(object):
 
 class PathChecker(Checker):
     def __init__(self, instance=EnumInstance.NO_INSTANCE, converter=None):
-        self.instance: FileStatus = None
-        # converter = converter or self.path_converter  # to家旺，后面可以使用这个进行转换
+        converter = converter or self.path_converter  # to家旺，后面可以使用这个进行转换
         super().__init__(instance, converter)
+        self.f_status = None
+        self.status_err_msg = None
 
-    def path_converter(self, path):
+    def path_converter(self, ori_path):
         self.f_state = False
+        path = os.path.abspath(ori_path)
         try:
             self.f_status = FileStatus(path)
             self.f_state = True
-            return self.f_status, True, ""
         except (PermissionError, FileNotFoundError, OSError) as e:
-            return path, False, e.strerror + ': ' + e.filename
+            self.status_err_msg = e.strerror + ': ' + e.filename
         except TypeError as e:
-            return path, False, f'TypeError: {path}'
+            self.status_err_msg = f'TypeError: {path}'
         except Exception as e:
-            return path, False, str(e)
+            self.status_err_msg = str(e)
+        finally:
+            return path, True, ""
 
-    def get_value(self):
-        ins = self.get_instance()
-        return ins.file_name if isinstance(ins, FileStatus) else ins
-
-    def check(self, value, will_raise=False) -> Union["PathChecker", CheckResult]:
-        self.f_state = False
-
-        try:
-            self.f_status = FileStatus(value)
-        except PermissionError as e:
-            if will_raise:
-                raise
-            return CheckResult(self.f_state, msg=e.strerror + ': ' + e.filename)
-        except FileNotFoundError as e:
-            if will_raise:
-                raise
-            return CheckResult(self.f_state, msg=e.strerror + ': ' + e.filename)
-        except OSError as e:
-            if will_raise:
-                raise
-            return CheckResult(self.f_state, msg=e.strerror + ': ' + e.filename)
-        except TypeError as e:
-            if will_raise:
-                raise
-            return CheckResult(self.f_state, msg=f'TypeError: {value}')
-        else:
-            self.f_state = True
-
-        return super().check(value, will_raise)
-
-    @rule("not exists")
+    @rule()
     def exists(self) -> Union["PathChecker", CheckResult]:
-        return self.f_state, f"No such file or directory: {self.instance}"
+        return self.f_state, f"No such file or directory: {self.instance}. {self.status_err_msg}"
 
-    @rule("not a file")
+    @rule()
     def is_file(self) -> Union["PathChecker", CheckResult]:
-        return CheckResult(self.f_state and self.f_status.ftype is FileType.FILE, f"Not a file: {self.instance}")
+        if not self.f_state:
+            return False, self.status_err_msg
+        else:
+            return self.f_status.ftype is FileType.FILE, f"Not a file: {self.instance}"
 
-    @rule("not a directory")
+    @rule()
     def is_dir(self) -> Union["PathChecker", CheckResult]:
-        return CheckResult(
-            self.f_state and self.f_status.ftype is FileType.DIRECTORY, f"Not a directory: {self.instance}"
-        )
+        if not self.f_state:
+            return False, self.status_err_msg
+        else:
+            return self.f_status.ftype is FileType.DIRECTORY, f"Not a directory: {self.instance}"
 
-    @rule("not a softlink")
-    def is_softlink(self) -> Union["PathChecker", CheckResult]:
-        return (
-            CheckResult(self.f_status.ftype is FileType.SYMLINK, f"Not a soft link: {self.instance}")
-            if self.f_state
-            else CheckResult(self.f_state, f"Not a file: {self.instance}")
-        )
+    @rule()
+    def is_file(self) -> Union["PathChecker", CheckResult]:
+        if not self.f_state:
+            return False, self.status_err_msg
+        else:
+            return self.f_status.ftype is FileType.FILE, f"Not a file: {self.instance}"
 
-    @rule("not a symbolic link")
-    def is_symlink(self) -> Union["PathChecker", CheckResult]:
-        return (
-            CheckResult(self.f_status.ftype is FileType.SYMLINK, f"Not a symbolic link: {self.instance}")
-            if self.f_state
-            else CheckResult(self.f_state, f"Not a file: {self.instance}")
-        )
+    @rule()
+    def not_softlink(self) -> Union["PathChecker", CheckResult]:
+        if not self.f_state:
+            return False, self.status_err_msg
+        else:
+            return self.f_status.ftype is not FileType.SYMLINK, f"is a soft link: {self.instance}"
 
     @rule("uid not matched")
-    def is_uid_matched(self, uid: int) -> Union["PathChecker", CheckResult]:
-        return (
-            CheckResult(os.getuid() == 0 or self.f_status.uid == uid, f"User ID not matched: {self.instance}")
-            if self.f_state
-            else CheckResult(self.f_state, f"Not a file: {self.instance}")
-        )
+    def is_uid_matched(self, *uids: int) -> Union["PathChecker", CheckResult]:
+        if not self.f_state:
+            return False, self.status_err_msg
+        else:
+            return (
+                self.f_status.uid in uids,
+                f"User ID not matched: {self.instance}[{self.f_status.uid} ∉ {str(uids)}]. ",
+            )
+
+    @rule("is not owner")
+    def is_owner(self, *uids: int) -> Union["PathChecker", CheckResult]:
+        if not self.f_state:
+            return False, self.status_err_msg
+        else:
+            return (
+                os.getuid() == 0 or self.f_status.uid == os.getuid(),
+                f"User ID not matched: {self.instance}[{self.f_status.uid} ∉ {str(uids)}]. ",
+            )
 
     @rule("gid not matched")
-    def is_gid_matched(self, gid: int) -> Union["PathChecker", CheckResult]:
-        return (
-            CheckResult(os.getgid() == 0 or self.f_status.gid == gid, f"Group ID not matched: {self.instance}")
-            if self.f_state
-            else CheckResult(self.f_state, f"Not a file: {self.instance}")
-        )
+    def is_gid_matched(self, *gids: int) -> Union["PathChecker", CheckResult]:
+        if not self.f_state:
+            return False, self.status_err_msg
+        else:
+            return (
+                self.f_status.gid in gids,
+                f"User ID not matched: {self.instance}[{self.f_status.gid} ∉ {str(gids)}]. ",
+            )
+
+    @rule("readable")
+    def is_readable(self) -> Union["PathChecker", CheckResult]:
+        return os.access(self.instance, os.R_OK), "File is not readable"
+
+    @rule("writable")
+    def is_writable(self) -> Union["PathChecker", CheckResult]:
+        return os.access(self.instance, os.W_OK), "File is not writable"
+
+    @rule("executable")
+    def is_executable(self) -> Union["PathChecker", CheckResult]:
+        return os.access(self.instance, os.X_OK), "File is not executable"
 
     @rule("readable to others")
-    def is_not_readable_to_others(self):
+    def is_not_readable_to_others(self) -> Union["PathChecker", CheckResult]:
         return CheckResult(not bool(self.f_status._status_mode & os.st.S_IROTH), "File is readable to others")
 
     @rule("writable to others")
-    def is_not_writable_to_others(self):
+    def is_not_writable_to_others(self) -> Union["PathChecker", CheckResult]:
         return CheckResult(not bool(self.f_status._status_mode & os.st.S_IWOTH), "File is writable to others")
 
     @rule("executable to others")
-    def is_not_executable_to_others(self):
+    def is_not_executable_to_others(self) -> Union["PathChecker", CheckResult]:
         return CheckResult(not bool(self.f_status._status_mode & os.st.S_IXOTH), "File is executable to others")
 
     @rule("permission higher than expected")
-    def check_perm(self, perm_bits: int) -> Union["PathChecker", CheckResult]:
+    def max_perm(self, perm_bits: int) -> Union["PathChecker", CheckResult]:
         if 0o777 < perm_bits or perm_bits < 0:
             msg = "Permission bits should be in range from 0 to 777"
             raise ValueError(f"{msg}")
@@ -199,11 +200,10 @@ class PathChecker(Checker):
         return CheckResult(True)
 
     @rule("file size larger than expected")
-    def check_size(self, expected_size: int) -> Union["PathChecker", CheckResult]:
+    def max_size(self, expected_size: int) -> Union["PathChecker", CheckResult]:
         err_msg = f"File size larger than expected: {self.instance}"
         return CheckResult(self.f_status.size < expected_size, err_msg)
 
     @rule("wrong file suffix")
     def check_extensions(self, extensions) -> Union["PathChecker", CheckResult]:
-        err_msg = f"Wrong file suffix: {self.instance}"
-        return CheckResult(self.f_status.extension == extensions, err_msg)
+        return os.path.splitext(self.instance)[-1] == extensions

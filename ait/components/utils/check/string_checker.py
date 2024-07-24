@@ -27,10 +27,6 @@ MAGIC_NUMBERS = {
 }
 
 class StringChecker(Checker):
-
-    def __init__(self, instance=EnumInstance.NO_INSTANCE):
-        super().__init__(instance)
-
     def check(self, value, will_raise=False):
         self._satinize_params(will_raise)
         return super().check(value, will_raise)
