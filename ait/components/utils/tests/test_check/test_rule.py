@@ -49,4 +49,22 @@ def test_rule_given_dict_when_any_then_pass():
 def test_rule_given_obj_when_any_then_pass():
     assert not Rule.obj(float).check("2.3")
     assert Rule.obj(str).check("2.3")
-    assert Rule.obj(NumberChecker).is_value_valid("instance", Rule.num()).check(NumberChecker(2.3))
+    assert Rule.obj(NumberChecker).is_attr_valid("instance", Rule.num()).check(NumberChecker(2.3))
+
+
+def test_rule_given_obj_when_mutil_errs_then_pass():
+    rule = Rule.obj(NumberChecker).is_attrs_valid(instance=Rule.str(), converter=Rule.obj(str))
+    is_pass = rule.check(NumberChecker(2.3))
+    assert not is_pass
+    assert 2 == len(str(is_pass).split("\n"))
+
+
+def test_rule_given_any_when_any_then_pass():
+    rule = Rule.any(Rule.none(), Rule.num().is_int().in_range(3, 5))
+    assert rule.check(None)
+    assert rule.check(4)
+    assert rule.check(3)
+    assert rule.check(5)
+    assert not rule.check("234")
+    assert not rule.check(234)
+    assert not rule.check(234.0)

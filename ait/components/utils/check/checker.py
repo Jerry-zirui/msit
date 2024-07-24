@@ -14,14 +14,17 @@ class CheckResult:
         self.is_pass = bool(is_pass)
         self.msg = msg
 
-    def __bool__(self):
-        return self.is_pass
-
-    def __str__(self) -> str:
+    def get_msg(self):
         if self.is_pass:
             return "pass"
         else:
             return self.msg
+
+    def __bool__(self):
+        return self.is_pass
+
+    def __str__(self) -> str:
+        return self.get_msg()
 
     def __repr__(self) -> str:
         return f"{self.is_pass}:{self.msg}"
@@ -159,7 +162,7 @@ class Checker(RuleRunner, CheckerInstence):
         RuleRunner.__init__(self)
         CheckerInstence.__init__(self, instance, converter)
 
-    def check(self, value, will_raise=False):
+    def check(self, value, will_raise=False) -> CheckResult:
         self.instance = value
         is_pass = self.convert_instance() and self.implement_check(self)
         if not is_pass and will_raise:

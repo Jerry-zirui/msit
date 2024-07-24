@@ -24,7 +24,7 @@ class FuncWrapper:
                     
                 is_pass = rule.check(arg_value, will_raise=to_raise)
                 if not is_pass:
-                    return is_pass
+                    return bool(is_pass), f"{args_name} is invalid. {str(is_pass)}"
 
         if args is not None and len(self.args_names) > 0:
             for index, arg_value in enumerate(args):
@@ -40,7 +40,7 @@ class FuncWrapper:
 
                 is_pass = rule.check(arg_value, will_raise=to_raise)
                 if not is_pass:
-                    return is_pass
+                    return bool(is_pass), f"{args_name} is invalid. {str(is_pass)}"
         return True
 
     def parse_function(self, func):

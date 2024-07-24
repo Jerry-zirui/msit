@@ -4,6 +4,7 @@ from typing import Any, Callable, Union, List
 
 
 from components.utils.check import NumberChecker, ObjectChecker, StringChecker, DictChecker, PathChecker
+from components.utils.check.checker import Checker
 
 
 class NumConverter:
@@ -27,6 +28,10 @@ class NumConverter:
 
 class Rule:
     @staticmethod
+    def none() -> Checker:
+        return Checker().is_none()
+
+    @staticmethod
     def num() -> NumberChecker:
         return NumberChecker().is_number()
 
@@ -45,6 +50,10 @@ class Rule:
     @staticmethod
     def path() -> PathChecker:
         return PathChecker()
+
+    @staticmethod
+    def any(*rules: Checker) -> Checker:
+        return Checker().any(*rules)
 
     @staticmethod
     def to_int() -> NumberChecker:
