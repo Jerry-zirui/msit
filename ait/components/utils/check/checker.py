@@ -4,30 +4,26 @@ from typing import Callable, Union, List
 from enum import Enum, unique
 
 
-@unique
 class EnumInstance(Enum):
     NO_INSTANCE = 0
 
 
 class CheckResult:
-    def __init__(self, is_pass=True, msg="") -> None:
-        self.is_pass = bool(is_pass)
+    def __init__(self, passed=True, msg="") -> None:
+        self.passed = bool(passed)
         self.msg = msg
 
     def get_msg(self):
-        if self.is_pass:
-            return "pass"
-        else:
-            return self.msg
+        return "pass" if self.passed else self.msg
 
     def __bool__(self):
-        return self.is_pass
+        return self.passed
 
     def __str__(self) -> str:
         return self.get_msg()
 
     def __repr__(self) -> str:
-        return f"{self.is_pass}:{self.msg}"
+        return f"{self.passed}:{self.msg}"
 
 
 class WaitingRule:
@@ -42,13 +38,13 @@ class WaitingRule:
         return self.func.__name__
 
     def check(self, instence: "CheckerInstence"):
-        is_pass = self.func(instence, *self.args, **self.kwargs)
-        if isinstance(is_pass, CheckResult):
-            return is_pass
-        elif isinstance(is_pass, tuple) and len(is_pass) == 2:
-            return CheckResult(is_pass[0], is_pass[1])
+        passed = self.func(instence, *self.args, **self.kwargs)
+        if isinstance(passed, CheckResult):
+            return passed
+        elif isinstance(passed, tuple) and len(passed) == 2:
+            return CheckResult(passed[0], passed[1])
         else:
-            return CheckResult(bool(is_pass), self.err_msg)
+            return CheckResult(bool(passed), self.err_msg)
 
 
 class Recorder:
@@ -93,15 +89,15 @@ class RuleRunner:
         self.running_default = False
 
         for rule in self.waiting_rules:
-            is_pass = self.run_rule(rule)
-            if not is_pass:
-                return is_pass
+            passed = self.run_rule(rule)
+            if not passed:
+                return passed
 
         self.running_default = True
         for rule in self.default_rules:
-            is_pass = self.run_rule(rule)
-            if not is_pass:
-                return is_pass
+            passed = self.run_rule(rule)
+            if not passed:
+                return passed
         return CheckResult()
 
     def is_running(self):
@@ -132,8 +128,8 @@ class CheckerInstence:
         if self.converter is None:
             return CheckResult()
 
-        self.instance, is_pass, err_msg = self.converter(self.instance)
-        return CheckResult(is_pass, err_msg)
+        self.instance, passed, err_msg = self.converter(self.instance)
+        return CheckResult(passed, err_msg)
 
 
 def rule(err_msg=None) -> Callable:
@@ -164,10 +160,10 @@ class Checker(RuleRunner, CheckerInstence):
 
     def check(self, value, will_raise=False) -> CheckResult:
         self.instance = value
-        is_pass = self.convert_instance() and self.implement_check(self)
-        if not is_pass and will_raise:
-            raise ValueError(is_pass)
-        return is_pass
+        passed = self.convert_instance() and self.implement_check(self)
+        if not passed and will_raise:
+            raise ValueError(passed)
+        return passed
 
     @rule(err_msg="value is None")
     def not_none(self) -> Union["Checker", CheckResult]:
@@ -191,21 +187,21 @@ class Checker(RuleRunner, CheckerInstence):
 
     @rule()
     def any(self, *rules: "Checker") -> Union["Checker", CheckResult]:
-        is_pass = CheckResult()
+        passed = CheckResult()
         for rule in rules:
             if self.running_default:
                 rule.set_recorder(self.recorder)
-            is_pass = rule.check(self.instance)
-            if is_pass:
+            passed = rule.check(self.instance)
+            if passed:
                 if not self.running_default:
                     self.recorder.union(rule.get_recorder())
-                return is_pass
+                return passed
 
-        return is_pass
+        return passed
 
     @rule()
     def anti(self, rule: "Checker") -> Union["Checker", CheckResult]:
         rule.set_recorder(self.recorder)
-        is_pass = rule.check(self.instance)
+        passed = rule.check(self.instance)
 
-        return not is_pass, f"not {str(is_pass)}"
+        return not passed, f"not {str(passed)}"
