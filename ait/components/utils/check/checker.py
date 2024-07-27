@@ -133,7 +133,12 @@ class CheckerInstence:
 
 
 def rule(err_msg=None) -> Callable:
+    if not isinstance(err_msg, (type(None), str)):
+        raise TypeError("err_msg must be a string")
+
     def make_rule_wrapper(func: Callable) -> Callable:
+        if not callable(func):
+            raise ValueError("The @rule decorator can only be applied to functions")
 
         @wraps(func)
         def wrapper(checker: "Checker", *args, **kwargs) -> Union["Checker", CheckResult]:

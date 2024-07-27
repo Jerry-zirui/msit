@@ -54,7 +54,7 @@ class FuncWrapper:
                 if param.kind in [inspect._ParameterKind.POSITIONAL_OR_KEYWORD, inspect._ParameterKind.KEYWORD_ONLY]:
                     self.args_name_set.add(param.name)
 
-    def create_warpper(self, ret_value, to_raise) -> Callable:
+    def create_wrapper(self, ret_value, to_raise) -> Callable:
         def decorator(func) -> Callable:
             self.parse_function(func)
             @wraps(func)
@@ -71,10 +71,10 @@ class FuncWrapper:
         return decorator
 
     def to_return(self, ret_value) -> Callable:
-        return self.create_warpper(ret_value, False)
+        return self.create_wrapper(ret_value, False)
 
     def to_raise(self) -> Callable:
-        return self.create_warpper(None, True)
+        return self.create_wrapper(None, True)
 
 
 def validate_params(check_rules) -> FuncWrapper:

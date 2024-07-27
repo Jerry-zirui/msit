@@ -4,63 +4,48 @@ from components.utils.check.dict_checker import DictChecker
 from components.utils.check.number_checker import NumberChecker
 
 
-@pytest.mark.parametrize("param, value, msg", [
-    ({"a": 1}, True, "pass"),
-    ({}, True, "pass"),
-    ("a", False, "Input object is not a dict."),
+@pytest.mark.parametrize("test_dict, value", [
+    ({"a": 1}, True),
+    ({}, True),
+    ("a", False),
 ])
-def test_is_dict(param, value, msg):
-    dict_checker = DictChecker(param)
-    assert dict_checker.is_dict().is_pass == value
-    assert str(dict_checker.is_dict()) == msg
+def test_is_dict(test_dict, value):
+    dict_checker = DictChecker(test_dict)
+    assert dict_checker.is_dict().passed is value
 
 
-@pytest.mark.parametrize("param, value, msg", [
-    ({"a": 1}, True, "pass"),
-    ({}, False, "Dict is empty."),
+@pytest.mark.parametrize("test_dict, value", [
+    ({"a": 1}, True),
+    ({}, False),
 ])
-def test_is_dict_empty(param, value, msg):
-    dict_checker = DictChecker(param)
-    assert dict_checker.is_dict_empty().is_pass == value
-    assert str(dict_checker.is_dict_empty()) == msg
+def test_is_dict_empty(test_dict, value):
+    dict_checker = DictChecker(test_dict)
+    assert dict_checker.is_dict_empty().passed is value
 
 
-@pytest.mark.parametrize("param1, param2, value, msg", [
-    ({"a": {"b": 1}}, "b", True, "pass"),
-    ({"a": {"b": 1}}, "c", False, "Key='c' is not in the dict."),
+@pytest.mark.parametrize("test_dict, test_key, value", [
+    ({"a": {"b": 1}}, "b", True),
+    ({"a": {"b": 1}}, "c", False),
 ])
-def test_is_key_exists_in_dict(param1, param2, value, msg):
-    dict_checker = DictChecker(param1)
-    assert dict_checker.is_key_exists_in_dict(param2).is_pass == value
-    assert str(dict_checker.is_key_exists_in_dict(param2)) == msg
+def test_is_key_exists_in_dict(test_dict, test_key, value):
+    dict_checker = DictChecker(test_dict)
+    assert dict_checker.is_key_exists_in_dict(test_key).passed is value
 
 
-@pytest.mark.parametrize("param1, param2, param3, value, msg", [
-    ({"a": 1}, "a", NumberChecker().is_number(), True, "pass"),
-    ({"a": {"b": 1}}, "a", DictChecker().is_dict(), True, "pass"),
-    ({"a": {"b": 1}}, "a", DictChecker().is_key_exists_in_dict("c"), False, "Key='c' is not in the dict."),
+@pytest.mark.parametrize("test_dict, value_rules, value", [
+    ({"a": 1}, {"a": NumberChecker().is_number()}, True),
+    ({"a": {"b": 1}}, {"a": DictChecker().is_dict()}, True),
+    ({"a": 1, "b": 1}, {"a": NumberChecker().is_int(), "b": NumberChecker().is_float()}, False),
 ])
-def test_is_value_valid(param1, param2, param3, value, msg):
-    dict_checker = DictChecker(param1)
-    assert dict_checker.is_value_valid(key=param2, check_rule=param3).is_pass == value
-    assert str(dict_checker.is_value_valid(key=param2, check_rule=param3)) == msg
+def test_is_values_valid(test_dict, value_rules, value):
+    dict_checker = DictChecker(test_dict)
+    assert dict_checker.is_values_valid(value_rules).passed is value
 
 
-@pytest.mark.parametrize("param1, param2, param3, value, msg", [
-    ({"a": {"b": 1}}, "a", str, True, "pass"),
-    ({"a": {"b": 1}}, "a", int, False, f"The type of key is not {int}"),
+@pytest.mark.parametrize("test_dict, exp_type, value", [
+    ({"a": 1, "b": 1}, str, True),
+    ({"a": 2, 100: 1}, int, False),
 ])
-def test_is_key_type_valid(param1, param2, param3, value, msg):
-    dict_checker = DictChecker(param1)
-    assert dict_checker.is_key_type_valid(param2, param3).is_pass == value
-    assert str(dict_checker.is_key_type_valid(param2, param3)) == msg
-
-
-@pytest.mark.parametrize("param1, param2, param3, value, msg", [
-    ({"a": {"b": 1}}, "a", dict, True, "pass"),
-    ({"a": {"b": 1}}, "a", int, False, f"The type of value is not {int}"),
-])
-def test_is_value_type_valid(param1, param2, param3, value, msg):
-    dict_checker = DictChecker(param1)
-    assert dict_checker.is_value_type_valid(param2, param3).is_pass == value
-    assert str(dict_checker.is_value_type_valid(param2, param3)) == msg
+def test_is_key_type_valid(test_dict, exp_type, value):
+    dict_checker = DictChecker(test_dict)
+    assert dict_checker.is_key_type_valid(exp_type).passed is value

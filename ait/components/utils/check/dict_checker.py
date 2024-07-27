@@ -6,20 +6,22 @@ class DictChecker(Checker):
 
     @rule()
     def is_dict(self) -> Union["DictChecker", CheckResult]:
-        return CheckResult(isinstance(self.instance, dict), "Input object is not a dict.")
+        return isinstance(self.instance, dict), "Input object is not a dict."
 
     @rule()
     def is_dict_empty(self) -> Union["DictChecker", CheckResult]:
-        return CheckResult(bool(self.instance), "Dict is empty.")
+        is_pass = self.is_dict()
+        if not is_pass:
+            return is_pass
+        return bool(self.instance), "Dict is empty."
 
     @rule()
     def is_key_exists_in_dict(self, key) -> Union["DictChecker", CheckResult]:
+        is_pass = self.is_dict()
+        if not is_pass:
+            return is_pass
         res = self._find_key_in_dict(self.instance, key)
-        return CheckResult(res, f"Key='{key}' is not in the dict.")
-
-    @rule()
-    def is_value_valid(self, key, check_rule: Checker, default_value=None) -> Union["DictChecker", CheckResult]:
-        return check_rule.check(self.instance.get(key, default_value))
+        return res, f"Key='{key}' is not in the dict."
 
     @rule()
     def is_values_valid(self, default_value=None, **value_rules: Checker) -> Union["DictChecker", CheckResult]:
@@ -28,7 +30,9 @@ class DictChecker(Checker):
             return is_pass
         self.instance: dict
         err_msgs = []
+        print(value_rules.items())
         for key, value_rule in value_rules.items():
+            print(key, value_rule)
             value = self.instance.get(key, default_value)
             rule_is_pass = value_rule.check(value)
             if not rule_is_pass:
@@ -39,13 +43,15 @@ class DictChecker(Checker):
 
     @rule()
     def is_key_type_valid(self, exp_type) -> Union["DictChecker", CheckResult]:
-        is_valid = True
+        is_pass = self.is_dict()
+        if not is_pass:
+            return is_pass
         err_msg = []
         for key in self.instance.keys():
             if not isinstance(key, exp_type):
-                is_valid = False
-                err_msg.append(f'The type of key is not {exp_type.__name__}')
-        return is_valid, "\n".join(err_msg)
+                is_pass = False
+                err_msg.append(f'The type of {key} is not {exp_type.__name__}')
+        return is_pass, "\n".join(err_msg)
 
     def _find_key_in_dict(self, my_dict, my_key):
         if isinstance(my_dict, dict):
@@ -59,11 +65,5 @@ class DictChecker(Checker):
             return False
 
 
-# test
-# aa = {"a": {"ab": 7}, "b": 2, "c": -3}
-# bb = {}
-# print(DictChecker(aa).is_key_exists_in_dict("d"))
-# print(DictChecker().is_dict().is_dict_empty().check(bb))
-# print(DictChecker(aa).is_value_valid(key="c", check_rule=DictChecker().is_dict().is_key_exists_in_dict("y")))
-# print(DictChecker(aa).is_key_type_valid("b", int))
-# print(DictChecker(aa).is_value_type_valid("a", dict))
+# aa = {"a": {"b": 1}}
+# print(DictChecker(aa).is_values_valid(value_rules=DictChecker().is_dict()))
