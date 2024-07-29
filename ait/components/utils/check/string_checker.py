@@ -2,54 +2,56 @@ import re
 import os
 from typing import Union
 
-from .checker import Checker, CheckResult, rule, EnumInstance
+from .checker import Checker, CheckResult, rule
 
-ABS_PATH_LINUX = r"[^_A-Za-z0-9/.-]" # linux绝对路径
-ABS_PATH_WIN = r"[^_:\\A-Za-z0-9/.-]" # windows绝对路径
-NORMAL_STR = r"[^_A-Za-z0-9\"'><=\[\])(,}{: /.~-]" # 常规字符串
-NORMAL_STR = r"[\&\%\$\*\^\#\@\\\n\f\r\b\t\v\u007F]"
-PATH_WHITE_LIST_REGEX_WIN = re.compile(r"[^_:\\A-Za-z0-9/.-]")
-PATH_WHITE_LIST_REGEX = re.compile(r"[^_A-Za-z0-9/.-]")
-PATH_WHITE_LIST_REGEX = re.compile(r"[^_A-Za-z0-9/.-]")
-STR_WHITE_LIST_REGEX = re.compile(r"[^_A-Za-z0-9\"'><=\[\])(,}{: /.~-]")
-
-NORMAL_LINUX = [
-        "rm", "mv", ">" , "mkfs", "dd",
-        "chown", "chmod",
-        "shutdown", "reboot",
-        "curl", "wget",
-    ]
-
-MAGIC_NUMBERS = {
-    'zip archive': b"PK\x03\x04",
-    "ATB data": b"$Version",
-    "gzip compressed": b'\x1f\x8b\x08\x00',
-}
 
 class StringChecker(Checker):
-    def check(self, value, will_raise=False):
-        self._satinize_params(will_raise)
-        return super().check(value, will_raise)
 
-    # 判断是否为字符串
-    @rule("is not str")
+    @rule()
     def is_str(self) -> Union["StringChecker", CheckResult]:
-        return isinstance(self.instance, str)
+        err_msg = f"{self.instance} is not a string"
+        return isinstance(self.instance, str), err_msg
 
     @rule()
     def is_file_name_too_long(self) -> Union["StringChecker", CheckResult]:
         err_msg = "File name too long"
-        ret = len(self.instance) > 4095 or any(map(lambda s: len(s) > 255, self.instance.split(self._get_sep())))
-        return CheckResult(not ret, err_msg)
+        ret = len(self.instance) > 4095 or any(map(lambda s: len(s) > 255, self.instance.split(os.path.sep)))
+        return not ret, err_msg
+
+    @rule()
+    def is_str_safe(self) -> Union["StringChecker", CheckResult]:
+        """This method is inherited from the ait_llm/common/utils.py(54)safe_string() written by 国伟哥"""
+
+        WHITE_LIST_PATTERN = r"[_A-Za-z0-9\"'><=\[\])(,}{: /.~-]"
+        err_msg = "String parameter contains invalid characters"
+        return re.search(WHITE_LIST_PATTERN, self.instance), err_msg
     
-    def _satinize_params(self, strict=False):
-        if not isinstance(self.instance, (str, bytes)):
-            try:
-                self.instance = str(self.instance)
-            except Exception:
-                if strict:
-                    raise
-                return CheckResult(False, "Failed to convert to a `str`")
-            
-    def _get_sep(self):
-        return os.path.sep.encode() if isinstance(self.instance, bytes) else os.path.sep
+    @rule()
+    def is_str_valid_bool(self) -> Union["StringChecker", CheckResult]:
+        """This method is inherited from the ait_llm/common/utils.py(29)str2bool() written by 国伟哥"""
+
+        err_msg = "Boolean value expected 'yes', 'y', 'Y', 'YES', 'true', 't', 'TRUE', 'True', '1' for true"
+        return self.instance.lower() in ('yes', 'y', 'Y', 'YES', 'true', 't', 'TRUE', 'True', '1'), err_msg
+    
+    @rule()
+    def is_str_valid_path(self) -> Union["StringChecker", CheckResult]:
+        """This method is inherited from the components/utils/security_check.py(34)get_valid_path() written by 国伟哥"""
+
+        BLACK_LIST_PATTERN = r"[^_A-Za-z0-9/.-]"
+        err_msg = "Input path contains invalid characters"
+        return not re.search(BLACK_LIST_PATTERN, self.instance), err_msg
+    
+    @rule()
+    def is_str_valid_ids(self):
+        """This method is inherited from the ait_llm/common/utils.py(75)check_ids_string() written by 钏姐"""
+
+        IDS_PATTERN = r'^(\d+(?:_\d+)*)(,\d+(?:_\d+)*)*$'
+        err_msg = f"dym range string \"{self.instance}\" is not a legal string"
+        return re.match(IDS_PATTERN, self.instance), err_msg
+
+    @rule()
+    def str_has_no_invalid_char(self):
+
+        INVALID_CHAR = "[\n\f\r\b\t\v\u000D\u000A\u000C\u000B\u0009\u0008\u007F&%$*^#@;]"
+        err_msg = "Input string contains invalid chars" 
+        return not re.search(INVALID_CHAR, self.instance), err_msg
