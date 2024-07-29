@@ -73,25 +73,24 @@ class FileStatus(object):
 
 class PathChecker(Checker):
     def __init__(self, instance=EnumInstance.NO_INSTANCE, converter=None):
-        converter = converter or self.path_converter  # to家旺，后面可以使用这个进行转换
         super().__init__(instance, converter)
-        self.f_status = None
+        self.f_state = False
+        self.converter = converter or self.path_converter
         self.status_err_msg = None
 
     def path_converter(self, ori_path):
-        self.f_state = False
-        path = os.path.abspath(ori_path)
         try:
-            self.f_status = FileStatus(path)
-            self.f_state = True
+            self.f_status = FileStatus(ori_path)     
         except (PermissionError, FileNotFoundError, OSError) as e:
             self.status_err_msg = e.strerror + ': ' + e.filename
         except TypeError as e:
-            self.status_err_msg = f'TypeError: {path}'
+            self.status_err_msg = f'TypeError: {ori_path}'
         except Exception as e:
             self.status_err_msg = str(e)
+        else:
+            self.f_state = True
         finally:
-            return path, True, ""
+            return ori_path, self.f_state, self.status_err_msg
 
     @rule()
     def exists(self) -> Union["PathChecker", CheckResult]:
@@ -119,11 +118,11 @@ class PathChecker(Checker):
             return self.f_status.ftype is FileType.FILE, f"Not a file: {self.instance}"
 
     @rule()
-    def not_softlink(self) -> Union["PathChecker", CheckResult]:
+    def is_softlink(self) -> Union["PathChecker", CheckResult]:
         if not self.f_state:
             return False, self.status_err_msg
         else:
-            return self.f_status.ftype is not FileType.SYMLINK, f"is a soft link: {self.instance}"
+            return self.f_status.ftype is FileType.SYMLINK, f"Not a soft link: {self.instance}"
 
     @rule("uid not matched")
     def is_uid_matched(self, *uids: int) -> Union["PathChecker", CheckResult]:
@@ -204,6 +203,6 @@ class PathChecker(Checker):
         err_msg = f"File size larger than expected: {self.instance}"
         return CheckResult(self.f_status.size < expected_size, err_msg)
 
-    @rule("wrong file suffix")
+    @rule("Wrong file suffix")
     def check_extensions(self, extensions) -> Union["PathChecker", CheckResult]:
         return os.path.splitext(self.instance)[-1] == extensions

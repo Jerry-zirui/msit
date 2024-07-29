@@ -2,7 +2,8 @@ import unittest
 import os
 import tempfile
 import sys
-sys.path.append("/root/workspace/tools/msit/ait/components/utils")
+sys.path.append("/root/workspace/tools/ait/ait/")
+sys.path.append("/root/workspace/tools/ait/ait/components/utils")
 
 from check import path_checker
 
@@ -38,16 +39,10 @@ class TestPathChecker(unittest.TestCase):
         self.assertRegex(str(self.pc.is_dir().check(self.fp.name)), "Not a directory")
 
     def test_is_softlink(self):
-        self.assertEqual(str(self.pc.is_softlink().check(self.sl)), "pass")
+        self.assertRegex(str(self.pc.is_softlink().check(self.sl)), "pass")
 
     def test_not_softlink(self):
         self.assertRegex(str(self.pc.is_softlink().check(self.fp.name)), "Not a soft link")
-
-    def test_is_symlink(self):
-        self.assertEqual(str(self.pc.is_symlink().check(self.sl)), "pass")
-    
-    def test_not_symlink(self):
-        self.assertRegex(str(self.pc.is_symlink().check(self.fp.name)), "Not a symbolic link")
     
     def test_is_uid_matched(self):
         self.assertEqual(str(self.pc.is_uid_matched(os.getuid()).check(self.fp.name)), "pass")
@@ -113,21 +108,19 @@ class TestPathChecker(unittest.TestCase):
         self.assertRegex(str(self.pc.check("s" * 256)), "File name too long")
     
     def test_file_name_too_long_raise(self):
-        with self.assertRaises(OSError) as cm:
+        with self.assertRaises(ValueError) as cm:
             self.pc.check("s" * 256, True)
         
-        self.assertEqual(cm.exception.errno, 36)
-        self.assertEqual(cm.exception.strerror, "File name too long")
+        self.assertRegex(str(cm.exception), "File name too long")
 
     def test_file_not_found(self):
         self.assertRegex(str(self.pc.check("s" * 240)), "No such file or directory")
     
     def test_file_not_found_raise(self):
-        with self.assertRaises(FileNotFoundError) as cm:
+        with self.assertRaises(ValueError) as cm:
             self.pc.check("s" * 240, True)
         
-        self.assertEqual(cm.exception.errno, 2)
-        self.assertEqual(cm.exception.strerror, "No such file or directory")
+        self.assertRegex(str(cm.exception), "No such file or directory")
 
     @unittest.skipIf(os.getuid() == 0, "root can be skipped")
     def test_no_perm(self):
@@ -135,17 +128,16 @@ class TestPathChecker(unittest.TestCase):
     
     @unittest.skipIf(os.getuid() == 0, "root can be skipped")
     def test_no_perm_raise(self):
-        with self.assertRaises(PermissionError) as cm:
+        with self.assertRaises(ValueError) as cm:
             self.pc.check("/root/a", True)
         
-        self.assertEqual(cm.exception.errno, 13)
-        self.assertEqual(cm.exception.strerror, "Permission denied")
+        self.assertEqual(str(cm.exception), "Permission denied")
     
     def test_error_type(self):
         self.assertRegex(str(self.pc.check(2)), "TypeError")
     
     def test_error_type_raise(self):
-        with self.assertRaises(TypeError):
+        with self.assertRaises(ValueError):
             self.pc.check(2, True)
 
     def tearDown(self) -> None:
