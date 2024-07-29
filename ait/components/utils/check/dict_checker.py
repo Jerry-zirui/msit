@@ -30,9 +30,7 @@ class DictChecker(Checker):
             return is_pass
         self.instance: dict
         err_msgs = []
-        print(value_rules.items())
         for key, value_rule in value_rules.items():
-            print(key, value_rule)
             value = self.instance.get(key, default_value)
             rule_is_pass = value_rule.check(value)
             if not rule_is_pass:
@@ -63,7 +61,3 @@ class DictChecker(Checker):
                         if self._find_key_in_dict(dict_val, my_key):
                             return True
             return False
-
-
-# aa = {"a": {"b": 1}}
-# print(DictChecker(aa).is_values_valid(value_rules=DictChecker().is_dict()))

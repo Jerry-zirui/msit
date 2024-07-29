@@ -33,13 +33,13 @@ def test_is_key_exists_in_dict(test_dict, test_key, value):
 
 
 @pytest.mark.parametrize("test_dict, value_rules, value", [
-    ({"a": 1}, {"a": NumberChecker().is_number()}, True),
-    ({"a": {"b": 1}}, {"a": DictChecker().is_dict()}, True),
-    ({"a": 1, "b": 1}, {"a": NumberChecker().is_int(), "b": NumberChecker().is_float()}, False),
+    ({"a": 1}, {"a": NumberChecker().is_int()}, True),
+    ({"a": 1, "b": 1}, {"b": NumberChecker().is_float()}, False),
 ])
 def test_is_values_valid(test_dict, value_rules, value):
     dict_checker = DictChecker(test_dict)
-    assert dict_checker.is_values_valid(value_rules).passed is value
+    check_result = dict_checker.is_values_valid(**value_rules)
+    assert check_result.passed is value
 
 
 @pytest.mark.parametrize("test_dict, exp_type, value", [

@@ -37,16 +37,16 @@ class NumberChecker(Checker):
 
     @rule()
     def min(self, min_value) -> Union["NumberChecker", CheckResult]:
-        return CheckResult(min_value <= self.instance, f"less then {min_value}")
+        return CheckResult(min_value <= self.instance, f"less than {min_value}")
 
     @rule()
     def max(self, max_value) -> Union["NumberChecker", CheckResult]:
-        return CheckResult(self.instance <= max_value, f"more then {max_value}")
+        return CheckResult(self.instance <= max_value, f"more than {max_value}")
 
     @rule()
-    def less_then(self, max_value) -> Union["NumberChecker", CheckResult]:
-        return CheckResult(max_value > self.instance, f"not less then {max_value}")
+    def less_than(self, max_value) -> Union["NumberChecker", CheckResult]:
+        return CheckResult(max_value > self.instance, f"not less than {max_value}")
 
     @rule()
-    def more_then(self, min_value) -> Union["NumberChecker", CheckResult]:
-        return CheckResult(self.instance > min_value, f"not more then {min_value}")
+    def more_than(self, min_value) -> Union["NumberChecker", CheckResult]:
+        return CheckResult(self.instance > min_value, f"not more than {min_value}")
