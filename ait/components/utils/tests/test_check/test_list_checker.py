@@ -1,7 +1,7 @@
 import pytest
 
 from components.utils.check.list_checker import ListChecker
-
+from components.utils.check.number_checker import NumberChecker
 
 @pytest.mark.parametrize("param, value", [
     ([1, [2, 3]], True),
@@ -17,19 +17,18 @@ def test_is_list(param, value):
     ([1, 2, 3], True),
     ([], False),
 ])
-def test_is_list_empty(param, value):
+def test_is_list_not_empty(param, value):
     list_checker = ListChecker(param)
-    assert list_checker.is_list_empty().passed is value
+    assert list_checker.is_list_not_empty().passed is value
 
 
-@pytest.mark.parametrize("param, exp_type, value", [
-    ([1, 2, 3], int, True),
-    (["a", "b", "c"], str, True),
-    (["a", 2, "c"], int, False),
+@pytest.mark.parametrize("param, check_rule, value", [
+    ([1, 2, 3], NumberChecker().is_int(), True),
+    (["a", 2, "c"], NumberChecker().is_int(), False),
 ])
-def test_is_element_type_valid(param, exp_type, value):
+def test_is_element_valid(param, check_rule, value):
     list_checker = ListChecker(param)
-    assert list_checker.is_element_type_valid(exp_type).passed is value
+    assert list_checker.is_element_valid(check_rule).passed is value
 
 
 @pytest.mark.parametrize("param, min_length, max_length, value", [

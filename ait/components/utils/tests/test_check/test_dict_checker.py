@@ -18,9 +18,9 @@ def test_is_dict(test_dict, value):
     ({"a": 1}, True),
     ({}, False),
 ])
-def test_is_dict_empty(test_dict, value):
+def test_is_dict_not_empty(test_dict, value):
     dict_checker = DictChecker(test_dict)
-    assert dict_checker.is_dict_empty().passed is value
+    assert dict_checker.is_dict_not_empty().passed is value
 
 
 @pytest.mark.parametrize("test_dict, test_key, value", [

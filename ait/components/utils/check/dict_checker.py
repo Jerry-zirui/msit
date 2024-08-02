@@ -9,7 +9,7 @@ class DictChecker(Checker):
         return isinstance(self.instance, dict), "Input object is not a dict."
 
     @rule()
-    def is_dict_empty(self) -> Union["DictChecker", CheckResult]:
+    def is_dict_not_empty(self) -> Union["DictChecker", CheckResult]:
         is_pass = self.is_dict()
         if not is_pass:
             return is_pass

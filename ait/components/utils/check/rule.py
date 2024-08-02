@@ -3,7 +3,7 @@ from functools import wraps
 from typing import Any, Callable, Union, List
 
 
-from components.utils.check import NumberChecker, ObjectChecker, StringChecker, DictChecker, PathChecker
+from components.utils.check import NumberChecker, ObjectChecker, StringChecker, DictChecker, PathChecker, ListChecker
 from components.utils.check.checker import Checker
 
 
@@ -50,6 +50,10 @@ class Rule:
     @staticmethod
     def path() -> PathChecker:
         return PathChecker()
+
+    @staticmethod
+    def list() -> ListChecker:
+        return ListChecker().is_list()
 
     @staticmethod
     def config_file() -> PathChecker:
