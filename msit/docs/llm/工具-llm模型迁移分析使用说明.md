@@ -81,11 +81,12 @@
 
 ### 参数说明
 ```sh
-msit llm transform -s {SOURCE} [--enable-sparse] [--log-level {DEBUG,INFO,WARNING,ERROR}]
+msit llm transform -s {SOURCE} -a [--enable-sparse] [--log-level {DEBUG,INFO,WARNING,ERROR}]
 ```
 
 | 参数名          | 描述                                                                                                                             | 必选 |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | -s, --source    | 指定待迁移的代码路径，支持指定文件夹，将迁移文件夹下所有不包含 `quant` 的文件；或指定单独的 cpp 文件，将迁移该 cpp 文件，以及同名的 h 文件 | 是   |
+| -a, --analyze | 指定是否需要输出大模型迁移分析报告，不指定则不输出                                                                                   | 否   |
 | --enable-sparse | 指定是否迁移为系数量化模型，不指定则迁移为量化模型                                                                                   | 否   |
 | -l, --log-level | 指定log level，默认为 info，可选值 debug, info, warning, error, fatal, critical                                 | 否   |
