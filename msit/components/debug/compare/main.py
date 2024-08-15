@@ -21,7 +21,6 @@ import re
 import argparse
 import sys
 import os
-import json
 
 from msquickcmp.cmp_process import cmp_process
 from msquickcmp.adapter_cli.args_adapter import CmpArgsAdapter
@@ -79,37 +78,15 @@ def _accuracy_compare_parser(compare_parser):
                         help="<Optional> Enable npu dump data conversion from bin to npy after compare.\
                         For example: --convert True")
 
-def convert_json(input_path:str, input_shape:str):
-    if input_path.endswith(".json") and os.path.exists(input_path):
-        with open(input_path, "rt") as ff:
-            content = json.load(ff.read(10 * 1000))
-        for item in content:
-            item_name = item.get("name")
-            item_shape = item.get("shape")
-            item_input_path = item.get("input")
-            if item_name is not None and item_shape is not None:
-                input_shape = input_shape + f";{item_name}:{item_shape}"
-            if input_path is not None:
-                input_path = input_path + f",{item_input_path}"
-    
-        input_path.lstrip(",")
-        input_shape.lstrip(";")
-        
-        check_input_path_legality(input_path)
-        check_dict_kind_string(input_shape)
-
-    return input_path, input_shape
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     _accuracy_compare_parser(parser)
     args = parser.parse_args(sys.argv[1:])
 
-
-    input_paths, input_shapes = convert_json(args.input_path, args.input_shape)
     args.weight_path = None
-    cmp_args = CmpArgsAdapter(args.model_path, args.offline_model_path, args.weight_path, input_paths,
-                              args.cann_path, args.out_path, input_shapes,
+    cmp_args = CmpArgsAdapter(args.model_path, args.offline_model_path, args.weight_path, args.input_path,
+                              args.cann_path, args.out_path, args.input_shape,
                               args.device, args.output_size, args.output_nodes, args.advisor,
                               args.dym_shape_range, args.dump, args.bin2npy)
     try:
