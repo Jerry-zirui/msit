@@ -62,7 +62,8 @@ class CompareCommand(BaseCommand):
             dest="input_data_path",
             type=check_input_path_legality,
             help='The input data path of the model. Separate multiple inputs with commas(,).'
-                 ' E.g: input_0.bin,input_1.bin')
+                 ' E.g: input_0.bin,input_1.bin'
+                 ' Or a json file')
         parser.add_argument(
             '-c',
             '--cann-path',
