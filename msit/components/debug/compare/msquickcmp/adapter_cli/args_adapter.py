@@ -85,7 +85,6 @@ class CmpArgsAdapter:
             input_path = input_path.lstrip(",")
             input_shape = input_shape.lstrip(";")
             
-            print(input_path, input_shape)
             check_input_path_legality(input_path)
             check_dict_kind_string(input_shape)
 
