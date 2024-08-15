@@ -87,11 +87,6 @@ INSTALL_INFO_MAP = [
         "pkg-path": "convert",
     },
     {
-        "arg-name": "profile",
-        "pkg-name": "msit-profile",
-        "pkg-path": os.path.join("profile", "msprof"),
-    },
-    {
         "arg-name": "tensor-view",
         "pkg-name": "msit-tensor-view",
         "pkg-path": "tensor_view"
