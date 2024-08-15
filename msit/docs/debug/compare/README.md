@@ -137,12 +137,12 @@ compare功能可以直接通过msit命令行形式启动精度对比。启动方
       {
           "name": "input_name1",
           "shape": "1,224,224,3",
-          "input": "/home/liucj/input_0.bin"
+          "input": "./input_0.bin"
       },
       {
           "name": "input_name2",
           "shape": "3,300",
-          "input": "/home/liucj/input_1.bin"
+          "input": "./input_1.bin"
       }
   ]
   ```
