@@ -220,6 +220,11 @@ class CompareCommand(BaseCommand):
             '-w',
             action='store_true',
             help='Compare float weights and dequant weights, if True, do nothing if False')
+        
+        parser.add_argument(
+            '--warm-up-dumped',
+            action='store_true',
+            help='atb has warm up dump data')
 
 
     def handle(self, args, **kwargs):
