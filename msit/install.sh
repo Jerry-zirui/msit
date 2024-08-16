@@ -107,8 +107,7 @@ uninstall(){
     if [ ! -z $only_benchmark ]
     then
       pip3 uninstall aclruntime ${all_uninstall}
-      pip3 uninstall ais_bench ${all_uninstall}
-      pip3 uninstall msit-benchmark ${all_uninstall}
+      pip3 uninstall msit-benchmark ais_bench ${all_uninstall}
       pip3 uninstall ait-benchmark ${all_uninstall}
     fi
 
