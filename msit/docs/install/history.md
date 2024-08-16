@@ -70,9 +70,6 @@ chmod u+x install.sh
 
 # 4. 只安装analyze组件
 ./install.sh --analyze
-
-# 5. 只安装convert组件
-./install.sh --convert
 ```
 
 

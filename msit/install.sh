@@ -19,7 +19,6 @@ only_compare=
 only_surgen=
 only_benchmark=
 only_analyze=
-only_convert=
 only_llm=
 only_tensor_view=
 arg_help=0
@@ -32,7 +31,6 @@ while [[ "$#" -gt 0 ]]; do case $1 in
   --surgeon) only_surgeon=true;;
   --benchmark) only_benchmark=true;;
   --analyze) only_analyze=true;;
-  --convert) only_convert=true;;
   --llm) only_llm=true;;
   --tensor-view) only_tensor_view=true;;
   --uninstall) uninstall=true;;
@@ -59,7 +57,6 @@ if [ "$arg_help" -eq "1" ]; then
   echo " --compare : only install debug compare component"
   echo " --benchmark : only install benchmark component"
   echo " --analyze : only install analyze component"
-  echo " --convert : only install convert component"
   echo " --llm : only install llm component"
   echo "--tensor-view: only install tensor-view component"
   echo " --full : using with install, install all components and dependencies, may need sudo privileges"
@@ -79,12 +76,12 @@ pre_check_skl2onnx(){
 
 
 uninstall(){
-  pip3 uninstall msit analyze_tool convert_tool compare auto_optimizer msprof ${all_uninstall}
-  pip3 uninstall ait analyze_tool convert_tool compare auto_optimizer msprof ${all_uninstall}
-  if [ -z $only_debug ] && [ -z $only_compare ] && [ -z $only_surgen ] && [ -z $only_benchmark ] && [ -z $only_analyze ] && [ -z $only_convert ] && [ -z $only_llm ] && [ -z $only_tensor_view ]
+  pip3 uninstall msit analyze_tool compare auto_optimizer msprof ${all_uninstall}
+  pip3 uninstall ait analyze_tool compare auto_optimizer msprof ${all_uninstall}
+  if [ -z $only_debug ] && [ -z $only_compare ] && [ -z $only_surgen ] && [ -z $only_benchmark ] && [ -z $only_analyze ] && [ -z $only_llm ] && [ -z $only_tensor_view ]
   then
-    pip3 uninstall msit msit-analyze aclruntime ais_bench msit-convert msit-compare msit-surgeon msit-llm msit-tensor-view ${all_uninstall}
-    pip3 uninstall ms-ait ait-analyze aclruntime ais_bench ait-convert ait-compare ait-surgeon ait-llm ait-tensor-view ${all_uninstall}
+    pip3 uninstall msit msit-analyze aclruntime ais_bench msit-compare msit-surgeon msit-llm msit-tensor-view ${all_uninstall}
+    pip3 uninstall ms-ait ait-analyze aclruntime ais_bench ait-compare ait-surgeon ait-llm ait-tensor-view ${all_uninstall}
   else
     if [ ! -z $only_compare ]
     then
@@ -107,12 +104,6 @@ uninstall(){
     then
       pip3 uninstall msit-analyze ${all_uninstall}
       pip3 uninstall ait-analyze ${all_uninstall}
-    fi
-
-    if [ ! -z $only_convert ]
-    then
-      pip3 uninstall msit-convert ${all_uninstall}
-      pip3 uninstall ait-convert ${all_uninstall}
     fi
 
     if [ ! -z $only_llm ]
@@ -213,13 +204,6 @@ install(){
     pip3 install ${CURRENT_DIR}/components/analyze ${arg_force_reinstall}
   fi
 
-  if [ ! -z $only_convert ]
-  then
-    pip3 install ${CURRENT_DIR}/components/convert ${arg_force_reinstall}
-
-    bash ${CURRENT_DIR}/components/convert/build.sh
-  fi
-
   if [ ! -z $only_llm ]
   then
       pip3 install ${CURRENT_DIR}/components/llm ${arg_force_reinstall}
@@ -232,7 +216,7 @@ install(){
         build_opchecker_so
     fi
 
-  if [ -z $only_compare ] && [ -z $only_surgeon ] && [ -z $only_benchmark ] && [ -z $only_analyze ] && [ -z $only_convert ] && [ -z $only_llm ] && [ -z $only_tensor_view ]
+  if [ -z $only_compare ] && [ -z $only_surgeon ] && [ -z $only_benchmark ] && [ -z $only_analyze ] && [ -z $only_llm ] && [ -z $only_tensor_view ]
   then
     pre_check_skl2onnx
 
@@ -240,13 +224,11 @@ install(){
     ${CURRENT_DIR}/components/debug/surgeon \
     ${CURRENT_DIR}/components/benchmark \
     ${CURRENT_DIR}/components/analyze \
-    ${CURRENT_DIR}/components/convert \
     ${CURRENT_DIR}/components/llm \
     ${CURRENT_DIR}/components/tensor_view \
     ${arg_force_reinstall}
 
     bash ${CURRENT_DIR}/components/benchmark/msit_benchmark/install.sh
-    bash ${CURRENT_DIR}/components/convert/build.sh
 
     build_om_so
     build_opchecker_so

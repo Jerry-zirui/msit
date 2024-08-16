@@ -119,7 +119,6 @@ export https_proxy="http://用户名:密码@代理地址"
     > * 普通用户下`ACTUAL_CANN_PATH`一般为`$HOME`，root用户下一般为`/usr/local`
 
 ## 10、Q：如果安装过程中，出现以下提示：WARNING: env ASCEND_HOME is not set. aie command cannot be used.
-**A:** 如果不使用msit convert aie命令，忽略此告警。具体参考[convert功能使用指南](https://gitee.com/ascend/msit/tree/master/msit/components/convert)
 
 
 ## 11、Q：如果安装过程中，出现以下提示：WARNING: env ACLTRANSFORMER_HOME_PATH is not set. Dump on demand package cannot be used.
