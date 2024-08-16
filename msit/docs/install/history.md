@@ -40,13 +40,13 @@ cd msit/msit
 chmod u+x install.sh
 
 # 3. 以下install.sh根据情况选一个执行
-# a. 安装msit，包括debug、profile、benchmark、analyze等组件
+# a. 安装msit，包括debug、benchmark、analyze等组件
 ./install.sh
   
-# b. 安装msit，包括debug、profile、benchmark、analyze等组件（安装clang等系统依赖库，需要提供sudo权限）
+# b. 安装msit，包括debug、benchmark、analyze等组件（安装clang等系统依赖库，需要提供sudo权限）
 ./install.sh --full
   
-# c. 重新安装msit及其debug、profile、benchmark、analyze等组件
+# c. 重新安装msit及其debug、benchmark、analyze等组件
 ./install.sh --force-reinstall
 ```
 
@@ -71,10 +71,7 @@ chmod u+x install.sh
 # 4. 只安装analyze组件
 ./install.sh --analyze
 
-# 5. 只安装profile组件
-./install.sh --profile
-
-# 6. 只安装convert组件
+# 5. 只安装convert组件
 ./install.sh --convert
 ```
 
