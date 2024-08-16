@@ -78,6 +78,9 @@ class OmParser:
                 om_data = json.load(f)
         except Exception as e:
             logger.error(f'load ops json failed, err:{e}')
+            logger.error('It may be that your model is too large,'
+                         'and the converted JSON is truncated '
+                         'when you get content from ATC to JSON')
             return []
 
         try:
