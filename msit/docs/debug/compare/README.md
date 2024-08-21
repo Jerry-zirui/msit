@@ -93,7 +93,7 @@ compare功能可以直接通过msit命令行形式启动精度对比。启动方
 | -gm，--golden-model | 模型文件 [.pb与saved_model, .onnx, .prototxt, .om] 路径，分别对应 TF, ONNX, Caffe, OM 模型。<br/>其中.pb为TF1.15版本模型格式，saved_model为TF2.6.5版本模型格式                                                                                                                                                                | 是  |
 | -om，--om-model | 昇腾AI处理器的离线模型 [.om, .mindir, saved_model]。<br/>TF2.6.5版本可以输入saved_model模型                                                                                                                                                                                                            | 是  |
 | -w，--weight  | -gm 为 Caffe 模型时对应的权重文件（.caffemodel）                                                                                                                                                                                                                                                           | 否  |
-| -i，--input   | 模型的输入数据路径，默认根据模型的input随机生成，多个输入以逗号分隔，例如：/home/input\_0.bin,/home/input\_1.bin,/home/input\_2.npy。注意：使用aipp模型时该输入为om模型的输入,且支持自动将npy文件转为bin文件                                                                                                                                                   | 否  |
+| -i，--input   | 模型的输入数据路径，默认根据模型的input随机生成，多个输入以逗号分隔，例如：/home/input\_0.bin,/home/input\_1.bin,/home/input\_2.npy。注意：使用aipp模型时该输入为om模型的输入,且支持自动将npy文件转为bin文件。也可以传入一个json 文件格式参考：[很多输入场景](#很多输入场景)                                                                                                                                                   | 否  |
 | -c，--cann-path | CANN包安装完后路径，默认会从从系统环境变量`ASCEND_TOOLKIT_HOME`中获取`CANN` 包路径，如果不存在则默认为 `/usr/local/Ascend/ascend-toolkit/latest`                                                                                                                                                                                 | 否  |
 | -o，--output  | 输出文件路径，默认为当前路径                                                                                                                                                                                                                                                                                | 否  |
 | -is，--input-shape | 模型输入的shape信息，默认为空，例如"input_name1:1,224,224,3;input_name2:3,300",节点中间使用英文分号隔开。input_name必须是转换前的网络模型中的节点名称                                                                                                                                                                                      | 否  |
@@ -130,6 +130,24 @@ compare功能可以直接通过msit命令行形式启动精度对比。启动方
 | [10_fusion_switch_file](../../../examples/cli/debug/compare/10_fusion_switch_file)               | 关闭融合规则.om模型和原始.om模型精度比对              |
 | [11_mixing_precison_compare](../../../examples/cli/debug/compare/11_mixing_precison_compare)      | 混合精度策略的.om模型和.om模型的精度比对              |
 
+### 很多输入场景
+* 如果您的输入很多，不方便拼接到命令行，也可以使用json文件作为输入说明。格式如下：
+  ```json 
+  [
+      {
+          "name": "input_name1",
+          "shape": "1,224,224,3",
+          "input": "./input_0.bin"
+      },
+      {
+          "name": "input_name2",
+          "shape": "3,300",
+          "input": "./input_1.bin"
+      }
+  ]
+  ```
+
 ### 常见问题FAQ
+
 
 * [compare常见问题](./FAQ.md)

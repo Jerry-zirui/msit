@@ -43,7 +43,8 @@ def _accuracy_compare_parser(compare_parser):
     compare_parser.add_argument("-i", "--input-path", dest="input_path", default="",
                         type=check_input_path_legality,
                         help="<Optional> The input data path of the model."
-                             " Separate multiple inputs with commas(,). E.g: input_0.bin,input_1.bin")
+                             " Separate multiple inputs with commas(,). E.g: input_0.bin,input_1.bin"
+                             " Or a json file")
     compare_parser.add_argument("-c", "--cann-path", dest="cann_path",
                         type=check_cann_path_legality,
                         default="/usr/local/Ascend/ascend-toolkit/latest/",
@@ -76,6 +77,7 @@ def _accuracy_compare_parser(compare_parser):
     compare_parser.add_argument("--convert", dest="bin2npy", default=False, type=str2bool,
                         help="<Optional> Enable npu dump data conversion from bin to npy after compare.\
                         For example: --convert True")
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
