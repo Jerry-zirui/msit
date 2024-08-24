@@ -101,7 +101,7 @@ pip3 install protobuf==3.20.2
 
 ## 8、Q：OpenSSL: error:1408F10B:SSL routines:ssl3_get_record:wrong version number
 **A:** 
-解决方案：此问题为网络代理问题，一般配置代理为私人代理后重新安装msit即可（如果仍然不能解决并不影响msit的使用，仅影响transplt组件），代理格式如下：
+解决方案：此问题为网络代理问题，一般配置代理为私人代理后重新安装msit即可（如果仍然不能解决并不影响msit的使用），代理格式如下：
 ```
 export http_proxy="http://用户名:密码@代理地址"
 export https_proxy="http://用户名:密码@代理地址" 
@@ -119,7 +119,6 @@ export https_proxy="http://用户名:密码@代理地址"
     > * 普通用户下`ACTUAL_CANN_PATH`一般为`$HOME`，root用户下一般为`/usr/local`
 
 ## 10、Q：如果安装过程中，出现以下提示：WARNING: env ASCEND_HOME is not set. aie command cannot be used.
-**A:** 如果不使用msit convert aie命令，忽略此告警。具体参考[convert功能使用指南](https://gitee.com/ascend/msit/tree/master/msit/components/convert)
 
 
 ## 11、Q：如果安装过程中，出现以下提示：WARNING: env ACLTRANSFORMER_HOME_PATH is not set. Dump on demand package cannot be used.

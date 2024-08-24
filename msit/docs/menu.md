@@ -23,8 +23,5 @@
   - [精度定位](/msit/docs/debug/compare '**menu**')
     - [精度定位](/msit/docs/debug/compare/README.md '**menu**')
     - [常见问题](/msit/docs/debug/compare/FAQ.md '**menu**')
-  - [性能优化](/msit/docs/profile '**menu**')
-  - [推理迁移](/msit/docs/transplt/ '**menu**')
-  - [模型转换](/msit/docs/convert/ '**menu**')
 - [术语表](/msit/docs/glossary/ '**menu**')
 - [文档编写规范](/msit/docs/doc-guidelines.md  '**menu**')
