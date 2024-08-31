@@ -37,8 +37,8 @@ msit llm transform [-h] -s SOURCE [-atb ATB_MODEL_PATH] [--enable-sparse] [--to-
                    [--quant-disable-names QUANT_DISABLE_NAMES] [-a] [-l {debug,info,warning,error,fatal,critical}]
 ```
 
-| 参数名                 | 描述                                                                                                                                                                | 必选 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 参数名                    | 描述                                                                                                                                                                | 必选 |
+|------------------------| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | -s, --source           | 指定待迁移的代码路径，支持指定文件夹，将迁移文件夹下所有不包含 `quant` 的文件；或指定单独的 cpp 文件，将迁移该 cpp 文件，以及同名的 h 文件                          | 是   |
 | -a, --analyze          | 指定是否需要输出大模型迁移分析报告，不指定则不输出                                                                                                                  | 否   |
 | -atb, --atb_model_path | 指定待调用的 cpp 代码路径。支持指定文件夹，参数指定为目录时目录下必须只存在一个cpp文件和一个h文件；或指定为文件，文件同级目录下必须存在同文件名的 cpp 文件和 h 文件 | 否   |
@@ -47,7 +47,7 @@ msit llm transform [-h] -s SOURCE [-atb ATB_MODEL_PATH] [--enable-sparse] [--to-
 | --to-quant, -quant     | 指定在 Torch 模型迁移到 ATB python 接口模型场景下，迁移为量化模型，需要配合 `--to-python` 使用                                                                      | 否   |
 | --quant-disable-names  | 文件或 ',' 分割的字符串，指定在 Torch 模型迁移到 ATB python 接口量化模型场景下，量化回退层的名称；默认值 None 表示回退 `lm_head` 层                                 | 否   |
 | -l, --log-level        | 指定log level，默认为 info，可选值 debug, info, warning, error, fatal, critical                                                                                     | 否   |
-| -h --help              | 命令行参数帮助信息。                           | 否  |
+| -h, --help             | 命令行参数帮助信息。                           | 否  |
 ***
 
 ## ATB python 迁移示例
