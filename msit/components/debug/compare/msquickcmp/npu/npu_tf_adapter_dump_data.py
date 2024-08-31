@@ -22,6 +22,7 @@ This class mainly involves generate tf adapter npu dump data function.
 import glob
 import os
 import shutil
+import json
 
 import npu_device
 import numpy as np
@@ -40,6 +41,7 @@ class NpuTfAdapterDumpData(object):
     def __init__(self, arguments):
         self.serving = arguments.saved_model_signature
         self.tag_set = self.split_tag_set(arguments.saved_model_tag_set)
+        self.custom_op_json_path = arguments.custom_op_json_path
         self.output_path = os.path.realpath(arguments.out_path)
         self.input = os.path.join(self.output_path, "input")
         self.dump_data_npu = os.path.join(self.output_path, "dump_data", "npu")
@@ -77,7 +79,7 @@ class NpuTfAdapterDumpData(object):
             tag_set = {tf.compat.v1.saved_model.tag_constants.SERVING} if tag_set == "" else tag_set
             model = tf.compat.v1.saved_model.load(sess, tag_set, model_path)
             inputs = model.signature_def[serving].inputs
-            for key, input_tensor in inputs.items():
+            for _, input_tensor in inputs.items():
                 np_dtype = tf.dtypes.as_dtype(input_tensor.dtype).as_numpy_dtype
                 inputs_dtype[input_tensor.name.split(':')[0]] = np_dtype
         return inputs_dtype
@@ -91,11 +93,22 @@ class NpuTfAdapterDumpData(object):
 
         return txt_files[0]
 
+    @staticmethod
+    def get_npu_custom_op_parameter_dict(custom_op_json_path):
+        try:
+            with open(custom_op_json_path, 'r', encoding='utf-8') as file:
+                return json.load(file)
+        except FileNotFoundError as e:
+            raise FileNotFoundError(f"File '{custom_op_json_path}' not found, Please check whether the json file path "
+                                    f"is "f"valid. {e}") from e
+        except json.JSONDecodeError as e:
+            raise RuntimeError(f"File '{custom_op_json_path}' is not a valid JSON format. {e}") from e
+
     def generate_inputs_data(self):
         # copy input_data into destination path
         if self.input_path:
             input_path = self.input_path.split(",")
-            for i, input_file in enumerate(input_path):
+            for input_file in input_path:
                 if not os.path.isfile(input_file):
                     utils.logger.error("no such file exists: {}".format(input_file))
                     raise utils.AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
@@ -126,10 +139,17 @@ class NpuTfAdapterDumpData(object):
         config_proto = tf.compat.v1.ConfigProto()
         custom_op = config_proto.graph_options.rewrite_options.custom_optimizers.add()
         custom_op.name = "NpuOptimizer"
+        custom_op_parameter_dict = self.get_npu_custom_op_parameter_dict(self.custom_op_json_path)
+        # switch dump
         custom_op.parameter_map["enable_dump"].b = True
+        # set dump path
         custom_op.parameter_map["dump_path"].s = tf.compat.as_bytes(self.dump_data_npu)
-        custom_op.parameter_map["dump_step"].s = tf.compat.as_bytes("0")
-        custom_op.parameter_map["dump_mode"].s = tf.compat.as_bytes("all")
+        # set other custom op parameters
+        for para_name, para_value in custom_op_parameter_dict.items():
+            if para_value in ("True", "False"):
+                custom_op.parameter_map[para_name].b = para_value
+            else:
+                custom_op.parameter_map[para_name].s = para_value
         config_proto.graph_options.rewrite_options.remapping = RewriterConfig.OFF
         # sess run predict
         with tf.compat.v1.Session(config=config_proto) as sess:
@@ -155,7 +175,7 @@ class NpuTfAdapterDumpData(object):
 
     def _change_dump_data_path(self):
         sub_dirs_with_files = []
-        for sub_dir, dirs, files in os.walk(self.dump_data_npu):
+        for sub_dir, _, files in os.walk(self.dump_data_npu):
             if files:
                 sub_dirs_with_files.append(sub_dir)
         sorted_paths = sorted(sub_dirs_with_files, key=lambda x: int(x.split('/')[-3].split('_')[-1]))

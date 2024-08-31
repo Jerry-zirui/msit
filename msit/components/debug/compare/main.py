@@ -81,6 +81,8 @@ def _accuracy_compare_parser(compare_parser):
     compare_parser.add_argument("--saved_model_tag_set", default="",
                                 help="<Optional> Enter the tagSet of the model.\
                                 For example: --saved_model_tag_set ['serve', 'general_parser']")
+    compare_parser.add_argument('--custom-op-json-file', dest="custom_op_json",
+                                default='', help="the custom op json file path")
 
 
 if __name__ == '__main__':
@@ -93,7 +95,7 @@ if __name__ == '__main__':
                               args.cann_path, args.out_path, args.input_shape,
                               args.device, args.output_size, args.output_nodes, args.advisor,
                               args.dym_shape_range, args.dump, args.bin2npy, args.saved_model_signature,
-                              args.saved_model_tag_set)
+                              args.saved_model_tag_set, args.custom_op_json)
     try:
         cmp_process(cmp_args, False)
     except utils.AccuracyCompareException as error:

@@ -190,6 +190,11 @@ class CompareCommand(BaseCommand):
             dest="saved_model_tag_set",
             default='',
             help="Enter the tagSet of the model. For example: --saved_model_tag_set ['serve', 'general_parser']")
+        parser.add_argument(
+            '--custom-op-json-file',
+            dest="custom_op_json",
+            default='',
+            help="the custom op json file path")
         self.parser = parser
 
     def handle(self, args):
@@ -205,7 +210,7 @@ class CompareCommand(BaseCommand):
                                   args.dump, args.bin2npy, args.custom_op, args.locat,
                                   args.onnx_fusion_switch, args.single_op, args.fusion_switch_file,
                                   args.max_cmp_size, args.quant_fusion_rule_file, args.saved_model_signature,
-                                  args.saved_model_tag_set)
+                                  args.saved_model_tag_set, args.custom_op_json)
         cmp_process(cmp_args, True)
 
 
