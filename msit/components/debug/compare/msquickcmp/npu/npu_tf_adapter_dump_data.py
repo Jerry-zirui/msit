@@ -41,7 +41,7 @@ class NpuTfAdapterDumpData(object):
     def __init__(self, arguments):
         self.serving = arguments.saved_model_signature
         self.tag_set = self.split_tag_set(arguments.saved_model_tag_set)
-        self.custom_op_json_path = arguments.custom_op_json_path
+        self.custom_op_json_path = arguments.custom_op_json
         self.input_data_json = arguments.input_data_json
         self.output_path = os.path.realpath(arguments.out_path)
         self.input = os.path.join(self.output_path, "input")
