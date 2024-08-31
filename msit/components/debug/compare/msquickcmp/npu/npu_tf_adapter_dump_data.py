@@ -172,7 +172,7 @@ class NpuTfAdapterDumpData(object):
             if para_value in ("True", "False"):
                 custom_op.parameter_map[para_name].b = para_value
             else:
-                custom_op.parameter_map[para_name].s = para_value
+                custom_op.parameter_map[para_name].s = tf.compat.as_bytes(para_value)
         config_proto.graph_options.rewrite_options.remapping = RewriterConfig.OFF
         # sess run predict
         with tf.compat.v1.Session(config=config_proto) as sess:
