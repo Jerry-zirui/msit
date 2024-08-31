@@ -42,6 +42,7 @@ class NpuTfAdapterDumpData(object):
         self.serving = arguments.saved_model_signature
         self.tag_set = self.split_tag_set(arguments.saved_model_tag_set)
         self.custom_op_json_path = arguments.custom_op_json_path
+        self.input_data_json = arguments.input_data_json
         self.output_path = os.path.realpath(arguments.out_path)
         self.input = os.path.join(self.output_path, "input")
         self.dump_data_npu = os.path.join(self.output_path, "dump_data", "npu")
@@ -49,7 +50,7 @@ class NpuTfAdapterDumpData(object):
         self.inputs_data = {}
         self.model_path = arguments.offline_model_path
         self.input_path = arguments.input_path
-        self.input_shape = self.split_input_shape(arguments.input_shape)
+        self.input_shape = arguments.input_shape if arguments.input_shape else None
         self.inputs_dtype = self.get_model_inputs_dtype(arguments.offline_model_path, self.serving, self.tag_set)
         self.cann_path = arguments.cann_path
         self._create_dir()
@@ -94,7 +95,7 @@ class NpuTfAdapterDumpData(object):
         return txt_files[0]
 
     @staticmethod
-    def get_npu_custom_op_parameter_dict(custom_op_json_path):
+    def parse_json_file(custom_op_json_path):
         try:
             with open(custom_op_json_path, 'r', encoding='utf-8') as file:
                 return json.load(file)
@@ -105,13 +106,33 @@ class NpuTfAdapterDumpData(object):
             raise RuntimeError(f"File '{custom_op_json_path}' is not a valid JSON format. {e}") from e
 
     def generate_inputs_data(self):
-        # copy input_data into destination path
+        if self.input_data_json:
+            input_data_json = self.parse_json_file(self.input_data_json)
+            for input_name, value in input_data_json.items():
+                input_shape = value["dim"]
+                input_bin_data = value["input_bin_path"]
+                data_type = os.path.basename(input_bin_data).split(".")[0]
+                self.inputs_data[input_name] = np.fromfile(input_bin_data, dtype=data_type).reshape(input_shape)
+                # copy input_data into destination path
+                file_name = input_name + "_" + os.path.basename(input_bin_data)
+                dest_file = os.path.join(self.input, file_name)
+                shutil.copy(input_bin_data, dest_file)
+                os.chmod(input_bin_data, 0o640)
+                os.chmod(dest_file, 0o640)
+        else:
+            self.get_input_datas_not_by_json()
+
+    def get_input_datas_not_by_json(self):
+        if self.input_shape is None:
+            raise ValueError("Please enter the parameter input_shape")
+        input_shape = self.split_input_shape(self.input_shape)
         if self.input_path:
             input_path = self.input_path.split(",")
             for input_file in input_path:
                 if not os.path.isfile(input_file):
                     utils.logger.error("no such file exists: {}".format(input_file))
                     raise utils.AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
+                # copy input_data into destination path
                 file_name = os.path.basename(input_file)
                 dest_file = os.path.join(self.input, file_name)
                 shutil.copy(input_file, dest_file)
@@ -120,10 +141,10 @@ class NpuTfAdapterDumpData(object):
                 # convert .bin to numpy
                 data_type = file_name.rsplit("_", 1)[-1].split(".")[0]
                 input_name = file_name.rsplit("_", 1)[0]
-                input_data = np.fromfile(input_file, dtype=data_type).reshape(self.input_shape.get(input_name))
+                input_data = np.fromfile(input_file, dtype=data_type).reshape(input_shape.get(input_name))
                 self.inputs_data[input_name] = input_data
         else:
-            for input_name, shape_str in self.input_shape.items():
+            for input_name, shape_str in input_shape.items():
                 data_type = self.inputs_dtype.get(input_name)
                 input_data = np.random.random(size=shape_str).astype(data_type)
                 self.inputs_data[input_name] = input_data
@@ -139,7 +160,9 @@ class NpuTfAdapterDumpData(object):
         config_proto = tf.compat.v1.ConfigProto()
         custom_op = config_proto.graph_options.rewrite_options.custom_optimizers.add()
         custom_op.name = "NpuOptimizer"
-        custom_op_parameter_dict = self.get_npu_custom_op_parameter_dict(self.custom_op_json_path)
+        if self.custom_op_json_path is None:
+            raise ValueError("Please enter the parameter --custom-op-json-path for tf npu dump")
+        custom_op_parameter_dict = self.parse_json_file(self.custom_op_json_path)
         # switch dump
         custom_op.parameter_map["enable_dump"].b = True
         # set dump path

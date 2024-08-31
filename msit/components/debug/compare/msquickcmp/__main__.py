@@ -195,6 +195,11 @@ class CompareCommand(BaseCommand):
             dest="custom_op_json",
             default='',
             help="the custom op json file path")
+        parser.add_argument(
+            '--input-data-json-file',
+            dest="input_data_json",
+            default='',
+            help="the input data json file path")
         self.parser = parser
 
     def handle(self, args):
@@ -210,7 +215,7 @@ class CompareCommand(BaseCommand):
                                   args.dump, args.bin2npy, args.custom_op, args.locat,
                                   args.onnx_fusion_switch, args.single_op, args.fusion_switch_file,
                                   args.max_cmp_size, args.quant_fusion_rule_file, args.saved_model_signature,
-                                  args.saved_model_tag_set, args.custom_op_json)
+                                  args.saved_model_tag_set, args.custom_op_json, args.input_data_json)
         cmp_process(cmp_args, True)
 
 
