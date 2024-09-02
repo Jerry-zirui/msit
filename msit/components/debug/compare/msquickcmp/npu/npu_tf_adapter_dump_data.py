@@ -115,22 +115,22 @@ class NpuTfAdapterDumpData(object):
         if self.input_data_json:
             input_data_json_list = self.parse_json_file(self.input_data_json)
             self.check_input_data_json(input_data_json_list)
-            for i, input_data in enumerate(input_data_json_list):
-                input_name = input_data.get("name")
-                input_shape = input_data.get("shape")
-                input_data_path = input_data.get("path")
+            for i, input_dict in enumerate(input_data_json_list):
+                input_name = input_dict.get("name")
+                input_shape = input_dict.get("shape")
+                input_data_path = input_dict.get("path")
                 if input_data_path is None:
                     input_data, data_type = self.generate_input_data_by_shape(input_name, input_shape)
                     input_data_path = os.path.join(self.input, "input_" + str(i) + ".bin")
                     input_data.tofile(input_data_path)
                     # update input data json
-                    input_data["data_type"] = data_type
-                    input_data["path"] = input_data_path
+                    input_dict["data_type"] = str(data_type.__name__)
+                    input_dict["path"] = input_data_path
                     with open(self.input_data_json, "w") as f:
                         json.dump(input_data_json_list, f, indent=4)
                 else:
                     if os.path.basename(input_data_path).endswith(".bin"):
-                        dtype = input_data.get("data_type")
+                        dtype = input_dict.get("data_type")
                         self.inputs_data[input_name] = np.fromfile(input_data_path, dtype=dtype).reshape(input_shape)
                         self.save_input_data_to_destination(input_data_path)
                     elif os.path.basename(input_data_path).endswith(".npy"):
