@@ -106,19 +106,18 @@ class NpuTfAdapterDumpData(object):
             raise RuntimeError(f"File '{custom_op_json_path}' is not a valid JSON format. {e}") from e
 
     @staticmethod
-    def get_valid_dict_value(input_dict, key):
-        value = input_dict.get(key)
-        if value is None:
-            raise KeyError(f"key '{key}' not found in input data json")
-
-        return value
+    def check_input_data_json(input_data_json_list):
+        for input_dict in input_data_json_list:
+            if "name" not in input_dict or "shape" not in input_dict:
+                raise Exception("input data json is a invalid json, Please check the json contains 'name' and 'shape'")
 
     def generate_inputs_data(self):
         if self.input_data_json:
             input_data_json_list = self.parse_json_file(self.input_data_json)
+            self.check_input_data_json(input_data_json_list)
             for i, input_data in enumerate(input_data_json_list):
-                input_name = self.get_valid_dict_value(input_data, "name")
-                input_shape = self.get_valid_dict_value(input_data, "shape")
+                input_name = input_data.get("name")
+                input_shape = input_data.get("shape")
                 input_data_path = input_data.get("path")
                 if os.path.basename(input_data_path).endswith(".bin"):
                     dtype = input_data.get("data_type")
