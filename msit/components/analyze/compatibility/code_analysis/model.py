@@ -15,7 +15,6 @@
 import logging
 import sys
 import os
-import re
 import math
 import pandas as pd
 import utils
