@@ -145,7 +145,7 @@ msit check all
 | 参数名             | 描述                                                         | 必选 |
 |-----------------| ------------------------------------------------------------ | ---- |
 | comp_names      | 是一个位置参数，指定需要安装的组件，当前可以选择的有：`llm`/`compare`/`surgeon`/`analyze`/`transplt`/`convert`/`msprof`/`benchmark`/`all`，具体选项可以使用`msit install --help` 查看。但指定为`all` 时，表明是需要安装所有组件 | 是   |
-| --find-links/-f | 查找包的路径，一般用于离线安装时 | 否  |
+| --find-links,  -f | 查找包的路径，一般用于离线安装时 | 否  |
 | --help, -h      | 帮助信息 | 否  |
 
 ```bash 
