@@ -51,7 +51,7 @@ class NpuTfAdapterDumpData(object):
         self.model_path = arguments.offline_model_path
         self.input_path = arguments.input_path
         self.input_shape = arguments.input_shape if arguments.input_shape else None
-        self.inputs_dtype = self.get_model_inputs_dtype(arguments.offline_model_path, self.serving, self.tag_set)
+
         self.cann_path = arguments.cann_path
         self._create_dir()
 
@@ -116,20 +116,37 @@ class NpuTfAdapterDumpData(object):
     def generate_inputs_data(self):
         if self.input_data_json:
             input_data_json_list = self.parse_json_file(self.input_data_json)
-            for input_data in input_data_json_list:
+            for i, input_data in enumerate(input_data_json_list):
                 input_name = self.get_valid_dict_value(input_data, "name")
                 input_shape = self.get_valid_dict_value(input_data, "shape")
-                input_data_path = self.get_valid_dict_value(input_data, "path")
-                dtype = self.get_valid_dict_value(input_data, "data_type")
-                self.inputs_data[input_name] = np.fromfile(input_data_path, dtype=dtype).reshape(input_shape)
-                # copy input_data into destination path
-                file_name = os.path.basename(input_data_path)
-                dest_file = os.path.join(self.input, file_name)
-                shutil.copy(input_data_path, dest_file)
-                os.chmod(input_data_path, 0o640)
-                os.chmod(dest_file, 0o640)
+                input_data_path = input_data.get("path")
+                if os.path.basename(input_data_path).endswith(".bin"):
+                    dtype = input_data.get("data_type")
+                    self.inputs_data[input_name] = np.fromfile(input_data_path, dtype=dtype).reshape(input_shape)
+                    self.save_input_data_to_destination(input_data_path)
+                elif os.path.basename(input_data_path).endswith(".npy"):
+                    self.inputs_data[input_name] = np.load(input_data_path)
+                    self.save_input_data_to_destination(input_data_path)
+                elif input_data_path is None:
+                    input_data, data_type = self.generate_input_data_by_shape(input_name, input_shape)
+                    input_data_path = os.path.join(self.input, "input_" + str(i) + ".bin")
+                    input_data.tofile(input_data_path)
+                    # update input data json
+                    input_data["data_type"] = data_type
+                    input_data["path"] = input_data_path
+                    with open(self.input_data_json, "w") as f:
+                        json.dump(input_data_json_list, f, indent=4)
         else:
             self.get_input_datas_not_by_json()
+
+    def save_input_data_to_destination(self, input_data_path):
+        file_name = os.path.basename(input_data_path)
+        dest_file = os.path.join(self.input, file_name)
+        shutil.copy(input_data_path, dest_file)
+        os.chmod(input_data_path, 0o640)
+        os.chmod(dest_file, 0o640)
+
+        return file_name
 
     def get_input_datas_not_by_json(self):
         if self.input_shape is None:
@@ -142,11 +159,7 @@ class NpuTfAdapterDumpData(object):
                     utils.logger.error("no such file exists: {}".format(input_file))
                     raise utils.AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
                 # copy input_data into destination path
-                file_name = os.path.basename(input_file)
-                dest_file = os.path.join(self.input, file_name)
-                shutil.copy(input_file, dest_file)
-                os.chmod(input_file, 0o640)
-                os.chmod(dest_file, 0o640)
+                file_name = self.save_input_data_to_destination(input_file)
                 # convert .bin to numpy
                 data_type = file_name.rsplit("_", 1)[-1].split(".")[0]
                 input_name = file_name.rsplit("_", 1)[0]
@@ -154,10 +167,16 @@ class NpuTfAdapterDumpData(object):
                 self.inputs_data[input_name] = input_data
         else:
             for input_name, shape_str in input_shape.items():
-                data_type = self.inputs_dtype.get(input_name)
-                input_data = np.random.random(size=shape_str).astype(data_type)
-                self.inputs_data[input_name] = input_data
+                input_data, data_type = self.generate_input_data_by_shape(input_name, shape_str)
                 input_data.tofile(os.path.join(self.input, input_name + "_" + data_type.__name__ + ".bin"))
+
+    def generate_input_data_by_shape(self, input_name, shape):
+        inputs_dtype = self.get_model_inputs_dtype(self.model_path, self.serving, self.tag_set)
+        data_type = inputs_dtype.get(input_name)
+        input_data = np.random.random(size=shape).astype(data_type)
+        self.inputs_data[input_name] = input_data
+
+        return input_data, data_type
 
     def generate_dump_data(self):
         # adapt NPU
