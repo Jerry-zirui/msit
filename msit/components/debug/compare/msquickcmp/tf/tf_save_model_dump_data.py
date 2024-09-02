@@ -119,7 +119,8 @@ class TfSaveModelDumpData(DumpData):
             for input_file in input_files:
                 input_data_name = os.path.basename(input_file)
                 # get input_name and dtype and shape
-                input_data = (np.fromfile(input_file, dtype=np.dtype(data_name_dict.get(input_data_name)[2]))
+                input_data = (np.fromfile(os.path.join(self.input, input_file),
+                                          dtype=np.dtype(data_name_dict.get(input_data_name)[2]))
                               .reshape(data_name_dict.get(input_data_name)[1]))
                 self.inputs_data[data_name_dict.get(input_data_name)[0]] = input_data
         else:
