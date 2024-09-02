@@ -170,7 +170,7 @@ msit check all
 | 参数名             | 描述                                                         | 必选 |
 |-----------------| ------------------------------------------------------------ | ---- |
 | comp_names      | 是一个位置参数，指定需要构建的组件，当前可以选择的有：`llm`/`compare`/`surgeon`/`analyze`/`transplt`/`convert`/`msprof`/`benchmark`，具体选项可以使用`msit build-extra --help` 查看 | 是   |
-| --find-links/-f | 查找包的路径，一般用于离线安装时 | 否  |
+| --find-links,  -f | 查找包的路径，一般用于离线安装时 | 否  |
 | --help, -h      | 帮助信息 | 否  |
 
 ```bash 
