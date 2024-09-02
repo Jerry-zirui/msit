@@ -81,9 +81,9 @@ def _accuracy_compare_parser(compare_parser):
     compare_parser.add_argument("--saved_model_tag_set", default="",
                                 help="<Optional> Enter the tagSet of the model.\
                                 For example: --saved_model_tag_set ['serve', 'general_parser']")
-    compare_parser.add_argument('--custom-op-json-file', dest="custom_op_json",
+    compare_parser.add_argument('--custom-op-json', dest="custom_op_json",
                                 default='', help="the custom op json file path")
-    compare_parser.add_argument('--input-data-json-file', dest="input_data_json",
+    compare_parser.add_argument('--input-data-json', dest="input_data_json",
                                 default='', help="the input data json file path")
 
 

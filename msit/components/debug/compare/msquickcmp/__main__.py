@@ -191,12 +191,12 @@ class CompareCommand(BaseCommand):
             default='',
             help="Enter the tagSet of the model. For example: --saved_model_tag_set ['serve', 'general_parser']")
         parser.add_argument(
-            '--custom-op-json-file',
+            '--custom-op-json',
             dest="custom_op_json",
             default='',
             help="the custom op json file path")
         parser.add_argument(
-            '--input-data-json-file',
+            '--input-data-json',
             dest="input_data_json",
             default='',
             help="the input data json file path")

@@ -105,19 +105,28 @@ class NpuTfAdapterDumpData(object):
         except json.JSONDecodeError as e:
             raise RuntimeError(f"File '{custom_op_json_path}' is not a valid JSON format. {e}") from e
 
+    @staticmethod
+    def get_valid_dict_value(input_dict, key):
+        value = input_dict.get(key)
+        if value is None:
+            raise KeyError(f"key '{key}' not found in input data json")
+
+        return value
+
     def generate_inputs_data(self):
         if self.input_data_json:
-            input_data_json = self.parse_json_file(self.input_data_json)
-            for input_name, value in input_data_json.items():
-                input_shape = value["dim"]
-                input_bin_data = value["input_bin_path"]
-                data_type = os.path.basename(input_bin_data).split(".")[0]
-                self.inputs_data[input_name] = np.fromfile(input_bin_data, dtype=data_type).reshape(input_shape)
+            input_data_json_list = self.parse_json_file(self.input_data_json)
+            for input_data in input_data_json_list:
+                input_name = self.get_valid_dict_value(input_data, "name")
+                input_shape = self.get_valid_dict_value(input_data, "shape")
+                input_data_path = self.get_valid_dict_value(input_data, "path")
+                dtype = self.get_valid_dict_value(input_data, "data_type")
+                self.inputs_data[input_name] = np.fromfile(input_data_path, dtype=dtype).reshape(input_shape)
                 # copy input_data into destination path
-                file_name = input_name + "_" + os.path.basename(input_bin_data)
+                file_name = os.path.basename(input_data_path)
                 dest_file = os.path.join(self.input, file_name)
-                shutil.copy(input_bin_data, dest_file)
-                os.chmod(input_bin_data, 0o640)
+                shutil.copy(input_data_path, dest_file)
+                os.chmod(input_data_path, 0o640)
                 os.chmod(dest_file, 0o640)
         else:
             self.get_input_datas_not_by_json()
