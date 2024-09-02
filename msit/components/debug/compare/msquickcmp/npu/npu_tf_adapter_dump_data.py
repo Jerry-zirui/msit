@@ -130,7 +130,7 @@ class NpuTfAdapterDumpData(object):
                         json.dump(input_data_json_list, f, indent=4)
                 else:
                     if os.path.basename(input_data_path).endswith(".bin"):
-                        dtype = input_dict.get("data_type")
+                        dtype = input_dict.get("data_type", "float32")
                         self.inputs_data[input_name] = np.fromfile(input_data_path, dtype=dtype).reshape(input_shape)
                         self.save_input_data_to_destination(input_data_path)
                     elif os.path.basename(input_data_path).endswith(".npy"):
