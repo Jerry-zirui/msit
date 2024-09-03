@@ -56,6 +56,7 @@ class DumpConfig:
         self,
         dump_path=None,
         token_range=None,
+        analyze = False,
         module_list=None,
         api_list=None,
         tensor_part=2,
@@ -70,6 +71,7 @@ class DumpConfig:
         self.mode = self.mode if isinstance(self.mode, (list, tuple)) else [self.mode]
         self.dump_module = "module" in self.mode
         self.dump_api = "api" in self.mode
+        self.analyze = analyze
         self.token_range = token_range or [0]
         self.module_list = module_list or []
         self.api_list = api_list or []

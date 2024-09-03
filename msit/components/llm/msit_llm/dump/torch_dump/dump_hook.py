@@ -134,26 +134,30 @@ def wrap_torch_func(func):
     return dump_api_data
 
 
-def dump_tensor(feat, feat_path):
+def dump_tensor(feat, feat_path,module_name,dump_type):
+    dump_config = DumpConfig()
     if isinstance(feat, (tuple, list)):
         for idx, tensor in enumerate(feat):
-            dump_tensor(tensor, "{}_{}".format(feat_path, idx))
+            dump_tensor(tensor, "{}_{}".format(feat_path, idx),module_name,dump_type)
     elif isinstance(feat, torch.Tensor):
         if not feat_path.endswith(".pth"):
             feat_path += ".pth"
         torch.save(feat, feat_path)
+        if dump_config.analyze == True:
+            from msit_llm.dump.torch_dump.dump_analyze import dump_analyze
+            dump_analyze(feat, feat_path,module_name,dump_type)
     else:
         logger.debug("Unrecognized data type %s, cannot be saved in path %s.", type(feat), feat_path)
 
 
-def dump_data(inputs, outputs, dump_path, tensor_part):
+def dump_data(inputs, outputs, dump_path, tensor_part,module_name,dump_type):
     if tensor_part == 0:
-        dump_tensor(inputs, os.path.join(dump_path, "input"))
+        dump_tensor(inputs, os.path.join(dump_path, "input"),module_name,dump_type)
     elif tensor_part == 1:
-        dump_tensor(outputs, os.path.join(dump_path, "output"))
+        dump_tensor(outputs, os.path.join(dump_path, "output"),module_name,dump_type)
     else:
-        dump_tensor(inputs, os.path.join(dump_path, "input"))
-        dump_tensor(outputs, os.path.join(dump_path, "output"))
+        dump_tensor(inputs, os.path.join(dump_path, "input"),module_name,dump_type)
+        dump_tensor(outputs, os.path.join(dump_path, "output"),module_name,dump_type)
 
 
 def dump_module_data():
@@ -194,7 +198,7 @@ def dump_module_data():
         dump_path = os.path.join(dump_config.dump_dir, str(dump_config.token_id), module_name)
         if not os.path.exists(dump_path):
             os.makedirs(dump_path, mode=0o750)
-        dump_data(inputs, outputs, dump_path, dump_config.tensor_part)
+        dump_data(inputs, outputs, dump_path, dump_config.tensor_part,module_name,dump_type)
 
     return hook_func
 
