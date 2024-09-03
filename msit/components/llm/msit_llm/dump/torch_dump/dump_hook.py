@@ -14,7 +14,7 @@
 import functools
 import os
 import os.path
-
+import csv
 import numpy as np
 import torch
 
@@ -196,6 +196,7 @@ def dump_module_data():
             return
 
         dump_path = os.path.join(dump_config.dump_dir, str(dump_config.token_id), module_name)
+        dump_type = module.type
         if not os.path.exists(dump_path):
             os.makedirs(dump_path, mode=0o750)
         dump_data(inputs, outputs, dump_path, dump_config.tensor_part,module_name,dump_type)
