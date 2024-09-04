@@ -21,20 +21,6 @@ abs_path = os.path.dirname(os.path.realpath(__file__))
 with open(os.path.join(abs_path, "requirements.txt")) as f:
     required = f.read().splitlines()
 
-ait_sub_tasks = [
-    {
-        "name": "debug",
-        "help_info": "debug a wide variety of model issues",
-        "module": "components.debug.__init__",
-        "attr": "debug_task",
-    }
-]
-
-ait_sub_task_entry_points = [
-    f"{t.get('name')}:{t.get('help_info')} = {t.get('module')}:{t.get('attr')}"
-    for t in ait_sub_tasks
-]
-
 setup(
     name='msit',
     version='7.0.0c730',
@@ -60,7 +46,6 @@ setup(
     install_requires=required,
     entry_points={
         'console_scripts': ['ait=components.__main__:ait_main',
-                            'msit=components.__main__:main'],
-        'ait_sub_task': ait_sub_task_entry_points,
+                            'msit=components.__main__:main']
     },
 )
