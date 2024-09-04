@@ -56,7 +56,7 @@ class DumpConfig:
         self,
         dump_path=None,
         token_range=None,
-        analyze = False,
+        analyze=False,
         module_list=None,
         api_list=None,
         tensor_part=2,
