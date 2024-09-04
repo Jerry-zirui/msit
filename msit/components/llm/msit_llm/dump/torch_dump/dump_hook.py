@@ -210,7 +210,7 @@ def dump_module_data():
         if not os.path.exists(dump_path):
             os.makedirs(dump_path, mode=0o750)
         # 使用时，创建一个DumpDataParams实例：
-        params = DumpDataParams(inputs=inputs, outputs=outputs, dump_path=dump_path, tensor_part=tensor_part, module_name=module_name, dump_type=dump_type)
+        params = DumpDataParams(inputs=inputs, outputs=outputs, dump_path=dump_path, tensor_part=dump_config.tensor_part, module_name=module_name, dump_type=dump_type)
 
         # 然后将这个实例传递给dump_data函数：
         dump_data(params)   
