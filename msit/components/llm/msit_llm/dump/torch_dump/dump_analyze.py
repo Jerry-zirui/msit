@@ -1,33 +1,35 @@
 import os
-import torch
 import csv
 from pathlib import Path
+import torch
 
-def get_ancestor_path(path,levels):
-    p=Path(path)
+
+def get_ancestor_path(path, levels):
+    p = Path(path)
     for _ in range(levels):
         if p.parent == p:
             return p
         p = p.parent
     return p
 
-def dump_analyze(feat,feat_path:str, module_name, dump_type) -> None:
+
+def dump_analyze(feat, feat_path:str, module_name, dump_type) -> None:
     #提取dump_type_name作为字符串
     dump_type_name = str(dump_type).split('of ')[-1].split('(')[0]
 
     #获取存放csv文件的路径
-    cache_path = get_ancestor_path(feat_path,5)
+    cache_path = get_ancestor_path(feat_path, 5)
     #定义csv文件名
     csv_filename = "tensor_analyze.csv"
-    output_csv_path = os.path.join(cache_path,csv_filename)
+    output_csv_path = os.path.join(cache_path, csv_filename)
 
     #打开csv文件，用追加数据的方式进行写入
-    with open(output_csv_path,mode='a',newline='') as file:
+    with open(output_csv_path, mode='a', newline='') as file:
         writer = csv.writer(file)
 
         file_is_empty = os.path.getsize(output_csv_path) == 0
         if file_is_empty:
-            writer.writerow(['Node Name','Node Type', 'Tensor Path','dtype','shape','max','min','variance','mean'])
+            writer.writerow(['Node Name', 'Node Type', 'Tensor Path', 'dtype', 'shape', 'max', 'min', 'variance', 'mean'])
 
         data_tensor = feat.float()
 
