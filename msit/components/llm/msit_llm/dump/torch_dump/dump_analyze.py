@@ -31,7 +31,7 @@ def dump_analyze(feat, feat_path:str, module_name, dump_type) -> None:
         if file_is_empty:
             writer.writerow([
                 'Node Name', 'Node Type', 'Tensor Path', 'dtype', 'shape', 'max', 'min', 'variance', 'mean'
-                ])
+            ])
 
         data_tensor = feat.float()
 
