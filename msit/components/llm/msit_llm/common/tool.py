@@ -90,6 +90,7 @@ def read_atb_data(file_path):
     raise ValueError("Tensor file path must be end with .bin.")
 
 
+
 def seed_all(seed=2024):
     if not isinstance(seed, int):
         raise argparse.ArgumentTypeError("%s is not an int." % seed)
@@ -110,7 +111,7 @@ def seed_all(seed=2024):
     except ImportError:
         is_npu = False 
     else:
-        is_npu = True
+        is_npu = Ture
 
     if torch.cuda.is_available():
         torch.cuda.manual_seed(seed)
