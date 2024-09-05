@@ -22,7 +22,7 @@ from msit_llm.opcheck.opchecker import OpChecker, NAMEDTUPLE_PRECISION_METRIC, N
 from msit_llm.errcheck.process import process_error_check
 from msit_llm.common.utils import str2bool, check_positive_integer, check_device_integer, safe_string, check_exec_cmd, \
     check_ids_string, check_number_list, check_output_path_legality, check_input_path_legality, check_process_integer, \
-    check_dump_time_integer
+    check_dump_time_integer, check_data_can_convert_to_int
 from msit_llm.bc_analyze import Synthesizer, Analyzer
 from msit_llm.common.log import logger, set_log_level, LOG_LEVELS
 
@@ -32,6 +32,12 @@ LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
 
 class DumpCommand(BaseCommand):
     def add_arguments(self, parser):
+        parser.add_argument(
+            '--mindie_torch',
+            required=False,
+            action='store_true',
+            default=False,
+            help='Use this argument to enable dump when inference with MindIE-Torch.')
         parser.add_argument(
             '--only-save-desc',
             '-sd',
@@ -143,6 +149,16 @@ class DumpCommand(BaseCommand):
             type=check_device_integer,
             default=None,
             help='Specify a single device ID for dumping data, will skip other devices.')
+        
+        parser.add_argument(
+            '-seed',
+            required=False,
+            dest="set_random_seed",
+            type=check_data_can_convert_to_int,
+            nargs='?',
+            const=2024,
+            default=None,
+            help='set random seed, will ensure that the random results are consistent with each run.')
 
         parser.add_argument("--log-level", "-l", default="info", choices=LOG_LEVELS_LOWER, help="specify log level.")
 
@@ -151,7 +167,11 @@ class DumpCommand(BaseCommand):
             set_log_level(args.log_level)
             logger.info(f"About to execute command : {args.exec}")
             logger.warning("Please ensure that your execution command is secure.")
-            init_dump_task(args)
+            if args.mindie_torch:
+                from msit_llm.dump.mietorch.dump_config import DumpConfig
+                DumpConfig(dump_path=args.output, api_list=args.opname)
+            else:
+                init_dump_task(args)
             # 有的大模型推理任务启动后，输入对话时有提示符，使用subprocess拉起子进程无法显示提示符
             cmds = args.exec.split()
             subprocess.run(cmds, shell=False)
