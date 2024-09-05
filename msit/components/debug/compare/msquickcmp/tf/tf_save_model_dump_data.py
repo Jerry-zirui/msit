@@ -44,7 +44,8 @@ class TfSaveModelDumpData(DumpData):
         self.dump_data_tf = os.path.join(output_path, "dump_data", "tf")
         self.inputs_data = {}
         self.model_path = arguments.model_path
-        self.input_shape = self.split_input_shape(arguments.input_shape)
+        self.input_shape = arguments.input_shape if arguments.input_shape else None
+        self.input_data_json = arguments.input_data_json
         self.net_output = {}
         self._create_dir()
 
@@ -91,32 +92,59 @@ class TfSaveModelDumpData(DumpData):
 
         return input_shape_list
 
+    @staticmethod
+    def get_dim_from_input_shapes(input_name, input_shapes):
+        input_shape_dim = None
+        for input_shape in input_shapes:
+            if input_shape[0] == input_name:
+                input_shape_dim = input_shape[1]
+        return input_shape_dim
+
     def generate_inputs_data(self, is_om_compare, npu_dump_path=None, om_parser=None):
         """
         Generate tf2.6 save_model inputs data
         return tf2.6 save_model inputs data directory
         """
+        if self.input_data_json:
+            input_data_json_list = self._parse_json_file(self.input_data_json)
+            data_name_dict = {}
+            for input_data in input_data_json_list:
+                input_name = input_data.get("name")
+                input_shape = input_data.get("shape")
+                input_data_name = os.path.basename(input_data.get("path"))
+                dtype = input_data.get("data_type")
+                data_name_dict[input_data_name] = (input_name, input_shape, dtype)
+
+            input_files = os.listdir(self.input)
+            for input_file in input_files:
+                input_data_name = os.path.basename(input_file)
+                # get input_name and dtype and shape
+                input_data = (np.fromfile(os.path.join(self.input, input_file),
+                                          dtype=np.dtype(data_name_dict.get(input_data_name)[2]))
+                              .reshape(data_name_dict.get(input_data_name)[1]))
+                self.inputs_data[data_name_dict.get(input_data_name)[0]] = input_data
+        else:
+            self.get_input_datas_not_by_json(is_om_compare)
+
+    def get_input_datas_not_by_json(self, is_om_compare):
+        input_shapes = self.split_input_shape(self.input_shape)
         if is_om_compare:
             input_files = sorted(os.listdir(self.input), key=lambda x: int(x[-5]))
             input_bin_data = [np.fromfile(os.path.join(self.input, input_bin_file), dtype=np.float32)
                               for input_bin_file in input_files]
             for index, bin_data in enumerate(input_bin_data):
-                bin_data = bin_data.reshape(self.input_shape[index][1])
-                self.inputs_data[self.input_shape[index][0]] = bin_data
+                bin_data = bin_data.reshape(input_shapes[index][1])
+                self.inputs_data[input_shapes[index][0]] = bin_data
         else:
             input_files = os.listdir(self.input)
             for input_file in input_files:
                 file_name = os.path.basename(input_file)
                 data_type = file_name.rsplit("_", 1)[-1].split(".")[0]
                 input_name = file_name.rsplit("_", 1)[0]
-                input_shape_dim = None
-                for input_shape in self.input_shape:
-                    if input_shape[0] == input_name:
-                        input_shape_dim = input_shape[1]
-                if input_shape_dim is not None:
-                    input_data = (np.fromfile(os.path.join(self.input, input_file), dtype=np.dtype(data_type))
-                                  .reshape(input_shape_dim))
-                    self.inputs_data[input_name] = input_data
+                input_shape_dim = self.get_dim_from_input_shapes(input_name, input_shapes)
+                input_data = (np.fromfile(os.path.join(self.input, input_file), dtype=np.dtype(data_type))
+                              .reshape(input_shape_dim))
+                self.inputs_data[input_name] = input_data
 
     def get_net_output_info(self):
         """
