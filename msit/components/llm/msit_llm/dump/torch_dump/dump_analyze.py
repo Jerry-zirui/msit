@@ -2,6 +2,7 @@ import os
 import csv
 from pathlib import Path
 import torch
+from components.utils.file_open_check import ms_open
 
 
 def get_ancestor_path(path, levels):
@@ -24,7 +25,7 @@ def dump_analyze(feat, feat_path:str, module_name, dump_type) -> None:
     output_csv_path = os.path.join(cache_path, csv_filename)
 
     #打开csv文件，用追加数据的方式进行写入
-    with open(output_csv_path, mode='a', newline='') as file:
+    with ms_open(output_csv_path, mode="a") as file:
         writer = csv.writer(file)
 
         file_is_empty = os.path.getsize(output_csv_path) == 0
@@ -39,7 +40,7 @@ def dump_analyze(feat, feat_path:str, module_name, dump_type) -> None:
             module_name,     
             dump_type_name,
             feat_path,
-            data_tensor.dtype,
+            feat.dtype,
             data_tensor.shape,
             torch.max(data_tensor).item(),
             torch.min(data_tensor).item(),
