@@ -19,7 +19,8 @@ def dump_analyze(feat, feat_path:str, module_name, dump_type) -> None:
     dump_type_name = str(dump_type).split('of ')[-1].split('(')[0]
 
     #获取存放csv文件的路径
-    cache_path = get_ancestor_path(feat_path, 5)
+    ANCESTOR_LEVEL = 5 # 表示向上查找五级目录,存放在dump路径下
+    cache_path = get_ancestor_path(feat_path, ANCESTOR_LEVEL)
     #定义csv文件名
     csv_filename = "tensor_analyze.csv"
     output_csv_path = os.path.join(cache_path, csv_filename)
