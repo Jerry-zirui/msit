@@ -14,7 +14,7 @@ msit推理工具的安装包括**msit包**和**依赖的组件包**的安装，�
 | Python               | 必选 | 支持Python3.7.5+、Python3.8.x、Python3.9.x、Python3.10.x | 如使用TensorFlow模型的精度对比功能则需要Python3.7.5版本                                                                                                               |
 | TensorFlow  | 非必选 | -                                      | 参考 [Centos7.6上TensorFlow1.15.0 环境安装](https://bbs.huaweicloud.com/blogs/181055) 安装 TensorFlow1.15.0 环境。(如不使用TensorFlow模型的精度对比功能则不需要安装)                                                  |
 | Caffe    | 非必选 | -    | 参考 [Caffe Installation](http://caffe.berkeleyvision.org/installation.html) 安装 Caffe 环境。(如不使用 Caffe 模型的精度对比功能则不需要安装)                                                                    |
-| Clang      | 非必选 | -    | 依赖LLVM Clang，需安装[Clang工具](https://releases.llvm.org/)。(如不使用transplt应用迁移分析功能则不需要安装)                                                                                                     |
+| Clang      | 非必选 | -    | 依赖LLVM Clang，需安装[Clang工具](https://releases.llvm.org/)。                                                                                                   |
 
 
 ## msIT安装
@@ -40,13 +40,13 @@ cd msit/msit
 chmod u+x install.sh
 
 # 3. 以下install.sh根据情况选一个执行
-# a. 安装msit，包括debug、profile、benchmark、transplt、analyze等组件（不安装clang等系统依赖库，只影响transplt功能）
+# a. 安装msit，包括debug、profile、benchmark、analyze等组件
 ./install.sh
   
-# b. 安装msit，包括debug、profile、benchmark、transplt、analyze等组件（安装clang等系统依赖库，需要提供sudo权限）
+# b. 安装msit，包括debug、profile、benchmark、analyze等组件（安装clang等系统依赖库，需要提供sudo权限）
 ./install.sh --full
   
-# c. 重新安装msit及其debug、profile、benchmark、transplt、analyze等组件
+# c. 重新安装msit及其debug、profile、benchmark、analyze等组件
 ./install.sh --force-reinstall
 ```
 
@@ -71,16 +71,10 @@ chmod u+x install.sh
 # 4. 只安装analyze组件
 ./install.sh --analyze
 
-# 5. 只安装transplt组件（不安装transplt组件依赖的clang系统库）
-./install.sh --transplt
-
-# 6. 只安装transplt组件（安装transplt组件依赖的clang系统库，需要提供sudo权限,sles系统安装时，需要手动选择'y',然后继续安装）
-./install.sh --transplt --full
-
-# 7. 只安装profile组件
+# 5. 只安装profile组件
 ./install.sh --profile
 
-# 8. 只安装convert组件
+# 6. 只安装convert组件
 ./install.sh --convert
 ```
 
