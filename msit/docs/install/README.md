@@ -14,7 +14,7 @@ msit推理工具的安装包括**msit包**和**依赖的组件包**的安装，�
 | Python               | 必选 | 支持Python3.7.5+、Python3.8.x、Python3.9.x、Python3.10.x | 如需使用TensorFlow模型的精度对比功能，请安装Python3.7.5版本，其他功能安装Python3.7.0以上版本即可，需要注意Python与Torch的版本依赖关系（如Python3.8对应Torch2.1.0）                                                                            |
 | TensorFlow  | 非必选 | -                                      | 参考 [Centos7.6上TensorFlow1.15.0 环境安装](https://bbs.huaweicloud.com/blogs/181055) 安装 TensorFlow1.15.0 环境。(如不使用TensorFlow模型的精度对比功能则不需要安装)                                                       |
 | Caffe    | 非必选 | -    | 参考 [Caffe Installation](http://caffe.berkeleyvision.org/installation.html) 安装 Caffe 环境。(如不使用 Caffe 模型的精度对比功能则不需要安装)                                                                         |
-| Clang      | 非必选 | -    | 依赖LLVM Clang，需安装[Clang工具](https://releases.llvm.org/)。(如不使用transplt应用迁移分析功能则不需要安装)                                                                                                          |
+| Clang      | 非必选 | -    | 依赖LLVM Clang，需安装[Clang工具](https://releases.llvm.org/)。                                                                                                       |
 | ATB | 非必选 | -    | 依赖加速库ATB，需按照[MindIE-LLM](https://gitee.com/ascend/MindIE-LLM)说明安装加速库ATB工具。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                                     |
 | MindIE-LLM | 非必选 | -    | 依赖MindIE-LLM组件，需按照[MindIE-LLM](https://gitee.com/ascend/MindIE-LLM)说明安装MindIE-LLM。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                             |
 
