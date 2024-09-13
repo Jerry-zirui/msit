@@ -49,7 +49,7 @@ def test_policy_name_full_match():
 
 def test_policy_output():
 
-    golden_root = TreeNode('root.lm_head', 'root.lm_head')
+    golden_root = TreeNode('lm_head', 'root.lm_head')
     golden_child1 = TreeNode('child1', 'golden_operation1',show_order=1)
     golden_child2 = TreeNode('child2','golden_operation2',show_order=2)
     golden_grandchild1 = TreeNode('grandchild1','golden_operation3',show_order=3)
@@ -70,9 +70,9 @@ def test_policy_output():
     matches = match_map.get_match_map(enable_print=True)
 
     expected_matches = [
-        (my_child1, MatchLocation.ALL_OUTPUT, golden_child1, MatchLocation.ALL_OUTPUT),
+        (my_child2, MatchLocation.ALL_OUTPUT, golden_child2, MatchLocation.ALL_OUTPUT),
         (my_child2, MatchLocation.ALL_OUTPUT, golden_child2.children[0], MatchLocation.ALL_OUTPUT),
-        (my_child1.children[0], MatchLocation.ALL_OUTPUT, golden_child2, MatchLocation.ALL_OUTPUT),
+        (my_child2.children[0], MatchLocation.ALL_OUTPUT, golden_child2, MatchLocation.ALL_OUTPUT),
         (my_child2.children[0], MatchLocation.ALL_OUTPUT, golden_child2.children[0], MatchLocation.ALL_OUTPUT)
     ]
 
@@ -90,7 +90,7 @@ def test_policy_enhanced_name_match(patch_min_layer_number):
     golden_root = TreeNode('lm_head', 'root.lm_head')
     golden_mlp = TreeNode('golden_mlp', 'mlp', tensor_path='my_golden_path')
     golden_rmsnorm = TreeNode('golden_rmsnorm','rmsnormoperation', tensor_path='torch_dump/root.mlp.post_attention_layernorm')
-    golden_split = TreeNode('my_act', 'activationoperation', tensor_path='2_MlpGateUpWeightPack/2_ActivationOperation')
+    golden_split = TreeNode('my_act', 'activationoperation', tensor_path='torch_dump/root.mlp.act_fn')
     golden_root.add_child(golden_mlp)
     golden_root.add_child(golden_rmsnorm)
     golden_root.add_child(golden_split)
@@ -109,7 +109,7 @@ def test_policy_enhanced_name_match(patch_min_layer_number):
 
     expected_matches = [
         (my_mlp.children[0], MatchLocation.ALL_OUTPUT, golden_mlp.children[0], MatchLocation.ALL_OUTPUT),
-        (my_mlp.children[1], MatchLocation.ALL_OUTPUT, golden_mlp.children[0], MatchLocation.ALL_OUTPUT)
+        (my_mlp.children[1], MatchLocation.ALL_OUTPUT, golden_mlp.children[1], MatchLocation.ALL_OUTPUT)
     ]
 
     assert len(matches) == len(expected_matches)
@@ -185,7 +185,7 @@ def test_policy_outside_layer_name_match():
 
 
 
-def test_policy_rope_operator_match():
+def test_policy_rope_operator_match(patch_min_layer_number):
 
     golden_root = TreeNode('model', 'Baichuan')
     golden_child1 = TreeNode('rotary1', 'rotary')
@@ -196,9 +196,9 @@ def test_policy_rope_operator_match():
     golden_child2.add_child(golden_grandchild)
     
     my_root = TreeNode('model', 'BaichuanModel')
-    my_child1 = TreeNode('ropeopeartion1', '1_RotaryPositionEmbdding')
-    my_child2 = TreeNode('ropeopeartion2', '1_RotaryPositionEmbdding')
-    my_grandchild = TreeNode('ropeopeartion3', '1_RotaryPositionEmbdding')
+    my_child1 = TreeNode('ropeopeartion1', '1_RotaryPositionEmbedding')
+    my_child2 = TreeNode('ropeopeartion2', '1_RotaryPositionEmbedding')
+    my_grandchild = TreeNode('ropeopeartion3', '1_RotaryPositionEmbedding')
     my_root.add_child(my_child1)
     my_root.add_child(my_child2)
     my_child2.add_child(my_grandchild)
