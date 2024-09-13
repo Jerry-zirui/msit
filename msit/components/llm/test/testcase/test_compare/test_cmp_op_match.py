@@ -26,7 +26,7 @@ def test_policy_name_full_match():
     golden_root.add_child(golden_child1)
     golden_root.add_child(golden_child2)
 
-    my_root = TreeNode('LmHead', 'Lmhead')
+    my_root = TreeNode('LmHead', 'LmHead')
     my_child1 = TreeNode('child1', 'my_operation1', show_order=1)
     my_child2 = TreeNode('child2', 'my_operation2', show_order=2)
     my_root.add_child(my_child1)
@@ -36,13 +36,13 @@ def test_policy_name_full_match():
     policy_name_full_match(golden_root, my_root, match_map)
     matches = match_map.get_match_map(enable_print=True)
 
-    excepted_match = [
+    expected_matches = [
         (my_child1, MatchLocation.ALL_OUTPUT, golden_child1, MatchLocation.ALL_OUTPUT),
         (my_child2, MatchLocation.ALL_OUTPUT, golden_child2, MatchLocation.ALL_OUTPUT)
     ]
-    assert len(matches) == len(excepted_match)
-    for match, excepted in zip(matches, excepted_match):
-        assert match == excepted
+    assert len(matches) == len(expected_matches)
+    for match, expected in zip(matches, expected_matches):
+        assert match == expected
 
 
 
@@ -69,16 +69,16 @@ def test_policy_output():
     policy_output(golden_root, my_root, match_map)
     matches = match_map.get_match_map(enable_print=True)
 
-    excepted_match = [
+    expected_matches = [
         (my_child1, MatchLocation.ALL_OUTPUT, golden_child1, MatchLocation.ALL_OUTPUT),
         (my_child2, MatchLocation.ALL_OUTPUT, golden_child2.children[0], MatchLocation.ALL_OUTPUT),
         (my_child1.children[0], MatchLocation.ALL_OUTPUT, golden_child2, MatchLocation.ALL_OUTPUT),
         (my_child2.children[0], MatchLocation.ALL_OUTPUT, golden_child2.children[0], MatchLocation.ALL_OUTPUT)
     ]
 
-    assert len(matches) == len(excepted_match)
-    for match, excepted in zip(matches, excepted_match):
-        assert match == excepted
+    assert len(matches) == len(expected_matches)
+    for match, expected in zip(matches, expected_matches):
+        assert match == expected
 
 
 
@@ -95,9 +95,9 @@ def test_policy_enhanced_name_match(patch_min_layer_number):
     golden_root.add_child(golden_rmsnorm)
     golden_root.add_child(golden_split)
 
-    my_root = TreeNode('Lmhead', 'Lmhead')
+    my_root = TreeNode('LmHead', 'LmHead')
     my_mlp = TreeNode('my_mlp', 'mlp', tensor_path='my_mlp_path')
-    my_rmsnorm = TreeNode('my_rmsnorm','rmsnormoperation', tensor_path='2_MlpGateUpWeightPack/0_NormLinear/0_RsNormOperation')
+    my_rmsnorm = TreeNode('my_rmsnorm','rmsnormoperation', tensor_path='2_MlpGateUpWeightPack/0_NormLinear/0_RmsNormOperation')
     my_split = TreeNode('my_act', 'activationoperation', tensor_path='2_MlpGateUpWeightPack/2_ActivationOperation')
     my_root.add_child(my_mlp)
     my_root.add_child(my_rmsnorm)
@@ -107,14 +107,14 @@ def test_policy_enhanced_name_match(patch_min_layer_number):
     policy_enhanced_name_match(golden_root, my_root, match_map)
     matches = match_map.get_match_map(enable_print=True)
 
-    excepted_match = [
+    expected_matches = [
         (my_mlp.children[0], MatchLocation.ALL_OUTPUT, golden_mlp.children[0], MatchLocation.ALL_OUTPUT),
         (my_mlp.children[1], MatchLocation.ALL_OUTPUT, golden_mlp.children[0], MatchLocation.ALL_OUTPUT)
     ]
 
-    assert len(matches) == len(excepted_match)
-    for match, excepted in zip(matches, excepted_match):
-        assert match == excepted
+    assert len(matches) == len(expected_matches)
+    for match, expected in zip(matches, expected_matches):
+        assert match == expected
 
 
 
@@ -127,8 +127,8 @@ def test_policy_layer_type_cnt_match():
     golden_root.add_child(golden_child1)
     golden_root.add_child(golden_child2)
 
-    my_root = TreeNode('LmHead', 'Lmhead')
-    my_child1 = TreeNode('child1', 'LinearNoQuantOpeartion', show_order=1)
+    my_root = TreeNode('LmHead', 'LmHead')
+    my_child1 = TreeNode('child1', 'LinearQuantOperation', show_order=1)
     my_child2 = TreeNode('child2', 'LinearDequantOnly', show_order=2)
     my_root.add_child(my_child1)
     my_root.add_child(my_child2)
@@ -137,15 +137,15 @@ def test_policy_layer_type_cnt_match():
     policy_layer_type_cnt_match(golden_root, my_root, match_map)
     matches = match_map.get_match_map(enable_print=True)
 
-    excepted_match = [
+    expected_matches = [
         (my_root, MatchLocation.ALL_OUTPUT, golden_root, MatchLocation.ALL_OUTPUT),
         (my_child1, MatchLocation.ALL_OUTPUT, golden_child1, MatchLocation.ALL_OUTPUT),
         (my_child2, MatchLocation.ALL_OUTPUT, golden_child2, MatchLocation.ALL_OUTPUT)
     ]
 
-    assert len(matches) == len(excepted_match)
-    for match, excepted in zip(matches, excepted_match):
-        assert match == excepted
+    assert len(matches) == len(expected_matches)
+    for match, expected in zip(matches, expected_matches):
+        assert match == expected
 
 
 
@@ -172,15 +172,15 @@ def test_policy_outside_layer_name_match():
     policy_outside_layer_name_match(golden_root, my_root, match_map)
     matches = match_map.get_match_map(enable_print=True)
 
-    excepted_match = [
+    expected_matches = [
         (my_child1, MatchLocation.ALL_OUTPUT, golden_child1, MatchLocation.ALL_OUTPUT),
         (my_child2, MatchLocation.ALL_OUTPUT, golden_child2, MatchLocation.ALL_OUTPUT),
         (my_child3, MatchLocation.ALL_OUTPUT, golden_child3, MatchLocation.ALL_OUTPUT)
     ]
 
-    assert len(matches) == len(excepted_match)
-    for match, excepted in zip(matches, excepted_match):
-        assert match == excepted
+    assert len(matches) == len(expected_matches)
+    for match, expected in zip(matches, expected_matches):
+        assert match == expected
 
 
 
@@ -207,10 +207,10 @@ def test_policy_rope_operator_match():
     policy_rope_operator_match(golden_root, my_root, match_map)
     matches = match_map.get_match_map(enable_print=True)
 
-    excepted_match = [
+    expected_matches = [
         (my_grandchild, MatchLocation.ALL_INPUT, golden_grandchild, MatchLocation.ALL_OUTPUT)
     ]
 
-    assert len(matches) == len(excepted_match)
-    for match, excepted in zip(matches, excepted_match):
-        assert match == excepted
+    assert len(matches) == len(expected_matches)
+    for match, expected in zip(matches, expected_matches):
+        assert match == expected  
