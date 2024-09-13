@@ -54,6 +54,7 @@ def test_policy_output():
     golden_child1 = TreeNode('child1', 'golden_operation1', show_order=1)
     golden_child2 = TreeNode('child2','golden_operation2', show_order=2)
     golden_grandchild1 = TreeNode('grandchild1','golden_operation3', show_order=3)
+
     golden_root.add_child(golden_child1)
     golden_root.add_child(golden_child2)
     golden_child2.add_child(golden_grandchild1)
