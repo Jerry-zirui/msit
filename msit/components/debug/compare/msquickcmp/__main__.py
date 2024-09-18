@@ -30,6 +30,14 @@ from msquickcmp.dump.args_adapter import DumpArgsAdapter
 CANN_PATH = os.environ.get('ASCEND_TOOLKIT_HOME', "/usr/local/Ascend/ascend-toolkit/latest")
 
 
+def check_normal_dump_param(args):
+    if args.opname:
+        raise NotImplementedError("\'--operation-name\' or \'-opname\' only support "
+                                  "MindIE-Torch dump scenario.")
+    if args.exec:
+        raise NotImplementedError("\'--exec\' only support MindIE-Torch dump scenario.")
+
+
 class CompareCommand(BaseCommand):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -336,7 +344,8 @@ class DumpCommand(BaseCommand):
             dest="exec",
             required=False,
             type=check_exec_cmd,
-            help="Exec command to run acltransformer model inference"
+            help="Exec command to run acltransformer model inference, "
+                 "only support MindIE-Torch dump scenario. "
                  "For example: --exec \'bash run.sh patches/models/modeling_xxx.py\' ")
         parser.add_argument(
             "-opname",
@@ -345,7 +354,7 @@ class DumpCommand(BaseCommand):
             dest="opname",
             type=safe_string,
             default=None,
-            help="Operation names need to dump, it will only work on MindIE-Torch dump scenario")
+            help="Operation names need to dump, only support MindIE-Torch dump scenario.")
         self.parser = parser
 
     def handle(self, args):
@@ -358,9 +367,7 @@ class DumpCommand(BaseCommand):
             if (not args.model_path) or (not args.device_pattern):
                 raise NotImplementedError("If you do not inference with MindIE-Torch, "
                                           "must use arguments '-m' and '-dp' to do next.")
-            if args.opname:
-                raise NotImplementedError("\'--operation-name\' or \'-opname\' only support "
-                                          "MindIE-Torch dump scenario.")
+            check_normal_dump_param(args)
             cmp_args = DumpArgsAdapter(args.model_path, args.weight_path, args.input_data_path,
                                     args.cann_path, args.out_path, args.input_shape, args.device,
                                     args.dym_shape_range, args.onnx_fusion_switch,
