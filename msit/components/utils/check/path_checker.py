@@ -1,4 +1,3 @@
-from enum import Enum, auto, unique
 import os
 from typing import Union
 
@@ -85,7 +84,7 @@ class PathChecker(Checker):
             self.status_err_msg = str(e)
         else:
             self.f_state = True
-            
+
         return ori_path, self.f_state, self.status_err_msg
 
     @rule()
