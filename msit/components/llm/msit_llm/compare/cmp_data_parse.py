@@ -100,7 +100,7 @@ class CompareDataATB(CompareDataParse):
         self.ait_dump_path = self.parse_ait_dump_path(path)
         self.token_id, self.pid, self.tokens_path = self.get_ids_by_path(self.ait_dump_path, path)
         logger.debug(
-            "atb input path is %s, \nait_dump_path is %s, \natb token_id is %s, \npid is %s, \ntokens_path is %s",
+            "atb input path is %r, \nait_dump_path is %r, \natb token_id is %r, \npid is %r, \ntokens_path is %r",
             str(path),
             str(self.ait_dump_path),
             str(self.token_id),
@@ -108,9 +108,9 @@ class CompareDataATB(CompareDataParse):
             str(self.tokens_path),
         )
         self.topo_files = list(self.get_topo_file_path(self.ait_dump_path, self.pid))
-        logger.debug("atb topo file is %s", str(self.topo_files))
+        logger.debug("atb topo file is %r", str(self.topo_files))
         self.token_ids = list(self._get_token_ids(self.tokens_path, self.token_id))
-        logger.debug("atb token ids is %s", str(self.token_ids))
+        logger.debug("atb token ids is %r", str(self.token_ids))
         # mindie RC1 版本之后，会有两个模型: prefill和 decode，并且一定会有 warmup
         self.encode_root_node, self.decode_root_node = self.parse(self.topo_files)
 
@@ -223,7 +223,7 @@ class CompareDataATB(CompareDataParse):
             and len(self.decode_root_node.children) > 0
         ):
             logger.debug(
-                "token_path_id: %s, token_id: %s, node.order: %s, self.decode_root_node.order: %s",
+                "token_path_id: %r, token_id: %r, node.order: %r, self.decode_root_node.order: %r",
                 str(token_path_id),
                 str(token_id),
                 str(node.show_order),
@@ -237,7 +237,7 @@ class CompareDataATB(CompareDataParse):
                 pass
 
         logger.debug(
-            "atb get_tensor_path: token_id: %s, token_path_id： %s, node: %s, localtion: %s",
+            "atb get_tensor_path: token_id: %r, token_path_id： %r, node: %r, localtion: %r",
             str(token_id),
             str(token_path_id),
             str(node),
@@ -248,7 +248,7 @@ class CompareDataATB(CompareDataParse):
         tensor_after_dir_path = os.path.join(tensor_dir_path, "after")
         tensor_before_dir_path = os.path.join(tensor_dir_path, "before")
         logger.debug(
-            "atb get_tensor_path: tensor_dir_path: %s, tensor_after_dir_path %s, tensor_before_dir_path: %s",
+            "atb get_tensor_path: tensor_dir_path: %r, tensor_after_dir_path %r, tensor_before_dir_path: %r",
             str(tensor_dir_path),
             str(tensor_after_dir_path),
             str(tensor_before_dir_path),
@@ -295,7 +295,7 @@ class CompareDataATB(CompareDataParse):
         for topo_info in topo_infos:
             topo_file = topo_info.get("path")
             start_order = topo_info.get("json_start_order") + transdata_order
-            logger.debug("parseing topo file: %s, and start order is: %d", topo_file, start_order)
+            logger.debug("parseing topo file: %r, and start order is: %d", topo_file, start_order)
             my_root_node = ModelTree.atb_json_to_tree(topo_file, "", start_order)
             my_root_nodes.append(my_root_node)
 
@@ -316,7 +316,7 @@ class CompareDataATB(CompareDataParse):
 
     def _get_token_ids(self, tokens_path, token_id):
         token_path_ids = DataUtils.get_token_ids(tokens_path, token_id)
-        logger.debug("%s", str(token_path_ids))
+        logger.debug("%r", str(token_path_ids))
         self.start_path_id = 1 if self._has_warm_up() else 0
         warm_up_path_id = 0 if self._has_warm_up() else None
 
@@ -413,7 +413,7 @@ class CompareDataTorch(CompareDataParse):
     def get_tensor_path(self, token_id, node: TreeNode, location) -> tuple:
         tensor_dir_path = os.path.join(self.tokens_path, str(token_id), node.tensor_path)
         logger.debug(
-            "get_tensor_path: token_id: %s, node: %s, localtion: %s, tensor_dir_path: %s",
+            "get_tensor_path: token_id: %r, node: %r, localtion: %r, tensor_dir_path: %r",
             str(token_id),
             str(node),
             str(location),
@@ -438,6 +438,6 @@ class CompareDataTorch(CompareDataParse):
     def parse(self) -> None:
         golden_root_node = ModelTree.json_to_tree(self.topo_file)
         golden_layer_type = golden_root_node.get_layer_node_type()
-        logger.info("golden_layer_type: %s", golden_layer_type)
+        logger.info("golden_layer_type: %r", golden_layer_type)
         golden_layer_nodes = golden_root_node.get_layer_node(golden_layer_type)
         return golden_root_node, golden_layer_type, golden_layer_nodes

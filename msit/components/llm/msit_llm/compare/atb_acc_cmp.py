@@ -44,11 +44,11 @@ def acc_compare(golden_path, my_path, output_path=".", mapping_file_path=".", cm
             # 存在ATB模型的拓扑信息，走加速库模型间的比对逻辑
             return False
         else:
-            logger.warn("Unsupported comparison type, please refer to README")
+            logger.warning("Unsupported comparison type, please refer to README")
             return False
     elif os.path.isfile(golden_path) and os.path.isfile(my_path):
         res = compare_file(golden_path, my_path)
-        logger.info("Compared results: %s", res)
+        logger.info("Compared results: %r", res)
     else:
         logger.error("The golden_path and my_path must both be directory or file.")
         return False
@@ -343,12 +343,12 @@ def cmp_torch_atb_model(data_info, output_path, mapping_dic):
 
     golden_root_node = ModelTree.json_to_tree(golden_json, torch_tensor_path)
     golden_layer_type = golden_root_node.get_layer_node_type()
-    logger.info("golden_layer_type: %s", golden_layer_type)
+    logger.info("golden_layer_type: %r", golden_layer_type)
     golden_layer_nodes = golden_root_node.get_layer_node(golden_layer_type)
 
     my_root_node = ModelTree.atb_json_to_tree(my_json, atb_tensor_path)
     my_layer_type = my_root_node.get_layer_node_type()
-    logger.info("my_layer_type: %s", my_layer_type)
+    logger.info("my_layer_type: %r", my_layer_type)
     my_layer_nodes = my_root_node.get_layer_node(my_layer_type)
 
     # 原生算子比对

@@ -331,7 +331,7 @@ def download_comp(tool_info, dest):
 
 def get_public_url(url_name):
     if not isinstance(url_name, str):
-        raise ValueError("%s is not a str." % url_name)
+        raise ValueError("%r is not a str." % url_name)
     
     from pkg_resources import resource_filename
     from configparser import ConfigParser

@@ -178,7 +178,7 @@ class TfSaveModelDumpData(DumpData):
 
         out = sess.run(output_tensors, feed_dict)
         self._save_dump_data(out, output_tensors)
-        utils.logger.info("Dump tf data success, data saved in: %s", self.dump_data_tf)
+        utils.logger.info("Dump tf data success, data saved in: %r", self.dump_data_tf)
 
         return self.dump_data_tf
 

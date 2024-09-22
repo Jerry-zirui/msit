@@ -127,7 +127,7 @@ class NpuTfAdapterDumpData(object):
                 output_op_names.append(output_tensor_info.name.split(':')[0])
             output_tensors.extend(sess.graph.get_operation_by_name(output_op_names[-1]).outputs)
             sess.run(output_tensors, feed_dict=feed_dict)
-        utils.logger.info("Dump tf adapter data success, data saved in: %s", self.dump_data_npu)
+        utils.logger.info("Dump tf adapter data success, data saved in: %r", self.dump_data_npu)
         self.dump_data_npu = self._change_dump_data_path()
         graph_txt = self.get_graph_txt(self.model_json_path)
         output_json_path = atc_utils.convert_model_to_json(self.cann_path, graph_txt, self.output_path)

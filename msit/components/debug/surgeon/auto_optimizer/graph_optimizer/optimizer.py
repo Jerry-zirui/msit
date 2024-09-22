@@ -282,7 +282,7 @@ class GraphOptimizer:
                     graph = graph_copy
                     applied_knowledges.append(name)
             except Exception as exc:
-                logger.warning('Error applying knowledge: %s!', name)
+                logger.warning('Error applying knowledge: %r!', name)
                 logger.warning(exc)
         return graph, applied_knowledges
 

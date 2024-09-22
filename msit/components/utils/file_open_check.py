@@ -35,7 +35,7 @@ WRITE_FILE_NOT_PERMITTED_STAT = stat.S_IWGRP | stat.S_IWOTH
 
 SOLUTION_LEVEL = 35
 SOLUTION_LEVEL_WIN = 45
-logging.addLevelName(SOLUTION_LEVEL, "SOLUTION")
+logging.addLevelName(SOLUTION_LEVEL, "\033[1;32m" + "SOLUTION" + "\033[0m")  # green [SOLUTION]
 logging.addLevelName(SOLUTION_LEVEL_WIN, "SOLUTION_WIN")
 
 SOLUTION_BASE_LOC = '\"gitee repo: Ascend/msit, wikis: ait_security_error_log_solution, chapter:'
@@ -58,19 +58,19 @@ def solution_log_win(content):
 
 def is_legal_path_length(path):
     if len(path) > 4096 and not sys.platform.startswith("win"):  # linux total path length limit
-        logger.error("file total path %s length out of range (4096), please check the file(or directory) path", path)
+        logger.error("file total path %r length out of range (4096), please check the file(or directory) path", path)
         solution_log(SOLUTION_BASE_LOC + PATH_LENGTH_SUB_CHAPTER)
         return False
 
     if len(path) > 260 and sys.platform.startswith("win"):  # windows total path length limit
-        logger.error("file total path %s length out of range (260), please check the file(or directory) path", path)
+        logger.error("file total path %r length out of range (260), please check the file(or directory) path", path)
         solution_log_win(SOLUTION_BASE_LOC + PATH_LENGTH_SUB_CHAPTER)
         return False
 
     dirnames = path.split("/")
     for dirname in dirnames:
         if len(dirname) > 255:  # linux single file path length limit
-            logger.error("file name %s length out of range (255), please check the file(or directory) path", dirname)
+            logger.error("file name %r length out of range (255), please check the file(or directory) path", dirname)
             solution_log(SOLUTION_BASE_LOC + PATH_LENGTH_SUB_CHAPTER)
             return False
     return True
@@ -78,11 +78,11 @@ def is_legal_path_length(path):
 
 def is_match_path_white_list(path):
     if PATH_WHITE_LIST_REGEX.search(path) and not sys.platform.startswith("win"):
-        logger.error("path: %s contains illegal char, legal chars include A-Z a-z 0-9 _ - / .", path)
+        logger.error("path: %r contains illegal char, legal chars include A-Z a-z 0-9 _ - / .", path)
         solution_log(SOLUTION_BASE_LOC + ILLEGAL_CHAR_SUB_CHAPTER)
         return False
     if PATH_WHITE_LIST_REGEX_WIN.search(path) and sys.platform.startswith("win"):
-        logger.error("path: %s contains illegal char, legal chars include A-Z a-z 0-9 _ - / . : \\", path)
+        logger.error("path: %r contains illegal char, legal chars include A-Z a-z 0-9 _ - / . : \\", path)
         solution_log_win(SOLUTION_BASE_LOC + ILLEGAL_CHAR_SUB_CHAPTER)
         return False
     return True
@@ -171,12 +171,12 @@ class FileStat:
         
     def check_basic_permission(self, perm='none'):
         if not self.is_exists and perm != 'write':
-            logger.error("path: %s not exist, please check if file or dir is exist", self.file)
+            logger.error("path: %r not exist, please check if file or dir is exist", self.file)
             return False
         if self.is_softlink:
             whitelist_path = os.environ.get(RAW_INPUT_PATH, "")
             if whitelist_path == "":
-                logger.error("path : %s is a soft link, not supported, please import file(or directory) "
+                logger.error("path : %r is a soft link, not supported, please import file(or directory) "
                              "directly", self.file)
                 solution_log(SOLUTION_BASE_LOC + SOFT_LINK_SUB_CHAPTER)
                 return False
@@ -190,7 +190,7 @@ class FileStat:
                     and file_path.startswith(os.path.abspath(sub_path)) and not os.path.islink(sub_path):
                     illegal_softlink = False
             if illegal_softlink:
-                logger.error("path : %s is a soft link, not supported, please import file(or directory) "
+                logger.error("path : %r is a soft link, not supported, please import file(or directory) "
                              "directly", self.file)
                 solution_log(SOLUTION_BASE_LOC + SOFT_LINK_SUB_CHAPTER)
                 return False
@@ -200,28 +200,28 @@ class FileStat:
         if not self.check_basic_permission(perm=perm):
             return False
         if not self.is_user_or_group_owner and self.is_exists:
-            logger.error("current user isn't path: %s's owner or ownergroup", self.file)
+            logger.error("current user isn't path: %r's owner or ownergroup", self.file)
             solution_log(SOLUTION_BASE_LOC + OWNER_SUB_CHAPTER)
             return False
         if perm == 'read':
             if strict_permission and self.permission & READ_FILE_NOT_PERMITTED_STAT > 0:
-                logger.error("The file %s is group writable, or is others writable, "
+                logger.error("The file %r is group writable, or is others writable, "
                              "as import file(or directory) permission should not be over 0o755(rwxr-xr-x)", self.file)
                 solution_log(SOLUTION_BASE_LOC + PERMISSION_SUB_CHAPTER)
                 return False
             if not os.access(self.realpath, os.R_OK) or self.permission & stat.S_IRUSR == 0:
-                logger.error("Current user doesn't have read permission to the file %s, "
+                logger.error("Current user doesn't have read permission to the file %r, "
                              "as import file(or directory) permission should be at least 0o400(r--------)", self.file)
                 solution_log(SOLUTION_BASE_LOC + PERMISSION_SUB_CHAPTER)
                 return False
         elif perm == 'write' and self.is_exists:
             if (strict_permission or self.is_file) and self.permission & WRITE_FILE_NOT_PERMITTED_STAT > 0:
-                logger.error("The file %s is group writable, or is others writable, "
+                logger.error("The file %r is group writable, or is others writable, "
                              "as export file(or directory) permission should not be over 0o755(rwxr-xr-x)", self.file)
                 solution_log(SOLUTION_BASE_LOC + PERMISSION_SUB_CHAPTER)
                 return False
             if not os.access(self.realpath, os.W_OK):
-                logger.error("Current user doesn't have write permission to the file %s, "
+                logger.error("Current user doesn't have write permission to the file %r, "
                              "as export file(or directory) permission should be at least 0o200(-w-------)", self.file)
                 solution_log(SOLUTION_BASE_LOC + PERMISSION_SUB_CHAPTER)
                 return False
@@ -234,22 +234,22 @@ class FileStat:
 
     def is_legal_file_size(self, max_size):
         if not self.is_file:
-            logger.error("path: %s is not a file", self.file)
+            logger.error("path: %r is not a file", self.file)
             return False
         if self.file_size > max_size:
-            logger.error("file_size: %s byte out of max limit %s byte", self.file_size, max_size)
+            logger.error("file_size: %r byte out of max limit %r byte", self.file_size, max_size)
             return False
         else:
             return True
 
     def is_legal_file_type(self, file_types: list):
         if not self.is_file and self.is_exists:
-            logger.error("path: %s is not a file", self.file)
+            logger.error("path: %r is not a file", self.file)
             return False
         for file_type in file_types:
             if os.path.splitext(self.file)[1] == f".{file_type}":
                 return True
-        logger.error("path: %s, file type not in %s", self.file, file_types)
+        logger.error("path: %r, file type not in %r", self.file, file_types)
         return False
 
 

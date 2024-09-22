@@ -77,7 +77,7 @@ def handles_exec(args) -> None:
     if not args.exec or args.exec.isspace():
         raise ValueError("exec expected executable subcommand, got empty instead")
     
-    logger.info("Preparing to execute the command: %s", args.exec)
+    logger.info("Preparing to execute the command: %r", args.exec)
     logger.warning("Please make sure that the executable command is safe.")
     
     cmds = args.exec.split()
