@@ -163,8 +163,8 @@ def main():
 
     from msit_llm.common.log import logger
     logger.info('-' * 40)
-    logger.info('Input:%s', input_text)
-    logger.info('Output:%s', output_text)
+    logger.info('Input:%r', input_text)
+    logger.info('Output:%r', output_text)
 
 
 if __name__ == '__main__':

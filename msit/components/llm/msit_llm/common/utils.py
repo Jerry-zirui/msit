@@ -38,28 +38,28 @@ def str2bool(v):
 def check_positive_integer(value):
     ivalue = int(value)
     if ivalue < 0 or ivalue > 2:
-        raise argparse.ArgumentTypeError("%s is an invalid int value" % value)
+        raise argparse.ArgumentTypeError("%r is an invalid int value" % value)
     return ivalue
 
 
 def check_dump_time_integer(value):
     ivalue = int(value)
     if ivalue < 0 or ivalue > 3:
-        raise argparse.ArgumentTypeError("%s is an invalid int value" % value)
+        raise argparse.ArgumentTypeError("%r is an invalid int value" % value)
     return ivalue
 
 
 def check_device_integer(value):
     ivalue = int(value)
     if ivalue < 0:
-        raise argparse.ArgumentTypeError("%s is an invalid int value" % value)
+        raise argparse.ArgumentTypeError("%r is an invalid int value" % value)
     return ivalue
 
 
 def check_process_integer(value):
     ivalue = int(value)
     if ivalue < 1 or ivalue > 8:
-        raise argparse.ArgumentTypeError("%s is an invalid int value. The number of processes should be 1~8." % value)
+        raise argparse.ArgumentTypeError("%r is an invalid int value. The number of processes should be 1~8." % value)
     return ivalue
 
 
@@ -162,7 +162,7 @@ def check_data_can_convert_to_int(value):
     try:
         result = Rule.to_int().check(value)
     except Exception as err:
-        raise argparse.ArgumentTypeError("%s can not convert to int." % value) from err
+        raise argparse.ArgumentTypeError("%r can not convert to int." % value) from err
     if not result:
-        raise argparse.ArgumentTypeError("%s can not convert to int." % value)
+        raise argparse.ArgumentTypeError("%r can not convert to int." % value)
     return int(value)

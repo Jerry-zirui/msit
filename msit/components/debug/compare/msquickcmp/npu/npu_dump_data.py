@@ -293,18 +293,18 @@ class NpuDumpData(DumpData):
             benchmark_dir: benchmark project directory
         """
         execute_path = benchmark_dir
-        utils.logger.info("Start to install benchmark backend execute_path: %s" % execute_path)
+        utils.logger.info("Start to install benchmark backend execute_path: %r" % execute_path)
         install_sh_cmd = ["sh", "install.sh", "-p", self.python_version]
 
         retval = os.getcwd()
         os.chdir(execute_path)
 
         # do install.sh command
-        utils.logger.info("Run command line: cd %s && %s" % (execute_path, " ".join(install_sh_cmd)))
+        utils.logger.info("Run command line: cd %r && %r" % (execute_path, " ".join(install_sh_cmd)))
         utils.execute_command(install_sh_cmd)
-        utils.logger.info("Finish to install benchmark backend execute_path: %s." % benchmark_dir)
+        utils.logger.info("Finish to install benchmark backend execute_path: %r." % benchmark_dir)
         os.chdir(retval)
-        utils.logger.info("Run command line: cd %s (back to the working directory)" % (retval))
+        utils.logger.info("Run command line: cd %r (back to the working directory)" % (retval))
 
     def benchmark_run(self):
         """
@@ -479,11 +479,11 @@ class NpuDumpData(DumpData):
                 item = item.strip()
                 match = pattern.match(item)
                 if match is None:
-                    utils.logger.error("The size (%s) is invalid. Please check the output size." % self.output_size)
+                    utils.logger.error("The size (%r) is invalid. Please check the output size." % self.output_size)
                     raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
                 if int(item) <= 0:
                     utils.logger.error(
-                        "The size (%s) must be large than zero. Please check the output size." % self.output_size
+                        "The size (%r) must be large than zero. Please check the output size." % self.output_size
                     )
                     raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
             benchmark_cmd.append(OUTPUT_SIZE)

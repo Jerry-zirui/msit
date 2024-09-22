@@ -43,3 +43,4 @@ def write_file(save_path, string):
     modes = stat.S_IWUSR | stat.S_IRUSR
     with os.fdopen(os.open(save_path, flags, modes), 'w') as ff:
         ff.write(string)
+        

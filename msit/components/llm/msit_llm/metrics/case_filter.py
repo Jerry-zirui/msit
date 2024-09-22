@@ -99,7 +99,7 @@ class CaseFilter(object):
         num_metrics = len(self._metrics)
 
         for col_idx, metric_object in enumerate(self._metrics):
-            logger.info("Current metrics: %s", metric_object.__class__.__name__)
+            logger.info("Current metrics: %r", metric_object.__class__.__name__)
             for row_idx, score in metric_object.compare_two_lists_of_words(outs, refs):
                 if row_idx not in data:
                     data[row_idx] = [ins[row_idx], outs[row_idx], refs[row_idx]] + [None] * num_metrics

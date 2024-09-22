@@ -57,7 +57,7 @@ class CompareMgr:
         my_token_set = set(self._flatten_and_enum_tuple(my_tokens))
 
         logger.debug(
-            "compare tokens info ==> golden_tokens: %s, golden_token_set: %s \n my_tokens: %s, my_token_set: %s ",
+            "compare tokens info ==> golden_tokens: %r, golden_token_set: %r \n my_tokens: %r, my_token_set: %r ",
             str(golden_tokens),
             str(golden_token_set),
             str(my_tokens),
@@ -66,11 +66,11 @@ class CompareMgr:
         if not golden_token_set.isdisjoint(my_token_set):
             cmp_tokens = golden_token_set.intersection(my_token_set)
 
-            logger.debug("compare tokens is %s ", str(cmp_tokens))
+            logger.debug("compare tokens is %r ", str(cmp_tokens))
             for token_id in cmp_tokens:
-                logger.debug("comparing tokens is %s ", str(token_id))
+                logger.debug("comparing tokens is %r ", str(token_id))
                 self.compare_token(token_id, token_id, op_map)
-                logger.debug("compared tokens is %s ", str(token_id))
+                logger.debug("compared tokens is %r ", str(token_id))
         else:
             if self.golden_data.get_token_id() is not None and self.my_data.get_token_id() is not None:
                 # 指定token，强制比对
@@ -86,7 +86,7 @@ class CompareMgr:
 
     def compare_token(self, golden_token_id, my_token_id, op_map):
         for my_op, my_op_location, golden_op, golden_op_location in op_map:
-            logger.debug("------ compare (%s %s)------", str(my_op.node_name), str(golden_op.node_name))
+            logger.debug("------ compare (%r %r)------", str(my_op.node_name), str(golden_op.node_name))
             # 获取到所有需要比较的 tensor 的路径
             golden_tensor_paths = list(self.golden_data.get_tensor_path(golden_token_id, golden_op, golden_op_location))
             my_tensor_paths = list(self.my_data.get_tensor_path(my_token_id, my_op, my_op_location))
@@ -102,7 +102,7 @@ class CompareMgr:
 
             # 交叉比对，记录结果
             for golden_tensor_path, my_tensor_path in tensor_pairs:
-                logger.debug("golden_path: %s; my_path:%s", str(golden_tensor_path), str(my_tensor_path))
+                logger.debug("golden_path: %r; my_path:%r", str(golden_tensor_path), str(my_tensor_path))
 
                 # 1. get tensor_datas 多卡数据合并
                 _, my_tensor_datas = get_multi_tensor_paths(

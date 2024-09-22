@@ -89,7 +89,7 @@ def _correct_the_wrong_order(left_index, right_index, golden_net_output_info):
         tmp = golden_net_output_info[left_index]
         golden_net_output_info[left_index] = golden_net_output_info[right_index]
         golden_net_output_info[right_index] = tmp
-        utils.logger.info('swap the %s and %s item in golden_net_output_info!', left_index, right_index)
+        utils.logger.info('swap the %r and %r item in golden_net_output_info!', left_index, right_index)
 
 
 def _check_output_node_name_mapping(original_net_output_node, golden_net_output_info):
@@ -127,8 +127,8 @@ def _append_is_npu_ops_to_csv(csv_path):
         for row in rows[1:]:
             is_npu_ops = "YES" if row[ground_truth_col] == "*" else "NO"
             row.append(is_npu_ops)
-        with ms_open(csv_path, mode="w") as file:
-            writer = csv.writer(file)
+        with ms_open(csv_path, mode='w') as f:
+            writer = csv.writer(f)
             writer.writerows(rows)
 
 

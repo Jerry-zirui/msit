@@ -141,7 +141,7 @@ class Synthesizer(object):
         env = os.environ.copy()
         patcher_folder = os.path.join(os.path.dirname(__file__), 'patcher')
         if not os.path.exists(patcher_folder):
-            logger.error("Directory '%s' not found, please try to reinstall the latest msit", patcher_folder)
+            logger.error("Directory '%r' not found, please try to reinstall the latest msit", patcher_folder)
             raise FileNotFoundError
 
         env['PYTHONPATH'] = patcher_folder + ':' + env.get('PYTHONPATH', '')
@@ -150,6 +150,10 @@ class Synthesizer(object):
         env['MSIT_TEMP_DIR_NAME'] = temp_dir_name
 
         split_command = shlex.split(command)
+        if not split_command:
+            logger.error("Command is empty,please try to run it first")
+            raise ValueError()
+
 
         if not split_command:
             logger.error("Command is empty,please try to run it first")
@@ -163,10 +167,10 @@ class Synthesizer(object):
         }
 
         if split_command[0] in known_invalid_command:
-            logger.error("Invalid command '%s'", split_command)
+            logger.error("Invalid command '%r'", split_command)
             raise ValueError
 
-        logger.debug("Split command %s", split_command)
+        logger.debug("Split command %r", split_command)
 
         try:
             child_process = subprocess.Popen(
@@ -175,19 +179,19 @@ class Synthesizer(object):
             )
         except OSError:
             logger.error(
-                "'%s': command not found, please run it separately first before using 'from_cmd'", command
+                "'%r': command not found, please run it separately first before using 'from_cmd'", command
             )
             raise
 
-        logger.info("Command '%s' is running...", command)
+        logger.info("Command '%r' is running...", command)
 
         if child_process.wait() != 0:
             logger.error(
-                "Failed to run command '%s', please run it separately first before using 'from_cmd'", command
+                "Failed to run command '%r', please run it separately first before using 'from_cmd'", command
             )
             raise RuntimeError
         
-        logger.info("Command '%s' returns successfully", command)
+        logger.info("Command '%r' returns successfully", command)
         return temp_dir_name
 
     def to_csv(self, *, errors='trunc'):
@@ -241,7 +245,7 @@ class Synthesizer(object):
         else:
             logger.error(
                 "Wrong value 'errors'. "
-                "Expected to be either '%s', '%s' or '%s', got '%s'", 'pad', 'trunc', 'strict', errors)
+                "Expected to be either '%r', '%r' or '%r', got '%r'", 'pad', 'trunc', 'strict', errors)
             raise ValueError
         
         return pd.DataFrame(self._info)
@@ -275,7 +279,7 @@ class Synthesizer(object):
         with os.fdopen(os.open(path, flags, modes), 'w') as file:
             df_to_save.to_csv(file, encoding='utf-8', index=False)
         
-        logger.info("'Sythesizer' has successfully finished the synthesis, the result is stored at '%s'", path)
+        logger.info("'Sythesizer' has successfully finished the synthesis, the result is stored at '%r'", path)
 
     def _get_candidate_path(self, suffix):
         return self.SYNTHESIZER_PREFIX + next(self._namer) + get_timestamp() + suffix

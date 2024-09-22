@@ -77,7 +77,7 @@ class InferEngine:
         try:
             self._thread(loop, worker, batch_size, engine_cfg)
         except Exception as err:
-            raise RuntimeError("inference failed error=%s", err) from err
+            raise RuntimeError("inference failed error=%r", err) from err
 
     def _thread(self, loop, worker, batch_size, engine_cfg):
         try:
@@ -87,7 +87,7 @@ class InferEngine:
             inference = InferenceFactory.get_inference(engine_cfg["inference"]["type"])
             evaluate = EvaluateFactory.get_evaluate(engine_cfg["evaluate"]["type"])
         except Exception as err:
-            raise RuntimeError("get params failed error=%s", err) from err
+            raise RuntimeError("get params failed error=%r", err) from err
 
         self.dataset_pool = Pool(1)
         self.pre_process_pool = Pool(worker)
