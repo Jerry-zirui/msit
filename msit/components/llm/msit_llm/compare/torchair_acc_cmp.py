@@ -14,12 +14,9 @@
 
 from collections import OrderedDict
 import os
-import sys
-import re
 
 import numpy as np
 from msit_llm.common.log import logger
-from msit_llm.common.utils import safe_string
 from msit_llm.compare.cmp_utils import BasicDataInfo, fill_row_data, save_compare_reault_to_csv
 from components.utils.acc_cmp import parse_torchair_dump_data, set_msaccucmp_path_from_cann
 

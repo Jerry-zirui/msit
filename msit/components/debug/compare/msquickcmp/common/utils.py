@@ -576,8 +576,8 @@ def execute_command(cmd, info_need=True):
     while process.poll() is None:
         ais_bench_logs += process.stdout.readline().decode()
     if process.returncode != 0:
-        logger.error('Failed to execute command:%r' % " ".join(cmd))
-        logger.error(f'\nerror log:\n {ais_bench_logs}')
+        logger.error('Failed to execute command:%s' % " ".join(cmd))
+        logger.error(f'\nais_bench error log:\n {ais_bench_logs}')
         raise AccuracyCompareException(ACCURACY_COMPARISON_INVALID_DATA_ERROR)
 
 
@@ -651,11 +651,11 @@ def safe_delete_path_if_exists(path, is_log=False):
         path = get_valid_write_path(path, extensions=None, check_user_stat=False, is_dir=is_dir)
         if os.path.isfile(path):
             if is_log:
-                logger.info("File %r exist and will be deleted.", path)
+                utils.logger.info("File %s exist and will be deleted.", path)
             os.remove(path)
         else:
             if is_log:
-                logger.info("Folder %r exist and will be deleted.", path)
+                utils.logger.info("Folder %s exist and will be deleted.", path)
             shutil.rmtree(path)
 
 
