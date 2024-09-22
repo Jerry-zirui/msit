@@ -36,7 +36,7 @@ WRITE_FILE_NOT_PERMITTED_STAT = stat.S_IWGRP | stat.S_IWOTH
 
 SOLUTION_LEVEL = 35
 SOLUTION_LEVEL_WIN = 45
-logging.addLevelName(SOLUTION_LEVEL, "SOLUTION")
+logging.addLevelName(SOLUTION_LEVEL, "\033[1;32m" + "SOLUTION" + "\033[0m")  # green [SOLUTION]
 logging.addLevelName(SOLUTION_LEVEL_WIN, "SOLUTION_WIN")
 
 SOLUTION_BASE_LOC = '\"gitee repo: Ascend/msit, wikis: ait_security_error_log_solution, chapter:'
@@ -51,11 +51,9 @@ RAW_INPUT_PATH = "RAW_INPUT_PATH"
 
 def solution_log(content):
     logger.log(SOLUTION_LEVEL, "visit %s for detailed solution", content)
-    logger.log(SOLUTION_LEVEL, "visit %s for detailed solution", content)
 
 
 def solution_log_win(content):
-    logger.log(SOLUTION_LEVEL_WIN, "visit %s for detailed solution", content)
     logger.log(SOLUTION_LEVEL_WIN, "visit %s for detailed solution", content)
 
 
@@ -109,7 +107,6 @@ class OpenException(Exception):
 class FileStat:
     def __init__(self, file) -> None:
         if not is_legal_path_length(file) or not is_match_path_white_list(file):
-            raise OpenException("Path name is too long or contains invalid characters.")
             raise OpenException("Path name is too long or contains invalid characters.")
         self.file = file
         self.is_file_exist = os.path.exists(file)
