@@ -89,7 +89,7 @@ def _correct_the_wrong_order(left_index, right_index, golden_net_output_info):
         tmp = golden_net_output_info[left_index]
         golden_net_output_info[left_index] = golden_net_output_info[right_index]
         golden_net_output_info[right_index] = tmp
-        utils.logger.info('swap the %s and %s item in golden_net_output_info!', left_index, right_index)
+        utils.logger.info('swap the %r and %r item in golden_net_output_info!', left_index, right_index)
 
 
 def _check_output_node_name_mapping(original_net_output_node, golden_net_output_info):
@@ -181,8 +181,8 @@ def check_dump_and_compare(args: CmpArgsAdapter):
         if args.my_path and args.golden_path and args.ops_json:
             return False
         else:
-            raise Exception(f"If you want to alone compare, you need to provide parameters like: "
-                            f"-mp -gp and --ops-json")
+            raise Exception("If you want to alone compare, you need to provide parameters like: "
+                            "-mp -gp and --ops-json")
 
 
 def cmp_process(args: CmpArgsAdapter, use_cli: bool):
@@ -647,7 +647,7 @@ def csv_sum(original_out_path):
     xlsx_file_summary = os.path.join(original_out_path, "result_summary.xlsx")
 
     if os.path.exists(xlsx_file_summary):
-        logging.error("Error, file already exists!")
+        utils.logger.error("Error, file already exists!")
         os.remove(xlsx_file_summary)
 
     with os.fdopen(os.open(xlsx_file_summary, WRITE_FLAGS, WRITE_MODES), 'wb') as fp_write:

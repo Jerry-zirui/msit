@@ -16,13 +16,8 @@ import os
 import sys
 import subprocess
 
-import logging
-
 from model_convert.aie.bean import ConvertConfig
-
-
-logging.basicConfig(stream=sys.stdout, level=logging.INFO, format='[%(levelname)s] %(message)s')
-logger = logging.getLogger(__name__)
+from components.utils.log import logger
 
 
 class Convert:
@@ -42,7 +37,7 @@ class Convert:
         Exception Description:
             when invalid command throw exception
         """
-        logger.info('Execute command:%s', cmd)
+        logger.info('Execute command:%r' % cmd)
         process = subprocess.Popen(cmd, shell=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         while process.poll() is None:
             line = process.stdout.readline()
@@ -50,7 +45,7 @@ class Convert:
             if line:
                 logger.debug(line)
         if process.returncode != 0:
-            logger.error('Failed to execute command:%s', " ".join(cmd))
+            logger.error('Failed to execute command:%r' % " ".join(cmd))
 
     def convert_model(self) -> None:
         cur_dir = os.path.dirname(__file__)
@@ -59,4 +54,4 @@ class Convert:
             self._config.output += ".om"
         run_cmd = [aie_convert, self._config.model, self._config.output, self._config.soc_version]
         self.execute_command(run_cmd)
-        logger.info("AIE model convert finished, the command: %s", run_cmd)
+        logger.info("AIE model convert finished, the command: %r", run_cmd)

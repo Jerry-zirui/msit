@@ -19,7 +19,6 @@ This class mainly involves convert model to json function.
 """
 import os
 import stat
-import acl
 
 from msquickcmp.common import utils
 from msquickcmp.common.utils import AccuracyCompareException
@@ -62,9 +61,9 @@ def convert_model_to_json(cann_path, offline_model_path, out_path):
             mode_type = "5"
         atc_cmd = [atc_command_file_path, "--mode=" + mode_type, "--om=" + offline_model_path,
                    "--json=" + output_json_path]
-        utils.logger.info("ATC command line %s" % " ".join(atc_cmd))
+        utils.logger.info("ATC command line %r" % " ".join(atc_cmd))
         utils.execute_command(atc_cmd)
-        utils.logger.info("Complete model conversion to json %s." % output_json_path)
+        utils.logger.info("Complete model conversion to json %r." % output_json_path)
 
     utils.check_file_size_valid(output_json_path, utils.MAX_READ_FILE_SIZE_4G)
     return output_json_path

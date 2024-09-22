@@ -41,12 +41,12 @@ def patch_model_test():
         try:
             original_init(self, *args, **kwargs)
         except Exception:
-            logger.error("ModelTest.__init__ args: '%s'", args)
-            logger.error("ModelTest.__init__ kwargs: '%s'", kwargs)
+            logger.error("ModelTest.__init__ args: '%r'", args)
+            logger.error("ModelTest.__init__ kwargs: '%r'", kwargs)
             raise
     
         global MODEL_TEST_INSTANCE
         MODEL_TEST_INSTANCE = self
-        logger.info("ModelTest instance attributes: '%s'", vars(MODEL_TEST_INSTANCE))
+        logger.info("ModelTest instance attributes: '%r'", vars(MODEL_TEST_INSTANCE))
     
     patch.object(ModelTest, '__init__', new=init_patched).start()

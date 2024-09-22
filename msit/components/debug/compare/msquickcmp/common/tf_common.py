@@ -59,7 +59,7 @@ def execute_command(cmd: str):
     if cmd is None:
         utils.logger.error("Command is None.")
         return -1
-    utils.logger.info("[Run CMD]: %s" % cmd)
+    utils.logger.info("[Run CMD]: %r" % cmd)
     complete_process = subprocess.run(cmd, shell=False)
     return complete_process.returncode
 
@@ -96,7 +96,7 @@ def convert_tensor_shape(tensor_shape):
     tensor_shape_list = tensor_shape.as_list()
     for i, _ in enumerate(tensor_shape_list):
         if tensor_shape_list[i] is None:
-            utils.logger.error("The dynamic shape %s are not supported. "
+            utils.logger.error("The dynamic shape %r are not supported. "
                                   "Please set '-is' or '--input-shape' to fix the dynamic shape." % tensor_shape)
             raise utils.AccuracyCompareException(utils.ACCURACY_COMPARISON_NOT_SUPPORT_ERROR)
     return tuple(tensor_shape_list)
@@ -114,7 +114,7 @@ def verify_and_adapt_dynamic_shape(input_shapes, op_name, tensor):
     if op_name in input_shapes:
         fixed_tensor_shape = input_shapes.get(op_name)
         message = "The fixed input tensor dim not equal to model input dim." \
-                  "tensor_name:%s, %s vs %s" % (op_name, str(fixed_tensor_shape), str(model_shape))
+                  "tensor_name:%r, %r vs %r" % (op_name, str(fixed_tensor_shape), str(model_shape))
         if len(fixed_tensor_shape) != len(model_shape):
             utils.logger.error(message)
             raise utils.AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_DATA_ERROR)
@@ -124,7 +124,7 @@ def verify_and_adapt_dynamic_shape(input_shapes, op_name, tensor):
                 utils.logger.error(message)
                 raise utils.AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_DATA_ERROR)
             model_shape[index] = fixed_tensor_dim
-        utils.logger.info("Fix dynamic input shape of %s to %s" % (op_name, model_shape))
+        utils.logger.info("Fix dynamic input shape of %r to %r" % (op_name, model_shape))
     tensor.set_shape(model_shape)
     return tensor
 
@@ -163,7 +163,7 @@ def get_inputs_data(inputs_tensor, input_paths):
         try:
             input_data = np.fromfile(input_path[index], convert_to_numpy_type(tensor.dtype))
         except Exception as err:
-            utils.logger.error("Failed to load data %s. %s" % (input_path[index], err))
+            utils.logger.error("Failed to load data %r. %r" % (input_path[index], err))
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_BIN_FILE_ERROR) from err
         if tensor.shape:
             input_data = input_data.reshape(tensor.shape)

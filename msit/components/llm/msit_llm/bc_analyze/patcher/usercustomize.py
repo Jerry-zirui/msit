@@ -50,11 +50,11 @@ def save_before_exit():
 
     logger.info("Creating temporary directory for saving running command results...")
     os.makedirs(temp_dir_name, 0o700, exist_ok=True)
-    logger.info("Creating temporary directory '%s': Success", temp_dir_name)
+    logger.info("Creating temporary directory '%r': Success", temp_dir_name)
 
     os.chdir(temp_dir_name)
     logger.info(
-        "The result collected by 'Synthesizer' from the running command will be saved under '%s'", 
+        "The result collected by 'Synthesizer' from the running command will be saved under '%r'", 
         os.getcwd()
     )
 

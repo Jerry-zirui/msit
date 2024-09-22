@@ -16,7 +16,6 @@
 Function:
 This class is used to generate GUP dump data of the ONNX model.
 """
-import sys
 import os
 import re
 import time
@@ -92,7 +91,7 @@ class OnnxDumpData(DumpData):
 
     @staticmethod
     def _check_input_shape_fix_value(op_name, model_shape, input_shape):
-        message = "fixed input tensor dim not equal to model input dim." "tensor_name:%s, %s vs %s" % (
+        message = "fixed input tensor dim not equal to model input dim." "tensor_name:%r, %r vs %r" % (
             op_name,
             str(input_shape),
             str(model_shape),
@@ -208,7 +207,7 @@ class OnnxDumpData(DumpData):
         model_size = onnx_model.ByteSize()
         save_external_flag = model_size < 0 or model_size > MAX_PROTOBUF
         
-        utils.logger.debug("Modfied model has size over 2G: %s", save_external_flag)
+        utils.logger.debug("Modfied model has size over 2G: %r", save_external_flag)
         
         onnx.save_model(
             onnx_model, 
@@ -216,7 +215,7 @@ class OnnxDumpData(DumpData):
             save_as_external_data=save_external_flag
         )
         
-        utils.logger.info("Modified model has being saved successfully at: %s", os.path.abspath(save_path))
+        utils.logger.info("Modified model has being saved successfully at: %r", os.path.abspath(save_path))
         
     def _get_inputs_tensor_info(self):
         inputs_tensor_info = []
@@ -249,7 +248,7 @@ class OnnxDumpData(DumpData):
                     raise utils.AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR) from error
                 self._check_input_shape_fix_value(tensor_name, tensor_shape, number_shape)
                 tensor_info = {"name": tensor_name, "shape": tuple(number_shape), "type": tensor_type}
-                utils.logger.info("Fix dynamic input shape of %s to %s" % (tensor_name, number_shape))
+                utils.logger.info("Fix dynamic input shape of %r to %r" % (tensor_name, number_shape))
             else:
                 tensor_info = {"name": tensor_name, "shape": tensor_shape, "type": tensor_type}
             inputs_tensor_info.append(tensor_info)

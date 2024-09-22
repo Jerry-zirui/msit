@@ -14,23 +14,17 @@
 
 import os
 import argparse
-import logging
-import sys
-
 from multiprocessing import Pool, Manager
 
 from auto_optimizer.common.config import Config
 from auto_optimizer.common import Register
-from auto_optimizer.common.log import LogLevel, setup_logging
 
 from auto_optimizer.inference_engine.data_process_factory import EvaluateFactory
 from auto_optimizer.inference_engine.data_process_factory import PreProcessFactory
 from auto_optimizer.inference_engine.data_process_factory import PostProcessFactory
 from auto_optimizer.inference_engine.data_process_factory import InferenceFactory
 from auto_optimizer.inference_engine.data_process_factory import DatasetFactory
-
-logging.basicConfig(stream=sys.stdout, level=logging.INFO, format='[%(levelname)s] %(message)s')
-logger = logging.getLogger(__name__)
+from components.debug.common import logger
 
 
 class InferEngine:
@@ -83,7 +77,7 @@ class InferEngine:
         try:
             self._thread(loop, worker, batch_size, engine_cfg)
         except Exception as err:
-            raise RuntimeError("inference failed error=%s", err) from err
+            raise RuntimeError("inference failed error=%r", err) from err
 
     def _thread(self, loop, worker, batch_size, engine_cfg):
         try:
@@ -93,7 +87,7 @@ class InferEngine:
             inference = InferenceFactory.get_inference(engine_cfg["inference"]["type"])
             evaluate = EvaluateFactory.get_evaluate(engine_cfg["evaluate"]["type"])
         except Exception as err:
-            raise RuntimeError("get params failed error=%s", err) from err
+            raise RuntimeError("get params failed error=%r", err) from err
 
         self.dataset_pool = Pool(1)
         self.pre_process_pool = Pool(worker)
