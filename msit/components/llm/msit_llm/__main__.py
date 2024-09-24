@@ -565,14 +565,14 @@ class BCAnalyze(BaseCommand):
                     )
                 except FileNotFoundError:
                     logger.error(
-                        "Directory '%s' is not found due to the internal errors, "
+                        "Directory '%r' is not found due to the internal errors, "
                         "please check the log result",
                         csv_dir
                     )
                     raise
                 except StopIteration:
                     logger.error(
-                        "There is no csv file under directory '%s', "
+                        "There is no csv file under directory '%r', "
                         "please check the log result",
                         csv_dir
                     )

@@ -282,4 +282,4 @@ class TransformRefactor:
             for init_name in unused_init_names:
                 if init_name == init.name:
                     self.graph.initializers.remove(init)
-                    logger.debug("Remove unused initializer: %s", init_name)
+                    logger.debug("Remove unused initializer: %r", init_name)

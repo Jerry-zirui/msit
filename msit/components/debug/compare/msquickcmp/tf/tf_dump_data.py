@@ -94,16 +94,16 @@ class TfDumpData(DumpData):
             with tf.io.gfile.GFile(self.args.model_path, 'rb') as f:
                 global_graph_def = tf.compat.v1.GraphDef.FromString(f.read())
         except Exception as err:
-            utils.logger.error("Failed to load the model %s. %s" % (self.args.model_path, err))
+            utils.logger.error("Failed to load the model %r. %r" % (self.args.model_path, err))
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_OPEN_FILE_ERROR) from err
         self.global_graph = tf.Graph()
         try:
             with self.global_graph.as_default():
                 tf.import_graph_def(global_graph_def, name='')
         except Exception as err:
-            utils.logger.error("Failed to load the model %s. %s" % (self.args.model_path, err))
+            utils.logger.error("Failed to load the model %r. %r" % (self.args.model_path, err))
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_OPEN_FILE_ERROR) from err
-        utils.logger.info("Load the model %s successfully." % self.args.model_path)
+        utils.logger.info("Load the model %r successfully." % self.args.model_path)
 
     def _make_inputs_data(self, inputs_tensor):
         if self.args.input_path == "":
@@ -116,7 +116,7 @@ class TfDumpData(DumpData):
             for index, tensor in enumerate(inputs_tensor):
                 if not tensor.shape:
                     utils.logger.error(
-                        "The shape of %s is unknown. Please usr -i to assign the input path." % tensor.name)
+                        "The shape of %r is unknown. Please usr -i to assign the input path." % tensor.name)
                     raise AccuracyCompareException(utils.ACCURACY_COMPARISON_BIN_FILE_ERROR)
                 input_data = np.random.random(tf_common.convert_tensor_shape(tensor.shape)) \
                     .astype(tf_common.convert_to_numpy_type(tensor.dtype))
@@ -125,7 +125,7 @@ class TfDumpData(DumpData):
                 try:
                     input_data.tofile(input_path)
                 except Exception as err:
-                    utils.logger.error("Failed to generate data %s. %s" % (input_path, err))
+                    utils.logger.error("Failed to generate data %r. %r" % (input_path, err))
                     raise AccuracyCompareException(utils.ACCURACY_COMPARISON_BIN_FILE_ERROR) from err
                 utils.logger.info("file name: {}, shape: {}, dtype: {}".format(
                     input_path, input_data.shape, input_data.dtype))
@@ -196,7 +196,7 @@ class TfDumpData(DumpData):
         index = tf_dbg.expect(['An error occurred during the run', 'tfdbg>'], timeout=tf_common.TF_DEBUG_TIMEOUT)
         if index == 0:
             tf_dbg.sendline('exit')
-            utils.logger.error("Failed to run command: %s" % (cmd_line))
+            utils.logger.error("Failed to run command: %r" % (cmd_line))
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_PYTHON_COMMAND_ERROR)
         tensor_name_path = os.path.join(self.important_dirs.get("tmp"), 'tf_tensor_names.txt')
         tf_dbg.sendline('lt > %s' % tensor_name_path)
@@ -205,7 +205,7 @@ class TfDumpData(DumpData):
             tf_dbg.sendline('exit')
             utils.logger.error("Failed to save tensor name to file.")
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_PYTHON_COMMAND_ERROR)
-        utils.logger.info("Save tensor name to %s successfully." % tensor_name_path)
+        utils.logger.info("Save tensor name to %r successfully." % tensor_name_path)
         pt_command_list = self._make_pt_command(tensor_name_path)
         utils.logger.info("Start to run %d pt commands. Please wait..." % len(pt_command_list))
         for cmd in pt_command_list:
@@ -237,31 +237,31 @@ class TfDumpData(DumpData):
             tensor_info = tensor.strip().split(':')
             if len(tensor_info) != 2:
                 utils.logger.error(
-                    'Invalid output nodes (%s). Only support "name1:0;name2:1". Please check the output node.' % tensor)
+                    'Invalid output nodes (%r). Only support "name1:0;name2:1". Please check the output node.' % tensor)
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
             node_name = tensor_info[0].strip()  # 0 for node_name
             if not node_name:
                 utils.logger.error(
-                    'Invalid output nodes (%s). Only support "name1:0;name2:1". Please check the output node.' % tensor)
+                    'Invalid output nodes (%r). Only support "name1:0;name2:1". Please check the output node.' % tensor)
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
             if node_name not in node_list:
                 utils.logger.error(
-                    "The output node (%s) is not in the graph. Please check the output node." % node_name)
+                    "The output node (%r) is not in the graph. Please check the output node." % node_name)
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
             index = tensor_info[1].strip()  # 1 for tensor_index
             if not index:
                 utils.logger.error(
-                    'Invalid output nodes (%s). Only support "name1:0;name2:1". Please check the output node.' % tensor)
+                    'Invalid output nodes (%r). Only support "name1:0;name2:1". Please check the output node.' % tensor)
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
             op = self.global_graph.get_operation_by_name(node_name)
             pattern = re.compile(r'^[0-9]+$')
             match = pattern.match(index)
             if match is None:
-                utils.logger.error("The index (%s) of %s is invalid. Please check the output node."
+                utils.logger.error("The index (%r) of %r is invalid. Please check the output node."
                                       % (index, node_name))
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
             if int(index) < 0 or int(index) >= len(op.outputs):
-                utils.logger.error("The index (%s) of %s out of range [0, %d). Please check the output node."
+                utils.logger.error("The index (%r) of %r out of range [0, %d). Please check the output node."
                                       % (index, node_name, len(op.outputs)))
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
 

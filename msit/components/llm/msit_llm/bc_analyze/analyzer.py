@@ -58,7 +58,7 @@ class Analyzer(object):
         2024-08-07 04:45:17,125 - msit_llm_logger - INFO - 'Analyzer' has successfully finished the analysis ...
         """
         logger.info(
-            "'Analyzer' received two csv paths, the golden one is:\n\t'%s'\nand the test one is:\n\t'%s'", 
+            "'Analyzer' received two csv paths, the golden one is:\n\t'%r'\nand the test one is:\n\t'%r'", 
             golden_csv_path, 
             test_csv_path
         )
@@ -73,25 +73,25 @@ class Analyzer(object):
     
     @classmethod
     def _validate_csv_path(cls, csv_path: str) -> pd.DataFrame:
-        logger.info("Checking if path '%s' is valid...", csv_path)
+        logger.info("Checking if path '%r' is valid...", csv_path)
 
         if not isinstance(csv_path, str) or not csv_path.endswith('.csv'):
-            logger.error("Invalid csv path, only path with suffix '.csv' is allowed: '%s'", csv_path)
+            logger.error("Invalid csv path, only path with suffix '.csv' is allowed: '%r'", csv_path)
             raise ValueError
 
         try:
             file_status = os.stat(csv_path)
         except OSError as e:
-            logger.error("%s: %s", e.strerror, csv_path)
+            logger.error("%r: %r", e.strerror, csv_path)
             raise
 
         currrent_uid = os.getuid()
         if file_status.st_uid != currrent_uid and currrent_uid != 0:
-            logger.error("Inconsistent owner. '%s' should be used only by its owner or superuser", csv_path)
+            logger.error("Inconsistent owner. '%r' should be used only by its owner or superuser", csv_path)
             raise PermissionError
         
         if (os.st.S_IWOTH & file_status.st_mode) == os.st.S_IWOTH:
-            logger.error("Unsafe csv path, '%s' should not be other writeable", csv_path)
+            logger.error("Unsafe csv path, '%r' should not be other writeable", csv_path)
             raise PermissionError
 
         return pd.read_csv(csv_path, encoding='utf-8')
@@ -130,7 +130,7 @@ class Analyzer(object):
         if not_both_count != 0:
             unmatched_queries = merged_df['queries'][not_both_mask].head()
             logger.warning(
-                "There are '%s' quer(ies) not matched, below is a partial display of these unmatched queries:\n\t '%s'", 
+                "There are '%r' quer(ies) not matched, below is a partial display of these unmatched queries:\n\t '%r'", 
                 not_both_count,
                 unmatched_queries.to_string(header=False)
             )
@@ -151,7 +151,7 @@ class Analyzer(object):
         with os.fdopen(os.open(path, flags, modes), 'w') as file: 
             df_to_save.to_csv(file, encoding='utf-8', index=False)
 
-        logger.info("'Analyzer' has successfully finished the analysis, the result is stored at '%s'", path)
+        logger.info("'Analyzer' has successfully finished the analysis, the result is stored at '%r'", path)
 
     @classmethod
     def _get_candidate_path(cls, suffix):

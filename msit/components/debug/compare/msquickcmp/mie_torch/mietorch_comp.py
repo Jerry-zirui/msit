@@ -47,7 +47,7 @@ class MIETorchCompare:
                 cpu_tensor = self.cpu_reader.get_tensor(cpu_key)
                 npu_tensor = self.npu_reader.get_tensor(cpu_key)
                 if npu_tensor.shape == (0,):
-                    logger.warning("could not find the npu_tensor which key is: %s", cpu_key)
+                    logger.warning("could not find the npu_tensor which key is: %r", cpu_key)
                     continue
                 if cpu_tensor.shape == npu_tensor.shape:
                     tensors[cpu_key] = (cpu_tensor, npu_tensor)
@@ -63,7 +63,7 @@ class MIETorchCompare:
             tensor_pass, message = self.check_tensor(cpu_tensor, npu_tensor)
 
             if not tensor_pass:
-                logger.debug("check_tensor failed: %s", message)
+                logger.debug("check_tensor failed: %r", message)
                 row_data["cmp_fail_reason"] = message 
             else:
                 fail_messages = []
@@ -95,7 +95,7 @@ class MIETorchCompare:
             writer.writeheader()
             writer.writerows(sorted_rows)
         
-        logger.info("Comparison results saved to %s", csv_file_path)
+        logger.info("Comparison results saved to %r", csv_file_path)
 
         return csv_file_path
         

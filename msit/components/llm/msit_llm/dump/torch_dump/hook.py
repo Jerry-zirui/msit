@@ -29,7 +29,7 @@ def get_device(model):
 def register_hook(model, config: DumpConfig, hook_type="dump_data"):
     global HOOK_TYPE
     if HOOK_TYPE:  # 避免重复hook
-        logger.warning("%s has been register in model.", HOOK_TYPE)
+        logger.warning("%r has been register in model.", HOOK_TYPE)
         return
     else:
         HOOK_TYPE = hook_type

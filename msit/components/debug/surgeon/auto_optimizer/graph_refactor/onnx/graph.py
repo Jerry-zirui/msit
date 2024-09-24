@@ -497,7 +497,7 @@ class OnnxGraph(BaseGraph):
         try:
             self.infer_shape()
         except Exception as exp:
-            logger.debug("Infer shape failed: %s", exp)
+            logger.debug("Infer shape failed: %r", exp)
 
         # construct start nodes and/or end nodes set by default
         if not start_node_names:
