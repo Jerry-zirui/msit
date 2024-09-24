@@ -37,7 +37,7 @@ class TensorBinFile:
 
     def get_data(self):
         if self.dtype not in self.dtype_dict:
-            logger.error("Unsupported dtype %s", self.dtype)
+            logger.error("Unsupported dtype %r", self.dtype)
             raise ValueError("Unsupported dtype {}".format(self.dtype))
         dtype = self.dtype_dict.get(self.dtype)
         tensor = torch.frombuffer(array.array('b', self.obj_buffer), dtype=dtype)
@@ -93,7 +93,7 @@ def read_atb_data(file_path):
 
 def seed_all(seed=2024):
     if not isinstance(seed, int):
-        raise argparse.ArgumentTypeError("%s is not an int." % seed)
+        raise argparse.ArgumentTypeError("%r is not an int." % seed)
     
     os.environ[LCCL_DETERMINISTIC] = "1"
     os.environ[HCCL_DETERMINISTIC] = "1"

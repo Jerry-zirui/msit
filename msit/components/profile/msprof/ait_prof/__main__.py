@@ -20,7 +20,7 @@ from msprof.args_adapter import MsProfArgsAdapter
 def check_positive_integer(value):
     ivalue = int(value)
     if ivalue <= 0:
-        raise argparse.ArgumentTypeError("%s is an invalid positive int value" % value)
+        raise argparse.ArgumentTypeError("%r is an invalid positive int value" % value)
     return ivalue
 
 
@@ -36,7 +36,7 @@ def check_batchsize_valid(value):
 def check_nonnegative_integer(value):
     ivalue = int(value)
     if ivalue < 0:
-        raise argparse.ArgumentTypeError("%s is an invalid nonnegative int value" % value)
+        raise argparse.ArgumentTypeError("%r is an invalid nonnegative int value" % value)
     return ivalue
 
 

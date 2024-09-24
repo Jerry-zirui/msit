@@ -19,12 +19,10 @@ This class mainly involves common function.
 import argparse
 import enum
 import itertools
-import logging
 import os
 import re
 import shutil
 import subprocess
-import sys
 import json
 
 import numpy as np
@@ -32,9 +30,8 @@ import pandas as pd
 from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 
 from components.utils.security_check import get_valid_write_path
+from components.debug.common import logger
 
-logging.basicConfig(stream=sys.stdout, level=logging.INFO, format='[%(levelname)s] %(message)s')
-logger = logging.getLogger(__name__)
 
 ACCURACY_COMPARISON_INVALID_PARAM_ERROR = 1
 ACCURACY_COMPARISON_INVALID_DATA_ERROR = 2
@@ -215,7 +212,7 @@ def check_device_param_valid(device):
     """
     if not device.isdigit() or int(device) > MAX_DEVICE_ID:
         logger.error(
-            "Please enter a valid number for device, the device id should be" " in [0, 255], now is %s." % device
+            "Please enter a valid number for device, the device id should be" " in [0, 255], now is %r." % device
         )
         raise AccuracyCompareException(ACCURACY_COMPARISON_INVALID_DEVICE_ERROR)
 
@@ -279,7 +276,7 @@ def check_max_size_param_valid(max_cmp_size):
     if max_cmp_size < 0:
         logger.error(
             "Please enter a valid number for max_cmp_size, the max_cmp_size should be"
-            " in [0, ∞), now is %s." % max_cmp_size
+            " in [0, ∞), now is %r." % max_cmp_size
         )
         raise AccuracyCompareException(ACCURACY_COMPARISON_INVALID_DEVICE_ERROR)
 
@@ -511,7 +508,7 @@ def parse_dym_shape_range(dym_shape_range):
         if len(shapestr) < 50:
             _check_shape_number(shapestr, DYNAMIC_DIM_PATTERN)
         else:
-            logger.error(get_shape_not_match_message(InputShapeError.TOO_LONG_PARAMS, input_shape))
+            logger.error(get_shape_not_match_message(InputShapeError.TOO_LONG_PARAMS, input_shapes))
             raise AccuracyCompareException(ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
         for content in shapestr.split(","):
             if "~" in content:
@@ -573,13 +570,13 @@ def execute_command(cmd, info_need=True):
         when invalid command throw exception
     """
     if info_need:
-        logger.info('Execute command:%s' % " ".join(cmd))
+        logger.info('Execute command:%r' % " ".join(cmd))
     process = subprocess.Popen(cmd, shell=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     ais_bench_logs = ""
     while process.poll() is None:
         ais_bench_logs += process.stdout.readline().decode()
     if process.returncode != 0:
-        logger.error('Failed to execute command:%s' % " ".join(cmd))
+        logger.error('Failed to execute command:%r' % " ".join(cmd))
         logger.error(f'\nerror log:\n {ais_bench_logs}')
         raise AccuracyCompareException(ACCURACY_COMPARISON_INVALID_DATA_ERROR)
 
@@ -654,11 +651,11 @@ def safe_delete_path_if_exists(path, is_log=False):
         path = get_valid_write_path(path, extensions=None, check_user_stat=False, is_dir=is_dir)
         if os.path.isfile(path):
             if is_log:
-                utils.logger.info("File %s exist and will be deleted.", path)
+                logger.info("File %r exist and will be deleted.", path)
             os.remove(path)
         else:
             if is_log:
-                utils.logger.info("Folder %s exist and will be deleted.", path)
+                logger.info("Folder %r exist and will be deleted.", path)
             shutil.rmtree(path)
 
 

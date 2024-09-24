@@ -14,8 +14,6 @@
 
 import datetime
 import os
-from collections import Counter
-from typing import List
 
 import numpy as np
 import pandas as pd
@@ -26,7 +24,7 @@ from msit_llm.common.constant import TOKEN_ID, DATA_ID, GOLDEN_DATA_PATH, MY_DAT
     GOLDEN_SHAPE, GOLDEN_MAX_VALUE, GOLDEN_MIN_VALUE, GOLDEN_MEAN_VALUE, MY_DTYPE, MY_SHAPE, MY_MAX_VALUE, MY_MIN_VALUE, \
     MY_MEAN_VALUE, CSV_GOLDEN_HEADER, GLOBAL_HISTORY_AIT_DUMP_PATH_LIST
 from msit_llm.common.log import logger
-from msit_llm.compare.cmp_algorithm import CMP_ALG_MAP, CUSTOM_ALG_MAP
+from components.utils.cmp_algorithm import CMP_ALG_MAP, CUSTOM_ALG_MAP
 
 MIN_LAYER_NUMBER = 10
 
@@ -168,7 +166,7 @@ def read_data(data_path):
         elif data_path.endswith(".pth") or data_path.endswith(".pt"):
             data = torch.load(data_path, map_location=torch.device("cpu"))
         else:
-            logger.error("Unsupported data format %s", data_path)
+            logger.error("Unsupported data format %r", data_path)
             raise TypeError("Unsupported data format.")
     return data.cpu()
 

@@ -21,10 +21,9 @@ from tqdm import tqdm
 from msit_llm.common.log import logger
 from msit_llm.compare.cmp_utils import BasicDataInfo, fill_row_data, save_compare_reault_to_csv, compare_data, read_data
 from msit_llm.compare.cmp_op_match import MatchLocation
-from msit_llm.compare.cmp_op_match import MatchLocation
 from msit_llm.compare.op_mapping import ATB_TORCH_BUILT_IN_OP_OUTPUT_MAPPING, ATB_TORCH_CUSTOM_OP_OUTPUT_MAPPING, \
     ATB_QUANT_FLOAT_NODE_MAPPING
-from msit_llm.dump.torch_dump.topo import ModelTree, TreeNode, TreeNode
+from msit_llm.dump.torch_dump.topo import ModelTree, TreeNode
 
 
 def acc_compare(golden_path, my_path, output_path=".", mapping_file_path=".", cmp_level="layer"):
@@ -45,11 +44,11 @@ def acc_compare(golden_path, my_path, output_path=".", mapping_file_path=".", cm
             # 存在ATB模型的拓扑信息，走加速库模型间的比对逻辑
             return False
         else:
-            logger.warn("Unsupported comparison type, please refer to README")
+            logger.warning("Unsupported comparison type, please refer to README")
             return False
     elif os.path.isfile(golden_path) and os.path.isfile(my_path):
         res = compare_file(golden_path, my_path)
-        logger.info("Compared results: %s", res)
+        logger.info("Compared results: %r", res)
     else:
         logger.error("The golden_path and my_path must both be directory or file.")
         return False
@@ -183,7 +182,7 @@ def add_specific_path(golden_tensor, my_tensor, matched_path_pair):
         my_out_path = get_paths(_my_path, split_pattern='outtensor')
         for _golden_tensor_path, _my_tensor_path in zip(golden_out_path, my_out_path):
             matched_path_pair.append({'golden': _golden_tensor_path, 'my': _my_tensor_path})
-    except IndexError as e:
+    except IndexError:
         msg = f"Cannot find path! golden: {golden_tensor}, my: {my_tensor}"
         logger.debug(msg)
 
@@ -197,7 +196,6 @@ def get_matched_path_pair(matches):
 
 def search_mapping_relationships(gathered_golden_data, gathered_my_data):
     matches = []
-    matched_path_pair = []
     for golden_item, my_item in zip(gathered_golden_data, gathered_my_data):
         if "opType" in golden_item and "opType" in my_item:
             matches.append({'golden': golden_item, 'my': my_item})
@@ -345,12 +343,12 @@ def cmp_torch_atb_model(data_info, output_path, mapping_dic):
 
     golden_root_node = ModelTree.json_to_tree(golden_json, torch_tensor_path)
     golden_layer_type = golden_root_node.get_layer_node_type()
-    logger.info("golden_layer_type: %s", golden_layer_type)
+    logger.info("golden_layer_type: %r", golden_layer_type)
     golden_layer_nodes = golden_root_node.get_layer_node(golden_layer_type)
 
     my_root_node = ModelTree.atb_json_to_tree(my_json, atb_tensor_path)
     my_layer_type = my_root_node.get_layer_node_type()
-    logger.info("my_layer_type: %s", my_layer_type)
+    logger.info("my_layer_type: %r", my_layer_type)
     my_layer_nodes = my_root_node.get_layer_node(my_layer_type)
 
     # 原生算子比对
@@ -447,7 +445,7 @@ def cmp_torch_atb(torch_model_topo_file, cmp_paths, mapping_file_path, cmp_level
     try:
         path_index = -2 if cmp_level == "layer" else -1
         pid = str(my_path.split("/")[path_index].split("_")[1])
-    except IndexError as e:
+    except IndexError:
         pid = ""
         msg = f"Cannot parse the right pid from my_path! my_path: {my_path}"
         logger.error(msg)

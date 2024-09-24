@@ -18,14 +18,13 @@ Function:
 This class mainly involves the main function.
 """
 
-import logging
 import argparse
 import os
 import stat
 import sys
 
-logging.basicConfig(stream=sys.stdout, level=logging.INFO, format='[%(levelname)s] %(message)s')
-logger = logging.getLogger(__name__)
+from components.debug.common import logger
+
 
 OPEN_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
 OPEN_MODES = stat.S_IWUSR | stat.S_IRUSR
@@ -69,31 +68,31 @@ class L1BufferDataParser:
             with os.fdopen(os.open(output_file_path, OPEN_FLAGS, OPEN_MODES),
                            "wb") as output_file:
                 output_file.write(data)
-            logger.info("The l1 buffer data for [%d, %d) has been saved in %s."
+            logger.info("The l1 buffer data for [%d, %d) has been saved in %r."
                   % (self.offset, self.offset + self.size, output_file_path))
 
     def _check_path_valid(self, path, is_file):
         if not os.path.exists(path):
-            logger.error('The path "%s" does not exist. Please check the path.' % path)
+            logger.error('The path "%r" does not exist. Please check the path.' % path)
             sys.exit(self.INVALID_PARAM_ERROR)
         if not os.access(path, os.R_OK):
-            logger.error('You do not have permission to read the path "%s". Please check the path.' % path)
+            logger.error('You do not have permission to read the path "%r". Please check the path.' % path)
             sys.exit(self.INVALID_PARAM_ERROR)
         if is_file:
             if not os.path.isfile(path):
-                logger.error('The path "%s" is not a file. Please check the path.' % path)
+                logger.error('The path "%r" is not a file. Please check the path.' % path)
                 sys.exit(self.INVALID_PARAM_ERROR)
             file_size = os.path.getsize(path)
             if file_size != self.TWO_M:
-                logger.error('The l1 buffer data size (%d) is not %d for "%s". Please check the path.'
+                logger.error('The l1 buffer data size (%d) is not %d for "%r". Please check the path.'
                       % (file_size, self.TWO_M, path))
                 sys.exit(self.INVALID_PARAM_ERROR)
         else:
             if not os.path.isdir(path):
-                logger.error('The path "%s" is not a directory. Please check the path.' % path)
+                logger.error('The path "%r" is not a directory. Please check the path.' % path)
                 sys.exit(self.INVALID_PARAM_ERROR)
             if not os.access(path, os.W_OK):
-                logger.error('You do not have permission to write the path "%s". Please check the path.' % path)
+                logger.error('You do not have permission to write the path "%r". Please check the path.' % path)
                 sys.exit(self.INVALID_PARAM_ERROR)
 
 
@@ -120,7 +119,7 @@ def main():
     try:
         L1BufferDataParser(args).parse()
     except Exception as ex:
-        logger.error('Failed to parse the l1 buffer data. %s' % str(ex))
+        logger.error('Failed to parse the l1 buffer data. %r' % str(ex))
         sys.exit(L1BufferDataParser.UNKNOWN_ERROR)
     sys.exit(L1BufferDataParser.NONE_ERROR)
 

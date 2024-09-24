@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import os
-import stat
 import torch.nn as nn
 
 from msit_llm.transform.utils import write_file

@@ -20,7 +20,6 @@ from multiprocessing import Pool
 from typing import List, Optional, Union
 
 import re
-import argparse
 import click
 
 from auto_optimizer import KnowledgeFactory
@@ -32,7 +31,7 @@ from auto_optimizer.graph_optimizer.optimizer import (
 )
 from auto_optimizer.graph_refactor.interface.base_graph import BaseGraph
 from auto_optimizer.graph_refactor.onnx.graph import OnnxGraph
-from auto_optimizer.tools.log import logger
+from components.debug.common import logger
 
 
 CONTEXT_SETTINGS = dict(help_option_names=['-h', '--help'])
@@ -141,8 +140,8 @@ def optimize_onnx(
     try:
         graph = OnnxGraph.parse(input_model.as_posix(), add_name_suffix=False)
     except Exception as exc:
-        logger.warning('%s model parse failed.', input_model.as_posix())
-        logger.warning('exception: %s', exc)
+        logger.warning('%r model parse failed.', input_model.as_posix())
+        logger.warning('exception: %r', exc)
         return []
 
     if isinstance(optimizer, list):
@@ -157,7 +156,7 @@ def optimize_onnx(
     config.is_static = is_graph_input_static(graph)
     if infer_test:
         if not (config.is_static or (config.input_shape_range and config.dynamic_shape and config.output_size)):
-            logger.warning('Failed to optimize %s with inference test.', input_model.as_posix())
+            logger.warning('Failed to optimize %r with inference test.', input_model.as_posix())
             logger.warning('Didn\'t specify input_shape_range or dynamic_shape or output_size.')
             return []
         optimize_action = partial(optimizer.apply_knowledges_with_infer_test, cfg=config)
@@ -167,8 +166,8 @@ def optimize_onnx(
     try:
         graph_opt, applied_knowledges = optimize_action(graph=graph)
     except Exception as exc:
-        logger.warning('%s optimize failed.', input_model.as_posix())
-        logger.warning('exception: %s', exc)
+        logger.warning('%r optimize failed.', input_model.as_posix())
+        logger.warning('exception: %r', exc)
         return []
 
     if applied_knowledges:
@@ -189,14 +188,14 @@ def evaluate_onnx(
     try:
         graph = OnnxGraph.parse(model.as_posix(), add_name_suffix=False)
     except Exception as exc:
-        logger.warning('%s match failed.', model.as_posix())
-        logger.warning('exception: %s', exc)
+        logger.warning('%r match failed.', model.as_posix())
+        logger.warning('exception: %r', exc)
         return []
     try:
         graph, applied_knowledges = optimizer.apply_knowledges(graph)
     except Exception as exc:
-        logger.warning('%s match failed.', model.as_posix())
-        logger.warning('exception: %s', exc)
+        logger.warning('%r match failed.', model.as_posix())
+        logger.warning('exception: %r', exc)
         return []
     return applied_knowledges
 

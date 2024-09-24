@@ -15,9 +15,8 @@
 import itertools
 import re
 from enum import Enum
-from typing import Any
 from msit_llm.common.log import logger
-from msit_llm.dump.torch_dump.topo import ModelTree, TreeNode
+from msit_llm.dump.torch_dump.topo import TreeNode
 from msit_llm.compare.op_mapping import ATB_QUANT_FLOAT_NODE_MAPPING
 
 
@@ -63,7 +62,7 @@ class OpMatchMap:
                 my_op, my_op_location, golden_op, golden_op_location = map_info
                 max_length = max(len(f"[{my_op.node_name}#{my_op.op_type}#{my_op_location}]"), max_length)
 
-            format_str = f"mapping score: %-{max_length}s   <- %s ->   %s "
+            format_str = f"mapping score: %-{max_length}s   <- %r ->   %r "
             for map_info, score in self.map.items():
                 my_op, my_op_location, golden_op, golden_op_location = map_info
                 logger.debug(
@@ -340,11 +339,11 @@ class OpMatchPolicyMapCount:
         from msit_llm.compare.atb_acc_cmp import pair_built_in_op, pair_custom_op
 
         golden_layer_type = golden_root_node.get_layer_node_type()
-        logger.info("golden_layer_type: %s", golden_layer_type)
+        logger.info("golden_layer_type: %r", golden_layer_type)
         golden_layer_nodes = golden_root_node.get_layer_node(golden_layer_type)
 
         my_layer_type = my_root_node.get_layer_node_type()
-        logger.info("my_layer_type: %s", my_layer_type)
+        logger.info("my_layer_type: %r", my_layer_type)
         my_layer_nodes = my_root_node.get_layer_node(my_layer_type)
 
         def add_output_match(golden_node, golden_op_location, my_node, my_op_location):
