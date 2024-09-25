@@ -142,7 +142,7 @@ def dump_tensor(feat, feat_path):
             feat_path += ".pth"
         torch.save(feat, feat_path)
     else:
-        logger.debug("Unrecognized data type %s, cannot be saved in path %s.", type(feat), feat_path)
+        logger.debug("Unrecognized data type %r, cannot be saved in path %r.", type(feat), feat_path)
 
 
 def dump_data(inputs, outputs, dump_path, tensor_part):
@@ -213,7 +213,7 @@ def set_dump_flag():
 
     def hook_func(module, inputs):
         nonlocal cur_token_id
-        logger.debug("Current token id: %s", cur_token_id)
+        logger.debug("Current token id: %r", cur_token_id)
         config = DumpConfig()
         config.token_id = cur_token_id
         # 通过root module执行的轮次来判断当前在第几个token

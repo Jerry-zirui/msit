@@ -16,7 +16,6 @@
 CURRENT_DIR=$(dirname $(readlink -f $0))
 
 
-
 build_om_so() {
   echo "Installing libsaveom.so"
   echo "This part is used for the accuracy comparison of mindir and onnx models. "
@@ -47,14 +46,6 @@ build_om_so() {
     echo "libsaveom.so compilation failed"
   else
     echo "libsaveom.so compilation successed"
-    if [ ! -d "${SITE_PACKAGES_PATH}/msquickcmp/" ]
-    then
-      rm libsaveom.so
-      echo "msquickcmp not exist, failed to install libsaveom.so"
-    else
-      cp libsaveom.so "${SITE_PACKAGES_PATH}/msquickcmp/"
-      echo "Finish libsaveom.so installation."
-    fi
   fi
 }
 

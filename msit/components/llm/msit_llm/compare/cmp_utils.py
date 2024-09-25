@@ -166,7 +166,7 @@ def read_data(data_path):
         elif data_path.endswith(".pth") or data_path.endswith(".pt"):
             data = torch.load(data_path, map_location=torch.device("cpu"))
         else:
-            logger.error("Unsupported data format %s", data_path)
+            logger.error("Unsupported data format %r", data_path)
             raise TypeError("Unsupported data format.")
     return data.cpu()
 

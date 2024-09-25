@@ -69,7 +69,7 @@ class NetCompare(object):
 
     @staticmethod
     def execute_command_line(cmd):
-        utils.logger.info('Execute command:%s' % " ".join(cmd))
+        utils.logger.info('Execute command:%r' % " ".join(cmd))
         process = subprocess.Popen(cmd, shell=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return process
 
@@ -146,10 +146,10 @@ class NetCompare(object):
         
         status_code, _, _ = self.execute_msaccucmp_command(msaccucmp_cmd)
         if status_code == 2 or status_code == 0:
-            utils.logger.info("Finish compare the files in directory %s with those in directory %s." % (
+            utils.logger.info("Finish compare the files in directory %r with those in directory %r." % (
                 self.npu_dump_data_path, self.cpu_dump_data_path))
         else:
-            utils.logger.error("Failed to execute command: %s" % " ".join(msaccucmp_cmd))
+            utils.logger.error("Failed to execute command: %r" % " ".join(msaccucmp_cmd))
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_DATA_ERROR)
 
     def net_output_compare(self, npu_net_output_data_path, golden_net_output_info):
@@ -181,7 +181,7 @@ class NetCompare(object):
                                                            compare_result, header)
                         utils.logger.info("Compare Node_output:{} completely.".format(file_index))
                     else:
-                        utils.logger.error("Failed to execute command: %s" % " ".join(msaccucmp_cmd))
+                        utils.logger.error("Failed to execute command: %r" % " ".join(msaccucmp_cmd))
                         raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_DATA_ERROR)
                     file_index += 1
         return

@@ -7,6 +7,7 @@ import sys
 from dataclasses import dataclass
 
 import torch
+import torch_npu
 from transformers.configuration_utils import PretrainedConfig
 
 from atb_llm.utils import file_utils, bind_cpus, initialize_distributed

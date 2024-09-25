@@ -64,8 +64,8 @@ class Metrics(metaclass=ABCMeta):
             try:
                 score = self._compare_two_words(word1, word2)
             except Exception as e:
-                logger.error("An error occured when trying to compare two strings `%s` and `%s` "
-                             "inside the class `%s`. This error is caused by: %s",
+                logger.error("An error occured when trying to compare two strings `%r` and `%r` "
+                             "inside the class `%r`. This error is caused by: %r",
                              word1, word2, self.__class__.__name__, e)
                 continue
             
@@ -146,11 +146,11 @@ class RelativeAbnormalStringRate(Metrics):
         try:
             filtered_field = [word for word in jieba.cut(word) if word not in self._EXCLUDE_LIST]
         except Exception:
-            logger.error("Trying to tokenize `%s`, but failed.", word)
+            logger.error("Trying to tokenize `%r`, but failed.", word)
             raise
         
         if not filtered_field:
-            logger.error("Process terminated due to invalid word value %s, please check if it is well-formatted.", word)
+            logger.error("Process terminated due to invalid word value %r, please check if it is well-formatted.", word)
             raise ValueError("invalid word value.")
         
         rate = statistics.mean(
@@ -185,7 +185,7 @@ class BLEU(Metrics):
         try:
             filtered_field = [word for word in jieba.cut(word) if word not in self._EXCLUDE_LIST]
         except Exception:
-            logger.error("Trying to tokenize `%s`, but failed.", word)
+            logger.error("Trying to tokenize `%r`, but failed.", word)
             raise
         
         return filtered_field
@@ -226,7 +226,7 @@ class ROUGE(Metrics):
         try:
             filtered_field = " ".join(jieba.cut(word))
         except Exception:
-            logger.error("Trying to tokenize `%s`, but failed.", word)
+            logger.error("Trying to tokenize `%r`, but failed.", word)
             raise
         
         return filtered_field
@@ -271,7 +271,7 @@ class RelativeDistinctStringRate(Metrics):
             count += 1
         
         if not unique:
-            logger.error("Process terminated due to invalid word value %s, please check if it is well-formatted.", word)
+            logger.error("Process terminated due to invalid word value %r, please check if it is well-formatted.", word)
             raise ValueError("invalid word value.")
         
         # unique should contain at least one element when entering the loop
@@ -314,7 +314,7 @@ def get_metric(metric_name, thr=None) -> Metrics:
     }
 
     if metric_name not in MAPPING:
-        logger.error("`%s` is not supported. Please choose from %s.", metric_name, list(MAPPING.keys()))
+        logger.error("`%r` is not supported. Please choose from %r.", metric_name, list(MAPPING.keys()))
         raise KeyError
 
     return MAPPING[metric_name]

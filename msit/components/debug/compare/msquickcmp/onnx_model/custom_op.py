@@ -42,7 +42,7 @@ class CustomOp():
 
         for custom_op in self.custom_op_type:
             if custom_op not in CUSTIOM_OP_MODIFY_FUNC.keys():
-                utils.logger.error("custom op type:%s is invalids, now supports: "
+                utils.logger.error("custom op type:%r is invalids, now supports: "
                                    "'DeformableConv2D'、'BatchMultiClassNMS'、'RoiExtractor'", custom_op)
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PARAM_ERROR)
 
@@ -60,7 +60,7 @@ class CustomOp():
         g.infer_shape()
         g.save(custom_op_path)
 
-        utils.logger.info("modify model with custom op succeed, save path: %s", custom_op_path)
+        utils.logger.info("modify model with custom op succeed, save path: %r", custom_op_path)
         return custom_op_path, inputs_map
 
 
@@ -125,8 +125,8 @@ def remove_deformable_conv2d_and_add_inputs(g:OnnxGraph, npu_dump_path):
         g.remove(node.name, {})
         g.add_input(input_name, np.float32, shape)
         inputs_map[input_name] = extend_inpus_map[extend_inpus_map_key].astype(np.float32)
-        utils.logger.info("remove deforable_conv2d custom op: %s "
-                          "and add model input: %s, input shape: %s", node.name, input_name, shape)
+        utils.logger.info("remove deforable_conv2d custom op: %r "
+                          "and add model input: %r, input shape: %r", node.name, input_name, shape)
     return inputs_map
 
 
@@ -183,8 +183,8 @@ def remove_BatchMultiClassNMS_and_add_inputs(g:OnnxGraph, npu_dump_path):
             g.add_input(extend_input_name, data_type, shape)
             inputs_map[extend_input_name] = extend_inpus_map[extend_inpus_map_key].astype(data_type)
 
-            utils.logger.info("remove deforable_conv2d custom op: %s "
-                              "and add model input: %s, input shape: %s, data_type: %s", 
+            utils.logger.info("remove deforable_conv2d custom op: %r "
+                              "and add model input: %r, input shape: %r, data_type: %r", 
                               node.name, extend_input_name, shape, data_type)
             
         g.remove(node.name, {})
@@ -236,8 +236,8 @@ def remove_RoiExtractor_and_add_inputs(g:OnnxGraph, npu_dump_path):
         g.remove(node.name, {})
         g.add_input(input_name, data_type, shape)
         inputs_map[input_name] = extend_inpus_map[node.name].astype(data_type)
-        utils.logger.info("remove deforable_conv2d custom op: %s "
-                          "and add model input: %s, input shape: %s, data_type: %s", 
+        utils.logger.info("remove deforable_conv2d custom op: %r "
+                          "and add model input: %r, input shape: %r, data_type: %r", 
                           node.name, input_name, shape, data_type)
     return inputs_map
 
