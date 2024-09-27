@@ -1110,11 +1110,7 @@ def transform(source_path, input_names=BASIC_INPUT_NAMES, output_file=None, to_q
     out = atb_model.forward({input_info})
     print(out)
     "
-    """.format(
-            model_name=model_name
-        ).replace(
-            " " * 4, ""
-        )
+    """.replace(" " * 4, "")
     )
 
     infer_file = generate_infer_file(output_file, source_path, is_vl_model=is_vl_model)
