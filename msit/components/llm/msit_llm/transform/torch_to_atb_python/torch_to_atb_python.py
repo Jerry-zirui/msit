@@ -571,7 +571,7 @@ class ATBModelFromTorch(ATBModel):
         cur_module_name = self._get_module_name_by_nn_module_stack(node)
         cur_model_type = self._get_module_type_by_nn_module_stack(node)
         if node.op == FX_OP_TYPES.call_function and node.target.__name__ == "mul" and "gelu" in cur_model_type.lower():
-            cur_inputs = self.weight_stack_map.get(cur_module_name, [])
+            cur_inputs = [None]
             module_name = cur_module_name
         elif node.op == FX_OP_TYPES.call_function and self._find_in_torch_module_to_atb_map(node.target.__name__):
             cur_model_type = node.target.__name__
@@ -844,6 +844,7 @@ class ATBModelFromTorch(ATBModel):
 
             logger.debug(f"cur_module_name = {cur_module_name}, node.name = {node.name}")
             node_module_type, cur_inputs, module_name = self._get_node_type_and_inputs_and_name(node, output_node_map)
+            logger.debug(f"node_module_type={node_module_type}, cur_inputs={cur_inputs}, module_name={module_name}")
             if self._find_in_torch_module_to_atb_map(node_module_type) is None:
                 logger.warning(f"node not supported: node.name = {node.name}, node.type = {node_module_type}")
                 continue
