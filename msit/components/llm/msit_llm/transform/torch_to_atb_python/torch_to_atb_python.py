@@ -325,9 +325,7 @@ class ATBModel:
         if len(missing_weights) > 0:
             logger.warning(f"missing weights: {missing_weights}")
 
-    def forward(
-        self, input_ids=None, position_ids=None, inputs_embeds=None, slots_mapping=None, seq_len=None, **kwargs
-    ):
+    def forward(self, input_ids=None, position_ids=None, inputs_embeds=None, slots_mapping=None, **kwargs):
         # Basic inputs
         model_inputs, batch_size, cur_pos, input_len = {}, 1, 1, 1
         if not self.atb_model_has_set_weights:
@@ -348,10 +346,6 @@ class ATBModel:
             logger.debug(f"cur_pos = {cur_pos}")
 
         # inputs interpreted from others, or with default values
-        if FIXED_INPUTS.seq_len in self.inputs:
-            if seq_len is None:
-                seq_len = torch.ones([batch_size], dtype=torch.int).to(position_ids.device) * cur_pos
-            model_inputs[FIXED_INPUTS.seq_len] = seq_len.npu()
         if FIXED_INPUTS.slots_mapping in self.inputs:
             if slots_mapping is None:
                 slots_mapping = torch.zeros([batch_size * input_len], dtype=torch.int)
@@ -368,8 +362,8 @@ class ATBModel:
         if FIXED_INPUTS.attention_mask in self.inputs and FIXED_INPUTS.attention_mask not in model_inputs:
             model_inputs[FIXED_INPUTS.attention_mask] = self.attention_mask
         if FIXED_INPUTS.seq_len in self.inputs and FIXED_INPUTS.seq_len not in model_inputs:
-            seq_len = torch.ones([batch_size], dtype=torch.int).to(position_ids.device) * cur_pos
-            model_inputs[FIXED_INPUTS.attention_mask] = self.attention_mask
+            seq_len = torch.ones([batch_size], dtype=torch.int) * cur_pos
+            model_inputs[FIXED_INPUTS.seq_len] = seq_len.npu()
 
         # Show missing inputs, in some cases like testing scenario, this may not an error
         missing_inputs = self.inputs - set(model_inputs.keys()) - set(self.weights.keys())
