@@ -540,12 +540,6 @@ class ATBModelFromTorch(ATBModel):
         return False
 
     @staticmethod
-    def _should_skip_node(node):
-        if node.op != FX_OP_TYPES.call_module:
-            return False
-        return self._get_module_type_by_nn_module_stack(node) in SKIP_MODULES
-
-    @staticmethod
     def get_cur_repeat_block_idx(module_name):
         for tok in module_name.split("."):
             if str.isdigit(tok):
@@ -836,7 +830,7 @@ class ATBModelFromTorch(ATBModel):
             if self._should_skip_node(node):
                 logger.debug(f"Current node skipped: {node.name}")
                 continue
-            if self._should_skip_module(node):
+            if node.op == FX_OP_TYPES.call_module and self._get_module_type_by_nn_module_stack(node) in SKIP_MODULES:
                 logger.debug(f"Current module skipped: {node.name}")
                 cur_module_name = previous_module_name  # Set back to previous name
                 continue
