@@ -72,6 +72,8 @@ TORCH_MODULE_TO_ATB_MAP = {
         op_param={"headNum": 1, "kvHeadNum": 1, "calcType": "PA_ENCODER", "qkScale": 1, "maskType": "MASK_TYPE_NORM"},
     ),
     "SiLU.{0,100}": dict(op_type="Activation", op_param={"activationType": "ACTIVATION_SWISH"}),
+    "Gelu.{0,100}": dict(op_type="Activation", op_param={"activationType": "ACTIVATION_GELU"}),
+    ".{0,100}Gelu": dict(op_type="Activation", op_param={"activationType": "ACTIVATION_GELU"}),
     "add": dict(op_type="Elewise", op_param={"elewiseType": "ELEWISE_ADD"}),
     "mul": dict(op_type="Elewise", op_param={"elewiseType": "ELEWISE_MUL"}),
 }
@@ -562,9 +564,12 @@ class ATBModelFromTorch(ATBModel):
     def _get_node_type_and_inputs_and_name(self, node, output_node_map=None):
         output_node_map = output_node_map or {}
         cur_module_name = self._get_module_name_by_nn_module_stack(node)
-        if node.op == FX_OP_TYPES.call_function and node.target.__name__ == "mul" and "gelu" in 
-        if node.op == FX_OP_TYPES.call_function and self._find_in_torch_module_to_atb_map(node.target.__name__):
-            node_module_type = node.target.__name__
+        cur_model_type = self._get_module_type_by_nn_module_stack(node)
+        if node.op == FX_OP_TYPES.call_function and node.target.__name__ == "mul" and "gelu" in cur_model_type.lower():
+            cur_inputs = self.weight_stack_map.get(cur_module_name, [])
+            module_name = cur_module_name
+        elif node.op == FX_OP_TYPES.call_function and self._find_in_torch_module_to_atb_map(node.target.__name__):
+            cur_model_type = node.target.__name__
             # No other inputs if function
             cur_inputs = []
             for ii in node.all_input_nodes:
@@ -573,11 +578,10 @@ class ATBModelFromTorch(ATBModel):
                 cur_inputs += output_node_map[ii.name]
             module_name = cur_module_name + "." + node.name
         else:
-            node_module_type = self._get_module_type_by_nn_module_stack(node)
             # None marks for placeholder of other inputs
             cur_inputs = self.weight_stack_map.get(cur_module_name, []) + [None]
             module_name = cur_module_name
-        return node_module_type, cur_inputs, module_name
+        return cur_model_type, cur_inputs, module_name
 
     def _check_and_set_pre_qkv_name(self, atb_operation):
         if atb_operation.op_type == "Linear":
