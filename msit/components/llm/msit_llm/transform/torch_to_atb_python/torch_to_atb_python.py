@@ -1089,9 +1089,13 @@ def transform(source_path, input_names=BASIC_INPUT_NAMES, output_file=None, to_q
     logger.info(f"atb_model config:\n{atb_model.atb_model_config.to_dict()}\n")
 
     model_name = os.path.splitext(os.path.basename(output_file))[0]
+    input_info = "input_ids=torch.arange(input_len)"
+    if FIXED_INPUTS.position_ids in atb_model.inputs:
+        input_info += ", position_ids=torch.arange(input_len)"
     logger.info("=" * 30)
+
     logger.info(
-        """Run simple inference like:
+        f"""Run simple inference like:
 
     python3 -c "
     import torch, torch_npu
@@ -1103,7 +1107,7 @@ def transform(source_path, input_names=BASIC_INPUT_NAMES, output_file=None, to_q
     atb_model.set_weights(weights)
 
     input_len = 32
-    out = atb_model.forward(input_ids=torch.arange(input_len), position_ids=torch.arange(input_len))
+    out = atb_model.forward({input_info})
     print(out)
     "
     """.format(
