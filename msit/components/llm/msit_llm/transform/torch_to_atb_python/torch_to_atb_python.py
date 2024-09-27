@@ -65,7 +65,7 @@ TORCH_MODULE_TO_ATB_MAP = {
     "Embedding": dict(op_type="Gather", op_param={}, is_weights_first=True),
     "Gather": dict(op_type="Gather", op_param={}),
     ".*RMSNorm$": dict(op_type="RmsNorm", op_param={"layerType": "RMS_NORM_NORM", "epsilon": 1e-5}),
-    ".*LayerNorm$": dict(op_type="LayerNorm", op_param={"layerType": "LAYER_NORM_NORM"}),
+    ".*LayerNorm$": dict(op_type="LayerNorm", op_param={"layerType": "LAYER_NORM_NORM", "beginNormAxis": 1}),
     "Linear": dict(op_type="Linear", op_param={"hasBias": False, "enAccum": False}),
     ".*Rotary.*": dict(op_type="Rope", op_param={"rotaryCoeff": 2}),
     ".*Attention$": dict(
@@ -631,7 +631,7 @@ class ATBModelFromTorch(ATBModel):
                     op_name=module_name + ".split",
                 )
             )
-        # Set back to defualt value
+        # Set back to default value
         self.pre_qkv_name, self.pre_query_name, self.pre_key_name, self.pre_value_name = "", "", "", ""
 
         if self.is_apply_rope:
@@ -646,6 +646,8 @@ class ATBModelFromTorch(ATBModel):
                     op_name=module_name + ".rope",
                 )
             )
+        else:
+            atb_operation["maskType"] = "MASK_TYPE_ALIBI"
 
         k_cache_name = module_name + "." + KV_CACHE_SURFFIX.k_cache
         v_cache_name = module_name + "." + KV_CACHE_SURFFIX.v_cache
