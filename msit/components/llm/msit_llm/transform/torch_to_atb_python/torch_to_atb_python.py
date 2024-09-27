@@ -803,7 +803,7 @@ class ATBModelFromTorch(ATBModel):
         input_node_map, output_node_map, operation_outputs = {}, {}, {}
 
         for node in self.traced_module.graph.nodes:
-            logger.debug("\n")
+            logger.debug("=" * 30 + "\n")
             logger.debug(f"node.name = {node.name}, node.op = {node.op}, node.meta = {node.meta}")
             logger.debug(f"node.all_input_nodes = {node.all_input_nodes}, node.target = {node.target}")
             if node.op == FX_OP_TYPES.placeholder:  # Input node
