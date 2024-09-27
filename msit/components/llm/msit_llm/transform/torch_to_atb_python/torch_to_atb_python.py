@@ -562,6 +562,7 @@ class ATBModelFromTorch(ATBModel):
     def _get_node_type_and_inputs_and_name(self, node, output_node_map=None):
         output_node_map = output_node_map or {}
         cur_module_name = self._get_module_name_by_nn_module_stack(node)
+        if node.op == FX_OP_TYPES.call_function and node.target.__name__ == "mul" and "gelu" in 
         if node.op == FX_OP_TYPES.call_function and self._find_in_torch_module_to_atb_map(node.target.__name__):
             node_module_type = node.target.__name__
             # No other inputs if function
@@ -621,6 +622,7 @@ class ATBModelFromTorch(ATBModel):
 
         query_name, key_name, value_name = self.pre_query_name, self.pre_key_name, self.pre_value_name
         if self.pre_qkv_name:
+            logger.info(f"Stacked QKV Linear: {self.pre_qkv_name}")
             inputs = self.pre_qkv_name
             query_name, key_name, value_name = module_name + ".q",  module_name + ".k",  module_name + ".v"
             self.operations.append(
@@ -632,6 +634,8 @@ class ATBModelFromTorch(ATBModel):
                     op_name=module_name + ".split",
                 )
             )
+        # Set back to defualt value
+        self.pre_qkv_name, self.pre_query_name, self.pre_key_name, self.pre_value_name = "", "", "", ""
 
         if self.is_apply_rope:
             inputs = [query_name, key_name, "gather_cos.out", "gather_sin.out", FIXED_INPUTS.seq_len]
@@ -822,6 +826,7 @@ class ATBModelFromTorch(ATBModel):
                 continue
             if self._should_skip_node(node):
                 logger.debug("Current node skipped")
+                cur_module_name = previous_module_name  # Could be a module like Dropout being skipped
                 continue
             previous_module_name = cur_module_name
 
