@@ -647,7 +647,7 @@ class ATBModelFromTorch(ATBModel):
                 )
             )
         else:
-            atb_operation["maskType"] = "MASK_TYPE_ALIBI"
+            atb_operation.op_param["maskType"] = "MASK_TYPE_ALIBI"
 
         k_cache_name = module_name + "." + KV_CACHE_SURFFIX.k_cache
         v_cache_name = module_name + "." + KV_CACHE_SURFFIX.v_cache
