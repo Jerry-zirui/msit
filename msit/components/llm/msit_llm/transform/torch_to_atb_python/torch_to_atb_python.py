@@ -59,7 +59,8 @@ CONFIG_ATTR_CANDIDATES = {
 }
 
 NN_MODULE_STACK = "nn_module_stack"
-SKIP_NODES = ["size", "getitem", "to", "float", "finfo", "dropout", "Dropout"]
+SKIP_NODES = ["size", "getitem", "to", "float", "finfo", "dropout"]
+SKIP_MODULES = ["Dropout"]
 TORCH_MODULE_TO_ATB_MAP = {
     "Embedding": dict(op_type="Gather", op_param={}, is_weights_first=True),
     "Gather": dict(op_type="Gather", op_param={}),
@@ -530,8 +531,6 @@ class ATBModelFromTorch(ATBModel):
 
     @staticmethod
     def _should_skip_node(node):
-        if node.op == FX_OP_TYPES.call_module and node.type in SKIP_NODES:
-            return True
         if node.op == FX_OP_TYPES.call_method and node.target in SKIP_NODES:
             return True
         if node.op == FX_OP_TYPES.call_function and node.target.__name__ in SKIP_NODES:
@@ -539,6 +538,12 @@ class ATBModelFromTorch(ATBModel):
         if node.op == FX_OP_TYPES.call_function and node.meta.get("is_wrapped", False):
             return True
         return False
+
+    @staticmethod
+    def _should_skip_node(node):
+        if node.op != FX_OP_TYPES.call_module:
+            return False
+        return self._get_module_type_by_nn_module_stack(node) in SKIP_MODULES
 
     @staticmethod
     def get_cur_repeat_block_idx(module_name):
@@ -829,8 +834,11 @@ class ATBModelFromTorch(ATBModel):
             if cur_module_name == previous_module_name:
                 continue
             if self._should_skip_node(node):
-                logger.debug("Current node skipped")
-                cur_module_name = previous_module_name  # Could be a module like Dropout being skipped
+                logger.debug(f"Current node skipped: {node.name}")
+                continue
+            if self._should_skip_module(node):
+                logger.debug(f"Current module skipped: {node.name}")
+                cur_module_name = previous_module_name  # Set back to previous name
                 continue
             previous_module_name = cur_module_name
 
