@@ -34,9 +34,6 @@ def set_log_level(level="info"):
 
 
 def set_logger(msit_logger):
-    global logger
-    logger = msit_logger
-    
     msit_logger.propagate = False
     msit_logger.setLevel(logging.INFO)
     if not msit_logger.handlers:

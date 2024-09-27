@@ -18,5 +18,4 @@ import logging
 from components.utils.log import set_logger, set_log_level, LOG_LEVELS
 
 
-logger = logging.getLogger("msit_llm_logger")
-set_logger(logger)
+logger.name = "msit_llm_logger"
