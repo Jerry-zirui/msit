@@ -59,7 +59,7 @@ CONFIG_ATTR_CANDIDATES = {
 }
 
 NN_MODULE_STACK = "nn_module_stack"
-SKIP_NODES = ["size", "getitem", "to", "float", "finfo", "dropout"]
+SKIP_NODES = ["size", "getitem", "to", "float", "finfo", "dropout", "Dropout"]
 TORCH_MODULE_TO_ATB_MAP = {
     "Embedding": dict(op_type="Gather", op_param={}, is_weights_first=True),
     "Gather": dict(op_type="Gather", op_param={}),
@@ -528,6 +528,8 @@ class ATBModelFromTorch(ATBModel):
 
     @staticmethod
     def _should_skip_node(node):
+        if node.op == FX_OP_TYPES.call_module and node.type in SKIP_NODES:
+            return True
         if node.op == FX_OP_TYPES.call_method and node.target in SKIP_NODES:
             return True
         if node.op == FX_OP_TYPES.call_function and node.target.__name__ in SKIP_NODES:
@@ -579,7 +581,7 @@ class ATBModelFromTorch(ATBModel):
     def _check_and_set_pre_qkv_name(self, atb_operation):
         if atb_operation.op_type == "Linear":
             sub_name = atb_operation.op_name.split(".")[-1]
-            logger.info(f"Linear atb_op:{atb_operation}")
+            logger.debug(f"Linear atb_op:{atb_operation}")
             if all(sub in sub_name for sub in ("q", "k", "v")):
                 self.pre_qkv_name = atb_operation.outputs[0]
             elif "q" in sub_name:
@@ -793,8 +795,9 @@ class ATBModelFromTorch(ATBModel):
         input_node_map, output_node_map, operation_outputs = {}, {}, {}
 
         for node in self.traced_module.graph.nodes:
-            logger.debug(f"\nnode.name = {node.name}, node.op = {node.op}, node.meta = {node.meta}")
-            logger.debug(f"\nnode.all_input_nodes = {node.all_input_nodes}, node.target = {node.target}")
+            logger.debug("\n")
+            logger.debug(f"node.name = {node.name}, node.op = {node.op}, node.meta = {node.meta}")
+            logger.debug(f"node.all_input_nodes = {node.all_input_nodes}, node.target = {node.target}")
             if node.op == FX_OP_TYPES.placeholder:  # Input node
                 self.model_inputs.append(node.name)
                 input_node_map[node.name] = [node.name]
@@ -818,6 +821,7 @@ class ATBModelFromTorch(ATBModel):
             if cur_module_name == previous_module_name:
                 continue
             if self._should_skip_node(node):
+                logger.debug("Current node skipped")
                 continue
             previous_module_name = cur_module_name
 
