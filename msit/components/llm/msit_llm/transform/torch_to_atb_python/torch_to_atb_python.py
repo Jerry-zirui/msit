@@ -381,15 +381,13 @@ class ATBModel:
         # Creats output. Here output_shape maybe None or a dict or list
         if self.output_shape is None:
             self.model_outputs = {
-                ii: torch.ones([batch_size * input_len, self.vocab_size]).to(self.dtype).npu()
-                    for ii in self.outputs
+                ii: torch.ones([batch_size * input_len, self.vocab_size]).to(self.dtype).npu() for ii in self.outputs
             }
         elif isinstance(self.output_shape, dict):
             self.model_outputs = {kk: torch.ones(vv).to(self.dtype).npu() for kk, vv in self.output_shape.items()}
         else:
             self.model_outputs = {
-                kk: torch.ones(vv).to(self.dtype).npu()
-                for kk, vv in zip(self.outputs, self.output_shape)
+                kk: torch.ones(vv).to(self.dtype).npu() for kk, vv in zip(self.outputs, self.output_shape)
             }
 
         # Run forward
@@ -736,7 +734,7 @@ class ATBModelFromTorch(ATBModel):
             self.operations.append(
                 Operation(
                     op_type="Split",
-                    op_param={'splitDim':1, 'splitNum':3},
+                    op_param={"splitDim": 1, "splitNum": 3},
                     inputs=[inputs],
                     outputs=[query_name, key_name, value_name],
                     op_name=module_name + ".split",
@@ -898,7 +896,7 @@ class ATBModelFromTorch(ATBModel):
             for op in ops:
                 for ii in op.inputs:
                     cur_inputs.append(ii)
-                for ii in op.outputs:    
+                for ii in op.outputs:
                     cur_outputs.append(ii)
                     if ii in op.inputs:
                         inplace_outputs.append(ii)
@@ -1120,7 +1118,9 @@ def transform(source_path, input_names=BASIC_INPUT_NAMES, output_file=None, to_q
     out = atb_model.forward({input_info})
     print(out)
     "
-    """.replace(" " * 4, "")
+    """.replace(
+            " " * 4, ""
+        )
     )
 
     infer_file = generate_infer_file(output_file, source_path, is_vl_model=is_vl_model)
