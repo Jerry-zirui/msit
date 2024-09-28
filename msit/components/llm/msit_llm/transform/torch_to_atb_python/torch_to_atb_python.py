@@ -673,13 +673,13 @@ class ATBModelFromTorch(ATBModel):
             module_name = cur_module_name
         return cur_model_type, cur_inputs, module_name
 
-     def _check_and_set_pre_qkv_name(self, atb_operation):
+    def _check_and_set_pre_qkv_name(self, atb_operation):
         if atb_operation.op_type == "Linear":
             sub_name = atb_operation.op_name.split(".")[-1]
             logger.debug(f"Checking if qkv Linear: {atb_operation}")
             if all(sub in sub_name for sub in ("q", "k", "v")):
                 self.pre_qkv_name = atb_operation.outputs[0]
-            elif "q" in sub_name:
+            elif "q" in sub_name:
                 self.pre_query_name = atb_operation.outputs[0]
             elif "k" in sub_name:
                 self.pre_key_name = atb_operation.outputs[0]
