@@ -732,7 +732,7 @@ class ATBModelFromTorch(ATBModel):
         if self.pre_qkv_name:
             logger.debug(f"Got stacked QKV Linear: {self.pre_qkv_name}")
             inputs = self.pre_qkv_name
-            query_name, key_name, value_name = module_name + ".q",  module_name + ".k",  module_name + ".v"
+            query_name, key_name, value_name = module_name + ".q", module_name + ".k", module_name + ".v"
             self.operations.append(
                 Operation(
                     op_type="Split",
