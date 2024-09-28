@@ -811,6 +811,7 @@ class ATBModelFromTorch(ATBModel):
                 self.model_outputs.append(node.name)
                 continue
             if not hasattr(node, "meta") or not node.meta.get(NN_MODULE_STACK, []):
+                output_node_map[node.name] = previous_operation_out
                 continue
 
             if base_module_name is None:
