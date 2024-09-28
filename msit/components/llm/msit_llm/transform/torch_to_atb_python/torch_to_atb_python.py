@@ -811,7 +811,7 @@ class ATBModelFromTorch(ATBModel):
                 self.model_outputs.append(node.name)
                 continue
             if not hasattr(node, "meta") or not node.meta.get(NN_MODULE_STACK, []):
-                output_node_map[node.name] = previous_operation_out
+                output_node_map[node.name] = previous_operation_out  # operations like getitem, set to previous output
                 continue
 
             if base_module_name is None:
@@ -830,7 +830,7 @@ class ATBModelFromTorch(ATBModel):
                 continue
             if node.op == FX_OP_TYPES.call_module and self._get_module_type_by_nn_module_stack(node) in SKIP_MODULES:
                 logger.debug(f"Current module skipped: {node.name}")
-                cur_module_name = previous_module_name  # Set back to previous name
+                cur_module_name = previous_module_name  # Module like Dropout skipped, set back to previous name
                 continue
             previous_module_name = cur_module_name
 
