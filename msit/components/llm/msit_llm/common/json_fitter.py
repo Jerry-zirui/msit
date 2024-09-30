@@ -85,7 +85,8 @@ def parse_onnx_attr_from_atb_node_dict(atb_node_dict):
         if isinstance(atb_node_dict["param"][param_name], dict):
             for sub_param_name in atb_node_dict["param"][param_name]:
                 full_name = param_name + "." + sub_param_name
-                onnx_attr_dict = atb_param_to_onnx_attribute(full_name, atb_node_dict["param"][param_name][sub_param_name])
+                onnx_attr_dict = atb_param_to_onnx_attribute(full_name, 
+                                                             atb_node_dict["param"][param_name][sub_param_name])
                 onnx_attrs.append(onnx_attr_dict)
         else:
             onnx_attr_dict = atb_param_to_onnx_attribute(param_name, atb_node_dict["param"][param_name])
@@ -184,7 +185,8 @@ def atb_json_to_onnx_json(atb_json_dict, target_level, shape_contents):
     return onnx_json_dict
 
 
-@validate_params(op_info_file=Rule.input_file()).to_return({}, logger)
+decorator_csv = validate_params(op_info_file=Rule.input_file())
+@decorator_csv.to_return({}, logger)
 def csv_to_content(op_info_file):
     pd_csv = pd.read_csv(op_info_file, sep="|")
     csv_content = {}  # csv_content like {nodename:inputs[{type, shape:[]}]}
@@ -206,7 +208,8 @@ def csv_to_content(op_info_file):
     return csv_content
 
 
-@validate_params(atb_json_path=Rule.input_file()).to_return(None, logger)
+decorator_atb = validate_params(atb_json_path=Rule.input_file())
+@decorator_atb.to_return(None, logger)
 def atb_json_to_onnx(atb_json_path, target_level=-1, cache_csv_file: typing.Union[typing.Dict, None] = None):
     from google.protobuf.json_format import Parse
 

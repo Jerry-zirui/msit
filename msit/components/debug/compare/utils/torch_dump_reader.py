@@ -76,7 +76,7 @@ class TorchDumpFileReader(DumpFileReader):
         self.key_to_id = key_to_id
 
         return key_to_folder
-    
+
     def _extract_key_from_jit_node(self, jit_node: str) -> Optional[str]:
         match = re.search(r'scope:.*__module\.([^#\s]+)(?=\s*#)', jit_node)
         key_none = None
