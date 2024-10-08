@@ -109,20 +109,20 @@ static atb::Operation *AllReduceOperationCreate(const nlohmann::json &paramJson)
 static atb::Operation *AsStridedOperationCreate(const nlohmann::json &paramJson)
 {
     atb::infer::AsStridedParam param;
-    if (paramJson.contains("size")){
+    if (paramJson.contains("size")) {
         for (auto item : paramJson["size"]) {
             param.size.push_back(item.get<int64_t>());
         }
     }
-    if (paramJson.contains("stride")){
+    if (paramJson.contains("stride")) {
         for (auto item : paramJson["stride"]) {
             param.stride.push_back(item.get<int64_t>());
         }
     }
-    if (paramJson.contains("offset")){
+    if (paramJson.contains("offset")) {
         for (auto item : paramJson["offset"]) {
             param.offset.push_back(item.get<int64_t>());
-        } 
+        }
     }
     atb::Operation *op;
     CreateOperation(param, &op);
@@ -192,7 +192,7 @@ static atb::Operation *ElewiseOperationCreate(const nlohmann::json &paramJson)
 {
     atb::infer::ElewiseParam param;
     if (paramJson.contains("elewiseType")) {
-        param.elewiseType = paramJson["elewiseType"].get<atb::infer::ElewiseParam::ElewiseType>();   
+        param.elewiseType = paramJson["elewiseType"].get<atb::infer::ElewiseParam::ElewiseType>();
     }
     if (paramJson.contains("varAttr")) {
         param.mulsParam.varAttr = paramJson["varAttr"].get<float>();
@@ -437,7 +437,7 @@ static atb::Operation *LinearParallelOperationCreate(const nlohmann::json &param
         param.type = atb::infer::LinearParallelParam::ParallelType(paramJson["type"].get<int>());
     }
     if (paramJson.contains("hasResidual")) {
-        param.hasResidual = paramJson["hasResidual"].get<bool>();   
+        param.hasResidual = paramJson["hasResidual"].get<bool>();
     }
     if (paramJson.contains("keepIntermediate")) {
         param.keepIntermediate = paramJson["keepIntermediate"].get<bool>();
@@ -595,7 +595,7 @@ static atb::Operation *RepeatOperationCreate(const nlohmann::json &paramJson)
     if (paramJson.contains("multiples")) {
         for (auto item : paramJson["multiples"]) {
             param.multiples.push_back(item.get<int64_t>());
-        } 
+        }
     }
     atb::Operation *op;
     CreateOperation(param, &op);
@@ -642,9 +642,8 @@ static atb::Operation *RmsNormOperationCreate(const nlohmann::json &paramJson)
             param.normParam.rstd = normParam["rstd"].get<bool>();
         }
         if (normParam.contains("precisionMode")) {
-            param.normParam.precisionMode = atb::infer::RmsNormParam::PrecisionMode(
-                normParam["precisionMode"].get<int>()
-            );
+            param.normParam.precisionMode =
+                atb::infer::RmsNormParam::PrecisionMode(normParam["precisionMode"].get<int>());
         }
         if (normParam.contains("modelType")) {
             param.normParam.modelType = atb::infer::RmsNormParam::ModelType(normParam["modelType"].get<int>());
@@ -688,7 +687,7 @@ static atb::Operation *RopeGradOperationCreate(const nlohmann::json &paramJson)
     if (paramJson.contains("qSeqLen")) {
         for (auto item : paramJson["qSeqLen"]) {
             param.qSeqLen.push_back(item.get<int>());
-        }   
+        }
     }
     atb::Operation *op;
     CreateOperation(param, &op);
@@ -749,7 +748,7 @@ static atb::Operation *SelfAttentionOperationCreate(const nlohmann::json &paramJ
         param.clampMax = paramJson["clampMax"].get<float>();
     }
 
-#if defined(ATB_VERSION) && (ATB_VERSION >= 8000003000)  // equal or above 8.0.RC3
+#if defined(ATB_VERSION) && (ATB_VERSION >= 8000003000) // equal or above 8.0.RC3
     if (paramJson.contains("kvcacheCfg")) {
         param.kvcacheCfg = atb::infer::SelfAttentionParam::KvCacheCfg(paramJson["kvcacheCfg"].get<int>());
     }
@@ -771,7 +770,7 @@ static atb::Operation *SetValueOperationCreate(const nlohmann::json &paramJson)
     if (paramJson.contains("ends")) {
         for (auto item : paramJson["ends"]) {
             param.ends.push_back(item.get<int>());
-        }    
+        }
     }
     if (paramJson.contains("strides")) {
         for (auto item : paramJson["strides"]) {
@@ -820,7 +819,7 @@ static atb::Operation *SortOperationCreate(const nlohmann::json &paramJson)
     if (paramJson.contains("num")) {
         for (auto item : paramJson["num"]) {
             param.num.push_back(item.get<int>());
-        }   
+        }
     }
     atb::Operation *op;
     CreateOperation(param, &op);
@@ -884,12 +883,12 @@ static atb::Operation *StridedBatchMatmulOperationCreate(const nlohmann::json &p
     if (paramJson.contains("ldc")) {
         for (auto item : paramJson["ldc"]) {
             param.ldc.push_back(item.get<int32_t>());
-        } 
+        }
     }
     if (paramJson.contains("strideA")) {
         for (auto item : paramJson["strideA"]) {
             param.strideA.push_back(item.get<int32_t>());
-        } 
+        }
     }
     if (paramJson.contains("strideB")) {
         for (auto item : paramJson["strideB"]) {
@@ -910,9 +909,8 @@ static atb::Operation *TopkToppSamplingOperationCreate(const nlohmann::json &par
 {
     atb::infer::TopkToppSamplingParam param;
     if (paramJson.contains("topkToppSamplingType")) {
-        param.topkToppSamplingType = atb::infer::TopkToppSamplingParam::TopkToppSamplingType(
-            paramJson["topkToppSamplingType"].get<int>()
-        );   
+        param.topkToppSamplingType =
+            atb::infer::TopkToppSamplingParam::TopkToppSamplingType(paramJson["topkToppSamplingType"].get<int>());
     }
     if (paramJson.contains("randSeeds")) {
         param.randSeeds.clear();
@@ -1043,23 +1041,23 @@ static std::map<std::string, CreateOperationFuncPtr> g_funcMap = {
 };
 
 extern "C" {
-    int RegisterAll()
-    {
-        int retVal = 0;
-        for (auto& item : g_funcMap) {
-            auto ret = atb_speed::OperationFactory::Register(item.first, item.second);  // ret == True for successful
-            if (! ret) {
-                retVal += 1;
-            }
+int RegisterAll()
+{
+    int retVal = 0;
+    for (auto &item : g_funcMap) {
+        auto ret = atb_speed::OperationFactory::Register(item.first, item.second); // ret == True for successful
+        if (!ret) {
+            retVal += 1;
         }
-        return retVal;
     }
+    return retVal;
+}
 
-    void PrintAll()
-    {
-        auto foo = atb_speed::OperationFactory::GetRegistryMap();
-        for (auto& item : foo) {
-            std::cout << "Op: " << item.first << std::endl;
-        }
+void PrintAll()
+{
+    auto foo = atb_speed::OperationFactory::GetRegistryMap();
+    for (auto &item : foo) {
+        std::cout << "Op: " << item.first << std::endl;
     }
+}
 }
