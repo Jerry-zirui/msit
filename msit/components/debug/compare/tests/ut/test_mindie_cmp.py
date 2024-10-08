@@ -78,7 +78,7 @@ def test_mindie_torch_compare(mocker):
     out_path = os.path.join(current_file_path, "test_resource")
     copmarer = MIETorchCompare(FAKE_GOLDEN_DATA_PATH, FAKE_MY_DATA_PATH, FAKE_OPS_JSON, out_path)
 
-    test_data=torch.ones((1, 64, 56, 56), dtype=torch.float32)
+    test_data = torch.ones((1, 64, 56, 56), dtype=torch.float32)
     test_data[0, 0, 0, 0] = 10
     mocker_function_cpu = mocker.patch.object(TorchDumpFileReader, 'get_tensor')
     mocker_function_cpu.return_value = test_data
