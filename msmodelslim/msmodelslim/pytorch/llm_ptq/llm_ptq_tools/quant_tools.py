@@ -46,6 +46,8 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import (
     SAVE_TYPE_NUMPY,
     SAVE_TYPE_SAFE_TENSOR,
 )
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.duquant.duquant_alg import DuQuantConfig
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.duquant.duquant_utils import apply_duquant
 
 from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import TorchDAGAdapter
 
@@ -120,6 +122,18 @@ class Calibrator(object):
         except Exception as e:
             raise Exception("Please check your model and config.", e) from e
         self.logger.info("Wrap Quantizer success!")
+
+    @staticmethod
+    def enable_duquant(model, duquant_config: DuQuantConfig, batch_calib_data):
+
+        check_type(duquant_config, (DuQuantConfig), param_name='duquant_config')
+        check_type(batch_calib_data, (dict), param_name='batch_calib_data')
+        check_dict_element(batch_calib_data, torch.Tensor, param_name='batch_calib_data')
+
+        apply_duquant(model, duquant_config)
+
+        with torch.no_grad():
+            model(**batch_calib_data)
 
     def init_model_device(self, model):
         if self.cfg.device == "cpu":
