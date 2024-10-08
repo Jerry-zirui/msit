@@ -855,47 +855,35 @@ static atb::Operation *StridedBatchMatmulOperationCreate(const nlohmann::json &p
     if (paramJson.contains("headNum")) {
         param.headNum = paramJson["headNum"].get<int32_t>();
     }
-    if (paramJson.contains("m")) {
+    if (paramJson.contains("m") && paramJson.contains("n") && paramJson.contains("k")) {
         for (auto item : paramJson["m"]) {
             param.m.push_back(item.get<int32_t>());
         }
-    }
-    if (paramJson.contains("n")) {
         for (auto item : paramJson["n"]) {
             param.n.push_back(item.get<int32_t>());
         }
-    }
-    if (paramJson.contains("k")) {
         for (auto item : paramJson["k"]) {
             param.k.push_back(item.get<int32_t>());
         }
     }
-    if (paramJson.contains("lda")) {
+    if (paramJson.contains("lda") && paramJson.contains("ldb") && paramJson.contains("ldc")) {
         for (auto item : paramJson["lda"]) {
             param.lda.push_back(item.get<int32_t>());
         }
-    }
-    if (paramJson.contains("ldb")) {
         for (auto item : paramJson["ldb"]) {
             param.ldb.push_back(item.get<int32_t>());
         }
-    }
-    if (paramJson.contains("ldc")) {
         for (auto item : paramJson["ldc"]) {
             param.ldc.push_back(item.get<int32_t>());
         }
     }
-    if (paramJson.contains("strideA")) {
+    if (paramJson.contains("strideA") && paramJson.contains("strideB") && paramJson.contains("strideC")) {
         for (auto item : paramJson["strideA"]) {
             param.strideA.push_back(item.get<int32_t>());
         }
-    }
-    if (paramJson.contains("strideB")) {
         for (auto item : paramJson["strideB"]) {
             param.strideB.push_back(item.get<int32_t>());
         }
-    }
-    if (paramJson.contains("strideC")) {
         for (auto item : paramJson["strideC"]) {
             param.strideC.push_back(item.get<int32_t>());
         }
