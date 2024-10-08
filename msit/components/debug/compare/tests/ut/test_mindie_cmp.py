@@ -19,6 +19,8 @@ FAKE_TORCH_OP_MAPPING_JSON_PATH = "test_resource/mindie_torch_op_mapping.json"
 
 flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL  
 mode = stat.S_IWUSR | stat.S_IRUSR  
+
+
 def test_rt_op_mapping_file():
     rt_op_mapping_data = [{
         "fusion_op": "Conv2D_5Relu_8",
@@ -50,11 +52,16 @@ def test_rt_op_mapping_file():
 
 def test_torch_op_mapping_file():
     torch_op_mapping_data = [{
-        "jit_node": "%input.9 : Float(1, 64, 56, 56) = aten::_convolution(%input.7, %self.layer1.0.conv1.weight.1_fused_bn, %9_fused_bn.3, %6, %5, %6, %11, %5, %10, %11, %11, %12, %12), scope: __module.layer1/__module.layer1.0/__module.layer1.0.conv1 # /usr/local/python3.10.2/lib/python3.10/site-packages/torch/nn/modules/conv.py:456:0",
+        "jit_node": "%input.9 : Float(1, 64, 56, 56) = aten::_convolution(%input.7, \
+        %self.layer1.0.conv1.weight.1_fused_bn, %9_fused_bn.3, %6, %5, %6, %11, %5, \
+        %10, %11, %11, %12, %12), scope: __module.layer1/__module.layer1.0/__module.layer1.0.conv1 \
+        # /usr/local/python3.10.2/lib/python3.10/site-packages/torch/nn/modules/conv.py:456:0",
         "rt_layer": "CONVOLUTION_5"
     },
     {
-        "jit_node": "%968 : Float(1, 64, 56, 56) = aten::relu(%input.9), scope: __module.layer1/__module.layer1.0/__module.layer1.0.relu # /usr/local/python3.10.2/lib/python3.10/site-packages/torch/nn/functional.py:1469:0",
+        "jit_node": "%968 : Float(1, 64, 56, 56) = aten::relu(%input.9), scope: \
+        __module.layer1/__module.layer1.0/__module.layer1.0.relu \
+        # /usr/local/python3.10.2/lib/python3.10/site-packages/torch/nn/functional.py:1469:0",
         "rt_layer": "ACTIVATION_6"
     }]
     current_file_path = os.path.dirname(__file__)
@@ -71,7 +78,7 @@ def test_mindie_torch_compare(mocker):
     out_path = os.path.join(current_file_path, "test_resource")
     copmarer = MIETorchCompare(FAKE_GOLDEN_DATA_PATH, FAKE_MY_DATA_PATH, FAKE_OPS_JSON, out_path)
 
-    test_data = torch.ones((1, 64, 56, 56), dtype = torch.float32)
+    test_data=torch.ones((1, 64, 56, 56), dtype=torch.float32)
     test_data[0, 0, 0, 0] = 10
     mocker_function_cpu = mocker.patch.object(TorchDumpFileReader, 'get_tensor')
     mocker_function_cpu.return_value = test_data
