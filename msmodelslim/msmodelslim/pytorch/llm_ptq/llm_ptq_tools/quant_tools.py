@@ -17,10 +17,10 @@ from safetensors.torch import save_file
 
 from accelerate.hooks import add_hook_to_module, remove_hook_from_module
 
-from ascend_utils.common.security import (get_valid_write_path, SafeWriteUmask, check_element_type,
-    check_type, check_dict_element, get_write_directory)
 from msmodelslim import logger as msmodelslim_logger
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config import QuantConfig
+from ascend_utils.common.security import (get_valid_write_path, SafeWriteUmask, check_element_type,
+    check_type, check_dict_element, get_write_directory)
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias, extract_dag, input_to_cpu, norm_class_detect
 # KIA part
 from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_outlier import deepcopy_model
@@ -101,6 +101,37 @@ class Calibrator(object):
         self.last_layer_name = None
         self.rollback_names = None
         self.act_states = None
+
+
+        """
+        quarot adapt.
+        """
+        self.cfg.quarot_args = {"fp32_had": True}
+        if self.cfg.quarot:
+            from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.rotation_utils import rotate_model, fuse_layer_norms
+            fuse_layer_norms(model)
+            rotate_model(model)
+
+            from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.quant_utils import find_qlayers, add_actquant
+            from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import get_hadK
+            add_actquant(model) #Add Activation Wrapper to the model
+            qlayers = find_qlayers(model)
+            for name in qlayers:
+                if 'down_proj' in name:
+                    had_K, K = get_hadK(model.config.intermediate_size)
+                    qlayers[name].online_full_had = True
+                    qlayers[name].had_K = had_K
+                    qlayers[name].K = K
+                    qlayers[name].fp32_had = self.cfg.quarot_args["fp32_had"]
+                if 'o_proj' in name:
+                    had_K, K = get_hadK(model.config.num_attention_heads)
+                    qlayers[name].online_partial_had = True
+                    qlayers[name].had_K = had_K
+                    qlayers[name].K = K
+                    qlayers[name].had_dim = model.config.hidden_size // model.config.num_attention_heads
+                    qlayers[name].fp32_had = self.cfg.quarot_args["fp32_had"]
+            # model = model.to(self.cfg.device)
+
         self.rollback_names_process(model)
         if self.cfg.calib_mode == 1:
             if (self.cfg.a_bit <= 8) or self.cfg.w_hessian:
