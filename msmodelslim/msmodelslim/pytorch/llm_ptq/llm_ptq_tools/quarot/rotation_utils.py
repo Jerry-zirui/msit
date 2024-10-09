@@ -1,13 +1,20 @@
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import model_utils
-import torch
 import typing
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
+import math
+
+import tqdm
 import transformers
-import tqdm, math
+import torch
+
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import model_utils
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import quant_utils
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import random_hadamard_matrix, apply_exact_had_to_linear, is_pow2
-# from fast_hadamard_transform import hadamard_transform
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import (
+    random_hadamard_matrix,
+    apply_exact_had_to_linear,
+    apply_exact_had_to_output_weight,
+    is_pow2
+)
 
 
 def fuse_ln_linear(layernorm: torch.nn.Module, linear_layers: typing.Iterable[torch.nn.Linear]) -> None:
@@ -19,23 +26,22 @@ def fuse_ln_linear(layernorm: torch.nn.Module, linear_layers: typing.Iterable[to
         linear_device = linear.weight.device
 
         # Calculating new weight and bias
-        W_ = linear.weight.data.to(device=utils.DEV, dtype=torch.float64)
+        weight = linear.weight.data.to(device=utils.DEV, dtype=torch.float64)
         if isinstance(layernorm, NormBias):
-            linear.weight.data = (W_ * layernorm.module.weight.to(device=utils.DEV, dtype=torch.float64))
+            linear.weight.data = (weight * layernorm.module.weight.to(device=utils.DEV, dtype=torch.float64))
         else:
-            linear.weight.data = (W_ * layernorm.weight.to(device=utils.DEV, dtype=torch.float64))
+            linear.weight.data = (weight * layernorm.weight.to(device=utils.DEV, dtype=torch.float64))
 
 
         if hasattr(layernorm, 'bias'):
-            # TODO 添加对NormBias的判断
             if linear.bias is None:
                 linear.bias = torch.nn.Parameter(torch.zeros(linear.out_features, dtype=torch.float64))
-            # TODO anti之后的linear有bias且bias在cpu上
-            linear.bias.data = linear.bias.data.to(device=utils.DEV, dtype=torch.float64) + torch.matmul(W_, layernorm.bias.to(device=utils.DEV, dtype=torch.float64))
+            linear.bias.data = linear.bias.data.to(device=utils.DEV, dtype=torch.float64) + \
+                torch.matmul(weight, layernorm.bias.to(device=utils.DEV, dtype=torch.float64))
             linear.bias.data = linear.bias.data.to(device=linear_device, dtype=linear_dtype)
         
         linear.weight.data = linear.weight.data.to(device=linear_device, dtype=linear_dtype)
-        del W_
+        del weight
         torch.npu.empty_cache()
 
 
@@ -46,8 +52,8 @@ def bake_mean_into_linear(linear: torch.nn.Linear) -> None:
     the mean substitution which is usually done inside layernorm.
     """
     linear_dtype = linear.weight.dtype
-    W_ = linear.weight.data.double()
-    linear.weight.data = W_ - W_.mean(dim=-2, keepdim=True)
+    weight = linear.weight.data.double()
+    linear.weight.data = weight - weight.mean(dim=-2, keepdim=True)
     linear.weight.data = linear.weight.data.to(linear_dtype)
     if linear.bias is not None:
         b_ = linear.bias.data.double()
@@ -61,11 +67,11 @@ def fuse_layer_norms(model):
     kwargs = {'model': model, 'model_type': model_type}
 
     # Embedding fusion
-    for W in model_utils.get_embeddings(**kwargs):
-        dtype = W.weight.dtype
-        device = W.weight.device
-        W_ = W.weight.data.to(device=torch.device(utils.DEV), dtype=torch.float64)
-        W.weight.data = (W_ - W_.mean(dim=-1, keepdim=True)).to(device=device, dtype=dtype)
+    for embed_w in model_utils.get_embeddings(**kwargs):
+        dtype = embed_w.weight.dtype
+        device = embed_w.weight.device
+        weight = embed_w.weight.data.to(device=torch.device(utils.DEV), dtype=torch.float64)
+        embed_w.weight.data = (weight - weight.mean(dim=-1, keepdim=True)).to(device=device, dtype=dtype)
     
     layers = model_utils.get_transformer_layers(**kwargs)
 
@@ -100,12 +106,11 @@ def fuse_layer_norms(model):
         from transformers_modules.baichuan2_13b.modeling_baichuan import RMSNorm
         norm_type = RMSNorm
     else:
-        norm_type= torch.nn.LayerNorm
+        norm_type = torch.nn.LayerNorm
     
 
     model_utils.replace_modules(
         model,
-        # transformers.models.llama.modeling_llama.LlamaRMSNorm if model_type == model_utils.LLAMA_MODEL else torch.nn.LayerNorm,
         norm_type,
         lambda module: model_utils.RMSN(model.config.hidden_size, module.weight.device, dtype=model.dtype),
         replace_layers=False,
@@ -145,48 +150,49 @@ def get_orthogonal_matrix(size, mode, device=utils.DEV):
 def rotate_embeddings(model, Q: torch.Tensor) -> None:
     # Rotate the embeddings.
     model_type = model_utils.model_type_extractor(model)
-    for W in model_utils.get_embeddings(model, model_type):
-        dtype = W.weight.data.dtype
-        device = W.weight.data.device
-        W_ = W.weight.data.to(device=torch.device(utils.DEV), dtype=torch.float64)
-        W.weight.data = torch.matmul(W_, Q).to(device=device, dtype=dtype)
+    for embed_w in model_utils.get_embeddings(model, model_type):
+        dtype = embed_w.weight.data.dtype
+        device = embed_w.weight.data.device
+        weight = embed_w.weight.data.to(device=torch.device(utils.DEV), dtype=torch.float64)
+        embed_w.weight.data = torch.matmul(weight, Q).to(device=device, dtype=dtype)
         
-        del W_
+        del weight
         torch.npu.empty_cache()
 
 
 def rotate_attention_inputs(layer, Q, model_type) -> None:
     # Rotate the WQ, WK and WV matrices of the self-attention layer.
     if model_type == model_utils.BAICHUAN_MODEL:
-        W = layer.self_attn.W_pack
-        dtype = W.weight.dtype
-        device = W.weight.device
-        W_ = W.weight.to(device=utils.DEV, dtype=torch.float64)
-        W.weight.data = torch.matmul(W_, Q).to(dtype=dtype).to(device)
+        w_pack = layer.self_attn.W_pack
+        dtype = w_pack.weight.dtype
+        device = w_pack.weight.device
+        weight = w_pack.weight.to(device=utils.DEV, dtype=torch.float64)
+        w_pack.weight.data = torch.matmul(weight, Q).to(dtype=dtype).to(device)
     else:
-        for W in [layer.self_attn.q_proj, layer.self_attn.k_proj, layer.self_attn.v_proj]:
-            dtype = W.weight.dtype
-            device = W.weight.device
-            W_ = W.weight.to(device=utils.DEV, dtype=torch.float64)
-            W.weight.data = torch.matmul(W_, Q).to(dtype=dtype).to(device)
+        for linear in [layer.self_attn.q_proj, layer.self_attn.k_proj, layer.self_attn.v_proj]:
+            dtype = linear.weight.dtype
+            device = linear.weight.device
+            weight = linear.weight.to(device=utils.DEV, dtype=torch.float64)
+            linear.weight.data = torch.matmul(weight, Q).to(dtype=dtype).to(device)
 
 
 def rotate_attention_output(layer, Q, model_type) -> None:
     # Rotate output matrix of the self-attention layer.
     if model_type == model_utils.LLAMA_MODEL or model_type == model_utils.BAICHUAN_MODEL:
-        W = layer.self_attn.o_proj
+        linear = layer.self_attn.o_proj
     elif model_type == model_utils.OPT_MODEL:
-        W = layer.self_attn.out_proj
+        linear = layer.self_attn.out_proj
     else:
         raise ValueError(f'Unknown model type {model_type}')
 
-    dtype = W.weight.data.dtype
-    device = W.weight.device
-    W_ = W.weight.data.to(device=utils.DEV, dtype=torch.float64)
-    W.weight.data = torch.matmul(Q.T, W_).to(dtype=dtype, device=device)
-    if W.bias is not None:
-        b = W.bias.data.to(device=utils.DEV, dtype=torch.float64)
-        W.bias.data = torch.matmul(Q.T, b).to(dtype=dtype, device=device)
+    dtype = linear.weight.data.dtype
+    device = linear.weight.device
+    weight = linear.weight.data.to(device=utils.DEV, dtype=torch.float64)
+    linear.weight.data = torch.matmul(Q.T, weight).to(dtype=dtype, device=device)
+    if linear.bias is not None:
+        b = linear.bias.data.to(device=utils.DEV, dtype=torch.float64)
+        linear.bias.data = torch.matmul(Q.T, b).to(dtype=dtype, device=device)
+
 
 def rotate_mlp_input(layer, Q, model_type):
     # Rotate the MLP input weights.
@@ -196,74 +202,40 @@ def rotate_mlp_input(layer, Q, model_type):
         mlp_inputs = [layer.fc1]
     else:
         raise ValueError(f'Unknown model type {model_type}')
-    for W in mlp_inputs:
-        dtype = W.weight.dtype
-        device = W.weight.device
-        W_ = W.weight.data.to(device=utils.DEV, dtype=torch.float64)
-        W.weight.data = torch.matmul(W_, Q).to(dtype=dtype).to(device)
+    for linear in mlp_inputs:
+        dtype = linear.weight.dtype
+        device = linear.weight.device
+        weight = linear.weight.data.to(device=utils.DEV, dtype=torch.float64)
+        linear.weight.data = torch.matmul(weight, Q).to(dtype=dtype).to(device)
 
 
 def rotate_mlp_output(layer, Q, model_type):
     # Rotate the MLP output weights and bias.
     if model_type == model_utils.LLAMA_MODEL or model_utils.BAICHUAN_MODEL:
-        W = layer.mlp.down_proj
+        linear = layer.mlp.down_proj
     elif model_type == model_utils.OPT_MODEL:
-        W = layer.fc2
+        linear = layer.fc2
     else:
         raise ValueError(f'Unknown model type {model_type}')
-    dtype = W.weight.data.dtype
-    device = W.weight.data.device
-    W_ = W.weight.data.to(device=utils.DEV, dtype=torch.float64)
-    W.weight.data = torch.matmul(Q.T, W_).to(dtype=dtype).to(device)
-    # apply_exact_had_to_linear(W, had_dim=-1, output=False)  # apply exact (inverse) hadamard on the weights of mlp output
-    from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import apply_exact_had_to_output_weight
-    apply_exact_had_to_output_weight(W, had_dim=-1, output=False)
-    if W.bias is not None:
-        b = W.bias.data.to(device=utils.DEV, dtype=torch.float64)
-        W.bias.data = torch.matmul(Q.T, b).to(dtype=dtype).to(device)
-
-
-"""
-def matmul_hadU_cuda_had(X, hadK, transpose=False):
-    '''
-    Apply hadamard transformation. 
-    It reshapes X and applies Walsh-Hadamard transform to the last dimension. 
-    Then, it will multiply the retult by another hadamard matrix.
-    '''
-    from fast_hadamard_transform import hadamard_transform
-    from hadamard_utils import get_had172
-    n = X.shape[-1]
-    K = hadK.shape[-1]
-
-    if transpose:
-        hadK = hadK.T.contiguous()
-    input = X.float().cuda().view(-1, K, n // K)
-    input = hadamard_transform(input.contiguous(), scale=1 / math.sqrt(n))
-    input = hadK.to(input.device).to(input.dtype) @ input
-    return input.to(X.device).to(X.dtype).reshape(
-        X.shape)
-"""
-
-
-def rotate_faster_down_proj(layer, model_type, hardK):
-    from fast_hadamard_transform import hadamard_transform
-    if model_type == model_utils.LLAMA_MODEL:
-        W = layer.mlp.down_proj
-    else:
-        raise ValueError(f'Faster MLP is onlu supported for LLaMa models!')
-
-    dtype = W.weight.data.dtype
-    W.weight.data = matmul_hadU_cuda_had(W.weight.data.float().cuda(), hardK)
-    W.weight.data = W.weight.data.to(dtype=dtype)
+    dtype = linear.weight.data.dtype
+    device = linear.weight.data.device
+    weight = linear.weight.data.to(device=utils.DEV, dtype=torch.float64)
+    linear.weight.data = torch.matmul(Q.T, weight).to(dtype=dtype).to(device)
+    
+    
+    apply_exact_had_to_output_weight(linear, had_dim=-1, output=False)
+    if linear.bias is not None:
+        b = linear.bias.data.to(device=utils.DEV, dtype=torch.float64)
+        linear.bias.data = torch.matmul(Q.T, b).to(dtype=dtype).to(device)
 
 
 def rotate_head(model, Q: torch.Tensor) -> None:
     # Rotate the head.
-    W = model_utils.get_lm_head(model, model_type=model_utils.model_type_extractor(model))
-    dtype = W.weight.data.dtype
-    device = W.weight.data.device
-    W_ = W.weight.data.to(device=utils.DEV, dtype=torch.float64)
-    W.weight.data = torch.matmul(W_, Q).to(device=device, dtype=dtype)
+    linear = model_utils.get_lm_head(model, model_type=model_utils.model_type_extractor(model))
+    dtype = linear.weight.data.dtype
+    device = linear.weight.data.device
+    weight = linear.weight.data.to(device=utils.DEV, dtype=torch.float64)
+    linear.weight.data = torch.matmul(weight, Q).to(device=device, dtype=dtype)
 
 
 def rotate_ov_proj(layer, model_type, head_num, head_dim):
@@ -284,6 +256,7 @@ def rotate_ov_proj(layer, model_type, head_num, head_dim):
         raise ValueError(f'Unknown model type {model_type}')
     # apply_exact_had_to_linear(o_proj, had_dim=-1, output=False)
     apply_exact_had_to_output_weight(o_proj, had_dim=-1, output=False)
+
 
 # @torch.inference_mode()
 def rotate_model(model):
@@ -308,7 +281,6 @@ def rotate_model(model):
         rotate_ov_proj(layers[idx], model_type, num_heads, head_dim)
     
 
-
 # @torch.inference_mode
 def online_rotate(module, inp):
     x = torch.nn.functional.linear(inp[0], module.Q)
@@ -316,7 +288,8 @@ def online_rotate(module, inp):
 
 
 def register_online_rotation(module, Q: torch.Tensor):
-    assert not hasattr(module, 'Q')
+    if hasattr(module, 'Q'):
+        raise AttributeError
     module.register_buffer('Q', Q.T.to(module.weight.data))  # Note F.linear(x, A) performs x@A.T
 
     # We use forward_pre_hook because we capture the input using forward_hook, which could then capture the rotated input.
@@ -332,13 +305,14 @@ class QKRotationWrapper(torch.nn.Module):
         num_heads = config.num_attention_heads
         model_dim = config.hidden_size
         head_dim = model_dim // num_heads
-        assert is_pow2(head_dim), f'Only power of 2 head_dim is supported for K-cache Quantization!'
+        if not is_pow2(head_dim):
+            raise ValueError(f'Only power of 2 head_dim is supported for K-cache Quantization!')
         self.func = func
         self.k_quantizer = quant_utils.ActQuantizer()
         self.k_bits = 16
         if kwargs is not None:
-            assert kwargs['k_groupsize'] in [-1,
-                                             head_dim], f'Only token-wise/{head_dim}g quantization is supported for K-cache'
+            if kwargs['k_groupsize'] not in [-1, head_dim]:
+                raise ValueError(f'Only token-wise/{head_dim}g quantization is supported for K-cache')
             self.k_bits = kwargs['k_bits']
             self.k_groupsize = kwargs['k_groupsize']
             self.k_sym = kwargs['k_sym']
@@ -376,7 +350,8 @@ def add_qk_rotation_wrapper_after_function_call_in_forward(module, function_name
     import monkeypatch
     import functools
     attr_name = f"{function_name}_qk_rotation_wrapper"
-    assert not hasattr(module, attr_name)
+    if hasattr(module, attr_name):
+        raise AttributeError
     wrapper = monkeypatch.add_wrapper_after_function_call_in_method(module, "forward",
                                                                     function_name,
                                                                     functools.partial(QKRotationWrapper, *args,

@@ -49,6 +49,10 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import (
 
 from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import TorchDAGAdapter
 
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.rotation_utils import rotate_model, fuse_layer_norms
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.quant_utils import find_qlayers, add_actquant
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import get_hadk
+
 HF_HOOK = "_hf_hook"
 
 
@@ -108,29 +112,25 @@ class Calibrator(object):
         """
         self.cfg.quarot_args = {"fp32_had": True}
         if self.cfg.quarot:
-            from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.rotation_utils import rotate_model, fuse_layer_norms
             fuse_layer_norms(model)
             rotate_model(model)
-
-            from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.quant_utils import find_qlayers, add_actquant
-            from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import get_hadK
-            add_actquant(model) #Add Activation Wrapper to the model
+            
+            add_actquant(model)
             qlayers = find_qlayers(model)
             for name in qlayers:
                 if 'down_proj' in name:
-                    had_K, K = get_hadK(model.config.intermediate_size)
+                    had_k, k = get_hadk(model.config.intermediate_size)
                     qlayers[name].online_full_had = True
-                    qlayers[name].had_K = had_K
-                    qlayers[name].K = K
+                    qlayers[name].had_K = had_k
+                    qlayers[name].K = k
                     qlayers[name].fp32_had = self.cfg.quarot_args["fp32_had"]
                 if 'o_proj' in name:
-                    had_K, K = get_hadK(model.config.num_attention_heads)
+                    had_k, k = get_hadk(model.config.num_attention_heads)
                     qlayers[name].online_partial_had = True
-                    qlayers[name].had_K = had_K
-                    qlayers[name].K = K
+                    qlayers[name].had_k = had_k
+                    qlayers[name].K = k
                     qlayers[name].had_dim = model.config.hidden_size // model.config.num_attention_heads
                     qlayers[name].fp32_had = self.cfg.quarot_args["fp32_had"]
-            # model = model.to(self.cfg.device)
 
         self.rollback_names_process(model)
         if self.cfg.calib_mode == 1:

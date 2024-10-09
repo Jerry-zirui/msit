@@ -1,9 +1,9 @@
-import torch
-import typing
-import transformers
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
 import os
 import logging
+
+import torch
+import transformers
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
 
 
 OPT_MODEL = transformers.models.opt.modeling_opt.OPTForCausalLM
@@ -13,7 +13,7 @@ LLAMA_LAYER = transformers.models.llama.modeling_llama.LlamaDecoderLayer
 try:
     from transformers_modules.baichuan2_13b.modeling_baichuan import BaichuanForCausalLM
     BAICHUAN_MODEL = BaichuanForCausalLM
-except:
+except ModuleNotFoundError:
     BAICHUAN_MODEL = torch.nn.AvgPool1d
 
 
@@ -27,9 +27,11 @@ def model_type_extractor(model):
     else:
         raise ValueError(f'Unknown model type {model}')
 
+
 def skip(*args, **kwargs):
     # This is a helper function to save time during the initialization! 
     pass
+
 
 def get_rope_function_name(model):
     if isinstance(model, LLAMA_MODEL):
@@ -53,9 +55,8 @@ def get_llama(model_name, hf_token):
                                                           use_auth_token=hf_token,
                                                           low_cpu_mem_usage=True)
     model.seqlen = 2048
-    logging.info('---> Loading {} Model with seq_len: {}'.format(model_name, model.seqlen))
+    logging.info('---> Loading %s Model with seq_len: %s', model_name, model.seqlen)
     return model
-
 
 
 def get_opt(model_name):
@@ -65,7 +66,7 @@ def get_opt(model_name):
     model = transformers.OPTForCausalLM.from_pretrained(model_name, torch_dtype='auto',
                                                         low_cpu_mem_usage=True)
     model.seqlen = model.config.max_position_embeddings
-    logging.info('---> Loading {} Model with seq_len: {}'.format(model_name, model.seqlen))
+    logging.info('---> Loading %s Model with seq_len: %s', model_name, model.seqlen)
     return model
 
 
@@ -90,6 +91,7 @@ def get_model_type(model):
     else:
         raise ValueError(f'Unknown model type {model}')
     return model_type
+
 
 def get_embeddings(model, model_type) -> list[torch.nn.Module]:
     if model_type == LLAMA_MODEL or model_type == BAICHUAN_MODEL:
@@ -117,20 +119,18 @@ def get_lm_head(model, model_type):
     else:
         raise ValueError(f'Unknown model type {model_type}')
 
+
 def get_pre_head_layernorm(model, model_type):
     if model_type == LLAMA_MODEL:
         pre_head_layernorm = model.model.norm
-        #assert isinstance(pre_head_layernorm,
-         #                 transformers.models.llama.modeling_llama.LlamaRMSNorm)
     elif model_type == BAICHUAN_MODEL:
         pre_head_layernorm = model.model.norm
-        assert pre_head_layernorm is not None
     elif model_type == OPT_MODEL:
         pre_head_layernorm = model.model.decoder.final_layer_norm
-        assert pre_head_layernorm is not None
     else:
         raise ValueError(f'Unknown model type {model_type}')
     return pre_head_layernorm
+
 
 def get_mlp_bottleneck_size(model):
     model_type = get_model_type(model)
@@ -140,6 +140,7 @@ def get_mlp_bottleneck_size(model):
         return model.config.ffn_dim
     else:
         raise ValueError(f'Unknown model type {model_type}')
+
 
 def replace_modules(
     root: torch.nn.Module,
@@ -194,37 +195,16 @@ class RMSN(torch.nn.Module):
         x = x * torch.rsqrt(variance + self.eps)
         return self.weight * x.to(input_dtype)
 
-'''
-class RMSN(torch.nn.Module):
-    """
-    This class implements the Root Mean Square Normalization (RMSN) layer.
-    We use the implementation from LLAMARMSNorm here:
-    https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/modeling_llama.py#L75
-    """
-
-    def __init__(self, mean_dim: int, eps=1e-5, dtype=torch.float16):
-        super().__init__()
-        self.eps = eps
-        self.mean_dim = mean_dim
-        self.weight = torch.nn.Parameter(torch.zeros(1))
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        input_dtype = x.dtype
-        if x.dtype == torch.float16:
-            x = x.to(torch.float32)
-        variance = x.pow(2).sum(-1, keepdim=True) / self.mean_dim
-        x = x * torch.rsqrt(variance + self.eps)
-        return x.to(input_dtype)
-'''
 
 def get_layer_io_save_path(args):
     return os.path.join(args.save_path, 'layer_io', f'{args.layer_idx:03d}.pt')
 
+
 def capture_layer_io(model_type, layer, layer_input):
     def hook_factory(module_name, captured_vals, is_input):
-        def hook(module, input, output):
+        def hook(module, x, output):
             if is_input:
-                captured_vals[module_name].append(input[0].detach().cpu())
+                captured_vals[module_name].append(x[0].detach().cpu())
             else:
                 captured_vals[module_name].append(output.detach().cpu())
         return hook

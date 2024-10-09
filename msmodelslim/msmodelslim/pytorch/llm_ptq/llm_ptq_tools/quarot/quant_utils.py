@@ -52,9 +52,11 @@ def two_compl(x, bits: int):
 
 # Pack the int tensor. Each uint8 stores two int4 value.
 def pack_i4(q):
-    assert torch.is_signed(q), 'The tensor to be packed should be signed int'
+    if not torch.is_signed(q):
+        raise ValueError('The tensor to be packed should be signed int')
     minq, maxq = get_minq_maxq(4, True)
-    assert torch.all(torch.logical_and(q >= minq, q <= maxq))
+    if not torch.all(torch.logical_and(q >= minq, q <= maxq)):
+        raise ValueError
 
     q_i8 = two_compl(q.to(dtype=torch.int8), 4).to(torch.uint8)
     q_i4 = q_i8[:, 0::2] | (q_i8[:, 1::2] << 4)
@@ -63,7 +65,8 @@ def pack_i4(q):
 
 # Unpack the quantized int4 tensor (stored in uint8) into int32 tensor.
 def unpack_i4(x: torch.Tensor):
-    assert x.dtype == torch.uint8, 'The tensor to be unpacked should be stored in uint8'
+    if not x.dtype == torch.uint8:
+        raise ValueError('The tensor to be unpacked should be stored in uint8')
 
     out_shape = list(x.shape)
     out_shape[-1] *= 2  # Each uint8 packs two numbers
@@ -98,6 +101,9 @@ class ActQuantizer(torch.nn.Module):
         self.register_buffer('maxq', torch.tensor(0))
         self.register_buffer('scale', torch.zeros(1))
         self.register_buffer('zero', torch.zeros(1))
+        self.groupsize = -1
+        self.sym = False
+        self.clip_ratio = 1.0
         self.bits = 16
 
     def free(self):
@@ -125,7 +131,8 @@ class ActQuantizer(torch.nn.Module):
         self.groupsize = groupsize
         self.sym = sym
         self.clip_ratio = clip_ratio
-        assert self.clip_ratio <= 1 and self.clip_ratio > 0, 'Clip ratio should be in (0, 1]'
+        if not (self.clip_ratio <= 1 and self.clip_ratio > 0):
+            raise ValueError('Clip ratio should be in (0, 1]')
 
     def find_params_per_token_groupwise(self, x):
         init_shape = x.shape
@@ -198,7 +205,8 @@ class ActQuantWrapper(torch.nn.Module):
 
     def __init__(self, module: torch.nn.Linear):
         super(ActQuantWrapper, self).__init__()
-        assert isinstance(module, torch.nn.Linear)
+        if not isinstance(module, torch.nn.Linear):
+            raise TypeError
         self.module = module
         self.weight = module.weight
         self.bias = module.bias
@@ -228,16 +236,14 @@ class ActQuantWrapper(torch.nn.Module):
 
         # Rotate, if needed
         if self.online_full_had:
-            
-            if self.fp32_had:  # Full Hadamard in FP32
-                # x = hadamard_utils.matmul_hadU_cuda(x.float(), self.had_K, self.K).to(x_dtype)
-                x = hadamard_utils.matmul_hadU(x.float()).to(x_dtype)
-            else:  # Full Hadamard in FP16
-                # x = hadamard_utils.matmul_hadU_cuda(x, self.had_K, self.K)
-                x = hadamard_utils.matmul_hadU(x)
+            if self.fp32_had:
+                # Full Hadamard in FP32
+                x = hadamard_utils.matmul_had(x.float()).to(x_dtype)
+            else:
+                # Full Hadamard in FP16
+                x = hadamard_utils.matmul_had(x)
 
         elif self.online_partial_had:
-            # todo: implement this in QAttention to avoid reshaping!
             if self.fp32_had:
                 x = x.float()
 
@@ -247,7 +253,8 @@ class ActQuantWrapper(torch.nn.Module):
                 #    x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim).transpose(1, 2),
                 #    scale=1 / math.sqrt(init_shape[-1] // self.had_dim)).transpose(1, 2)
                 x = hadamard_utils.hadamard_transform(
-                    x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim).transpose(1, 2), scale=1 / math.sqrt(init_shape[-1] // self.had_dim)
+                    x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim).transpose(1, 2), 
+                    scale=1 / math.sqrt(init_shape[-1] // self.had_dim)
                 ).transpose(1, 2)
             else:
                 self.had_K = self.had_K.to(x.device)
@@ -281,6 +288,13 @@ class WeightQuantizer(torch.nn.Module):
         self.register_buffer('maxq', torch.tensor(0))
         self.register_buffer('scale', torch.zeros(shape))
         self.register_buffer('zero', torch.zeros(shape))
+        self.bits = 16
+        self.perchannel = False
+        self.sym = True
+        self.mse = False
+        self.norm = 2.4
+        self.grid=100
+        self.maxshrink = .8
 
     def configure(
             self,
@@ -362,7 +376,6 @@ class WeightQuantizer(torch.nn.Module):
         self.zero = self.zero.reshape(shape)
         return
 
-    # TODO: This should be better refactored into `forward`, which applies quantize and dequantize. A new method `quantize` should be added (if needed) to return the quantized integers and scales, like in ActQuantizer.
     def quantize(self, x):
         x_dtype = x.dtype
         if self.ready() and self.bits < 16:
