@@ -239,11 +239,10 @@ def rotate_head(model, Q: torch.Tensor) -> None:
 
 
 def rotate_ov_proj(layer, model_type, head_num, head_dim):
-    from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import apply_exact_had_to_output_weight
     if model_type == model_utils.BAICHUAN_MODEL:
-        W_pack = layer.self_attn.W_pack
-        apply_exact_had_to_linear(W_pack, had_dim=head_dim, output=True, pack=True)
-        # apply_exact_had_to_output_weight(W_pack, had_dim=-1, output=False, pack=True)
+        w_pack = layer.self_attn.W_pack
+        apply_exact_had_to_linear(w_pack, had_dim=head_dim, output=True, pack=True)
+        # apply_exact_had_to_output_weight(w_pack, had_dim=-1, output=False, pack=True)
     else:
         v_proj = layer.self_attn.v_proj
         apply_exact_had_to_linear(v_proj, had_dim=head_dim, output=True)
@@ -311,12 +310,12 @@ class QKRotationWrapper(torch.nn.Module):
         self.k_quantizer = quant_utils.ActQuantizer()
         self.k_bits = 16
         if kwargs is not None:
-            if kwargs['k_groupsize'] not in [-1, head_dim]:
+            if kwargs.get('k_groupsize') not in [-1, head_dim]:
                 raise ValueError(f'Only token-wise/{head_dim}g quantization is supported for K-cache')
-            self.k_bits = kwargs['k_bits']
-            self.k_groupsize = kwargs['k_groupsize']
-            self.k_sym = kwargs['k_sym']
-            self.k_clip_ratio = kwargs['k_clip_ratio']
+            self.k_bits = kwargs.get('k_bits')
+            self.k_groupsize = kwargs.get('k_groupsize')
+            self.k_sym = kwargs.get('k_sym')
+            self.k_clip_ratio = kwargs.get('k_clip_ratio')
             self.k_quantizer.configure(bits=self.k_bits, groupsize=-1,
                                        # we put -1 to be toke-wise quantization and handle head-wise quantization by ourself
                                        sym=self.k_sym, clip_ratio=self.k_clip_ratio)

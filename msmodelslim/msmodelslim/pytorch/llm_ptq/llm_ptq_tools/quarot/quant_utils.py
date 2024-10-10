@@ -212,8 +212,8 @@ class ActQuantWrapper(torch.nn.Module):
         self.bias = module.bias
         self.quantizer = ActQuantizer()
         self.out_quantizer = ActQuantizer()
-        self.register_buffer('had_K', torch.tensor(0))
-        self._buffers['had_K'] = None
+        self.register_buffer('had_k', torch.tensor(0))
+        self._buffers['had_k'] = None
         self.K = 1
         self.online_full_had = False
         self.online_partial_had = False
@@ -257,8 +257,8 @@ class ActQuantWrapper(torch.nn.Module):
                     scale=1 / math.sqrt(init_shape[-1] // self.had_dim)
                 ).transpose(1, 2)
             else:
-                self.had_K = self.had_K.to(x.device)
-                x = (self.had_K.to(x.dtype) @ x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim)) / math.sqrt(
+                self.had_k = self.had_k.to(x.device)
+                x = (self.had_k.to(x.dtype) @ x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim)) / math.sqrt(
                     init_shape[-1] // self.had_dim)
 
             if self.fp32_had:
@@ -293,7 +293,7 @@ class WeightQuantizer(torch.nn.Module):
         self.sym = True
         self.mse = False
         self.norm = 2.4
-        self.grid=100
+        self.grid = 100
         self.maxshrink = .8
 
     def configure(
@@ -391,41 +391,40 @@ class WeightQuantizer(torch.nn.Module):
         return torch.all(self.scale != 0)
 
 
-def add_actquant(module, name='', layers=[torch.nn.Linear,
-                                          ActQuantWrapper]):
+LAYERS = [torch.nn.Linear, ActQuantWrapper]
+
+
+def add_actquant(module, name=''):
     if isinstance(module, ActQuantWrapper):
         return
     for attr in dir(module):
         tmp = getattr(module, attr)
-        if type(tmp) in layers:
+        if type(tmp) in LAYERS:
             setattr(module, attr, ActQuantWrapper(tmp))
-        if type(tmp) == torch.nn.Sequential:
+        if isinstance(tmp, torch.nn.Sequential):
             replaced = []
             for i, child in enumerate(tmp.children()):
-                if type(child) in layers:
+                if type(child) in LAYERS:
                     replaced.append(ActQuantWrapper(child))
                 else:
                     replaced.append(child)
             setattr(module, attr, torch.nn.Sequential(*replaced))
-        if type(tmp) == torch.nn.ModuleList:
+        if isinstance(tmp, torch.nn.ModuleList):
             replaced = []
             for i, child in enumerate(tmp.children()):
-                if type(child) in layers:
+                if type(child) in LAYERS:
                     replaced.append(ActQuantWrapper(child))
                 else:
                     replaced.append(child)
             setattr(module, attr, torch.nn.ModuleList(replaced))
     for name1, child in module.named_children():
-        add_actquant(child, name + '.' + name1 if name != '' else name1, layers)
+        add_actquant(child, name + '.' + name1 if name != '' else name1)
 
 
-def find_qlayers(module, layers=[torch.nn.Linear,
-                                 ActQuantWrapper], name=''):
-    if type(module) in layers:
+def find_qlayers(module, name=''):
+    if type(module) in LAYERS:
         return {name: module}
     res = {}
     for name1, child in module.named_children():
-        res.update(find_qlayers(
-            child, layers=layers, name=name + '.' + name1 if name != '' else name1
-        ))
+        res.update(find_qlayers(child, name=name + '.' + name1 if name != '' else name1))
     return res

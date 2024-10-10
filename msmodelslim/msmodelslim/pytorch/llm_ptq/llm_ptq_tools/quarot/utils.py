@@ -33,11 +33,11 @@ def llama_down_proj_groupsize(model, groupsize):
         return groupsize
 
     group_num = int(model.config.hidden_size / groupsize)
-    if not (groupsize*group_num == model.config.hidden_size):
-        raise ValueError( 'Invalid groupsize for llama!')
+    if not (groupsize * group_num == model.config.hidden_size):
+        raise ValueError('Invalid groupsize for llama!')
 
     down_proj_groupsize = model.config.intermediate_size // group_num
-    if not (down_proj_groupsize*group_num == model.config.intermediate_size):
+    if not (down_proj_groupsize * group_num == model.config.intermediate_size):
         raise ValueError('Invalid groupsize for down_proj!')
     logging.info('(Act.) Groupsize: %s, Down_proj Groupsize: %s', groupsize, down_proj_groupsize)
     return down_proj_groupsize
