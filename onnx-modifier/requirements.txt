@@ -1,0 +1,4 @@
+# Python dependencies required for development
+onnx<=1.14.1
+onnxsim
+numpy
