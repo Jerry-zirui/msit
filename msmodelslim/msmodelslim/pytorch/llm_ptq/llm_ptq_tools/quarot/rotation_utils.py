@@ -291,7 +291,8 @@ def register_online_rotation(module, Q: torch.Tensor):
         raise AttributeError
     module.register_buffer('Q', Q.T.to(module.weight.data))  # Note F.linear(x, A) performs x@A.T
 
-    # We use forward_pre_hook because we capture the input using forward_hook, which could then capture the rotated input.
+    # We use forward_pre_hook because we capture the input using forward_hook, 
+    # which could then capture the rotated input.
     # If we implement in the forward() the un-rotated original input will be captured.
     module.rotate_handle = module.register_forward_pre_hook(online_rotate)
 
@@ -317,7 +318,8 @@ class QKRotationWrapper(torch.nn.Module):
             self.k_sym = kwargs.get('k_sym')
             self.k_clip_ratio = kwargs.get('k_clip_ratio')
             self.k_quantizer.configure(bits=self.k_bits, groupsize=-1,
-                                       # we put -1 to be toke-wise quantization and handle head-wise quantization by ourself
+                                       # we put -1 to be toke-wise quantization and handle 
+                                       # head-wise quantization by ourself
                                        sym=self.k_sym, clip_ratio=self.k_clip_ratio)
 
     def forward(self, *args, **kwargs):
@@ -344,7 +346,8 @@ class QKRotationWrapper(torch.nn.Module):
 def add_qk_rotation_wrapper_after_function_call_in_forward(module, function_name, *args, **kwargs):
     '''
     This function adds a rotation wrapper after the output of a function call in forward. 
-    Only calls directly in the forward function are affected. calls by other functions called in forward are not affected.
+    Only calls directly in the forward function are affected. 
+    calls by other functions called in forward are not affected.
     '''
     import monkeypatch
     import functools
