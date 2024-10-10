@@ -3,24 +3,18 @@ import csv
 from pathlib import Path
 import torch
 from components.utils.file_open_check import ms_open
+from msit_llm.common.constant import get_ait_dump_path
 
 
-def get_ancestor_path(path, levels):
-    p = Path(path)
-    for _ in range(levels):
-        if p.parent == p:
-            return p
-        p = p.parent
-    return p
 
 
-def dump_analyze(feat, feat_path:str, module_name, dump_type) -> None:
+def dump_analyze(feat, feat_path:str, module_name, dump_type, dump_path) -> None:
     #提取dump_type_name作为字符串
     dump_type_name = str(dump_type).split('of ')[-1].split('(')[0]
 
     #获取存放csv文件的路径
-    ANCESTOR_LEVEL = 5 # 表示向上查找五级目录,存放在dump路径下
-    cache_path = get_ancestor_path(feat_path, ANCESTOR_LEVEL)
+    cache_path =  os.path.join(dump_path, get_ait_dump_path())
+
     #定义csv文件名
     csv_filename = "tensor_analyze.csv"
     output_csv_path = os.path.join(cache_path, csv_filename)
