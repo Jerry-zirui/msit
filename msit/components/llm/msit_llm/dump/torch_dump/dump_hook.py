@@ -15,8 +15,7 @@ import functools
 from dataclasses import dataclass
 import os
 import os.path
-import csv
-import numpy as np
+
 import torch
 
 from msit_llm.dump.torch_dump.dump_config import DumpConfig
@@ -108,7 +107,7 @@ class DumpHookModule:
             dump_name = f"{prefix}.{name}" if name else prefix
             if not dump_config.is_dump_layer(dump_name):
                 continue
-        
+
             torch.save(paramter, os.path.join(dump_path, f"{dump_name}.pth"))
 
 
@@ -121,7 +120,7 @@ class DumpDataParams:
     module_name: str
     dump_type: str
 
-
+    
 def wrap_torch_func(func):
 
     @functools.wraps(func)
@@ -156,10 +155,9 @@ def dump_tensor(feat, feat_path, module_name, dump_type):
         torch.save(feat, feat_path)
         if dump_config.analyze == True:
             from msit_llm.dump.torch_dump.dump_analyze import dump_analyze
-            dump_analyze(feat, feat_path, module_name, dump_type)
+            dump_analyze(feat, feat_path, module_name, dump_type, dump_config.dump_path)
     else:
-        logger.warning("Unrecognized data type %s, cannot be saved in path %s.", type(feat), feat_path)
-    
+        logger.debug("Unrecognized data type %s, cannot be saved in path %s.", type(feat), feat_path)
 
 
 def dump_data(params: DumpDataParams):
@@ -171,7 +169,6 @@ def dump_data(params: DumpDataParams):
         dump_tensor(params.inputs, os.path.join(params.dump_path, "input"), params.module_name, params.dump_type)
         dump_tensor(params.outputs, os.path.join(params.dump_path, "output"), params.module_name, params.dump_type)
 
-
 def dump_module_data():
     exec_count = 0
 
@@ -180,7 +177,8 @@ def dump_module_data():
         exec_count += 1
         dump_config = DumpConfig()
         module_name = module.name
-        last_module = dump_config.cur_module_name.pop()
+        dump_config.cur_module_name.pop()
+
         if not dump_config.is_dump_cur_device:
             return
 
@@ -223,6 +221,7 @@ def dump_module_data():
 
         # 然后将这个实例传递给dump_data函数：
         dump_data(params)   
+
 
     return hook_func
 
@@ -270,7 +269,7 @@ def dump_logits():
     # 将缓存的输出dump到文件中
     def hook_func(*args):
         config = DumpConfig()
-        if config.dump_last_logits and config.last_logits is not None:
+        if config.dump_last_logits and config.last_logits is not None and config.dump_flag:
             module_name, outputs = config.last_logits
 
             dump_path = os.path.join(config.dump_dir, str(config.token_id), module_name)
