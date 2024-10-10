@@ -29,7 +29,7 @@ def llama_down_proj_groupsize(model, groupsize):
         raise ValueError('groupsize should be greater than 1!')
     
     if model.config.intermediate_size % groupsize == 0:
-        logging.info(f'(Act.) Groupsiz = Down_proj Groupsize: {groupsize}')
+        logging.info('(Act.) Groupsiz = Down_proj Groupsize: %s', groupsize)
         return groupsize
 
     group_num = int(model.config.hidden_size / groupsize)

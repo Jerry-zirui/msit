@@ -16,72 +16,72 @@ def get_hadk(n, transpose=False):
         if not is_pow2(n // 428):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 428
-        hadk =  HADAMARD_MATRICES.get('get_had428')
+        hadk = HADAMARD_MATRICES.get('get_had428')
     elif n % 172 == 0:  # llama-2-7b up
         if not is_pow2(n // 172):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 172
-        hadk =  HADAMARD_MATRICES.get('get_had172')
+        hadk = HADAMARD_MATRICES.get('get_had172')
     elif n % 160 == 0:
         if not is_pow2(n // 160):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 160
-        hadk =  HADAMARD_MATRICES.get('get_had160')
+        hadk = HADAMARD_MATRICES.get('get_had160')
     elif n % 156 == 0:  # llama-1-30b 3x hidden
         if not is_pow2(n // 156):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 156
-        hadk =  HADAMARD_MATRICES.get('get_had156')
+        hadk = HADAMARD_MATRICES.get('get_had156')
     elif n % 140 == 0:  # llama-1-30b intermediate
         if not is_pow2(n // 140):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 140
-        hadk =  HADAMARD_MATRICES.get('get_had140')
+        hadk = HADAMARD_MATRICES.get('get_had140')
     elif n % 112 == 0:
         if not is_pow2(n // 112):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 112
-        hadk =  HADAMARD_MATRICES.get('get_had112')
+        hadk = HADAMARD_MATRICES.get('get_had112')
     elif n % 108 == 0:  # llama-1-13b intermediate
         if not is_pow2(n // 108):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 108
-        hadk =  HADAMARD_MATRICES.get('get_had108')
+        hadk = HADAMARD_MATRICES.get('get_had108')
     elif n % 60 == 0:  # llama-1-13b 3x hidden
         if not is_pow2(n // 60):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 60
-        hadk =  HADAMARD_MATRICES.get('get_had60')
+        hadk = HADAMARD_MATRICES.get('get_had60')
     elif n % 52 == 0:  # llama-1-13b 1x hidden
         if not is_pow2(n // 52):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 52
-        hadk =  HADAMARD_MATRICES.get('get_had52')
+        hadk = HADAMARD_MATRICES.get('get_had52')
     elif n % 36 == 0:
         if not is_pow2(n // 36):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 36
-        hadk =  HADAMARD_MATRICES.get('get_had36')
+        hadk = HADAMARD_MATRICES.get('get_had36')
     elif n % 28 == 0:  # llama-3 up
         if not is_pow2(n // 28):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 28
-        hadk =  HADAMARD_MATRICES.get('get_had28')
+        hadk = HADAMARD_MATRICES.get('get_had28')
     elif n % 40 == 0:
         if not is_pow2(n // 40):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 40
-        hadk =  HADAMARD_MATRICES.get('get_had40')
+        hadk = HADAMARD_MATRICES.get('get_had40')
     elif n % 20 == 0:
         if not is_pow2(n // 20):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 20
-        hadk =  HADAMARD_MATRICES.get('get_had20')
+        hadk = HADAMARD_MATRICES.get('get_had20')
     elif n % 12 == 0:
         if not is_pow2(n // 12):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 12
-        hadk =  HADAMARD_MATRICES.get('get_had12')
+        hadk = HADAMARD_MATRICES.get('get_had12')
     else:
         if not is_pow2(n):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
