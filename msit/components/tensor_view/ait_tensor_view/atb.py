@@ -16,6 +16,7 @@ from array import array
 import torch
 from torch import float16, float32, int8, int32, int64, bfloat16
 from components.utils.file_open_check import ms_open
+from components.utils.log import logger
 
 ATTR_END = "$End"
 ATTR_OBJECT_LENGTH = "$Object.Length"
@@ -47,8 +48,9 @@ def read_atb_data(path: str) -> torch.Tensor:
             offset = i + 1
             try:
                 [attr_name, attr_value] = line.split("=")
-            except Exception as err:
-                raise ValueError(f"Fail to read bin file:{path}. Please check the content of the bin file.") from err
+            except Exception:
+                logger.error(f"Fail to read bin file: {path}. Please check the content of the bin file.")
+                raise
             
             if attr_name == ATTR_END:
                 obj_buffer = file_data[i + 1:]
@@ -61,8 +63,9 @@ def read_atb_data(path: str) -> torch.Tensor:
                         dtype = int(attr_value)
                     elif attr_name == "dims":
                         dims = [int(x) for x in attr_value.split(",")]
-                except Exception as err:
-                    raise ValueError(f"Fail to read bin file:{path}. Please check attr_value:{attr_value}") from err
+                except Exception:
+                    logger.error(f"Fail to read bin file: {path}. Please check attr_value: {attr_value}.")
+                    raise
 
     if dtype not in dtype_dict:
         raise ValueError(f"Unsupported dtype: {dtype}")
