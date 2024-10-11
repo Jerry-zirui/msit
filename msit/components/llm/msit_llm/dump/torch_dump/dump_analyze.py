@@ -14,7 +14,7 @@ def dump_analyze(feat, feat_path:str, module_name, dump_type, dump_path) -> None
     cache_path = os.path.join(dump_path, get_ait_dump_path())
 
     #定义csv文件名
-    csv_filename = "tensor_analyze.csv"
+    csv_filename = 'tensor_analyze.csv'
     output_csv_path = os.path.join(cache_path, csv_filename)
 
     #打开csv文件，用追加数据的方式进行写入
