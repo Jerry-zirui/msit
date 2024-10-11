@@ -45,18 +45,24 @@ def read_atb_data(path: str) -> torch.Tensor:
         if byte == ord("\n"):
             line = file_data[offset:i].decode("utf-8")
             offset = i + 1
-            [attr_name, attr_value] = line.split("=")
-
+            try:
+                [attr_name, attr_value] = line.split("=")
+            except Exception as err:
+                raise ValueError(f"Fail to read bin file:{path}. Please check the content of the bin file.") from err
+            
             if attr_name == ATTR_END:
                 obj_buffer = file_data[i + 1:]
                 break
             elif attr_name.startswith("$"):
                 pass
             else:
-                if attr_name == "dtype":
-                    dtype = int(attr_value)
-                elif attr_name == "dims":
-                    dims = [int(x) for x in attr_value.split(",")]
+                try:
+                    if attr_name == "dtype":
+                        dtype = int(attr_value)
+                    elif attr_name == "dims":
+                        dims = [int(x) for x in attr_value.split(",")]
+                except Exception as err:
+                    raise ValueError(f"Fail to read bin file:{path}. Please check attr_value:{attr_value}") from err
 
     if dtype not in dtype_dict:
         raise ValueError(f"Unsupported dtype: {dtype}")
