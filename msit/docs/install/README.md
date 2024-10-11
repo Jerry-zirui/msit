@@ -14,7 +14,7 @@ msit推理工具的安装包括**msit包**和**依赖的组件包**的安装，�
 | Python               | 必选 | 支持Python3.7.5+、Python3.8.x、Python3.9.x、Python3.10.x | 如需使用TensorFlow模型的精度对比功能，请安装Python3.7.5版本，其他功能安装Python3.7.0以上版本即可，需要注意Python与Torch的版本依赖关系（如Python3.8对应Torch2.1.0）                                                                            |
 | TensorFlow  | 非必选 | -                                      | 参考 [Centos7.6上TensorFlow1.15.0 环境安装](https://bbs.huaweicloud.com/blogs/181055) 安装 TensorFlow1.15.0 环境。(如不使用TensorFlow模型的精度对比功能则不需要安装)                                                       |
 | Caffe    | 非必选 | -    | 参考 [Caffe Installation](http://caffe.berkeleyvision.org/installation.html) 安装 Caffe 环境。(如不使用 Caffe 模型的精度对比功能则不需要安装)                                                                         |
-| Clang      | 非必选 | -    | 依赖LLVM Clang，需安装[Clang工具](https://releases.llvm.org/)。(如不使用transplt应用迁移分析功能则不需要安装)                                                                                                          |
+| Clang      | 非必选 | -    | 依赖LLVM Clang，需安装[Clang工具](https://releases.llvm.org/)。                                                                                                          |
 | ATB | 非必选 | -    | 依赖加速库ATB，需按照[MindIE-LLM](https://gitee.com/ascend/MindIE-LLM)说明安装加速库ATB工具。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                                     |
 | MindIE-LLM | 非必选 | -    | 依赖MindIE-LLM组件，需按照[MindIE-LLM](https://gitee.com/ascend/MindIE-LLM)说明安装MindIE-LLM。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                             |
 
@@ -69,7 +69,7 @@ msit install all
 msit check all 
 ```
 
-> windows 下，仅支持安装 transplt 和 surgeon 组件
+> windows 下，仅支持安装 surgeon 组件
 
 ## 卸载
 
@@ -138,7 +138,7 @@ msit check all
 > 注意：
 > 1. 离线安装不支持 windows 中安装
 > 2. 离线安装首先要下载安装包，要保证下载安装包机器与离线安装机器一致。包括python版本，平台，操作系统等
-> 3. 离线安装不支持 llvm 的安装，llvm 是 transplt 依赖的组件，请用户自行安装
+> 3. 离线安装不支持 llvm 的安装
 
 
 # 安装相关命令行参数
@@ -186,7 +186,7 @@ msit build-extra llm
 
 | 参数名        | 描述                                                         | 必选 |
 |------------| ------------------------------------------------------------ | ---- |
-| comp_names | 是一个位置参数，指定需要下载的组件，当前可以选择的有：`all`/`llm`/`surgeon`/`analyze`/`convert`/`profile`/`tensor-view`/`benchmark`/`compare` ，具体选项可以使用`msit download --help` 查看| 是   |
+| comp_names | 是一个位置参数，指定需要下载的组件，当前可以选择的有：`all`/`llm`/`surgeon`/`analyze`/`convert`/`profile`/`tensor-view`/`benchmark`/`compare` ，具体选项可以使用`msit download --help` 查看 | 是   |
 | --dest     | 目标路径 | 是   |
 | --help, -h | 帮助信息 | 否  |
 
