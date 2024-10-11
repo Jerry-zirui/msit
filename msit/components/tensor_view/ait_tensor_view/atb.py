@@ -49,7 +49,7 @@ def read_atb_data(path: str) -> torch.Tensor:
             try:
                 [attr_name, attr_value] = line.split("=")
             except Exception:
-                logger.error(f"Fail to read bin file: {path}. Please check the content of the bin file.")
+                logger.error("Fail to read bin file: %r. Please check the content of the bin file.", path)
                 raise
             
             if attr_name == ATTR_END:
@@ -64,12 +64,15 @@ def read_atb_data(path: str) -> torch.Tensor:
                     elif attr_name == "dims":
                         dims = [int(x) for x in attr_value.split(",")]
                 except Exception:
-                    logger.error(f"Fail to read bin file: {path}. Please check attr_value: {attr_value}.")
+                    logger.error("Fail to read bin file: %r. Please check attr_value: %s.", path, attr_value)
                     raise
 
     if dtype not in dtype_dict:
         raise ValueError(f"Unsupported dtype: {dtype}")
 
+    if not obj_buffer:
+        logger.warnning("The content of the bin file: %r is empty. Please check.", path)
+        raise ValueError
     dtype = dtype_dict.get(dtype)
     tensor = torch.frombuffer(array("b", obj_buffer), dtype=dtype)
 
