@@ -11,7 +11,7 @@ def dump_analyze(feat, feat_path:str, module_name, dump_type, dump_path) -> None
     dump_type_name = str(dump_type).split('of ')[-1].split('(')[0]
 
     #获取存放csv文件的路径
-    cache_path =  os.path.join(dump_path, get_ait_dump_path())
+    cache_path = os.path.join(dump_path, get_ait_dump_path())
 
     #定义csv文件名
     csv_filename = "tensor_analyze.csv"
