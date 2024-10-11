@@ -14,7 +14,7 @@ from transformers import PreTrainedModel, AutoTokenizer
 from tqdm import tqdm
 
 from ascend_utils.common.security import json_safe_load, json_safe_dump, get_valid_path, get_valid_write_path, \
-    get_valid_read_path, check_dict_character
+    get_valid_read_path
 from msmodelslim import logger
 
 supported_dataset = ["boolq", "ceval_0_shot", "ceval_5_shot", "humaneval"]
@@ -153,7 +153,6 @@ class PrecisionTest:
                 with open(entry, encoding='utf-8') as file:
                     for line in file:
                         single_json = json.loads(line)
-                        check_dict_character(single_json, key_max_len=512)
                         dataset.append(single_json)
 
                 dataset_num = len(dataset)
@@ -206,7 +205,6 @@ class PrecisionTest:
             subject_mapping_path = get_valid_read_path(subject_mapping_path)
             with open(subject_mapping_path) as f:
                 subject_mapping = json.load(f)
-            check_dict_character(subject_mapping, key_max_len=512)
             return subject_mapping
 
         def load_csv_by_task_name(task_name, dataset_path):
@@ -314,7 +312,6 @@ class PrecisionTest:
                 with open(entry, encoding='utf-8') as f:
                     for line in f:
                         line_json = json.loads(line)
-                        check_dict_character(line_json, key_max_len=512)
                         dataset.append(line_json)
 
                 samples = []
@@ -369,7 +366,6 @@ class PrecisionTest:
                 with open(entry, encoding='utf-8') as f:
                     for line in f:
                         line_json = json.loads(line)
-                        check_dict_character(line_json, key_max_len=512)
                         dataset.append(line_json)
 
                 correct = 0
