@@ -71,7 +71,7 @@ def read_atb_data(path: str) -> torch.Tensor:
         raise ValueError(f"Unsupported dtype: {dtype}")
 
     if not obj_buffer:
-        logger.warnning("The content of the bin file: %r is empty. Please check.", path)
+        logger.warning("The content of the bin file: %r is empty. Please check.", path)
         raise ValueError
     dtype = dtype_dict.get(dtype)
     tensor = torch.frombuffer(array("b", obj_buffer), dtype=dtype)
