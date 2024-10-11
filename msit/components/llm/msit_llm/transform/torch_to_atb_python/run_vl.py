@@ -115,7 +115,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("-i", "--image", type=load_file_to_read_common_check, required=True, help="image path")
-    parser.add_argument("-w", "--weight", type=str, default=MODEL_PATH, help="Model weight path")
+    parser.add_argument("-w", "--weight", type=load_file_to_read_common_check, default=MODEL_PATH, help="Model weight path")
     parser.add_argument("-t", "--text", type=safe_string, default="Describe the image.", help="input text for model")
     args = parser.parse_known_args()[0]
 
