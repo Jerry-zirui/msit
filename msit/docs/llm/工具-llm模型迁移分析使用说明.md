@@ -158,7 +158,8 @@ msit llm transform [-h] -s SOURCE [-atb ATB_MODEL_PATH] [--enable-sparse] [--to-
   ```
 
 ### Transformers LLava 迁移到 ATB python 模型
-- 从 huggingface 获取相应 LLava 模型
+- 从 huggingface 获取相应 LLava 模型  
+（注：transformers==4.44.2）
 - **迁移生成 ATB python 浮点模型**，将生成迁移完成的 ATB python 模型代码 py 文件，以及模型配置参数，并给出调用示例
   ```sh
   msit llm transform -s test_llava/ -py
