@@ -29,9 +29,7 @@ def check_input_path_legality(value):
         file_stat = FileStat(value)
     except Exception as err:
         raise argparse.ArgumentTypeError(f"input path:{value} is illegal. Please check.") from err
-    if not file_stat.is_basically_legal('read', strict_permission=False):
-        raise argparse.ArgumentTypeError(f"input path:{value} is illegal. Please check.")
-    if not file_stat.is_legal_file_size(MAX_SIZE_LIMITE_NORMAL_FILE):
+    if not (file_stat.is_basically_legal('read', strict_permission=False) and file_stat.is_legal_file_size(MAX_SIZE_LIMITE_NORMAL_FILE)):
         raise argparse.ArgumentTypeError(f"input path:{value} is illegal. Please check.")
     return value
 
