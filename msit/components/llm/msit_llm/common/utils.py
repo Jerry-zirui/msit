@@ -218,3 +218,11 @@ def load_file_to_read_common_check(value):
                           " a normal user and is writeable to the user itself or the user group")
 
     return value
+
+def load_file_to_read_common_check_for_cli(value):
+    try:
+        value = load_file_to_read_common_check(value)
+    except Exception:
+        raise argparse.ArgumentTypeError("%r" % value)
+    return value
+ 
