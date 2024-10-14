@@ -14,6 +14,7 @@
 
 import os
 import stat
+from pathlib import Path
 from msit_llm.transform.float_atb_to_quant_atb.utils import (
     check_libclang_so,
     filter_chinese_char,
@@ -23,6 +24,7 @@ from msit_llm.transform.float_atb_to_quant_atb.utils import (
     update_contents,
 )
 from msit_llm.common.log import logger
+from msit_llm.common.utils import check_data_file_size
 
 USING_SCALE_BIAS_ITEMS = ["IN_QKV", "IN_QMIX", "IN_KMIX", "IN_VMIX", "IN_SELFOUTLINEAR", "IN_MLP"]
 USING_SPARSE_INDEX_ITEMS = ["IN_QKV", "IN_QMIX", "IN_KMIX", "IN_VMIX"]
@@ -93,12 +95,13 @@ class TransformQuant:
         file_ext = os.path.splitext(file_path)[-1]
         temp_file = CPP_TEMP_FILE_NAME if file_ext in [".c", ".cpp"] else HPP_TEMP_FILE_NAME
 
-        contents = open(file_path).read()
-        contents = filter_chinese_char(contents)
-        args, options = get_args_and_options()
-        parser = cindex.Index.create(excludeDecls=True)
-        tu = parser.parse(temp_file, args=args, unsaved_files=[(temp_file, contents)])
-        return tu.cursor, contents
+        if Path(file_path).is_file() and check_data_file_size(file_path):
+            contents = open(file_path).read()
+            contents = filter_chinese_char(contents)
+            args, options = get_args_and_options()
+            parser = cindex.Index.create(excludeDecls=True)
+            tu = parser.parse(temp_file, args=args, unsaved_files=[(temp_file, contents)])
+            return tu.cursor, contents
 
     @staticmethod
     def to_quant_file_path(file_path, enable_sparse=False):
