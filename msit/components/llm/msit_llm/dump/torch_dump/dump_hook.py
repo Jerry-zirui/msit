@@ -128,8 +128,8 @@ def wrap_torch_func(func):
         output = func(*args, **kwargs)
 
         dump_config = DumpConfig()
-        module_name = module.msit_name
-        dump_type = module.type
+        module_name = ""
+        dump_type = ""
         if not dump_config.dump_flag or not dump_config.is_dump_cur_device or not dump_config.dump_api:
             return output
 
