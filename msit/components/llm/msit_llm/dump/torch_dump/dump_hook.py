@@ -46,11 +46,11 @@ class DumpHookModule:
         def add_hook(module, prefix=""):
             module.ait_forward_handle = module.register_forward_hook(dump_module_data())
             module.ait_forward_pre_handle = module.register_forward_pre_hook(pre_forward_module())
-            module.msit_name = prefix
+            module.name = prefix
             for name, child_module in module.named_children():
                 add_hook(child_module, prefix + "." + name)
 
-        self.model.msit_name = model_name
+        self.model.name = model_name
         self.model.ait_forward_pre_handle = self.model.register_forward_pre_hook(set_dump_flag())
         self.model.model_ait_forward_handle = self.model.register_forward_hook(dump_logits())
         add_hook(self.model, prefix=model_name)
@@ -128,11 +128,10 @@ def wrap_torch_func(func):
         output = func(*args, **kwargs)
 
         dump_config = DumpConfig()
-        module_name = ""
-        dump_type = ""
         if not dump_config.dump_flag or not dump_config.is_dump_cur_device or not dump_config.dump_api:
             return output
-
+        module_name = ""
+        dump_type = ""
         dump_name = dump_config.get_api_folder_name(func.__name__)
         if not dump_config.is_dump_layer(dump_name, api=func):
             return output
@@ -148,7 +147,10 @@ def wrap_torch_func(func):
             module_name=module_name,
             dump_type=dump_type
         )
-        dump_data(params)   
+
+
+        # 然后将这个实例传递给dump_data函数：
+        dump_data(params) 
         return output
 
     return dump_api_data
@@ -179,7 +181,6 @@ def dump_data(params: DumpDataParams):
         dump_tensor(params.inputs, os.path.join(params.dump_path, "input"), params.module_name, params.dump_type)
         dump_tensor(params.outputs, os.path.join(params.dump_path, "output"), params.module_name, params.dump_type)
 
-
 def dump_module_data():
     exec_count = 0
 
@@ -187,7 +188,7 @@ def dump_module_data():
         nonlocal exec_count
         exec_count += 1
         dump_config = DumpConfig()
-        module_name = module.msit_name
+        module_name = module.name
         dump_config.cur_module_name.pop()
 
         if not dump_config.is_dump_cur_device:
@@ -241,7 +242,7 @@ def pre_forward_module():
 
     def hook_func(module: torch.nn.Module, _):
         dump_config = DumpConfig()
-        module_name = module.msit_name
+        module_name = module.name
         dump_config.cur_module_name.append(module_name)
 
     return hook_func
@@ -278,7 +279,7 @@ def has_tensor(feat):
 
 def dump_logits():
     # 将缓存的输出dump到文件中
-    def hook_func(*args):
+    def hook_func(module: torch.nn.Module, *args):
         config = DumpConfig()
         dump_type = module.type
         if config.dump_last_logits and config.last_logits is not None and config.dump_flag:
