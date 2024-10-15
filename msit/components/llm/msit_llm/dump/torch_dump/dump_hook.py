@@ -130,7 +130,6 @@ def wrap_torch_func(func):
         dump_config = DumpConfig()
         if not dump_config.dump_flag or not dump_config.is_dump_cur_device or not dump_config.dump_api:
             return output
-        module_name = ""
         dump_type = ""
         dump_name = dump_config.get_api_folder_name(func.__name__)
         if not dump_config.is_dump_layer(dump_name, api=func):
@@ -144,7 +143,7 @@ def wrap_torch_func(func):
             outputs=output,
             dump_path=api_dump_path,
             tensor_part=dump_config.tensor_part,
-            module_name=module_name,
+            module_name=dump_name,
             dump_type=dump_type
         )
 
