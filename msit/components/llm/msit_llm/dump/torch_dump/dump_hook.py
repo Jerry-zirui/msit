@@ -79,8 +79,9 @@ class DumpHookModule:
                 if not hasattr(py_module, api_name):
                     continue
                 api = getattr(py_module, api_name)
+                
                 ori_module_attrs[api_name] = api_name
-                new_api = wrap_torch_func(api)
+                new_api = wrap_torch_func(api, self.model)
                 setattr(py_module, api_name, new_api)  # hook api
 
             self.ori_torch_attr[py_module] = ori_module_attrs
@@ -121,7 +122,7 @@ class DumpDataParams:
     dump_type: str
 
     
-def wrap_torch_func(func):
+def wrap_torch_func(func,module: torch.nn.Module):
 
     @functools.wraps(func)
     def dump_api_data(*args, **kwargs):
@@ -130,8 +131,8 @@ def wrap_torch_func(func):
         dump_config = DumpConfig()
         if not dump_config.dump_flag or not dump_config.is_dump_cur_device or not dump_config.dump_api:
             return output
-        dump_type = ""
         dump_name = dump_config.get_api_folder_name(func.__name__)
+        dump_type = module.type
         if not dump_config.is_dump_layer(dump_name, api=func):
             return output
 
