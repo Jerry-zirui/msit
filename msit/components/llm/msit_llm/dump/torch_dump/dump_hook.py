@@ -141,9 +141,9 @@ def wrap_torch_func(func):
         if not os.path.exists(api_dump_path):
             os.makedirs(api_dump_path)
         params = DumpDataParams(
-            inputs=inputs,
-            outputs=outputs,
-            dump_path=dump_path,
+            inputs=args,
+            outputs=output,
+            dump_path=api_dump_path,
             tensor_part=dump_config.tensor_part,
             module_name=module_name,
             dump_type=dump_type
