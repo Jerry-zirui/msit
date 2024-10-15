@@ -128,6 +128,8 @@ def wrap_torch_func(func):
         output = func(*args, **kwargs)
 
         dump_config = DumpConfig()
+        module_name = module.msit_name
+        dump_type = module.type
         if not dump_config.dump_flag or not dump_config.is_dump_cur_device or not dump_config.dump_api:
             return output
 
@@ -138,6 +140,14 @@ def wrap_torch_func(func):
         api_dump_path = os.path.join(dump_config.dump_dir, str(dump_config.token_id), dump_name)
         if not os.path.exists(api_dump_path):
             os.makedirs(api_dump_path)
+        params = DumpDataParams(
+            inputs=inputs,
+            outputs=outputs,
+            dump_path=dump_path,
+            tensor_part=dump_config.tensor_part,
+            module_name=module_name,
+            dump_type=dump_type
+        )
         dump_data(params)   
         return output
 
@@ -270,6 +280,7 @@ def dump_logits():
     # 将缓存的输出dump到文件中
     def hook_func(*args):
         config = DumpConfig()
+        dump_type = module.type
         if config.dump_last_logits and config.last_logits is not None and config.dump_flag:
             module_name, outputs = config.last_logits
 
@@ -277,6 +288,6 @@ def dump_logits():
 
             if not os.path.exists(dump_path):
                 os.makedirs(dump_path, mode=0o750)
-            dump_tensor(outputs, os.path.join(dump_path, "output"))
+            dump_tensor(outputs, os.path.join(dump_path, "output"), module_name, dump_type)
 
     return hook_func
