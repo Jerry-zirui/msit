@@ -15,8 +15,8 @@ msit推理工具的安装包括**msit包**和**依赖的组件包**的安装，�
 | TensorFlow  | 非必选 | -                                      | 参考 [Centos7.6上TensorFlow1.15.0 环境安装](https://bbs.huaweicloud.com/blogs/181055) 安装 TensorFlow1.15.0 环境。(如不使用TensorFlow模型的精度对比功能则不需要安装)                                                       |
 | Caffe    | 非必选 | -    | 参考 [Caffe Installation](http://caffe.berkeleyvision.org/installation.html) 安装 Caffe 环境。(如不使用 Caffe 模型的精度对比功能则不需要安装)                                                                         |
 | Clang      | 非必选 | -    | 依赖LLVM Clang，需安装[Clang工具](https://releases.llvm.org/)。(如不使用transplt应用迁移分析功能则不需要安装)                                                                                                          |
-| ATB | 非必选 | -    | 依赖加速库ATB，需按照[MindIE-LLM](https://gitee.com/ascend/MindIE-LLM)说明安装加速库ATB工具。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                                     |
-| MindIE-LLM | 非必选 | -    | 依赖MindIE-LLM组件，需按照[MindIE-LLM](https://gitee.com/ascend/MindIE-LLM)说明安装MindIE-LLM。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                             |
+| ATB | 非必选 | -    | 依赖加速库ATB，需按照[ MindIE ](https://www.hiascend.com/document/detail/zh/mindie/10RC2/envdeployment/instg/mindie_instg_0001.html)说明安装加速库ATB工具。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                                     |
+| MindIE-LLM | 非必选 | -    | 依赖MindIE-LLM组件，需按照[ MindIE ](https://www.hiascend.com/document/detail/zh/mindie/10RC2/envdeployment/instg/mindie_instg_0001.html)说明安装MindIE-LLM。(如不使用msit llm dump、opcheck、errcheck等功能则不需要安装)                                                             |
 
 ## msIT安装
 
