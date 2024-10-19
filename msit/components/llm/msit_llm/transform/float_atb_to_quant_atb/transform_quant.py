@@ -14,6 +14,7 @@
 
 import os
 import stat
+from pathlib import Path
 from msit_llm.transform.float_atb_to_quant_atb.utils import (
     check_libclang_so,
     filter_chinese_char,
@@ -23,6 +24,7 @@ from msit_llm.transform.float_atb_to_quant_atb.utils import (
     update_contents,
 )
 from msit_llm.common.log import logger
+from msit_llm.common.utils import check_data_file_size
 
 USING_SCALE_BIAS_ITEMS = ["IN_QKV", "IN_QMIX", "IN_KMIX", "IN_VMIX", "IN_SELFOUTLINEAR", "IN_MLP"]
 USING_SPARSE_INDEX_ITEMS = ["IN_QKV", "IN_QMIX", "IN_KMIX", "IN_VMIX"]
@@ -93,6 +95,10 @@ class TransformQuant:
         file_ext = os.path.splitext(file_path)[-1]
         temp_file = CPP_TEMP_FILE_NAME if file_ext in [".c", ".cpp"] else HPP_TEMP_FILE_NAME
 
+        if not Path(file_path).is_file():
+            raise ValueError(f"The file {file_path} is not an ordinary file.") 
+        check_data_file_size(file_path)
+           
         contents = open(file_path).read()
         contents = filter_chinese_char(contents)
         args, options = get_args_and_options()
@@ -217,9 +223,9 @@ class TransformQuant:
             elif cur_cursor.kind == self.cursor_kind.VAR_DECL and self.is_in_tensor_count(cur_spelling):
                 insert_contents, insert_start, insert_end = self.update_in_tensor_count(cur_cursor, contents)
             elif (
-                    cur_cursor.kind == self.cursor_kind.FUNCTION_DECL
-                    and cur_cursor.is_definition()
-                    and cur_spelling == "from_json"
+                cur_cursor.kind == self.cursor_kind.FUNCTION_DECL
+                and cur_cursor.is_definition()
+                and cur_spelling == "from_json"
             ):
                 insert_contents, insert_start, insert_end = self.update_from_json(cur_cursor, contents)
             elif self.is_layer_function(cur_cursor):

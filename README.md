@@ -1,4 +1,3 @@
-
 # msIT
 
 ## 介绍
@@ -8,10 +7,10 @@ MindStudio Inference Tools，昇腾推理工具链。 【Powered by MindStudio�
 **请根据自己的需要进入对应文件夹获取工具，或者点击下面的说明链接选择需要的工具进行使用。**
 
 ### 模型推理迁移全流程
-![模型推理迁移全流程](/msit-flow.png)
+![模型推理迁移全流程](./msit-flow.png)
 
 ### 大模型推理迁移全流程
-![大模型推理迁移全流程](/msit-llm-flow.png)
+![大模型推理迁移全流程](./msit-llm-flow.png)
 
 ## 使用说明
 
@@ -21,4 +20,3 @@ MindStudio Inference Tools，昇腾推理工具链。 【Powered by MindStudio�
 
 #### 许可证
 [Apache License 2.0](LICENSE)
-

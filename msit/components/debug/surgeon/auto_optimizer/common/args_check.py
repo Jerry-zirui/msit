@@ -1,6 +1,23 @@
+# -*- coding: utf-8 -*-
+# Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import argparse
 import re
 import subprocess
+from glob import glob
+
 from components.utils.file_open_check import FileStat, is_legal_args_path_string
 
 
@@ -54,16 +71,17 @@ def check_out_model_path_legality(value):
 
 def check_soc(value):
     ivalue = int(value)
-    pre_cmd = "npu-smi info -l"
-    res = subprocess.run(pre_cmd.split(), shell=False, stdout=subprocess.PIPE)
-
-    tsum = 0
-    for line in res.stdout.decode().split('\n'):
-        if "Chip Count" in line:
-            chip_count = int(line.split()[-1])
-            tsum += chip_count
-    if ivalue >= tsum or ivalue < 0:
-        raise argparse.ArgumentTypeError(f"{value} is not a valid value.Please check device id.")
+    pre_cmd = ["ls"]
+    pre_cmd.extend(glob("/dev/davinci*"))
+    if len(pre_cmd) > 1:
+        process = subprocess.run(pre_cmd, shell=False, stdout=subprocess.PIPE)
+        max_device_id = len(process.stdout.decode().split()) - 2
+        if ivalue > max_device_id or ivalue < 0:
+            raise argparse.ArgumentTypeError(f"{value} is not a valid value. Please check device id. ")
+    else:
+        raise RuntimeError(
+            "No davinci* files in the /dev/ directory. The current device may not have the Ascend NPU suite installed."
+        )
     return ivalue
 
 
