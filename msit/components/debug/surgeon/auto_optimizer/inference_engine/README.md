@@ -18,7 +18,6 @@ inference_engine是一个包括推理全流程的组件库，推理端到端流�
 
 ![软件架构](../../docs/img/inference.png)
 
-在[inference.py](../tools/inference.py)文件中实现了对组件功能的串接，采用multiprocessing中多进程和队列机制，实现了端到端的推理流程。
 
 ## 数据传输约束
 
