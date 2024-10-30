@@ -18,7 +18,8 @@ import stat
 import pathlib
 from functools import partial
 from multiprocessing import Pool
-from typing import List, Optional, Union
+from typing import List
+from collections import namedtuple
 
 import re
 import click
@@ -128,15 +129,23 @@ def cli_eva(
         summary = ','.join(knowledges)
         logger.info(f'{onnx_file}\t{summary}')
 
+OptimizeONNXParams = namedtuple('OptimizeONNXParams', [
+    'optimizer',
+    'input_model',
+    'output_model',
+    'infer_test',
+    'config',
+    'big_kernel_config'
+])
 
-def optimize_onnx(
-    optimizer: Union[GraphOptimizer, list],
-    input_model: pathlib.Path,
-    output_model: pathlib.Path,
-    infer_test: bool,
-    config: InferTestConfig,
-    big_kernel_config: Optional[BigKernelConfig] = None,
-) -> List[str]:
+
+def optimize_onnx(params: OptimizeONNXParams) -> List[str]:
+    optimizer = params.optimizer
+    input_model = params.input_model
+    output_model = params.output_model
+    infer_test = params.infer_test
+    config = params.config
+    big_kernel_config = params.big_kernel_config
     '''Optimize a onnx file and save as a new file.'''
     try:
         graph = OnnxGraph.parse(input_model.as_posix(), add_name_suffix=False)
