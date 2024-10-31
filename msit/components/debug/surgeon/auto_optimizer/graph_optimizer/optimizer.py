@@ -21,6 +21,7 @@ import tempfile
 from copy import deepcopy
 from typing import Callable, List, Tuple
 import multiprocessing
+from collections import namedtuple
 
 import numpy as np
 
@@ -75,6 +76,14 @@ class BigKernelConfig:
 
 
 class GraphOptimizer:
+    EffectiveParams = namedtuple('EffectiveParams', [
+    'om_ori',
+    'om_opt',
+    'cfg',
+    'check_precision',
+    'knowledge_name',
+    'queue'
+    ])
     '''Public Graph Optimizer class.'''
     def __init__(self, knowledges_: List[str]) -> None:
         registered_knowledges = KnowledgeFactory.get_knowledge_pool()
@@ -108,8 +117,13 @@ class GraphOptimizer:
         return knowledge.post_process(graph) and res
 
     @staticmethod
-    def _effective(om_ori: str, om_opt: str, cfg: InferTestConfig, check_precision: bool,
-                   knowledge_name: str, queue: multiprocessing.Queue) -> None:
+    def _effective(params: "GraphOptimizer.EffectiveParams"):
+        om_ori = params.om_ori
+        om_opt = params.om_opt
+        cfg = params.cfg
+        check_precision = params.check_precision
+        knowledge_name = params.knowledge_name
+        queue = params.queue
         from auto_optimizer.inference_engine.inference.acl_inference \
                 import InferSession, tensor_type_to_numpy_type
 

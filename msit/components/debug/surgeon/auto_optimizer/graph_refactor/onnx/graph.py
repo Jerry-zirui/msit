@@ -18,6 +18,7 @@ import warnings
 import os
 import itertools
 import copy
+from collections import namedtuple
 
 from typing import List, Dict, Union, Sequence, Optional, Tuple, Set
 from collections import deque
@@ -497,15 +498,22 @@ class OnnxGraph(BaseGraph):
             logger.info('Extract the model completed, model saved in {}.'.format(new_model_save_path))
         return OnnxGraph.parse(new_model_save_path)
 
-    def extract_subgraph(
-        self,
-        start_node_names: List[str] = None,
-        end_node_names: List[str] = None,
-        subgraph_path: str = None,
-        is_check_subgraph: bool = False,
-        input_shape: str = None,
-        input_dtype: str = None,
-    ):
+    ExtractSubgraphParams = namedtuple('ExtractSubgraphParams', [
+        'start_node_names',
+        'end_node_names',
+        'subgraph_path',
+        'is_check_subgraph',
+        'input_shape',
+        'input_dtype'
+    ])
+
+    def extract_subgraph(self, params: 'OnnxGraph.ExtractSubgraphParams') -> None:
+        start_node_names = params.start_node_names
+        end_node_names = params.end_node_names
+        subgraph_path = params.subgraph_path
+        is_check_subgraph = params.is_check_subgraph
+        input_shape = params.input_shape
+        input_dtype = params.input_dtype
 
         # do shape info by default
         try:

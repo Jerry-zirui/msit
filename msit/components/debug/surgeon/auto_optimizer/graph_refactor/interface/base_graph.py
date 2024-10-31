@@ -17,6 +17,7 @@ from abc import ABC, abstractmethod
 from collections import deque, defaultdict
 from itertools import chain
 from typing import Deque, List, Dict, Sequence, Set, Tuple, Union, Optional, Type, TypeVar
+from collections import namedtuple
 
 import numpy as np
 
@@ -36,6 +37,14 @@ class NodeNotExistException(KeyError):
 
 
 class BaseGraph(ABC):
+    AddNodeParams = namedtuple('AddNodeParams', [
+    'name',
+    'op_type',
+    'inputs',
+    'outputs',
+    'attrs',
+    'domain'
+    ])
 
     def __init__(
         self,
@@ -157,15 +166,13 @@ class BaseGraph(ABC):
         raise NotImplementedError()
 
     @abstractmethod
-    def add_node(
-        self,
-        name: str,
-        op_type: str,
-        inputs: Optional[List[str]] = None,
-        outputs: Optional[List[str]] = None,
-        attrs: Optional[Dict[str, object]] = None,
-        domain: str = '',
-    ) -> Node:
+    def add_node(self, params: "BaseGraph.AddNodeParams") -> Node:
+        name = params.name
+        op_type = params.op_type
+        inputs = params.inputs
+        outputs = params.outputs
+        attrs = params.attrs
+        domain = params.domain
         raise NotImplementedError()
 
     @abstractmethod
