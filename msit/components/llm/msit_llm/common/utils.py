@@ -17,6 +17,7 @@ import os
 import argparse
 import re
 from components.utils.file_open_check import FileStat
+from components.utils.check import path_checker
 from msit_llm.common.constant import MAX_DATA_SIZE
 from components.utils.check.rule import Rule
 from msit_llm.common.log import logger
@@ -158,6 +159,18 @@ def check_data_file_size(data_path, max_size=MAX_DATA_SIZE):
 
     return True
 
+
+def is_loaded_file_path_legal(data_path):
+    pc = path_checker.PathChecker()
+    is_owner_check_result = pc.is_owner(os.getuid()).check(data_path)
+    not_writable_check_rseult = pc.is_not_writable_to_others().check(data_path)
+    if not is_owner_check_result.passed:
+        logger.error(is_owner_check_result.msg)
+        return False
+    if not not_writable_check_rseult.passed:
+        logger.error(not_writable_check_rseult.msg)
+        return False
+    return True
 
 def check_data_can_convert_to_int(value):
     try:
