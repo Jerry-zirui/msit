@@ -161,9 +161,9 @@ def check_data_file_size(data_path, max_size=MAX_DATA_SIZE):
 
 
 def is_loaded_file_path_legal(data_path):
-    pc = path_checker.PathChecker()
-    is_owner_check_result = pc.is_owner(os.getuid()).check(data_path)
-    not_writable_check_rseult = pc.is_not_writable_to_others().check(data_path)
+    pc = path_checker.PathChecker(data_path)
+    is_owner_check_result = pc.is_owner(os.getuid())
+    not_writable_check_rseult = pc.is_not_writable_to_others()
     if not is_owner_check_result.passed:
         logger.error(is_owner_check_result.msg)
         return False

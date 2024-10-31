@@ -159,7 +159,7 @@ def test_loaded_file_path_legal(temp_large_file):
 
 
 def test_loaded_file_path_illegal(temp_large_file):
-    os.chmod(temp_large_file, 0o666)
+    os.chmod(temp_large_file, 0o777)
     assert is_loaded_file_path_legal(temp_large_file) == False
 
 @pytest.mark.parametrize("value, expected", [

@@ -42,4 +42,4 @@ def test_is_atb_only_saved_before_false_no_folders(mock_logger, tmpdir):
 def test_third_party_init_load_illegal_file(mock_is_loaded_file_path_legal):
     mock_is_loaded_file_path_legal.return_value = False
     res = OpChecker().third_party_init()
-    assert res is True
+    assert res is False
