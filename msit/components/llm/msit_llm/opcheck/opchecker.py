@@ -23,7 +23,7 @@ import torch_npu
 
 from msit_llm.common.log import logger
 from msit_llm.common.constant import GLOBAL_HISTORY_AIT_DUMP_PATH_LIST, RAW_INPUT_PATH
-from msit_llm.common.utils import check_data_file_size
+from msit_llm.common.utils import check_data_file_size, is_loaded_file_path_legal
 
 
 NAMEDTUPLE_PRECISION_METRIC = namedtuple('precision_metric', ['abs', 'kl', 'cos_sim'])('abs', 'kl', 'cos_sim')
@@ -74,11 +74,19 @@ class OpChecker:
 
         logger_text = f"lib_opchecker_path is {lib_opchecker_path}"
         logger.info(logger_text)
+
+        # check the path of libopchecker.so before opening it
         if not os.path.exists(lib_opchecker_path):
             logger_text = f"{lib_opchecker_path} not exists, check if msit_llm installed correctly"
             logger.error(logger_text)
             return False
 
+        if not is_loaded_file_path_legal(lib_opchecker_path):
+            logger_text = f"{lib_opchecker_path} is illegal, check permissions"
+            logger.error(logger_text)
+            return False
+
+        # Loading libopchecker.so
         try:
             ctypes.cdll.LoadLibrary(lib_opchecker_path).RegisterAll()
         except Exception:

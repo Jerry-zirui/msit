@@ -29,6 +29,7 @@ from msit_llm.common.utils import (
     check_output_path_legality,
     check_input_path_legality,
     check_data_file_size,
+    is_loaded_file_path_legal,
     str2bool,
 )
 
@@ -152,6 +153,14 @@ def test_check_data_file_size_non_existing_file():
     with pytest.raises(Exception):
         check_data_file_size(non_existing_file)
 
+# Test cases for is_loaded_file_path_legal function
+def test_loaded_file_path_legal(temp_large_file):
+    assert is_loaded_file_path_legal(temp_large_file) == True
+
+
+def test_loaded_file_path_illegal(temp_large_file):
+    os.chmod(temp_large_file, 0o777)
+    assert is_loaded_file_path_legal(temp_large_file) == False
 
 @pytest.mark.parametrize("value, expected", [
     ("True", True), ("true", True), ("T", True), ("t", True), ("1", True),
