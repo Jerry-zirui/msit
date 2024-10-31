@@ -9,7 +9,7 @@ import json
 
 from msmodelslim import logger
 from msmodelslim.tools.logger import LOGGER_FUNC
-from ascend_utils.common.security.type import check_dict_character
+from ascend_utils.common.security.type import check_dict_character, check_type
 
 
 PATH_WHITE_LIST_REGEX = re.compile(r"[^_A-Za-z0-9/.-]")
@@ -36,9 +36,9 @@ def is_endswith_extensions(path, extensions):
 
 
 def get_valid_path(path, extensions=None):
+    check_type(path, str, "path")
     if not path or len(path) == 0:
         raise ValueError("The value of the path cannot be empty.")
-
     if PATH_WHITE_LIST_REGEX.search(path):  # Check special char
         raise ValueError("Input path contains invalid characters.")  # Not printing out the path value for invalid char
     if os.path.islink(os.path.abspath(path)):  # when checking link, get rid of the "/" at the path tail if any
