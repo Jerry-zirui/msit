@@ -39,7 +39,7 @@ class Analyzer(object):
             raise ValueError
         
         csv_path = load_file_to_read_common_check(csv_path)
-
+        
         return pd.read_csv(csv_path, encoding='utf-8')
 
     @staticmethod
