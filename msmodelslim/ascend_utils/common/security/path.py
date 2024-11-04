@@ -7,6 +7,10 @@ import shutil
 import stat
 import json
 
+<<<<<<< HEAD
+=======
+from ascend_utils.common.security.type import check_dict_character, check_type
+>>>>>>> 42d323ff0 (未对文件的类型进行校验)
 from msmodelslim import logger
 from msmodelslim.tools.logger import LOGGER_FUNC
 from ascend_utils.common.security.type import check_dict_character
@@ -36,6 +40,7 @@ def is_endswith_extensions(path, extensions):
 
 
 def get_valid_path(path, extensions=None):
+    check_type(path, str, "path")
     if not path or len(path) == 0:
         raise ValueError("The value of the path cannot be empty.")
 
