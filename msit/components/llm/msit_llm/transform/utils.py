@@ -14,6 +14,10 @@
 
 import os
 import stat
+import sys
+from enum import Enum
+import subprocess
+import torch_npu
 from collections import namedtuple
 from pathlib import Path
 
@@ -24,11 +28,7 @@ from msit_llm.common.log import logger
 from msit_llm.common.utils import check_data_file_size
 from msit_llm.common.constant import MAX_WEIGHT_DATA_SIZE
 
-import sys
-from enum import Enum
 from dataclasses import dataclass
-import subprocess
-import torch_npu
 from msit_llm.transform.env import ENV
 
 _SCENARIOS = ["torch_to_float_atb", "float_atb_to_quant_atb", "torch_to_float_python_atb"]
