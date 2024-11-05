@@ -19,14 +19,14 @@ import stat
 import json
 import inspect
 import string
+import torch
+import torch_npu
+import math
 from copy import deepcopy
 from collections import namedtuple
 from functools import reduce
 
-import torch
-import torch_npu
 
-import math
 from sit_llm.transform.utils import load_atb_speed, NPUSocInfo
 
 
@@ -293,7 +293,7 @@ class ATBModel:
     def init_kv_cache(self):
         self.past_key_values = {ii: torch.zeros(self.cache_shape).to(self.dtype).npu() for ii in self.kv_cache_names}
         if self.soc_info.need_nz:
-            for key, value in self.past_key_values.items():
+            for _, value in self.past_key_values.items():
                 value = torch_npu.npu_format_cast_(value, 29)
         self.weights.update(self.past_key_values)
         if self.atb_model_has_set_weights:
