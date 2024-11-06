@@ -46,7 +46,7 @@ Flash Attention 3（FA），在KV-Cache的基础上增强了在硬件设备上�
   "transformers_version": "4.43.1",
   "use_cache": true,
   "use_sliding_window": false,
-  "vocab_size": 152064
+  "vocab_size": 150000
 }
 ```
 

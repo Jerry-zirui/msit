@@ -8,8 +8,8 @@ from collections import defaultdict
 import torch
 from transformers.configuration_utils import PretrainedConfig
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import linear_quantization_params, fake_quantize
 from ascend_utils.common.security import check_type
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import linear_quantization_params, fake_quantize
 
 
 class TensorType(Enum):
