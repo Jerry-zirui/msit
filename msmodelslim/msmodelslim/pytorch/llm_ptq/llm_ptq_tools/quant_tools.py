@@ -29,7 +29,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_modules import (
     Quantizer, LinearQuantizer, layer_wise_calib
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
-    fake_quantize_save, get_features, linear_quantization_params
+    fake_quantize_save, get_features, linear_quantization_params, fully_analyze_activation
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
     set_kvcache_vari_func, new_forward
@@ -60,7 +60,6 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.fa_quant import (
     export_fa_quant_params,
     is_attn_module_and_then_check_quantizer
 )
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.fa_quant_funcs import fully_analyze_activation
 
 from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import TorchDAGAdapter
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.simulate_tp import ParallelLinearCol
