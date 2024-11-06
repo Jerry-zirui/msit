@@ -132,8 +132,10 @@ def check_and_generate_config_param(config):
     check_type(config.disable_last_linear, bool, param_name='disable_last_linear')
     check_type(config.use_kvcache_quant, bool, param_name="use_kvcache_quant")
     check_type(config.group_size, int, param_name="group_size")
-
     check_number(config.percdamp, float, 0, 1, param_name="percdamp")
+
+    if config.use_kvcache_quant and config.use_fa_quant:
+        raise ValueError("KV-cache and FA cannot be quantized at the same time!")
 
     check_sparse_config(config)
     check_lowbit_config(config)
