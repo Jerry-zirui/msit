@@ -1,11 +1,15 @@
-#  Copyright (c) Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
+# Copyright Huawei Technologies Co., Ltd. 2023-2023. All rights reserved.
+
+import logging
 from enum import Enum
 from typing import Tuple
 from collections import defaultdict
 
 import torch
+from transformers.configuration_utils import PretrainedConfig
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import linear_quantization_params, fake_quantize
+from ascend_utils.common.security import check_type
 
 
 class TensorType(Enum):
@@ -101,6 +105,9 @@ class QKVQuantizer:
 
 class FAQuantizer:
     def __init__(self, config, logger):
+        check_type(config, PretrainedConfig, param_name="config")
+        check_type(logger, logging.Logger, param_name="logger")
+
         self.tp_size = None
         self.num_head = None
         self.num_kv_head = None # GQA模型的KV所用到的注意力头数量，如果是MHA模型则与num_head相同
@@ -117,6 +124,8 @@ class FAQuantizer:
         self._set_head_params(config)
 
     def quant(self, states_tensor: torch.Tensor, qkv: TensorType):
+        check_type(states_tensor, torch.Tensor, param_name="states_tensor")
+
         if not self.is_calib and not self.dequant_infer:
             return states_tensor
 

@@ -3,7 +3,7 @@
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config_classes import BaseConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config_classes.config_utils import \
     check_and_generate_config_param
-from ascend_utils.common.security import check_type
+from ascend_utils.common.security import check_type, check_number
 
 SUPPORT_TP_SIZES = [1, 2, 4, 8, 16]
 
@@ -16,7 +16,6 @@ class FAQuantConfig(BaseConfig):
     def __init__(self,
                  last_config: BaseConfig,
                  use_fa_quant: bool = True,
-                 fa_tp_size: int = 1,
                  fa_amp: int = 0
                  ):
         super().__init__()
@@ -25,14 +24,13 @@ class FAQuantConfig(BaseConfig):
 
         # 更新当前特有的属性
         self.use_fa_quant = use_fa_quant
-        self.fa_tp_size = fa_tp_size
+        self.fa_tp_size = 1
         self.fa_amp = fa_amp
 
         # 校验参数
         check_type(use_fa_quant, bool, param_name='use_fa_quant')
-        if fa_tp_size not in SUPPORT_TP_SIZES:
-            raise ValueError(f'fa_tp_size should be in f{SUPPORT_TP_SIZES}, but got {fa_tp_size}.')
-        check_type(fa_amp, int, param_name='fa_amp')
+        if self.fa_tp_size not in SUPPORT_TP_SIZES:
+            raise ValueError(f'fa_tp_size should be in f{SUPPORT_TP_SIZES}, but got {self.fa_tp_size}.')
+        check_number(fa_amp, int, min_value=0, param_name="fa_amp")
 
         check_and_generate_config_param(self)
-    

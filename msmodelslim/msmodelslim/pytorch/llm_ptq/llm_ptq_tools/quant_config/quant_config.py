@@ -169,7 +169,6 @@ class QuantConfig:
     
     def fa_quant(self, 
                  use_fa_quant: bool = True, 
-                 fa_tp_size: int = 1, 
                  fa_amp: int = 0
                  ):
         """
@@ -178,13 +177,11 @@ class QuantConfig:
 
         Arg:
             use_fa_quant: 是否启用FA量化
-            fa_tp_size: 是否开启多卡量化输出
             fa_amp: 自动回退层数，以整个attention为单位进行回退
         """
         self._cur_config = QuantConfigFactory.get_quant_config('fa_quant', 
                                                                 last_config=self._cur_config, 
                                                                 use_fa_quant=use_fa_quant,
-                                                                fa_tp_size=fa_tp_size,
                                                                 fa_amp=fa_amp
                                                                 )
         self._modify_quant_param()
