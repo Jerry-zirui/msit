@@ -113,6 +113,9 @@ class Calibrator(object):
 
         if self.cfg.do_smooth:
             replace_RMSNorm(model)
+        
+        if not hasattr(self.cfg, 'use_fa_quant'):
+            self.cfg.use_fa_quant = False
 
         # 初始化模型权重json描述
         self.quant_model_json_description = QuantModelJsonDescription(self.cfg.model_quant_type, 
