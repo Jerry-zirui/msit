@@ -993,7 +993,7 @@ class Calibrator(object):
 
         self.logger.info("Calibration end!")
 
-        disable_calibration(self.model, self.logger)
+        disable_calibration(self.model, self.logger, self.cfg.use_fa_quant)
         if self.use_kvcache_quant:
             self.enable_kvcache_fake_quantization()
         if self.cfg.a_bit != 8 and int_infer:
@@ -1047,9 +1047,10 @@ def enable_quantization(model, act_states, logger=None, use_fa_quant=False):
             module.calibration = True
 
 
-def disable_calibration(model, logger=None, custom_class=None):
+def disable_calibration(model, logger=None, custom_class=None, use_fa_quant=False):
     _ = logger  # Bypassing not using
-    disable_fa_calibration(model)
+    if use_fa_quant:
+        disable_fa_calibration(model)
     for module in model.modules():
         if isinstance(module, Quantizer):
             module.disable_calib()
