@@ -213,7 +213,7 @@ from transformers.utils import (
 
 | **量化类型**                          | **需要配置的参数列表**                                       | **调用示例**                                                 |
 | ------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| fa_quant(use_fa_quant=True, fa_amp=5) | use_fa_quant用于是否开启FA量化，数据类型为bool，在调用fa_quant之后默认设置为True。  fa_amp用于配置自动精度回退，根据想要回退的layer的数量来设置。数据类型为int，数据取值范围是大于等于 0的整数，并且小于模型的layer数量，如果超出模型的layer数量将会报错。 | quant_config=QuantConfig(w_bit=8,  a_bit=8, disable_names=disable_names,dev_type='npu',dev_id=0)  .   fa_quant(fa_tp_size=2,  fa_amp=5) |
+| fa_quant(use_fa_quant=True, fa_amp=5) | use_fa_quant用于是否开启FA量化，数据类型为bool，在调用fa_quant之后默认设置为True。  fa_amp用于配置自动精度回退，根据想要回退的layer的数量来设置。数据类型为int，数据取值范围是大于等于 0的整数，并且小于模型的layer数量，如果超出模型的layer数量将会报错。 | quant_config=QuantConfig(w_bit=8,  a_bit=8, disable_names=disable_names,dev_type='npu',dev_id=0)  .   fa_quant(fa_amp=5) |
 
 ### 量化步骤（以Qwen2.5-7B为例）
 
@@ -371,7 +371,7 @@ python3 quant.py
 ```python
 {
   "model_quant_type": "W8A8",                                # 整体量化类型为w8a8量化
-  "fa_quant_type": "FAQuant",								 # 量化过程开启了fa3量化
+  "fa_quant_type": "FAQuant",								                 # 量化过程开启了fa3量化
   "model.embed_tokens.weight": "FLOAT",                      # 来自原始浮点模型的embed_tokens权重
   "model.layers.0.self_attn.q_proj.weight": "W8A8",          # 量化新增的第0层self_attn.q_proj的quant_weight
   "model.layers.0.self_attn.q_proj.input_scale": "W8A8",     # 量化新增的第0层self_attn.q_proj的input_scale
@@ -380,12 +380,12 @@ python3 quant.py
   "model.layers.0.self_attn.q_proj.deq_scale": "W8A8",       # 量化新增的第0层self_attn.q_proj的deq_scale
   "model.layers.0.self_attn.k_proj.weight": "W8A8",          # 量化新增的第0层self_attn.k_proj的quant_weight
    ...
-   "model.layers.0.self_attn.fa_q.scale": "FAQuant",
-   "model.layers.0.self_attn.fa_q.offset": "FAQuant",
-   "model.layers.0.self_attn.fa_k.scale": "FAQuant",
-   "model.layers.0.self_attn.fa_k.offset": "FAQuant",
-   "model.layers.0.self_attn.fa_v.scale": "FAQuant",
-   "model.layers.0.self_attn.fa_v.offset": "FAQuant",
+   "model.layers.0.self_attn.fa_q.scale": "FAQuant",         # 量化新增的第0层self_attn的query_states的scale
+   "model.layers.0.self_attn.fa_q.offset": "FAQuant",        # 量化新增的第0层self_attn的query_states的offset
+   "model.layers.0.self_attn.fa_k.scale": "FAQuant",         # 量化新增的第0层self_attn的key_states的scale
+   "model.layers.0.self_attn.fa_k.offset": "FAQuant",        # 量化新增的第0层self_attn的key_states的offset
+   "model.layers.0.self_attn.fa_v.scale": "FAQuant",         # 量化新增的第0层self_attn的key_states的scale
+   "model.layers.0.self_attn.fa_v.offset": "FAQuant",        # 量化新增的第0层self_attn的key_states的offset
    ...
 }
 ```
