@@ -116,6 +116,7 @@ class Calibrator(object):
         
         if not hasattr(self.cfg, 'use_fa_quant'):
             self.cfg.use_fa_quant = False
+            self.cfg.fa_amp = 0
 
         # 初始化模型权重json描述
         self.quant_model_json_description = QuantModelJsonDescription(self.cfg.model_quant_type, 
