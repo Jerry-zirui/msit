@@ -1,6 +1,6 @@
 ## fa3量化 
 
-Flash Attention 3（FA），在KV-Cache的基础上增强了在硬件设备上的利用率，提升了整体在推理场景中的计算效率，以低精度的数据格式完成更快的处理和更少的内存占用。
+**Flash Attention 3（FA）**，在KV-Cache的基础上增强了在硬件设备上的利用率，提升了整体在推理场景中的计算效率，以低精度的数据格式完成更快的处理和更少的内存占用。
 
 ### 前提条件
 
@@ -12,9 +12,10 @@ Flash Attention 3（FA），在KV-Cache的基础上增强了在硬件设备上�
 
 关键步骤说明如下：
 
-1.确定Attention：需确定模型基于哪一个Attention进行实现，以Qwen2.5模型为例，有Qwen2Attention、Qwen2FlashAttention2和Qwen2SdpaAttention三种Attention。如未特殊指定，默认为Qwen2Attention。
+#### 1.确定Attention:
+需确定模型基于哪一个Attention进行实现，以Qwen2.5模型为例，有Qwen2Attention、Qwen2FlashAttention2和Qwen2SdpaAttention三种Attention。如未特殊指定，默认为Qwen2Attention。
 
-2.修改modeling文件：
+#### 2.修改modeling文件：
 
 （1）找到对应版本的modeling文件：
 
@@ -135,23 +136,23 @@ class Qwen2Attention(nn.Module):
 
 （3）修改完毕后的modeling文件可以直接放在transformers的原本的文件路径下对原始文件进行覆盖，也可以放在模型权重路径下，对config文件进行修改来指定模型加载时所使用的modeling文件。假设修改后的modeling文件为`modeling_qwen2_fa3.py`，config文件做如下修改：
 
-```python
+```json
 {
   "architectures": [
     "Qwen2ForCausalLM"
   ],
-    # 新增配置
-    # --------------------------------------------------
+    // 新增配置
+    // --------------------------------------------------
     "auto_map": {
     "AutoModelForCausalLM": "modeling_qwen2_fa3.Qwen2ForCausalLM"
-    # --------------------------------------------------
+    // --------------------------------------------------
     ...
-    # 其他未修改的代码部分
+    // 其他未修改的代码部分
     ...
 
 ```
 
-#### 3.配置config
+#### 3.配置config:
 
 `config = QuantConfig().faquant()`
 
@@ -167,7 +168,7 @@ class Qwen2Attention(nn.Module):
 
 1. 用户自行准备模型、权重文件和校准数据，将修改好的modeling文件和config放入权重目录下，本样例以Qwen2.5-7B为例，目录示例如下：
 
-\```
+```bash
 
 ├── config.json
 
@@ -195,7 +196,9 @@ class Qwen2Attention(nn.Module):
 
 ├── vocab.json
 
-3. 新建模型的量化脚本quant.py，编辑quant.py文件，根据实际的量化场景导入样例代码，参考加粗字体信息提示，并根据实际情况进行修改。
+```
+
+2. 新建模型的量化脚本quant.py，编辑quant.py文件，根据实际的量化场景导入样例代码，参考加粗字体信息提示，并根据实际情况进行修改。
 
 fa3量化目前仅支持W8A8 per_channel量化场景和lowbit算法，W8A8 per_channel量化场景导入的样例代码如下，lowbit算法的代码样例请参考w8a8量化场景。
 
@@ -249,7 +252,7 @@ print('Save quant weight success!')
 
 
 
-4. 启动模型量化任务，并在指定的输出目录获取模型量化参数，量化后权重文件的介绍请参见量化后权重文件，若使用MindIE进行后续的推理部署任务，请保存为safetensors格式，具体请参见MindIE的“加速库支持模型列表”章节中已适配量化的模型。
+3. 启动模型量化任务，并在指定的输出目录获取模型量化参数，量化后权重文件的介绍请参见量化后权重文件，若使用MindIE进行后续的推理部署任务，请保存为safetensors格式，具体请参见MindIE的“加速库支持模型列表”章节中已适配量化的模型。
 
 ```python
 python3 quant.py
@@ -257,13 +260,13 @@ python3 quant.py
 
 ###  量化后权重文件
 
-\- npy格式
+- **npy格式**
 
 当save_type设置为['numpy']或不设置时，量化权重会保存为npy文件，npy储存格式为字典，其中key值为各层Linear的名字，例如Qwen2.5-7B模型的transformer.encoder.layers.0.self_attention.query_key_value，value值为第0层query_key_value的Linear权重。
 
-\```
+```bash
 
-├── anti_fp_norm.npy  #Qwen模型已启用离群抑制功能，具体操作请参见使用离群值抑制功能[xxxxxxxx]，将会生成此文件。antioutlier算法生成浮点权重中的norm层权重文件，用于量化层的input和post norm的权重适配
+├── anti_fp_norm.npy  #Qwen模型已启用离群抑制功能，具体操作请参见使用离群值抑制功能，将会生成此文件。antioutlier算法生成浮点权重中的norm层权重文件，用于量化层的input和post norm的权重适配
 
 ├── deq_scale.npy    #W8A8量化的量化参数权重文件，Tensor数据类型为int64，deq_scale已针对量化算子进行数据类型转换，可直接适配算子。在量化BF16模型情况下，数据类型不会转换为int64，仍然为float32
 
@@ -279,22 +282,20 @@ python3 quant.py
 
 ├── quant_weight.npy  #量化权重文件，Tensor数据类型为int8
 
-\```
+```
 
 推理部署时读取上述文件的示例代码：quant_param_dict = np.load("xxx.npy", allow_pickle=True).item()。
 
 
 
-\- safetensors格式
+- **safetensors格式**
 
 当save_type设置为['safe_tensor']时，量化权重会保存为safetensors文件和json描述文件。
-
-
-
-  \- safetensors中储存格式为字典，包含量化权重和量化不修改的浮点权重。其中量化权重的key值为各层Linear的名字加上对应权重的名字，module.weight和module.bias对应anti_fp_norm.npy，weight对应quant_weight.npy，quant_bias对应quant_bias.npy等以此类推。例如Qwen2.5-7B模型的model.layers.0.self_attn.q_proj.deq_scale对应npy格式权重中deq_scale.npy中的model.layers.0.self_attn.q_proj;
+  
+- safetensors中储存格式为字典，包含量化权重和量化不修改的浮点权重。其中量化权重的key值为各层Linear的名字加上对应权重的名字，module.weight和module.bias对应anti_fp_norm.npy，weight对应quant_weight.npy，quant_bias对应quant_bias.npy等以此类推。例如Qwen2.5-7B模型的model.layers.0.self_attn.q_proj.deq_scale对应npy格式权重中deq_scale.npy中的model.layers.0.self_attn.q_proj;
 
 ```python
-# qwen模型稀疏量化生成的权重文件部分内容
+# qwen模型量化生成的权重文件部分内容
 {
   "model.embed_tokens.weight": tensor([...]),
   "model.layers.0.self_attn.q_proj.weight": tensor([...]),
@@ -303,12 +304,18 @@ python3 quant.py
   "model.layers.0.self_attn.q_proj.quant_bias": tensor([...]),
   "model.layers.0.self_attn.q_proj.deq_scale": tensor([...]),
   "model.layers.0.self_attn.k_proj.weight": tensor([...]),
- ..
+   ...
+   "model.layers.0.self_attn.fa_q.scale": tensor([...]),
+   "model.layers.0.self_attn.fa_q.offset": tensor([...]),
+   "model.layers.0.self_attn.fa_k.scale": tensor([...]),
+   "model.layers.0.self_attn.fa_k.offset": tensor([...]),
+   "model.layers.0.self_attn.fa_v.scale": tensor([...]),
+   "model.layers.0.self_attn.fa_v.offset": tensor([...]),
+   ...
 ```
 
 
-
-  \- json描述文件中储存的量化权重的总体类型model_quant_type，是否启用fa3量化fa_quant_type，和其中各个权重的类型，来自原始浮点权重则为FLOAT，来自W8A8量化则为W8A8。
+- json描述文件中储存的量化权重的总体类型model_quant_type，是否启用fa3量化fa_quant_type，和其中各个权重的类型，来自原始浮点权重则为FLOAT，来自W8A8量化则为W8A8。
 
 ```python
 {
@@ -321,6 +328,13 @@ python3 quant.py
   "model.layers.0.self_attn.q_proj.quant_bias": "W8A8",      # 量化新增的第0层self_attn.q_proj的quant_bias
   "model.layers.0.self_attn.q_proj.deq_scale": "W8A8",       # 量化新增的第0层self_attn.q_proj的deq_scale
   "model.layers.0.self_attn.k_proj.weight": "W8A8",          # 量化新增的第0层self_attn.k_proj的quant_weight
- ...
+   ...
+   "model.layers.0.self_attn.fa_q.scale": "FAQuant",
+   "model.layers.0.self_attn.fa_q.offset": "FAQuant",
+   "model.layers.0.self_attn.fa_k.scale": "FAQuant",
+   "model.layers.0.self_attn.fa_k.offset": "FAQuant",
+   "model.layers.0.self_attn.fa_v.scale": "FAQuant",
+   "model.layers.0.self_attn.fa_v.offset": "FAQuant",
+   ...
 }
 ```
