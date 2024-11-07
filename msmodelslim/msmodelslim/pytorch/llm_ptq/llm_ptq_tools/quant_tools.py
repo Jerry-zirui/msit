@@ -116,6 +116,7 @@ class Calibrator(object):
         
         if not hasattr(self.cfg, 'use_fa_quant'):
             self.cfg.use_fa_quant = False
+            self.cfg.fa_tp_size = 1
             self.cfg.fa_amp = 0
 
         # 初始化模型权重json描述
@@ -405,7 +406,7 @@ class Calibrator(object):
             return self.quantize_model(model).to(self.cfg.device)
 
     def enable_quant(self):
-        enable_quantization(self.model, self.act_states, self.logger)
+        enable_quantization(self.model, self.act_states, self.logger, self.cfg.use_fa_quant)
 
     def get_calib_data(self, calib_data):
         check_type(calib_data, list, param_name='calib_data')
@@ -1031,9 +1032,10 @@ def enable_quantization_by_module(name, module, act_states):
             module.init_act_and_observer(module.cfg)
 
 
-def enable_quantization(model, act_states, logger=None):
+def enable_quantization(model, act_states, logger=None, use_fa_quant=False):
     _ = logger  # Bypassing not using
-    enable_fa_calibration(model)
+    if use_fa_quant:
+        enable_fa_calibration(model)
     for name, module in model.named_modules():
         if isinstance(module, Quantizer):
             enable_quantization_by_module(name, module, act_states)
