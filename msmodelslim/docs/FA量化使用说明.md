@@ -134,6 +134,56 @@ class Qwen2Attention(nn.Module):
 
 ```
 
+**注意**部分模型在transformers的库中对其组件的依赖是采用的相对路径，在改写了modeling文件之后需要将这部分相对路径的导入依赖改成绝对路径，例如：
+```python
+"""
+# 修改前的导入方式
+from ...activations import ACT2FN
+from ...cache_utils import Cache, DynamicCache, StaticCache
+from ...modeling_attn_mask_utils import AttentionMaskConverter
+from ...modeling_flash_attention_utils import _flash_attention_forward
+from ...modeling_outputs import (
+    BaseModelOutputWithPast,
+    CausalLMOutputWithPast,
+    QuestionAnsweringModelOutput,
+    SequenceClassifierOutputWithPast,
+    TokenClassifierOutput,
+)
+from ...modeling_rope_utils import ROPE_INIT_FUNCTIONS
+from ...modeling_utils import PreTrainedModel
+from ...pytorch_utils import ALL_LAYERNORM_LAYERS
+from ...utils import (
+    add_start_docstrings,
+    add_start_docstrings_to_model_forward,
+    is_flash_attn_greater_or_equal_2_10,
+    logging,
+    replace_return_docstrings,
+)
+"""
+# 修改后的导入方式
+from transformers.activations import ACT2FN
+from transformers.cache_utils import Cache, DynamicCache, StaticCache
+from transformers.modeling_attn_mask_utils import AttentionMaskConverter
+from transformers.modeling_flash_attention_utils import _flash_attention_forward
+from transformers.modeling_outputs import (
+    BaseModelOutputWithPast,
+    CausalLMOutputWithPast,
+    QuestionAnsweringModelOutput,
+    SequenceClassifierOutputWithPast,
+    TokenClassifierOutput,
+)
+from transformers.modeling_rope_utils import ROPE_INIT_FUNCTIONS
+from transformers.modeling_utils import PreTrainedModel
+from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+from transformers.utils import (
+    add_start_docstrings,
+    add_start_docstrings_to_model_forward,
+    is_flash_attn_greater_or_equal_2_10,
+    logging,
+    replace_return_docstrings,
+)
+```
+
 （3）修改完毕后的modeling文件可以直接放在transformers的原本的文件路径下对原始文件进行覆盖，也可以放在模型权重路径下，对config文件进行修改来指定模型加载时所使用的modeling文件。假设修改后的modeling文件为`modeling_qwen2_fa3.py`，config文件做如下修改：
 
 ```json
@@ -151,6 +201,7 @@ class Qwen2Attention(nn.Module):
     ...
 
 ```
+**注意**在量化脚本里面通过transformers库对模型进行加载时，调用`from_pretrained`函数时一定要指定`trust_remote_code=True`让修改后的modeling文件能够正确的被加载。
 
 #### 3.配置config:
 
@@ -208,7 +259,7 @@ import torch_npu   # 若需要cpu上进行量化，可忽略此步骤
 from transformers import AutoTokenizer, AutoModel
 
 # for local path
-tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./Qwen2.5-7B-Instruct', trust_remote_code=True)
+tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./Qwen2.5-7B-Instruct', trust_remote_code=True) # trust_remote_code需要设置为True使修改后的modeling文件能够被正确的加载
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./Qwen2.5-7B-Instruct',
     trust_remote_code=True,
