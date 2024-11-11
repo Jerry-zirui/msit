@@ -62,7 +62,7 @@ def compare_weight(gp_path, mp_path, output_path):
         if g_path.endswith(".safetensors"):
             gp_dict = load_file(g_path)
         elif g_path.endswith(".bin"):
-            gp_dict = torch.load(g_path, weight_only=True, map_location="cpu")
+            gp_dict = torch.load(g_path, weights_only=True, map_location="cpu")
 
         for ft_weight_key, ft_weight_value in gp_dict.items():
 

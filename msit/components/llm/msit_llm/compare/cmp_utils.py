@@ -170,7 +170,7 @@ def read_data(data_path):
     elif data_path.endswith(".bin"):
         data = read_atb_data(data_path)
     elif data_path.endswith(".pth") or data_path.endswith(".pt"):
-        data = torch.load(data_path, weights_only=True, map_location=torch.device("cpu"))
+        data = torch.load(data_path, map_location=torch.device("cpu"))
     else:
         logger.error("Unsupported data format %s", data_path)
         raise TypeError("Unsupported data format.")
