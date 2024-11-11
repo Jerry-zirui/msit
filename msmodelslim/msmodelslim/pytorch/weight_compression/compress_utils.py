@@ -40,8 +40,24 @@ def compress_weight_fun(weights, record_detail_root='./'):
     command = '{} {} {} 1 1 1 0 0 {} {} {} {}'.format(compress_excutor_path, shape_k, shape_n, 
                         input_weight_path, compress_output_path, compress_index_path, compress_info_path)
     with SafeWriteUmask(umask=0o077):
-        process = subprocess.Popen(command.split(), shell=False, stdout=subprocess.PIPE)
-        process.wait(timeout=600)
+        # 拉起子进程
+        process = subprocess.Popen(command.split(), shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        
+        # 等待子进程完成，设置超时时间为600秒
+        try:
+            stdout, stderr = process.communicate(timeout=600)
+        except subprocess.TimeoutExpired:
+            # 如果子进程超时，可以在这里处理超时情况
+            process.kill()  # 杀死子进程
+            raise TimeoutError("子进程执行超时")  # 抛出超时异常
+
+        # 判断返回状态
+        if process.returncode != 0:
+            print(f"命令执行失败，返回状态：{process.returncode}")
+            print(f"错误信息：{stderr}")
+        else:
+            print("命令执行成功")
+            print(stdout)
 
     is_output_exist = os.path.exists(compress_output_path)
     is_index_exist = os.path.exists(compress_index_path)

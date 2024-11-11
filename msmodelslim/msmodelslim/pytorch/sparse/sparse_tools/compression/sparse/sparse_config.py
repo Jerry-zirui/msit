@@ -1,6 +1,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2023-2023. All rights reserved.
 from dataclasses import dataclass
-
+from ascend_utils.common import security
 from msmodelslim.pytorch.sparse.sparse_tools.common.config import Config
 
 
@@ -14,6 +14,8 @@ class SparseConfig(Config):
     uniform: bool = True
     
     def __post_init__(self):
+        security.check_type(self.mode, str, param_name="mode")
+        security.check_character(self.mode, param_name="mode")
         method_list = ['magnitude', 'hessian', 'par', 'par_v2']
         if self.method not in method_list:
             raise ValueError(f"optimizer should be in {method_list}")
