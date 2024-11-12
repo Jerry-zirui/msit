@@ -157,8 +157,8 @@ mode_t File::GetFilePermissions(const std::string& path)
     struct stat path_stat;
     if (stat(path.c_str(), &path_stat) != 0) {
         ERROR_LOG("file not exists");
-        // 代表默认权限，表示所有用户都有读、写、执行权限
-        return 0777;
+        // 代表默认权限
+        return 0777; // 表示所有用户都有读、写、执行权限
     }
     mode_t permissions = path_stat.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
     return permissions;
