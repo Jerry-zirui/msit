@@ -107,7 +107,8 @@ int main(int argc, char* argv[])
 {
   // check stoll
   try {
-    for (int i = 1; i <= 7; i++) {
+    const int INPUT_STOLL_COUNT = 7;
+    for (int i = 1; i <= INPUT_STOLL_COUNT; i++) {
       std::stoll(argv[i]);
     }
   } catch (const std::invalid_argument &e) {
@@ -115,6 +116,9 @@ int main(int argc, char* argv[])
     return FAILED;
   } catch (const std::out_of_range &e) {
     std::cout << "Out of range. Please check your input params." << std::endl;
+    return FAILED;
+  } catch (...) {
+    std::cout << "An unknown error occurred." << std::endl;
     return FAILED;
   }
 

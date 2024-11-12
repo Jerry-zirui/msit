@@ -23,7 +23,6 @@
 #include <memory>
 #include <ostream>
 #include <iostream>
-#include <signal.h>
 #include <cstdarg>
 #include <execinfo.h>
 
@@ -31,10 +30,10 @@ using namespace std;
 
 #define FILELINE __FILE__, __FUNCTION__, __LINE__
 
-#define LOG_DEBUG_LEVEL 1
-#define LOG_INFO_LEVEL 2
-#define LOG_WARNING_LEVEL 3
-#define LOG_ERROR_LEVEL 4
+constexpr int LOG_DEBUG_LEVEL = 1;
+constexpr int LOG_INFO_LEVEL = 2;
+constexpr int LOG_WARNING_LEVEL = 3;
+constexpr int LOG_ERROR_LEVEL = 4;
 
 extern int g_frizyLogLevel;
 
