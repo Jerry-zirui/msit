@@ -36,8 +36,8 @@ bool GetDataFromBin(string input_path, vector<int64_t> shapes, uint8_t** data, i
 
   int64_t size = 1;
   GetDataSizeFromShape(shapes, size);
-  uint32_t dataLen = size * data_type_size;
-  if (dataLen != fileSize) {
+  uint64_t dataLen = size * data_type_size;
+  if (dataLen != static_cast<uint64_t>(fileSize)) {
     std::cout << "Invalid Param.len:" << dataLen << " is not equal with binary size." << fileSize << ")\n";
     inFile.close();
     return false;
@@ -52,8 +52,13 @@ bool GetDataFromBin(string input_path, vector<int64_t> shapes, uint8_t** data, i
   *data = reinterpret_cast<uint8_t*>(pdata);
   if (inFile.fail()) {
     std::cout << "Read file failed.\n";
+    return false;
   }
-  if (pdata == nullptr){
+
+  // destroy pdata
+  pdata = nullptr
+
+  if (*data == nullptr){
     return false;
   }
   return true;

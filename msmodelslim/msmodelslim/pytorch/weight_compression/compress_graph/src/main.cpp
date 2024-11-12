@@ -7,6 +7,7 @@
 
 #include "graph_utils.h"
 #include "ge_ir_build.h"
+#include "File.h"
 
 
 int RunCompressGraph(ge::Session *session, uint8_t* data, vector<int64_t> &shape, vector<int64_t> &compressParameters,
@@ -38,14 +39,23 @@ int RunCompressGraph(ge::Session *session, uint8_t* data, vector<int64_t> &shape
 
   auto infoData = reinterpret_cast<uint32_t*>(output_mm[2].GetData());
 
+  if (!File::CheckFileBeforeCreateOrWrite(paths[0].c_str(), true)) {
+    return FAILED;
+  }
   FILE *fp1 = fopen(paths[0].c_str(), "w+");
   fwrite(output_mm[0].GetData(), sizeof(int8_t), infoData[2], fp1);
   fclose(fp1);
 
+  if (!File::CheckFileBeforeCreateOrWrite(paths[1].c_str(), true)) {
+    return FAILED;
+  }
   FILE *fp2 = fopen(paths[1].c_str(), "w+");
   fwrite(output_mm[1].GetData(), sizeof(uint8_t), output_mm[1].GetSize(), fp2);
   fclose(fp2);
 
+  if (!File::CheckFileBeforeCreateOrWrite(paths[2].c_str(), true)) {
+    return FAILED;
+  }
   FILE *fp3 = fopen(paths[2].c_str(), "w+");
   fwrite(output_mm[2].GetData(), sizeof(uint32_t), 3, fp3);
   fclose(fp3);
@@ -79,6 +89,10 @@ int RunSession(uint8_t* data, vector<int64_t> &shape,
   
   RunCompressGraph(session, data, shape, compressParameters, paths);
 
+  // destroy session
+  delete session;
+  session = nullptr;
+
   // system finalize
   ret = ge::GEFinalize();
   if (ret != SUCCESS) {
@@ -91,6 +105,19 @@ int RunSession(uint8_t* data, vector<int64_t> &shape,
 
 int main(int argc, char* argv[])
 {
+  // check stoll
+  try {
+    for (int i = 1; i <= 7; i++) {
+      std::stoll(argv[i]);
+    }
+  } catch (const std::invalid_argument &e) {
+    std::cout << "Invalid argument. Please check your input params." << std::endl;
+    return FAILED;
+  } catch (const std::out_of_range &e) {
+    std::cout << "Out of range. Please check your input params." << std::endl;
+    return FAILED;
+  }
+
   if (argc != 12){
     std::cout<<"Please check your input params count is 11."<<std::endl;
     return FAILED;
