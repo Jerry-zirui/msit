@@ -41,7 +41,6 @@ add_executable(compress_excutor
         src/main.cpp
         src/graph_utils.cpp
         ${TOOLS_PATH}/backend/src/File.cpp
-        ${TOOLS_PATH}/backend/src/StringChecker.cpp
         ${TOOLS_PATH}/backend/src/Log.cpp)
 
 target_link_libraries(compress_excutor PRIVATE ascendcl graph ge_runner graph_base ge_compiler  c_sec pthread)

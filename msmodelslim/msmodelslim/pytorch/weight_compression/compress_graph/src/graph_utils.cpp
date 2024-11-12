@@ -56,7 +56,7 @@ bool GetDataFromBin(string input_path, vector<int64_t> shapes, uint8_t** data, i
   }
 
   // destroy pdata
-  pdata = nullptr
+  pdata = nullptr;
 
   if (*data == nullptr){
     return false;
