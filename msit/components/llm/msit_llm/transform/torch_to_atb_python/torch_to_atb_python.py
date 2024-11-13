@@ -36,7 +36,7 @@ atb_speed_path = os.getenv("ATB_SPEED_HOME_PATH", None)
 try:
     Rule.input_dir().check(atb_speed_path)
 except Exception as e:
-    logger.error(f'Failed to abtain ATB_SPEED_HOME_PATH, err:{e}')
+    logger.error(f'Failed to abtain atb path, err:{e}')
 sys.path.append(os.path.join(atb_speed_path, "lib"))
 
 try:
