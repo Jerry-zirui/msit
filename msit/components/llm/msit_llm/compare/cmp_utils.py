@@ -31,6 +31,8 @@ from msit_llm.common.constant import (TOKEN_ID, DATA_ID, GOLDEN_DATA_PATH, MY_DA
 from msit_llm.common.log import logger
 from components.utils.cmp_algorithm import CMP_ALG_MAP, CUSTOM_ALG_MAP
 from components.utils.security_check import ms_makedirs
+from components.utils.check.rule import Rule
+
 
 
 MIN_LAYER_NUMBER = 10
@@ -168,7 +170,7 @@ def compare_data(golden_data, my_data):
 def read_data(data_path):
     data_path = load_file_to_read_common_check(data_path)
 
-    if data_path.endswith(".npy"):
+    if data_path.endswith(".npy") and Rule.input_file().check(data_path, will_raise=True):
         data = torch.as_tensor(np.load(data_path))
     elif data_path.endswith(".bin"):
         data = read_atb_data(data_path)
