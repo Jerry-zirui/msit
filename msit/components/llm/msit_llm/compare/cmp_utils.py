@@ -170,16 +170,17 @@ def compare_data(golden_data, my_data):
 def read_data(data_path):
     data_path = load_file_to_read_common_check(data_path)
 
-    if data_path.endswith(".npy") and Rule.input_file().check(data_path, will_raise=True):
-        data = torch.as_tensor(np.load(data_path))
-    elif data_path.endswith(".bin"):
-        data = read_atb_data(data_path)
-    elif data_path.endswith(".pth") or data_path.endswith(".pt"):
-        data = safe_torch_load(data_path, map_location=torch.device("cpu"))
-    else:
-        logger.error("Unsupported data format %s", data_path)
-        raise TypeError("Unsupported data format.")
-    
+    if Rule.input_file().check(data_path, will_raise=True):
+        if data_path.endswith(".npy"):
+            data = torch.as_tensor(np.load(data_path))
+        elif data_path.endswith(".bin"):
+            data = read_atb_data(data_path)
+        elif data_path.endswith(".pth") or data_path.endswith(".pt"):
+            data = safe_torch_load(data_path, map_location=torch.device("cpu"))
+        else:
+            logger.error("Unsupported data format %s", data_path)
+            raise TypeError("Unsupported data format.")
+
     return data.cpu()
 
 

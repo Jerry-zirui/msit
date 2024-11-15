@@ -66,7 +66,7 @@ def set_msaccucmp_path_from_cann():
 
 
 def parse_torchair_dump_data(dump_file):
-    if dump_file.endswith(".npz") and Rule.input_file().check(dump_file, will_raise=True):  # Custom converted data info
+    if dump_file.endswith(".npz"):  # Custom converted data info
         with ms_open(dump_file, "rb", max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
             loaded = np.load(f)
         return loaded.get("inputs", []), loaded.get("outputs", [])
