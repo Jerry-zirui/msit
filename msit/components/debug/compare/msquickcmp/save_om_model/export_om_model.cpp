@@ -14,7 +14,7 @@ constexpr mode_t MAX_PERMISSION = 0777;
 constexpr mode_t WRITE_FILE_NOT_PERMITTED = S_IWGRP | S_IWOTH | S_IROTH | S_IXOTH;
 
 
-bool is_same_owner(const std::string& path) {
+bool IsSameOwner(const std::string& path) {
     std::string absPath = GetAbsPath(path);
     struct stat buf;
     if (stat(absPath.c_str(), &buf)) {
@@ -28,7 +28,7 @@ bool is_same_owner(const std::string& path) {
     return true;
 }
 
-bool is_group_and_others_writable(const std::string& path) {
+bool OthersWritable(const std::string& path) {
     struct stat path_stat;
     if (stat(path.c_str(), &path_stat) != 0) {
         ERROR_LOG("file not exists");
@@ -38,37 +38,11 @@ bool is_group_and_others_writable(const std::string& path) {
     return ((permissions & WRITE_FILE_NOT_PERMITTED) > 0);
 }
 
-bool is_parent_dir_has_right_permission(const std::string& path) {
-    if (!is_same_owner(path) || is_group_and_others_writable(path)) {
+bool ParentWritable(const std::string& path) {
+    if (!IsSameOwner(path) || OthersWritable(path)) {
         return false;
     }
     return true;
-}
-
-
-void create_parent_dirs_with_check(const std::string& file_path) {
-    std::string parent_dir = GetParentDir(file_path);
-    if (parent_dir.empty()) {
-        return;
-    }
-
-    // 递归创建每一层父目录并校验
-    if (!is_parent_dir_has_right_permission(parent_dir)) {
-        std::cerr << "Parent directory has incorrect permissions: " << parent_dir << std::endl;
-        throw std::runtime_error("Parent directory permission check failed.");
-    }
-
-    // 如果目录不存在，递归创建
-    struct stat info;
-    if (stat(parent_dir.c_str(), &info) != 0) {
-        // Directory does not exist, attempt to create it
-        const mode_t parent_dir_permissions = 0750;
-        if (mkdir(parent_dir.c_str(), parent_dir_permissions) != 0) {
-            std::cerr << "Error creating directory: " << parent_dir << std::endl;
-            throw std::runtime_error("Failed to create parent directory.");
-        }
-        std::cout << "Created directory: " << parent_dir << std::endl;
-    }
 }
 
 std::string File::GetFullPath(const std::string &originPath)
@@ -161,6 +135,27 @@ std::string File::GetParentDir(const std::string& path) {
     return ".";
 }
 
+std::string GetRoot(const std::string& path) {
+    std::string parentDir = GetParentDir(path);
+    // 如果父目录存在且已经创建了，就返回
+    if (stat(parentDir.c_str(), nullptr) == 0) {
+        return path;  // 返回需要创建的目录路径
+    }
+    return GetRoot(parentDir);  // 递归向上查找
+}
+
+void ParentCheck(const std::string& file_path) {
+    std::string parent_dir = GetRoot(GetAbsPath(file_path));
+    if (parent_dir.empty()) {
+        return;
+    }
+
+    if (!ParentWritable(parent_dir)) {
+        std::cerr << "Parent directory has incorrect permissions: " << parent_dir << std::endl;
+        throw std::runtime_error("Parent directory permission check failed.");
+    }
+
+}
 
 bool SaveOM(const void *model, size_t length, const std::string &file_path) {
     if (length <= 0 || model == nullptr) {
@@ -184,7 +179,7 @@ bool SaveOM(const void *model, size_t length, const std::string &file_path) {
     om_model.length = length;
 
     try {
-        create_parent_dirs_with_check(file_path);
+        ParentCheck(file_path);
     } catch (const std::exception& e) {
         std::cerr << "Failed to create parent directories: " << e.what() << std::endl;
         return false;
