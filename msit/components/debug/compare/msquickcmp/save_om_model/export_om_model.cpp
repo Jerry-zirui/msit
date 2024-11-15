@@ -42,8 +42,8 @@ std::string File::GetFullPath(const std::string &originPath)
         return originPath;
     }
 
-    char* cwd = nullptr;
-    char* cwdBuf = nullptr;
+    std::string cwd = nullptr;
+    std::string cwdBuf = nullptr;
     try {
         cwdBuf = new char[PATH_MAX];
     } catch (const std::bad_alloc& e) {
