@@ -22,6 +22,7 @@ from msit_llm.common.constant import MSIT_BAD_CASE_FOLDER_NAME
 from msit_llm.common.log import logger
 from msit_llm.common.utils import load_file_to_read_common_check
 from components.utils.security_check import ms_makedirs
+from components.utils.check.rule import Rule
 
 
 class Analyzer(object):
@@ -40,8 +41,9 @@ class Analyzer(object):
             raise ValueError
         
         csv_path = load_file_to_read_common_check(csv_path)
-
-        return pd.read_csv(csv_path, encoding='utf-8')
+        if Rule.input_file().check(csv_path, will_raise=True):
+            df = pd.read_csv(csv_path, encoding='utf-8')
+        return df
 
     @staticmethod
     def _validate_df(df: pd.DataFrame) -> None:

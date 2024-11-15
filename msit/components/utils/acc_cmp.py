@@ -22,6 +22,7 @@ import numpy as np
 from components.utils.log import logger
 from components.utils.check.string_checker import StringChecker
 from components.utils.file_open_check import ms_open, MAX_SIZE_LIMITE_NORMAL_FILE
+from components.utils.check.rule import Rule
 
 
 IS_MSACCUCMP_PATH_SET = False
