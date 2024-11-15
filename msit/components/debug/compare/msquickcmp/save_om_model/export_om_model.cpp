@@ -9,6 +9,10 @@
 #include "ge/ge_ir_build.h"
 #include "ge/ge_api_error_codes.h"
 
+constexpr const char PATH_SEPARATOR = '/';
+constexpr mode_t MAX_PERMISSION = 0777;
+constexpr mode_t WRITE_FILE_NOT_PERMITTED = S_IWGRP | S_IWOTH | S_IROTH | S_IXOTH;
+
 
 bool is_same_owner(const std::string& path) {
     std::string absPath = GetAbsPath(path);
@@ -31,7 +35,7 @@ bool is_group_and_others_writable(const std::string& path) {
         return MAX_PERMISSION;
     }
     mode_t permissions = path_stat.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
-    return permissions;
+    return ((permissions & WRITE_FILE_NOT_PERMITTED) > 0);
 }
 
 bool is_parent_dir_has_right_permission(const std::string& path) {
