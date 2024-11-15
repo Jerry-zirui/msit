@@ -30,7 +30,7 @@ from msit_llm.common.constant import (TOKEN_ID, DATA_ID, GOLDEN_DATA_PATH, MY_DA
                                       CSV_GOLDEN_HEADER, GLOBAL_HISTORY_AIT_DUMP_PATH_LIST)
 from msit_llm.common.log import logger
 from components.utils.cmp_algorithm import CMP_ALG_MAP, CUSTOM_ALG_MAP
-from components.utils.file_open_check import ms_open
+from components.utils.file_open_check import ms_open, MAX_SIZE_LIMITE_NORMAL_FILE
 
 MIN_LAYER_NUMBER = 10
 
@@ -168,7 +168,7 @@ def read_data(data_path):
     data_path = load_file_to_read_common_check(data_path)
 
     if data_path.endswith(".npy"):
-        with ms_open(data_path, 'rb') as f:
+        with ms_open(data_path, 'rb', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
             data = torch.as_tensor(np.load(f))
     elif data_path.endswith(".bin"):
         data = read_atb_data(data_path)

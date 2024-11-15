@@ -26,7 +26,7 @@ from auto_optimizer.common.utils import dump_op_outputs
 from components.debug.common import logger
 from components.utils.check.rule import Rule
 from components.utils.constants import TENSOR_MAX_SIZE
-from components.utils.file_open_check import ms_open
+from components.utils.file_open_check import ms_open, MAX_SIZE_LIMITE_NORMAL_FILE
 
 
 class DynamicReshapeMatch(MatchBase):
@@ -225,9 +225,9 @@ class KnowledgeDynamicReshape(KnowledgeBase):
                 or not Rule.input_file().max_size(TENSOR_MAX_SIZE).check(data_out_path):
                 logger.error("Load data failed")
                 raise OSError
-            with ms_open(data_in_path, 'rb') as f:
+            with ms_open(data_in_path, 'rb', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
                 data_in = np.load(f)
-            with ms_open(data_out_path, 'rb') as f:
+            with ms_open(data_out_path, 'rb', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
                 data_out = np.load(f)
             in_shapes.append(data_in.shape)
             out_shapes.append(data_out.shape)

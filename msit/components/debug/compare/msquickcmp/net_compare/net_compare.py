@@ -30,7 +30,7 @@ import numpy as np
 
 from msquickcmp.common import utils
 from msquickcmp.common.utils import AccuracyCompareException
-from components.utils.file_open_check import ms_open, sanitize_csv_value
+from components.utils.file_open_check import ms_open, sanitize_csv_value, MAX_SIZE_LIMITE_NORMAL_FILE
 
 from components.llm.msit_llm.common.utils import load_file_to_read_common_check
 
@@ -267,7 +267,7 @@ class NetCompare(object):
         npu_dump_index = header_list.index(NPU_DUMP_TAG)
         ground_truth_index = header_list.index(GROUND_TRUTH_TAG)
 
-        with ms_open(fp_read, 'r') as f:
+        with ms_open(fp_read, 'r', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
             result_reader = csv.reader(f)
         # update result data
         new_content = []
