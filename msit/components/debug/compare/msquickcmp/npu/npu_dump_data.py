@@ -34,6 +34,7 @@ from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 from msquickcmp.npu.om_parser import OmParser
 
 from components.utils.check.rule import Rule
+from components.utils.file_open_check import ms_open
 
 
 BENCHMARK_DIR = "benchmark"
@@ -542,7 +543,8 @@ class NpuDumpData(DumpData):
             elif item.endswith("npy") or item.endswith("NPY"):
                 try:
                     Rule.input_file().check(item, will_raise=True)
-                    file_size.append(np.load(item).size)
+                    with ms_open(item, 'rb') as f:
+                        file_size.append(np.load(f).size)
                 except (ValueError, FileNotFoundError) as e:
                     utils.logger.error("The path {} can not get its size through numpy".format(item))
                     raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PATH_ERROR) from e

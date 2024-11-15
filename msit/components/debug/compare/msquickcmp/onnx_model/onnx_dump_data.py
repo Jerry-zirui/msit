@@ -290,7 +290,8 @@ class OnnxDumpData(DumpData):
         for i, tensor_info in enumerate(inputs_tensor_info):
             convert_bin_file_to_npy(aipp_input[i], os.path.join(self.out_path, "input"), self.cann_path)
             aipp_output_path = os.path.join(self.out_path, "input", aipp_input[i].rsplit("/", 1)[1]) + ".output.0.npy"
-            aipp_output = np.load(aipp_output_path)
+            with ms_open(aipp_output_path, "rb") as f:
+                aipp_output = np.load(f)
             nchw_prod = np.prod(tensor_info["shape"])
             nchwc_prod_without_c1 = np.prod(aipp_output.shape[:-1])
             try:

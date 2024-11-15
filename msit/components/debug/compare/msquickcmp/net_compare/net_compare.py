@@ -30,7 +30,7 @@ import numpy as np
 
 from msquickcmp.common import utils
 from msquickcmp.common.utils import AccuracyCompareException
-from components.utils.file_open_check import sanitize_csv_value
+from components.utils.file_open_check import ms_open, sanitize_csv_value
 
 MSACCUCMP_DIR_PATH = "toolkit/tools/operator_cmp/compare"
 MSACCUCMP_FILE_NAME = ["msaccucmp.py", "msaccucmp.pyc"]
@@ -170,8 +170,10 @@ class NetCompare(object):
             for each_file in sorted(files):
                 if each_file.endswith(".npy"):
                     npu_dump_file[file_index] = os.path.join(dir_path, each_file)
-                    npu_data = np.load(npu_dump_file.get(file_index))
-                    golden_data = np.load(golden_net_output_info.get(file_index))
+                    with ms_open(npu_dump_file.get(file_index), 'rb') as f:
+                        npu_data = np.load(f)
+                    with ms_open(golden_net_output_info.get(file_index), 'rb') as f:
+                        golden_data = np.load(f)
                     np.save(npu_dump_file.get(file_index), npu_data.reshape(golden_data.shape))
                     msaccucmp_cmd = [self.python_version, self.msaccucmp_command_file_path, "compare", "-m",
                                      npu_dump_file.get(file_index), "-g", golden_net_output_info.get(file_index)]
@@ -254,7 +256,8 @@ class NetCompare(object):
         return process.returncode, result, header
 
     def _process_result_one_line(self, fp_write, fp_read, npu_file_name, golden_file_name, result):
-        writer = csv.writer(fp_write)
+        with ms_open(fp_write, mode='w') as f:
+            writer = csv.writer(f)
         # write header to file
         table_header_info = next(fp_read)
         header_list = table_header_info.strip().split(',')
@@ -262,7 +265,8 @@ class NetCompare(object):
         npu_dump_index = header_list.index(NPU_DUMP_TAG)
         ground_truth_index = header_list.index(GROUND_TRUTH_TAG)
 
-        result_reader = csv.reader(fp_read)
+        with ms_open(fp_read, 'r') as f:
+            result_reader = csv.reader(f)
         # update result data
         new_content = []
         for line in result_reader:
@@ -307,7 +311,8 @@ class NetCompare(object):
 
 
     def _process_result_to_csv(self, fp_write, csv_info):
-        writer = csv.writer(fp_write)
+        with ms_open(fp_write, mode='w') as f:
+            writer = csv.writer(f)
         if csv_info.header:
             header_base_info = [
                 'Index', 'OpType', 'NPUDump', 'DataType', 'Address',

@@ -19,6 +19,7 @@ import pickle
 import torch
 
 from components.utils.constants import TENSOR_MAX_SIZE, EXT_SIZE_MAPPING
+from components.utils.file_open_check import ms_open
 
 
 def get_entry_points(entry_points_name):
@@ -86,7 +87,8 @@ def safe_torch_load(path, **kwargs):
     
     while True:
         try:
-            tensor = torch.load(path, **kwargs)
+            with ms_open(path, 'rb') as f:
+                tensor = torch.load(f, **kwargs)
         except pickle.UnpicklingError:
             confirmation_prompt = "Weights only load failed. Re-running `torch.load` with `weights_only` " \
                                   "set to `False` will likely succeed, but it can result in arbitrary code " \

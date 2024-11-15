@@ -18,6 +18,7 @@ import re
 import os
 
 import numpy as np
+from components.utils.file_open_check import ms_open
 
 
 def calculate_flow(graph, startnode, endnode):
@@ -102,7 +103,8 @@ def create_bin_file(out_path, matched_files):
     if not os.path.exists(bin_file_path):
         os.makedirs(bin_file_path)
     for i, npy_file in enumerate(matched_files):
-        data = np.load(npy_file)
+        with ms_open(npy_file, 'rb') as f:
+            data = np.load(f)
         bin_file_name = f'{i}.bin'
         bin_file = os.path.join(bin_file_path, bin_file_name)
         bin_files_list.append(bin_file)

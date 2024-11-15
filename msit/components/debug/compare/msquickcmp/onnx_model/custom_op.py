@@ -25,6 +25,7 @@ from msquickcmp.common import utils
 from msquickcmp.common.utils import AccuracyCompareException
 
 from components.utils.check.rule import Rule
+from components.utils.file_open_check import ms_open
 
 
 DEFORMABLE_CONV2D_TYPE = "DeformableConv2D"
@@ -102,7 +103,8 @@ def get_deformable_conv2d_inputs_from_npu_dump(npu_dump_path):
             dump_path = os.path.join(npu_dump_path, item)
             try:
                 Rule.input_file().check(dump_path, will_raise=True)
-                np_data = np.load(dump_path)
+                with ms_open(dump_path, 'rb') as f:
+                    np_data = np.load(f)
             except Exception as err:
                 utils.logger.error(f"Load npu dump failed, exception is {err}, please check!")
                 raise
@@ -157,7 +159,8 @@ def get_BatchMultiClassNMS_inputs_from_npu_dump(npu_dump_path):
             dump_path = os.path.join(npu_dump_path, item)
             try:
                 Rule.input_file().check(dump_path, will_raise=True)
-                np_data = np.load(dump_path)
+                with ms_open(dump_path, 'rb') as f:
+                    np_data = np.load(f)
             except Exception as err:
                 utils.logger.error(f"Load npu dump failed, exception is {err}, please check!")
                 raise
@@ -223,7 +226,8 @@ def get_RoiExtractor_inputs_from_npu_dump(npu_dump_path):
             dump_path = os.path.join(npu_dump_path, item)
             try:
                 Rule.input_file().check(dump_path, will_raise=True)
-                np_data = np.load(dump_path)
+                with ms_open(dump_path, 'rb') as f:
+                    np_data = np.load(f)
             except Exception as err:
                 utils.logger.error(f"Load npu dump failed, exception is {err}, please check!")
                 raise
