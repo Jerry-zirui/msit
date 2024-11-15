@@ -19,7 +19,6 @@ import pickle
 import torch
 
 from components.utils.constants import TENSOR_MAX_SIZE, EXT_SIZE_MAPPING
-from components.utils.file_open_check import ms_open
 
 
 def get_entry_points(entry_points_name):

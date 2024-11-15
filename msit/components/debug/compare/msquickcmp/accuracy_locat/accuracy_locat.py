@@ -18,7 +18,6 @@ import re
 import os
 
 import numpy as np
-from components.utils.file_open_check import ms_open
 
 from components.llm.msit_llm.common.utils import load_file_to_read_common_check
 

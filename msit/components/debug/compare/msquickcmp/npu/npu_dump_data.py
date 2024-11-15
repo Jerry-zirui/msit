@@ -35,6 +35,7 @@ from msquickcmp.npu.om_parser import OmParser
 
 from components.utils.check.rule import Rule
 from components.llm.msit_llm.common.utils import load_file_to_read_common_check
+from components.utils.file_open_check import ms_open
 
 
 BENCHMARK_DIR = "benchmark"

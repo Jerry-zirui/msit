@@ -17,7 +17,6 @@ import sys
 import numpy as np
 
 from msquickcmp.common import utils
-from components.utils.file_open_check import ms_open
 
 from components.llm.msit_llm.common.utils import load_file_to_read_common_check
 
