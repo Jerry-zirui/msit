@@ -11,21 +11,27 @@
 
 
 bool is_same_owner(const std::string& path) {
-    struct stat file_stat;
-    if (stat(path.c_str(), &file_stat) != 0) {
-        std::cerr << "Error: cannot stat file " << path << std::endl;
+    std::string absPath = GetAbsPath(path);
+    struct stat buf;
+    if (stat(absPath.c_str(), &buf)) {
+        ERROR_LOG("get file stat failed");
         return false;
     }
-    return file_stat.st_uid == getuid();
+    if (buf.st_uid != getuid()) {
+        ERROR_LOG("file owner is not process usr");
+        return false;
+    }
+    return true;
 }
 
 bool is_group_and_others_writable(const std::string& path) {
-    struct stat file_stat;
-    if (stat(path.c_str(), &file_stat) != 0) {
-        std::cerr << "Error: cannot stat file " << path << std::endl;
-        return false;
+    struct stat path_stat;
+    if (stat(path.c_str(), &path_stat) != 0) {
+        ERROR_LOG("file not exists");
+        return MAX_PERMISSION;
     }
-    return (file_stat.st_mode & S_IWGRP) || (file_stat.st_mode & S_IWOTH);
+    mode_t permissions = path_stat.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
+    return permissions;
 }
 
 bool is_parent_dir_has_right_permission(const std::string& path) {
@@ -61,7 +67,8 @@ void create_parent_dirs_with_check(const std::string& file_path) {
     }
 }
 
-std::string File::GetFullPath(const std::string &originPath) {
+std::string File::GetFullPath(const std::string &originPath)
+{
     if (originPath.empty()) {
         return "";
     }
@@ -88,6 +95,58 @@ std::string File::GetFullPath(const std::string &originPath) {
     cwdBuf = nullptr;
 
     return fullPath;
+}
+
+static std::vector<std::string> SplitPath(const std::string &path)
+{
+    std::vector<std::string> tokens;
+    size_t len = path.length();
+    size_t start = 0;
+
+    while (start < len) {
+        size_t end = path.find(PATH_SEPARATOR, start);
+        if (end == std::string::npos) {
+            end = len;
+        }
+        if (start != end) {
+            tokens.push_back(path.substr(start, end - start));
+        }
+        start = end + 1;
+    }
+    return tokens;
+}
+
+std::string File::GetAbsPath(const std::string &originPath)
+{
+    std::string fullPath = GetFullPath(originPath);
+    if (fullPath.empty()) {
+        return "";
+    }
+
+    std::vector<std::string> tokens = SplitPath(fullPath);
+    std::vector<std::string> tokensRefined;
+
+    for (std::string& token : tokens) {
+        if (token.empty() || token == ".") {
+            continue;
+        } else if (token == "..") {
+            if (tokensRefined.empty()) {
+                return "";
+            }
+            tokensRefined.pop_back();
+        } else {
+            tokensRefined.emplace_back(token);
+        }
+    }
+
+    if (tokensRefined.empty()) {
+        return "/";
+    }
+    std::string resolvedPath("");
+    for (std::string& token : tokensRefined) {
+        resolvedPath.append("/").append(token);
+    }
+    return resolvedPath;
 }
 
 std::string File::GetParentDir(const std::string& path) {
