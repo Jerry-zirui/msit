@@ -20,6 +20,7 @@ import os
 import numpy as np
 from components.utils.file_open_check import ms_open
 
+from components.llm.msit_llm.common.utils import load_file_to_read_common_check
 
 def calculate_flow(graph, startnode, endnode):
     """
@@ -103,8 +104,8 @@ def create_bin_file(out_path, matched_files):
     if not os.path.exists(bin_file_path):
         os.makedirs(bin_file_path)
     for i, npy_file in enumerate(matched_files):
-        with ms_open(npy_file, 'rb') as f:
-            data = np.load(f)
+        npy_file = load_file_to_read_common_check(npy_file)
+        data = np.load(npy_file)
         bin_file_name = f'{i}.bin'
         bin_file = os.path.join(bin_file_path, bin_file_name)
         bin_files_list.append(bin_file)

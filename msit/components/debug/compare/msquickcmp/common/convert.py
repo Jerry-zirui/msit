@@ -19,6 +19,8 @@ import numpy as np
 from msquickcmp.common import utils
 from components.utils.file_open_check import ms_open
 
+from components.llm.msit_llm.common.utils import load_file_to_read_common_check
+
 
 MSACCUCMP_FILE_PATH = "toolkit/tools/operator_cmp/compare/msaccucmp.py"
 
@@ -83,8 +85,8 @@ def convert_npy_to_bin(npy_input_path):
         if input_item_path.endswith('.npy'):
             bin_item = input_item[:-4] + '.bin'
             bin_path = input_item_path[:-4] + '.bin'
-            with ms_open(input_item_path, 'rb') as f:
-                npy_data = np.load(f)
+            input_item_path = load_file_to_read_common_check(input_item_path)
+            npy_data = np.load(input_item_path)
             if os.path.islink(bin_path):
                 os.unlink(bin_path)
             if os.path.exists(bin_path):
