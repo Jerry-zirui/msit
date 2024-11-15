@@ -52,7 +52,8 @@ void create_parent_dirs_with_check(const std::string& file_path) {
     struct stat info;
     if (stat(parent_dir.c_str(), &info) != 0) {
         // Directory does not exist, attempt to create it
-        if (mkdir(parent_dir.c_str(), 0755) != 0) {
+        const mode_t parent_dir_permissions = 0750;
+        if (mkdir(parent_dir.c_str(), parent_dir_permissions) != 0) {
             std::cerr << "Error creating directory: " << parent_dir << std::endl;
             throw std::runtime_error("Failed to create parent directory.");
         }
