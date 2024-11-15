@@ -35,7 +35,6 @@ from msquickcmp.npu.om_parser import OmParser
 
 from components.utils.check.rule import Rule
 from components.llm.msit_llm.common.utils import load_file_to_read_common_check
-from components.utils.file_open_check import ms_open, MAX_SIZE_LIMITE_NORMAL_FILE
 
 
 BENCHMARK_DIR = "benchmark"
@@ -545,8 +544,7 @@ class NpuDumpData(DumpData):
             elif item.endswith("npy") or item.endswith("NPY"):
                 try:
                     Rule.input_file().check(item, will_raise=True)
-                    with ms_open(item, 'rb', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
-                        file_size.append(np.load(f).size)
+                    file_size.append(np.load(item).size)
                 except (ValueError, FileNotFoundError) as e:
                     utils.logger.error("The path {} can not get its size through numpy".format(item))
                     raise AccuracyCompareException(utils.ACCURACY_COMPARISON_INVALID_PATH_ERROR) from e
