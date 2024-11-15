@@ -5,6 +5,7 @@ import pytest
 
 from msit_llm.opcheck.opchecker import _is_atb_only_saved_before, OpChecker
 from msit_llm.common.log import logger
+from components.utils.file_open_check import ms_open
 
 @pytest.fixture()
 def mock_logger():
@@ -60,7 +61,7 @@ def test_third_party_init_load_other_writable_file(tmp_path_factory):
 
     # 创建他人可写文件
     file_permissions = stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH
-    with os.fdopen(os.open(file_path, os.O_CREAT, file_permissions), 'w'):
+    with ms_open(os.open(file_path, os.O_CREAT, file_permissions), 'w'):
         pass
 
     res = OpChecker().third_party_init()

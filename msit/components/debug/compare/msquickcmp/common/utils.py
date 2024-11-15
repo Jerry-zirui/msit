@@ -32,6 +32,7 @@ from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 
 from components.utils.security_check import get_valid_write_path
 from components.debug.common import logger
+from components.utils.file_open_check import ms_open
 
 
 ACCURACY_COMPARISON_INVALID_PARAM_ERROR = 1
@@ -684,7 +685,7 @@ def safe_delete_path_if_exists(path, is_log=False):
 
 def parse_json_file(json_path):
     try:
-        with open(json_path, 'r', encoding='utf-8') as file:
+        with ms_open(json_path, 'r', encoding='utf-8') as file:
             return json.load(file)
     except FileNotFoundError as e:
         raise FileNotFoundError(f"File '{json_path}' not found, Please check whether the json file path is "

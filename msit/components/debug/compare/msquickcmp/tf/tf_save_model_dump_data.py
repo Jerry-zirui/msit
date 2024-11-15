@@ -27,6 +27,7 @@ import numpy as np
 import tensorflow as tf
 from msquickcmp.common import utils, tf_common
 from msquickcmp.common.dump_data import DumpData
+from components.utils.file_open_check import ms_open
 
 
 def parse_ops_name_from_om_json(tf_json_path):
@@ -72,7 +73,7 @@ class TfSaveModelDumpData(DumpData):
     @staticmethod
     def parse_json_file(output_json_path):
         try:
-            with open(output_json_path, 'r', encoding='utf-8') as file:
+            with ms_open(output_json_path, 'r', encoding='utf-8') as file:
                 return json.load(file)
         except FileNotFoundError as e:
             raise FileNotFoundError(f"File '{output_json_path}' not found, Please check whether the json file path is "

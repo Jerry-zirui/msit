@@ -19,6 +19,7 @@ from collections import namedtuple
 
 from msquickcmp.common import utils
 from msquickcmp.common.utils import AccuracyCompareException
+from components.utils.file_open_check import ms_open
 
 INVALID_ROW_VALUES = {
     "OpType": ["TransData"],
@@ -107,7 +108,7 @@ class Analyser:
         if strategy not in STRATEGIES:
             raise ValueError(f"strategy Should be one of {list(STRATEGIES)}")
         try:
-            with open(self.csv_path, "r") as csv_file:
+            with ms_open(self.csv_path, "r") as csv_file:
                 csv_rows = [row for row in csv.DictReader(csv_file) if self._is_valid_row(row)]
         except IOError as csv_file_except:
             utils.logger.error('Failed to open"' + self.csv_path + '", ' + str(csv_file_except))

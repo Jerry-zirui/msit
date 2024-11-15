@@ -23,6 +23,7 @@ import numpy as np
 
 from msquickcmp.npu.npu_dump_data import NpuDumpData
 from msquickcmp.common.utils import AccuracyCompareException, parse_input_shape_to_list
+from components.utils.file_open_check import ms_open
 
 FAKE_DYM_SHAPE_ONNX_MODEL_PATH = "fake_dym_shape_test_onnx_model.onnx"
 FAKE_DYM_SHAPE_OM_MODEL_PATH = "fake_dym_shape_test_onnx_model.om"
@@ -138,7 +139,7 @@ def fake_om_model(width_onnx_model):
 
 @pytest.fixture(scope="module", autouse=True)
 def fake_om_model_with_aipp(width_onnx_model):
-    with os.fdopen(os.open("fake_aipp.config", WRITE_FLAGS, WRITE_MODES), 'w') as file:
+    with ms_open(os.open("fake_aipp.config", WRITE_FLAGS, WRITE_MODES), 'w') as file:
         if file is not None:
             aipp_lines = [
                 "aipp_op{\n"

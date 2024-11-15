@@ -23,6 +23,7 @@ from model_evaluation.common import utils
 from model_evaluation.common.enum import AtcErr, Framework
 from model_evaluation.bean import ConvertConfig
 from model_evaluation.parser import ModelParser
+from components.utils.file_open_check import ms_open
 
 
 class TestModelParser(unittest.TestCase):
@@ -36,7 +37,7 @@ class TestModelParser(unittest.TestCase):
         err_file = 'atc_err_ez9010.txt'
         err_file_path = os.path.join(err_data_path, err_file)
 
-        with open(err_file_path) as f:
+        with ms_open(err_file_path) as f:
             lines: List[str] = f.readlines()
             self.errinfo = ''.join(lines)
 

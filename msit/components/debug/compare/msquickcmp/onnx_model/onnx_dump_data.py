@@ -147,7 +147,7 @@ class OnnxDumpData(DumpData):
     def _load_onnx(self, model_path):
         # model_path str -> read as bytes -> deserialize to onnx_model
         #                                 -> onnxruntime load as session
-        with open(model_path, "rb") as ff:
+        with ms_open(model_path, "rb") as ff:
             model_contents = ff.read()
         onnx_model = onnx.load_model(model_path)
         unique_index = 999
