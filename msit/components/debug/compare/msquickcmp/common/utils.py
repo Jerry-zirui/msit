@@ -32,6 +32,7 @@ from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 
 from components.utils.security_check import get_valid_write_path
 from components.debug.common import logger
+from components.utils.check.rule import Rule
 
 
 ACCURACY_COMPARISON_INVALID_PARAM_ERROR = 1
@@ -658,8 +659,9 @@ def str2bool(v):
 def merge_csv(csv_list, output_dir, output_csv_name):
     df_list = []
     for csv_file in csv_list:
-        df = pd.read_csv(csv_file)
-        df_list.append(df)
+        if Rule.input_file().check(csv_file):
+            df = pd.read_csv(csv_file)
+            df_list.append(df)
     merged_df = pd.concat(df_list)
     merged_df = merged_df.drop_duplicates()
     merged_df = merged_df.fillna("NaN")

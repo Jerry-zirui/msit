@@ -27,6 +27,7 @@ import numpy as np
 import tensorflow as tf
 from msquickcmp.common import utils, tf_common
 from msquickcmp.common.dump_data import DumpData
+from components.utils.check.rule import Rule
 
 
 def parse_ops_name_from_om_json(tf_json_path):
@@ -111,8 +112,9 @@ class TfSaveModelDumpData(DumpData):
                 input_name = self.input_shape_list[i][0]
                 input_shape = self.input_shape_list[i][1]
                 data_type = self.inputs_dtype.get(input_name)
-                input_data = np.fromfile(input_file, dtype=data_type).reshape(input_shape)
-                self.inputs_data[input_name] = input_data
+                if Rule.input_file().check(input_file):
+                    input_data = np.fromfile(input_file, dtype=data_type).reshape(input_shape)
+                    self.inputs_data[input_name] = input_data
         else:
             # generate random input data
             for input_shape_t in self.input_shape_list:

@@ -30,6 +30,7 @@ import tensorflow as tf
 from msquickcmp.atc import atc_utils
 from msquickcmp.common import utils, tf_common
 from tensorflow.core.protobuf.rewriter_config_pb2 import RewriterConfig
+from components.utils.check.rule import Rule
 
 
 class NpuTfAdapterDumpData(object):
@@ -88,7 +89,8 @@ class NpuTfAdapterDumpData(object):
                 # convert .bin to numpy
                 data_type = file_name.rsplit("_", 1)[-1].split(".")[0]
                 input_name = file_name.rsplit("_", 1)[0]
-                input_data = np.fromfile(input_file, dtype=data_type).reshape(self.input_shape.get(input_name))
+                if Rule.input_file().check(input_file):
+                    input_data = np.fromfile(input_file, dtype=data_type).reshape(self.input_shape.get(input_name))
                 self.inputs_data[input_name] = input_data
         else:
             for input_name, shape_str in self.input_shape.items():

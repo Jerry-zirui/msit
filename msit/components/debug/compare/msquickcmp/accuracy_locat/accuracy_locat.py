@@ -19,6 +19,8 @@ import os
 
 import numpy as np
 
+from components.utils.check.rule import Rule
+
 
 def calculate_flow(graph, startnode, endnode):
     """
@@ -102,11 +104,12 @@ def create_bin_file(out_path, matched_files):
     if not os.path.exists(bin_file_path):
         os.makedirs(bin_file_path)
     for i, npy_file in enumerate(matched_files):
-        data = np.load(npy_file)
-        bin_file_name = f'{i}.bin'
-        bin_file = os.path.join(bin_file_path, bin_file_name)
-        bin_files_list.append(bin_file)
-        data.tofile(bin_file)
+        if Rule.input_file().check(npy_file):
+            data = np.load(npy_file)
+            bin_file_name = f'{i}.bin'
+            bin_file = os.path.join(bin_file_path, bin_file_name)
+            bin_files_list.append(bin_file)
+            data.tofile(bin_file)
     bin_files_name_list = ','.join(bin_files_list)
     return bin_files_name_list
 
