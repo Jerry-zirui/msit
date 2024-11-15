@@ -21,6 +21,7 @@ import numpy as np
 
 
 from msit_llm.compare import torchair_acc_cmp
+from components.utils.file_open_check import ms_open
 
 
 FILE_PERMISSION = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP
@@ -76,7 +77,7 @@ def fake_pbtxt_file():
       }
     }"""
 
-    with os.fdopen(os.open(FAKE_PBTXT_FILE_PATH, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
+    with ms_open(os.open(FAKE_PBTXT_FILE_PATH, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
         ff.write(contents)
 
     yield
@@ -97,7 +98,7 @@ def fake_ge_dump_data():
     ]
     for file_name in file_names:
         file_path = os.path.join(base_path, file_name)
-        with os.fdopen(os.open(file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'wb') as ff:
+        with ms_open(os.open(file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'wb') as ff:
             pass
 
     yield

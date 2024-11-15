@@ -34,6 +34,7 @@ from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 from msquickcmp.npu.om_parser import OmParser
 
 from components.utils.check.rule import Rule
+from components.utils.file_open_check import ms_open
 
 
 BENCHMARK_DIR = "benchmark"
@@ -233,7 +234,7 @@ class NpuDumpData(DumpData):
             else:
                 raise AccuracyCompareException(utils.ACCURACY_COMPARISON_PARSER_JSON_FILE_ERROR)
             try:
-                with os.fdopen(os.open(acl_json_path, OPEN_FLAGS, OPEN_MODES), "w") as write_json:
+                with ms_open(os.open(acl_json_path, OPEN_FLAGS, OPEN_MODES), "w") as write_json:
                     try:
                         json.dump(load_dict, write_json)
                     except ValueError as exc:

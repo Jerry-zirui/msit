@@ -17,6 +17,7 @@ import stat
 import pytest
 
 from msquickcmp.net_compare import analyser
+from components.utils.file_open_check import ms_open
 
 
 OPEN_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
@@ -46,7 +47,7 @@ def fake_csv_file():
         "955,NaN,Node_Output,NaN,output_0.npy,0.704,0.761698,inf,3419.279248,63.709677,1.655235",
     ]
 
-    with os.fdopen(os.open(test_csv_file_name, OPEN_FLAGS, OPEN_MODES), 'w') as fout:
+    with ms_open(os.open(test_csv_file_name, OPEN_FLAGS, OPEN_MODES), 'w') as fout:
         fout.write(",".join(columns) + "\n")
         fout.write("\n".join(data))
 

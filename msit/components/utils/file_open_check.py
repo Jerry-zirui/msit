@@ -19,6 +19,7 @@ import re
 import logging
 from enum import Enum
 from components.utils.log import logger
+from components.utils.file_open_check import ms_open
 
 
 MAX_SIZE_UNLIMITE = -1  # 不限制，必须显式表示不限制，读取必须传入
@@ -337,7 +338,7 @@ def ms_open(file, mode="r", max_size=None, softlink=False, write_permission=PERM
         flags = flags | os.O_TRUNC | os.O_CREAT
     if "a" in mode:
         flags = flags | os.O_APPEND | os.O_CREAT
-    return os.fdopen(os.open(file, flags, mode=write_permission), mode, **kwargs)
+    return ms_open(os.open(file, flags, mode=write_permission), mode, **kwargs)
 
 
 class UmaskWrapper:

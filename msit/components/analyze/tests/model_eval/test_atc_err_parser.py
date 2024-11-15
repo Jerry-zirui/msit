@@ -19,6 +19,7 @@ from typing import List
 
 from model_evaluation.common.enum import AtcErr
 from model_evaluation.parser import AtcErrParser
+from components.utils.file_open_check import ms_open
 
 
 class TestAtcErrParser(unittest.TestCase):
@@ -38,7 +39,7 @@ class TestAtcErrParser(unittest.TestCase):
             errfile_path = os.path.join(err_path, err_file)
             if not os.path.isfile(errfile_path):
                 continue
-            with open(errfile_path) as f:
+            with ms_open(errfile_path) as f:
                 lines: List[str] = f.readlines()
                 errinfo = ''.join(lines)
                 self.errinfo_map[errcode] = errinfo

@@ -25,6 +25,7 @@ import msit_llm.compare.cmp_utils
 from msit_llm.compare import atb_acc_cmp
 
 from components.llm.msit_llm.common.constant import GLOBAL_AIT_DUMP_PATH
+from components.utils.file_open_check import ms_open
 
 FILE_PERMISSION = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP
 FAKE_GOLDEN_DATA_PATH = "test_acc_cmp_fake_golden_data.npy"
@@ -73,7 +74,7 @@ def test_metadata_path():
     metadata = {0: {0: [FAKE_GOLDEN_DATA_PATH, FAKE_MY_DATA_PATH]}}
 
     metadata_json_path = os.path.join(test_metadata_path, "metadata.json")
-    with os.fdopen(os.open(metadata_json_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
+    with ms_open(os.open(metadata_json_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
         json.dump(metadata, ff)
 
     yield test_metadata_path
@@ -85,13 +86,13 @@ def test_metadata_path():
 @pytest.fixture(scope='module')
 def test_torch_path():
     test_torch_path = "test_acc_cmp_fake_torch"
-    with open("testcase/test_compare/json/model_tree.json") as f:
+    with ms_open("testcase/test_compare/json/model_tree.json") as f:
         torch_topo = json.load(f)
 
     if not os.path.exists(test_torch_path):
         os.makedirs(os.path.join(test_torch_path, "1111_npu0/0/"), mode=0o750)
         _json_path = os.path.join(test_torch_path, "1111_npu0/model_tree.json")
-        with os.fdopen(os.open(_json_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
+        with ms_open(os.open(_json_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
             json.dump(torch_topo, ff)
 
     yield test_torch_path
@@ -103,14 +104,14 @@ def test_torch_path():
 @pytest.fixture(scope='module')
 def test_atb_path():
     test_atb_path = "test_acc_cmp_fake_atb"
-    with open("testcase/test_compare/json/Bloom7BFlashAttentionModel.json") as f:
+    with ms_open("testcase/test_compare/json/Bloom7BFlashAttentionModel.json") as f:
         atb_topo = json.load(f)
 
     if not os.path.exists(test_atb_path):
         os.makedirs(os.path.join(test_atb_path, f"{GLOBAL_AIT_DUMP_PATH}/tensors/1_2222/0/"), mode=0o750)
         os.makedirs(os.path.join(test_atb_path, f"{GLOBAL_AIT_DUMP_PATH}/model/2222/"), mode=0o750)
         _json_path = os.path.join(test_atb_path, f"{GLOBAL_AIT_DUMP_PATH}/model/2222/BloomModel.json")
-        with os.fdopen(os.open(_json_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
+        with ms_open(os.open(_json_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as ff:
             json.dump(atb_topo, ff)
 
     yield test_atb_path

@@ -16,6 +16,7 @@ from argparse import ArgumentTypeError
 import os
 import stat
 import pytest
+from components.utils.file_open_check import ms_open
 
 from msit_llm.common.utils import (
     check_positive_integer,
@@ -42,7 +43,7 @@ def temp_large_file(tmp_path_factory):
     # 创建文件并指定权限
 
     # 使用文件描述符创建文件对象
-    with os.fdopen(os.open(file_path, os.O_CREAT | os.O_WRONLY, file_permissions), 'wb') as f:
+    with ms_open(os.open(file_path, os.O_CREAT | os.O_WRONLY, file_permissions), 'wb') as f:
         f.write(b'hello')
     yield file_path
     if os.path.exists(file_path):

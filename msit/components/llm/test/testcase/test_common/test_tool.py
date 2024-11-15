@@ -17,6 +17,7 @@ import stat
 import pytest
 import torch
 from msit_llm.common.tool import TensorBinFile, read_atb_data
+from components.utils.file_open_check import ms_open
 
 # Mocked binary data for testing purposes
 MOCKED_BINARY_DATA = (
@@ -55,7 +56,7 @@ def create_mocked_bin_file(tmp_path):
     # 创建文件并指定权限
 
     # 使用文件描述符创建文件对象
-    with os.fdopen(os.open(bin_file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'wb') as f:
+    with ms_open(os.open(bin_file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'wb') as f:
         f.write(MOCKED_BINARY_DATA)
     yield bin_file_path
     if os.path.exists(bin_file_path):
@@ -68,7 +69,7 @@ def create_unsupport_dtype_bin_file(tmp_path):
     unsupport_dtype_file_path = tmp_path / "unsupport_dtype_file.bin"
     unsupport_dtype_file_path = str(unsupport_dtype_file_path)
     
-    with os.fdopen(os.open(unsupport_dtype_file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'wb') as f:
+    with ms_open(os.open(unsupport_dtype_file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'wb') as f:
         f.write(UNSUPPORT_DTYPE_BINARY_DATA)
     yield unsupport_dtype_file_path
     if os.path.exists(unsupport_dtype_file_path):
@@ -79,7 +80,7 @@ def create_unsupport_dtype_bin_file(tmp_path):
 def create_invalid_format_file(tmp_path):
     invalid_file_path = tmp_path / "invalid_file.txt"
     invalid_file_path = str(invalid_file_path)
-    with os.fdopen(os.open(invalid_file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as f:
+    with ms_open(os.open(invalid_file_path, os.O_CREAT | os.O_WRONLY, FILE_PERMISSION), 'w') as f:
         f.write("Some random text")
     yield invalid_file_path
     if os.path.exists(invalid_file_path):

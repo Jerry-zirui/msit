@@ -62,7 +62,7 @@ def write_json_file(data_id, data_path, json_path, token_id, my_path):
     else:
         json_path = load_file_to_read_common_check(json_path)
 
-        with open(json_path, 'r') as json_file:
+        with ms_open(json_path, 'r') as json_file:
             json_data = json.load(json_file)
 
     json_data[data_id] = {token_id: [data_path, my_path]}

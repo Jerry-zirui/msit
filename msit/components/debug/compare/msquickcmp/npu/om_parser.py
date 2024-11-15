@@ -25,6 +25,7 @@ import numpy as np
 from msquickcmp.common import utils
 from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 from msquickcmp.common.utils import AccuracyCompareException
+from components.utils.file_open_check import ms_open
 
 GRAPH_OBJECT = "graph"
 OP_OBJECT = "op"
@@ -96,7 +97,7 @@ class OmParser(object):
             when invalid json file path throw exception
         """
         try:
-            with open(json_file_path, "r") as input_file:
+            with ms_open(json_file_path, "r") as input_file:
                 try:
                     return json.load(input_file)
                 except Exception as exc:
