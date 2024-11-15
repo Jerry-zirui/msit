@@ -139,7 +139,7 @@ std::string GetRoot(const std::string& path) {
     std::string parentDir = GetParentDir(path);
     // 如果父目录存在且已经创建了，就返回
     if (stat(parentDir.c_str(), nullptr) == 0) {
-        return path;  // 返回需要创建的目录路径
+        return GetParentDir(path);  // 返回需要创建的目录路径
     }
     return GetRoot(parentDir);  // 递归向上查找
 }
