@@ -21,6 +21,7 @@ import numpy as np
 
 from components.utils.log import logger
 from components.utils.check.string_checker import StringChecker
+from components.utils.check.rule import Rule
 
 
 IS_MSACCUCMP_PATH_SET = False
@@ -65,7 +66,8 @@ def set_msaccucmp_path_from_cann():
 
 def parse_torchair_dump_data(dump_file):
     if dump_file.endswith(".npz"):  # Custom converted data info
-        loaded = np.load(dump_file)
+        if Rule.input_file().check(dump_file):
+            loaded = np.load(dump_file)
         return loaded.get("inputs", []), loaded.get("outputs", [])
 
     if not IS_MSACCUCMP_PATH_SET:

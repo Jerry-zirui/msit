@@ -32,6 +32,8 @@ from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 
 from components.utils.security_check import get_valid_write_path
 from components.debug.common import logger
+from components.utils.check.rule import Rule
+
 from components.llm.msit_llm.common.utils import load_file_to_read_common_check
 
 ACCURACY_COMPARISON_INVALID_PARAM_ERROR = 1

@@ -17,6 +17,7 @@ import sys
 import numpy as np
 
 from msquickcmp.common import utils
+from components.utils.check.rule import Rule
 
 from components.llm.msit_llm.common.utils import load_file_to_read_common_check
 
