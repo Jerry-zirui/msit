@@ -27,8 +27,6 @@ import copy
 from google.protobuf import text_format
 from components.utils.log import logger
 
-logger.name = 'msit_graph_analyze_logger'
-
 class GraphSummary:
     def __init__(self):
         # Maps node names to their input names
@@ -57,10 +55,12 @@ class GraphAnalyze:
     @staticmethod
     def _load_graph_def_from_pb(path):
         """Loads an ONNX graph definition from a binary protocol buffer file."""
+        logging.info(f"Loading {input_path}, the graph maybe huge, please wait a minute...")
         with open(path, "rb") as f:
             data = f.read()
             model = onnx.ModelProto()
             text_format.Parse(data, model)
+        logging.info(f"Load {input_path} success!")
         return model.graph
 
     @staticmethod
@@ -614,7 +614,6 @@ class GraphAnalyze:
     @staticmethod
     def print_graph_stat(input_path):
         """Prints statistics about the operations in an ONNX graph."""
-        logging.info(f"Loading from {input_path}")
         graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
 
         op_stat = Counter()
