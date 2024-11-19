@@ -66,7 +66,7 @@ class StatCommand(BaseCommand):
             required = True,
             help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
-        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
     
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -92,7 +92,7 @@ class StripCommand(BaseCommand):
             default='./',
             help='output pbtxt path.E.g:--output /xx/xxxx/xx.pbtxt'
         )
-        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -125,7 +125,7 @@ class FindCommand(BaseCommand):
             action="append",
             help = "attribute in the form of key=value"
         )
-        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -150,7 +150,7 @@ class FindAttrCommand(BaseCommand):
             action="append",
             help = "attribute in the form of key=value"
         )
-        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -168,7 +168,7 @@ class DetectCircleCommand(BaseCommand):
             required = True,
             help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
-        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -205,7 +205,7 @@ class CompareCommand(BaseCommand):
             action="append",
             help = "Skip to compare attributes by name in the first graph"
         )
-        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -301,7 +301,7 @@ class ExtractCommand(BaseCommand):
             action="append",
             help="Specify a node type which stop the extract iteration. E.g: --stop_type type1 --stop_type type2"
         )
-        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
