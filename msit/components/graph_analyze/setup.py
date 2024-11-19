@@ -30,7 +30,7 @@ msit_sub_tasks = [
     {
         "name": "graph_analyze",
         "help_info": "Graph analyze tool to analyze GE graph",
-        "module": "graph.__main__",
+        "module": "msit_graph.__main__",
         "attr": "get_cmd_instance",
     }
 ]
@@ -66,6 +66,6 @@ setup(
     python_requires='>=3.7',
     entry_points={
         'msit_sub_task': msit_sub_task_entry_points,
-        'msit_sub_task_installer': ['msit-graph_analyze=graph.__install__:GraphAnalyzeInstall'],
+        'msit_sub_task_installer': ['msit-graph_analyze=msit_graph.__install__:GraphAnalyzeInstall'],
     },
 )
