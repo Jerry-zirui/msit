@@ -414,31 +414,31 @@ class GraphAnalyze:
                     logging.info(f"Maybe circle: {in_name} -> {node_name}")
 
     @staticmethod
-def find_by_attr(input_path, attrs=None):
-    """Finds nodes in the graph by their attributes."""
-    logging.info(f"Begin to read in graph from file {input_path}")
-    
-    if attrs is None or not attrs:
-        logging.info("No attribute keys or values provided.")
-        return
-    
-    # 将 attrs 转换为字典
-    try:
-        keys_to_values = {item.split('=')[0]: item.split('=')[1] for item in attrs}
-    except ValueError:
-        logging.error("Invalid attribute format. Use key=value.")
-        return
-    
-    graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
-    for node in graph_def.node:
-        for attr in node.attribute:
-            expect_val = keys_to_values.get(attr.name, None)
-            if expect_val is not None:
-                if attr.type == 2:  # Assuming this represents an integer type
-                    if str(attr.i) == expect_val:
-                        logging.info(f"Node found: {node.name}, OpType: {node.op_type}")
-                else:
-                    logging.warning(f"Does not support attr type {attr.type} yet")
+    def find_by_attr(input_path, attrs=None):
+        """Finds nodes in the graph by their attributes."""
+        logging.info(f"Begin to read in graph from file {input_path}")
+        
+        if attrs is None or not attrs:
+            logging.info("No attribute keys or values provided.")
+            return
+        
+        # 将 attrs 转换为字典
+        try:
+            keys_to_values = {item.split('=')[0]: item.split('=')[1] for item in attrs}
+        except ValueError:
+            logging.error("Invalid attribute format. Use key=value.")
+            return
+        
+        graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
+        for node in graph_def.node:
+            for attr in node.attribute:
+                expect_val = keys_to_values.get(attr.name, None)
+                if expect_val is not None:
+                    if attr.type == 2:  # Assuming this represents an integer type
+                        if str(attr.i) == expect_val:
+                            logging.info(f"Node found: {node.name}, OpType: {node.op_type}")
+                    else:
+                        logging.warning(f"Does not support attr type {attr.type} yet")
 
 
     @staticmethod
