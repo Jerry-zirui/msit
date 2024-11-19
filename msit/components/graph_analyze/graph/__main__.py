@@ -51,7 +51,7 @@ class StatCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input"
+            dest = "input",
             type=check_input_path_legality,
             required = True,
             help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
@@ -68,7 +68,7 @@ class StripCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input"
+            dest = "input",
             type=check_input_path_legality,
             required = True,
             help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
@@ -95,7 +95,7 @@ class FindCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input"
+            dest = "input",
             type=check_input_path_legality,
             required = True,
             help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
@@ -127,7 +127,7 @@ class FindAttrCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input"
+            dest = "input",
             type=check_input_path_legality,
             required = True,
             help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
@@ -153,7 +153,7 @@ class DetectCircleCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input"
+            dest = "input",
             type=check_input_path_legality,
             required = True,
             help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
@@ -169,14 +169,14 @@ class CompareCommand(BaseCommand):
         
         parser.add_argument(
             "--graph1",
-            dest = "gragh1"
+            dest = "gragh1",
             type=check_input_path_legality,
             required = True,
             help = "The first graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "--graph2",
-            dest = "gragh2"
+            dest = "gragh2",
             type=check_input_path_legality,
             required = True,
             help = "The second graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
