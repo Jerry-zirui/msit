@@ -15,6 +15,7 @@ import torch.nn as nn
 from transformers.configuration_utils import PretrainedConfig
 from accelerate.hooks import add_hook_to_module, remove_hook_from_module
 
+from ascend_utils import ResListToRelease
 from ascend_utils.common.security import get_valid_write_path, check_type
 from msmodelslim import logger as msmodelslim_logger
 
@@ -38,6 +39,8 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import (
     weight_aware,
 )
 
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import *
+
 STAT_KEY_MAX = "max"
 STAT_KEY_MIN = "min"
 STAT_KEY_SHIFT = "shift"
@@ -48,93 +51,16 @@ STAT_KEY_SMOOTH_SCALE = "smooth_scale"
 STAT_KEY_VARIANCE = "std"
 
 
-def judge_model_with_accelerate(model: nn.Module):
-    for _, mod in model.named_modules():
-        if hasattr(mod, '_hf_hook'):
-            return True
-    return False
-
-
-def model_to_cpu(model):
-    if not judge_model_with_accelerate(model):
-        model.to("cpu")
-        return
-
-    for _, mod in model.named_modules():
-        try:
-            # npu, cuda -> cpu
-            mod.cpu()
-        except Exception as e:
-            # meta -> cpu
-            logger.info("Transfering meta model to cpu device...", e)
-            if hasattr(mod, "_hf_hook"):
-                mod._hf_hook.detach_hook(mod)
-
-
-def model_to_org_device_with_buffer(model, device_org='cpu'):
-    if not judge_model_with_accelerate(model):
-        model.to(device_org)
-
-    # 将原模型的权重恢复到GPU（或meta）上
-    for _, mod in model.named_modules():
-        if hasattr(mod, '_hf_hook'):
-            mod._hf_hook.init_hook(mod)
-    device_map = model.hf_device_map
-    for name, mod in model.named_modules():
-        # 需要将之前在cpu上可能产生的buffer同步转移到module所在的设备上
-        if not hasattr(mod, '_buffers'):
-            continue
-        if name in device_map:
-            device = f"npu:{device_map[name]}" if "npu" in model.device.type else device_map[name]
-        elif hasattr(mod, 'device'):
-            device = mod.device
-        else:
-            continue
-        for buffer_name, buffer in mod._buffers.items():
-            if buffer is not None:
-                mod.register_buffer(buffer_name, buffer.to(device))
-
-
-def deepcopy_model(model,
-                   logger,
-                   device_org=None,
-                   model_with_accelerate=True):
-    # 原模型转移到CPU上
-    for mod in model.modules():
-        try:
-            # npu, cuda -> cpu
-            mod.cpu()
-        except Exception as e:
-            # meta -> cpu
-            logger.info("Transfering meta model to cpu device...", e)
-            if hasattr(mod, "_hf_hook"):
-                mod._hf_hook.detach_hook(mod)
-
-    # 深拷贝model
-    new_model = copy.deepcopy(model)
-
-    # 删除accelerate封装的forward函数，将备份的forward函数恢复
-    new_model = remove_hook_from_module(new_model, True)
-
-    model_to_org_device_with_buffer(model, device_org)
-
-    return new_model
-
-
 def replace_rms_norm(model: nn.Module, norm_class_name: str):
     for name, module in model.named_modules():
         if module.__class__.__name__.lower() == 'layernorm':
             pass
         elif norm_class_name != 'layernorm' and module.__class__.__name__.lower() == norm_class_name.lower():
-            new_module = NormBias(module)
-
-            if hasattr(module, '_hf_hook'):
-                module._hf_hook.weights_map = None
-                new_module.old_hook = module._hf_hook
-            else:
+            with PrepareWeight(module):
+                new_module = NormBias(module)
                 new_module.to(module.weight.data.device)
-
-            GraphOpt.set_module(model, name, new_module)
+                move_update_weight_hook_if_need(module, new_module)
+                GraphOpt.set_module(model, name, new_module)
 
 
 class AntiOutlier(object):
@@ -155,7 +81,6 @@ class AntiOutlier(object):
             raise TypeError("model must be nn.Module, please check it.")
         self.calib_data = [] if calib_data is None else self.check_calib_data(calib_data)
         check_type(cfg, AntiOutlierConfig, param_name="config")
-        self.with_accelerate = judge_model_with_accelerate(model)
 
         self.cfg = cfg
         self.device = self.cfg.device
@@ -174,29 +99,16 @@ class AntiOutlier(object):
             self.logger.info("Transfer done. Suggest to check model and calib_data (if provided) on the "
                              "device that `AntiOutlierConfig` indicates.")
 
+        replace_device_align_hook_if_needed(model)
+
         self.norm_class_name = norm_class_name
-        self.org_model = model
+        self.model = model
+        self.norm_linear_subgraph = None
 
         # 保存anti_outlier处理前的原始权重，为避免显存的额外占用，原始权重放在内存上
         states_dic = {}
-        for key, value in self.org_model.state_dict().items():
+        for key, value in self.model.state_dict().items():
             states_dic[key] = copy.deepcopy(value).to('cpu')
-
-        try:
-            self.model_with_accelerate = judge_model_with_accelerate(model)
-        except Exception as e:
-            raise Exception("Please check the model and configuration.", e) from e
-        if not self.model_with_accelerate:
-            self.device_org = next(model.parameters()).device
-        else:
-            self.device_org = None
-
-        # self.model = deepcopy_model(model,
-        #                             self.logger,
-        #                             device_org=self.device_org,
-        #                             model_with_accelerate=self.model_with_accelerate).float()
-        self.model = model
-        self.norm_linear_subgraph = None
 
         if calib_data is None:
             calib_data = []
@@ -233,8 +145,6 @@ class AntiOutlier(object):
             self.linear_linear_subgraph = self.dag.get_linear_linear_subgraph()
             self.norm_linear_subgraph.update(self.linear_linear_subgraph)
 
-        del self.model
-        self.model = self.org_model
         replace_rms_norm(self.model, self.norm_class_name)
         gc.collect()
         return
@@ -410,7 +320,7 @@ class AntiOutlier(object):
                     break
             if element_not_tensor:
                 break
-                
+
         if element_not_tensor:
             self.logger.warning("Not all elements in calib_data are torch.Tensor, "
                                 "please make sure that the model can run with model(*(calib_data[0]))")
@@ -441,14 +351,15 @@ class AntiOutlier(object):
                 mod = PatternProcess.get_module_by_name(self.model, name)
                 linear_modules.append(mod)
 
-            if self.cfg.anti_method == 'm1' or self.cfg.anti_method == 'm5':
-                smooth_ln_fcs(self.cfg, norm_module, linear_modules, stats, alpha=self.cfg.alpha)
-            elif self.cfg.anti_method == 'm2':
-                os_ln_fcs(self.cfg, norm_module, linear_modules, stats, os_k=self.cfg.os_k)
-            elif self.cfg.anti_method == 'm3':
-                weight_aware(self.cfg, norm_module, linear_modules, stats)
-            elif self.cfg.anti_method == 'm4':
-                iter_smooth(self.cfg, norm_module, linear_modules, stats, num_attention_heads)
-
-
-    
+            with ResListToRelease(
+                    *[PrepareWeight(norm_module, post_force=True, post_recurse=True)] + [
+                        PrepareWeight(mod, post_force=True) for mod in
+                        linear_modules]):
+                if self.cfg.anti_method == 'm1' or self.cfg.anti_method == 'm5':
+                    smooth_ln_fcs(self.cfg, norm_module, linear_modules, stats, alpha=self.cfg.alpha)
+                elif self.cfg.anti_method == 'm2':
+                    os_ln_fcs(self.cfg, norm_module, linear_modules, stats, os_k=self.cfg.os_k)
+                elif self.cfg.anti_method == 'm3':
+                    weight_aware(self.cfg, norm_module, linear_modules, stats)
+                elif self.cfg.anti_method == 'm4':
+                    iter_smooth(self.cfg, norm_module, linear_modules, stats, num_attention_heads)
