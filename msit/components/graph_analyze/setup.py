@@ -30,7 +30,7 @@ msit_sub_tasks = [
     {
         "name": "graph_analyze",
         "help_info": "Graph analyze tool to analyze GE graph",
-        "module": "graph_extract.__main__",
+        "module": "graph.__main__",
         "attr": "get_cmd_instance",
     }
 ]
