@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import argparse
+
 from components.utils.parser import BaseCommand
 from components.utils.log import logger, set_log_level, LOG_LEVELS
 from msit_graph.graph_extract.graph_extract import GraphAnalyze
