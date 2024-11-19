@@ -41,16 +41,16 @@ msit_sub_task_entry_points = [
 ]
 
 setup(
-    name='msit-analyze',
+    name='msit-graph_analyze',
     version='7.0.0c912',
-    description='inference analyze tool',
+    description='graph analyze tool',
     long_description=long_description,
     long_description_content_type='text/markdown',
     url=config.get('URL', 'msit_url'),
     packages=find_packages(),
-    package_data={'model_evaluation': ['data/op_map/*.yaml']},
+    package_data={'': ['*.sh', '*.cpp', '*.h', '*.txt']},
     license='Apache-2.0',
-    keywords='analyze tool',
+    keywords='graph analyze tool',
     install_requires=required,
     classifiers=[
         'Development Status :: Alpha',
@@ -66,6 +66,6 @@ setup(
     python_requires='>=3.7',
     entry_points={
         'msit_sub_task': msit_sub_task_entry_points,
-        'msit_sub_task_installer': ['msit-analyze=model_evaluation.__install__:AnalyzeInstall'],
+        'msit_sub_task_installer': ['msit-graph_analyze=graph_extract.__install__:AnalyzeInstall'],
     },
 )
