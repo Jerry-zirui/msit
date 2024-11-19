@@ -179,14 +179,14 @@ class CompareCommand(BaseCommand):
         
         parser.add_argument(
             "--graph1",
-            dest = "gragh1",
+            dest = "graph1",
             type=check_input_path_legality,
             required = True,
             help = "The first graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "--graph2",
-            dest = "gragh2",
+            dest = "graph2",
             type=check_input_path_legality,
             required = True,
             help = "The second graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
@@ -209,7 +209,7 @@ class CompareCommand(BaseCommand):
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.compare(args.gragh1, args.graph2, args.ignore_node, args.ignore_attr)
+        GraphAnalyze.compare(args.graph1, args.graph2, args.ignore_node, args.ignore_attr)
 
         
 class ExtractCommand(BaseCommand):
