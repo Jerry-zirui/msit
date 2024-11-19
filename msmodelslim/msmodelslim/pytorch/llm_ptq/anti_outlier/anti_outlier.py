@@ -198,6 +198,7 @@ class AntiOutlier(object):
                                         model_with_accelerate=self.model_with_accelerate).float()
         else:
             self.model = model
+        self.norm_linear_subgraph = None
 
         if calib_data is None:
             calib_data = []
