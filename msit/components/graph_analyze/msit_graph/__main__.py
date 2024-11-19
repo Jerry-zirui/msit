@@ -15,6 +15,7 @@
 import argparse
 
 from components.utils.parser import BaseCommand
+from components.utils.file_open_check import FileStat
 from components.utils.log import logger, set_log_level, LOG_LEVELS
 from msit_graph.graph_extract.graph_extract import GraphAnalyze
 
@@ -26,12 +27,15 @@ def check_output_path_legality(value):
     path_value = value
     try:
         file_stat = FileStat(path_value)
+    except FileNotFoundError:
+        raise argparse.ArgumentTypeError(f"output path '{path_value}' does not exist.")
+    except PermissionError:
+        raise argparse.ArgumentTypeError(f"permission denied for output path '{path_value}'.")
     except Exception as err:
-        raise argparse.ArgumentTypeError(f"output path is illegal. Please check.") from err
+        raise argparse.ArgumentTypeError(f"an unexpected error occurred while checking the output path '{path_value}': {err}")
     if not file_stat.is_basically_legal("write", strict_permission=False):
-        raise argparse.ArgumentTypeError(f"output path can not be written. Please check.")
+        raise argparse.ArgumentTypeError(f"output path '{path_value}' cannot be written to.")
     return path_value
-
 
 def check_input_path_legality(value):
     if not value:
@@ -40,10 +44,14 @@ def check_input_path_legality(value):
     for input_path in inputs_list:
         try:
             file_stat = FileStat(input_path)
+        except FileNotFoundError:
+            raise argparse.ArgumentTypeError(f"input path '{input_path}' does not exist.")
+        except PermissionError:
+            raise argparse.ArgumentTypeError(f"permission denied for input path '{input_path}'.")
         except Exception as err:
-            raise argparse.ArgumentTypeError(f"input path:{input_path} is illegal. Please check.") from err
+            raise argparse.ArgumentTypeError(f"an unexpected error occurred while checking the input path '{input_path}': {err}")
         if not file_stat.is_basically_legal('read', strict_permission=False):
-            raise argparse.ArgumentTypeError(f"input path:{input_path} is illegal. Please check.")
+            raise argparse.ArgumentTypeError(f"input path '{input_path}' cannot be read.")
     return value
 
 
