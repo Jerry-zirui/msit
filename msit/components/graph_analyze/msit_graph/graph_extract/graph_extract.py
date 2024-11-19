@@ -19,7 +19,6 @@ import argparse
 from collections import Counter
 from collections import defaultdict
 import onnx
-import logging
 import os
 import sys
 import copy
@@ -55,12 +54,12 @@ class GraphAnalyze:
     @staticmethod
     def _load_graph_def_from_pb(path):
         """Loads an ONNX graph definition from a binary protocol buffer file."""
-        logging.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
+        logger.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
         with open(path, "rb") as f:
             data = f.read()
             model = onnx.ModelProto()
             text_format.Parse(data, model)
-        logging.info(f"Load {path} success!")
+        logger.info(f"Load {path} success!")
         return model.graph
 
     @staticmethod
@@ -89,7 +88,7 @@ class GraphAnalyze:
             return 0, ""
         name_and_index = tensor_name.rsplit(":", 1)
         if len(name_and_index) != 2:
-            logging.warning(f"Invalid node input {tensor_name}")
+            logger.warning(f"Invalid node input {tensor_name}")
         name, index = tensor_name.rsplit(":", 1)
         return int(index), name
 
@@ -122,7 +121,7 @@ class GraphAnalyze:
             )
             if len(node.output) == 0:
                 if len(gs.names_to_output_names[node_name]) != 0:
-                    logging.warning(f"The node {node_name} does not have output record, but found input record from others")
+                    logger.warning(f"The node {node_name} does not have output record, but found input record from others")
             for input_name in node.input:
                 gs.names_to_output_names[GraphAnalyze._get_node_name(input_name)].append(node_name)
             gs.names_to_seq_num[node_name] = seq
@@ -201,7 +200,7 @@ class GraphAnalyze:
         for dump_name in dump_names:
             dump_node = gs.names_to_node.get(dump_name, None)
             if dump_node is None:
-                logging.warning(f"The node {dump_name} does not exist")
+                logger.warning(f"The node {dump_name} does not exist")
             else:
                 dump_nodes.append(dump_node)
         dump_nodes.sort(key=lambda node: gs.names_to_seq_num[node.name])
@@ -210,8 +209,8 @@ class GraphAnalyze:
         for dump_node in dump_nodes:
             out.node.extend([copy.deepcopy(dump_node)])
 
-        logging.info(f"Save to {output_path}")
-        logging.info(f"Total nodes = {len(out.node)}")
+        logger.info(f"Save to {output_path}")
+        logger.info(f"Total nodes = {len(out.node)}")
         GraphAnalyze._save_graph_def(out, output_path, as_text=True)
 
     @staticmethod
@@ -226,12 +225,12 @@ class GraphAnalyze:
         if only_backward:
             lookup_directions ^= GraphAnalyze.LOOKUP_FORWARD
         if lookup_directions == 0:
-            logging.error("The --only_forward and --only_backward cannot exist at the same time")
+            logger.error("The --only_forward and --only_backward cannot exist at the same time")
             return set()
 
         start_nodes = [node_name for node_name in name if node_name in gs.names_to_node]
 
-        logging.info(f"Begin to find dump nodes, start nodes {start_nodes}")
+        logger.info(f"Begin to find dump nodes, start nodes {start_nodes}")
         return GraphAnalyze._lookup_dump_nodes(
             gs, start_nodes, stop_names, stop_types, stop_leaves_count, layer_number, lookup_directions
         )
@@ -242,13 +241,13 @@ class GraphAnalyze:
         if start_names is None and end_names is None:
             return set()
         if start_names is None or end_names is None:
-            logging.error("The number of --start_name and the --end_name must be the same")
+            logger.error("The number of --start_name and the --end_name must be the same")
             return set()
         if len(start_names) != len(end_names):
-            logging.error("The number of --start_name and the --end_name must be the same")
+            logger.error("The number of --start_name and the --end_name must be the same")
             return set()
 
-        logging.info("Begin to lookup nodes by start and end nodes...")
+        logger.info("Begin to lookup nodes by start and end nodes...")
         dump_nodes = set()
         for start, end in list(zip(start_names, end_names)):
             nodes_to_end = set()
@@ -287,7 +286,7 @@ class GraphAnalyze:
         """Looks up nodes using method 3."""
         if name_prefix is None:
             return set()
-        logging.info("Begin to lookup nodes by name prefixes...")
+        logger.info("Begin to lookup nodes by name prefixes...")
         dump_nodes = set()
         for name in gs.names_to_node.keys():
             for prefix in name_prefix:
@@ -307,7 +306,7 @@ class GraphAnalyze:
         if not output_path:
             output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
 
-        logging.info(f"Begin to read in graph from file {input_path}")
+        logger.info(f"Begin to read in graph from file {input_path}")
         graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
 
         gs = GraphAnalyze._build_graph_summary(graph_def)
@@ -326,7 +325,7 @@ class GraphAnalyze:
         dump_node_names.update(GraphAnalyze._lookup_names_method3(gs, name_prefix))
 
         if len(dump_node_names) == 0:
-            logging.error("No nodes to dump")
+            logger.error("No nodes to dump")
             return -1
         GraphAnalyze._generate_graph(gs, dump_node_names, output_path, without_leaves)
         return 0
@@ -334,7 +333,7 @@ class GraphAnalyze:
     @staticmethod
     def find_by_type(input_path, node_type=None):
         """Finds nodes in the graph by their operation type."""
-        logging.info(f"Begin to read in graph from file {input_path}")
+        logger.info(f"Begin to read in graph from file {input_path}")
         graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
 
         node_types_to_names = {}
@@ -347,18 +346,18 @@ class GraphAnalyze:
                     else:
                         node_types_to_names[node.op_type] = [node.name, ]
         for node_type, node_names in node_types_to_names.items():
-            logging.info(f"Node type {node_type}:")
+            logger.info(f"Node type {node_type}:")
             node_names.sort()
             for node_name in node_names:
-                logging.info(f"  {node_name}")
+                logger.info(f"  {node_name}")
 
     @staticmethod
     def detect_circle(input_path):
         """Detects circular references in the graph."""
-        logging.info(f"Begin to read in graph from file {input_path}")
+        logger.info(f"Begin to read in graph from file {input_path}")
         graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
         gs = GraphAnalyze._build_graph_summary(graph_def)
-        logging.info("Load graph end")
+        logger.info("Load graph end")
 
         # Collect start nodes which have no input or have outer input nodes.
         nodes = []
@@ -380,7 +379,7 @@ class GraphAnalyze:
             if not has_input or all_input_not_in_graph:
                 nodes.append(name)
                 continue
-        logging.info(f"Start nodes count {len(nodes)}: {nodes}")
+        logger.info(f"Start nodes count {len(nodes)}: {nodes}")
 
         while len(nodes) > 0:
             node = nodes.pop(0)
@@ -399,10 +398,10 @@ class GraphAnalyze:
                         break
                 if all_input_seen:
                     if out_name in seen_nodes:
-                        logging.error(f"Error: node {out_name} in seen node")
+                        logger.error(f"Error: node {out_name} in seen node")
                         continue
                     nodes.append(out_name)
-        logging.info(f"total num {len(gs.names_to_node)}, seen num {len(seen_nodes)}")
+        logger.info(f"total num {len(gs.names_to_node)}, seen num {len(seen_nodes)}")
 
         dump_node_names = set()
         for node_name in gs.names_to_node:
@@ -411,22 +410,22 @@ class GraphAnalyze:
             dump_node_names.add(node_name)
             for in_name in gs.names_to_input_names.get(node_name, []):
                 if in_name in seen_nodes:
-                    logging.info(f"Maybe circle: {in_name} -> {node_name}")
+                    logger.info(f"Maybe circle: {in_name} -> {node_name}")
 
     @staticmethod
     def find_by_attr(input_path, attrs=None):
         """Finds nodes in the graph by their attributes."""
-        logging.info(f"Begin to read in graph from file {input_path}")
+        logger.info(f"Begin to read in graph from file {input_path}")
         
         if attrs is None or not attrs:
-            logging.info("No attribute keys or values provided.")
+            logger.info("No attribute keys or values provided.")
             return
         
         # 将 attrs 转换为字典
         try:
             keys_to_values = {item.split('=')[0]: item.split('=')[1] for item in attrs}
         except ValueError:
-            logging.error("Invalid attribute format. Use key=value.")
+            logger.error("Invalid attribute format. Use key=value.")
             return
         
         graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
@@ -436,9 +435,9 @@ class GraphAnalyze:
                 if expect_val is not None:
                     if attr.type == 2:  # Assuming this represents an integer type
                         if str(attr.i) == expect_val:
-                            logging.info(f"Node found: {node.name}, OpType: {node.op_type}")
+                            logger.info(f"Node found: {node.name}, OpType: {node.op_type}")
                     else:
-                        logging.warning(f"Does not support attr type {attr.type} yet")
+                        logger.warning(f"Does not support attr type {attr.type} yet")
 
 
     @staticmethod
@@ -457,14 +456,14 @@ class GraphAnalyze:
         """Prints nodes that are unique to each graph."""
         names_1_only = set(nodes1) - set(nodes2)
         if len(names_1_only) > 0:
-            logging.info(f"    Only in graph {graph1_name}:")
+            logger.info(f"    Only in graph {graph1_name}:")
             for name in names_1_only:
-                logging.info(f"        {name}")
+                logger.info(f"        {name}")
         names_2_only = set(nodes2) - set(nodes1)
         if len(names_2_only) > 0:
-            logging.info(f"    Only in graph {graph2_name}:")
+            logger.info(f"    Only in graph {graph2_name}:")
             for name in names_2_only:
-                logging.info(f"        {name}")
+                logger.info(f"        {name}")
 
     @staticmethod
     def _print_diff_input_num(node1, node2, gs1, gs2, graph1_name, graph2_name):
@@ -476,10 +475,10 @@ class GraphAnalyze:
         else:
             node_desc = f"node {name1} in graph {graph1_name} and {name2} in graph {graph2_name}"
         if len(gs1.names_to_data_input_names[name1]) != len(gs2.names_to_data_input_names[name2]):
-            logging.info(f"The data input count are different({len(gs1.names_to_data_input_names[name1])}/{len(gs2.names_to_data_input_names[name2])}) for {node_desc}")
+            logger.info(f"The data input count are different({len(gs1.names_to_data_input_names[name1])}/{len(gs2.names_to_data_input_names[name2])}) for {node_desc}")
             GraphAnalyze._print_diff_nodes(gs1.names_to_data_input_names[name1], gs2.names_to_data_input_names[name2], graph1_name, graph2_name)
         if len(gs1.names_to_ctrl_input_names[name1]) != len(gs2.names_to_ctrl_input_names[name2]):
-            logging.info(f"The control input count are different({len(gs1.names_to_ctrl_input_names[name1])}/{len(gs2.names_to_ctrl_input_names[name2])}) for {node_desc}")
+            logger.info(f"The control input count are different({len(gs1.names_to_ctrl_input_names[name1])}/{len(gs2.names_to_ctrl_input_names[name2])}) for {node_desc}")
             GraphAnalyze._print_diff_nodes(gs1.names_to_ctrl_input_names[name1], gs2.names_to_ctrl_input_names[name2], graph1_name, graph2_name)
 
     @staticmethod
@@ -497,13 +496,13 @@ class GraphAnalyze:
         def _print_head_once(node1, node2, graph1, graph2):
             if not getattr(_print_head_once, "printed", False):
                 if node1 == node2:
-                    logging.info(f"Node name {node1} in graph {graph1} and graph {graph2}")
+                    logger.info(f"Node name {node1} in graph {graph1} and graph {graph2}")
                     return
-                logging.info(f"Node name {node1} in graph {graph1} and node name {node2} in graph {graph2}")
+                logger.info(f"Node name {node1} in graph {graph1} and node name {node2} in graph {graph2}")
                 _print_head_once.printed = True
 
         if node1.op_type != node2.op_type:
-            logging.info(f"The node type are different {node1.op_type}/{node2.op_type} for node {node1.name} in graph {graph1_name} and node {node2.name} in graph {graph2_name}")
+            logger.info(f"The node type are different {node1.op_type}/{node2.op_type} for node {node1.name} in graph {graph1_name} and node {node2.name} in graph {graph2_name}")
             return
 
         # Compare attributes
@@ -516,22 +515,22 @@ class GraphAnalyze:
             attr2 = keys_to_attr2.get(key, None)
             if attr1 is None:
                 _print_head_once(node1.name, node2.name, graph1_name, graph2_name)
-                logging.warning(f"    The attr {key} does not exist on graph {graph1_name}")
+                logger.warning(f"    The attr {key} does not exist on graph {graph1_name}")
                 continue
             if attr2 is None:
                 _print_head_once(node1.name, node2.name, graph1_name, graph2_name)
-                logging.warning(f"    The attr {key} does not exist on graph {graph2_name}")
+                logger.warning(f"    The attr {key} does not exist on graph {graph2_name}")
                 continue
             value1 = getattr(attr1, GraphAnalyze._get_key_by_type_name(attr1.type))
             value2 = getattr(attr2, GraphAnalyze._get_key_by_type_name(attr2.type))
             if value1 != value2:
                 _print_head_once(node1.name, node2.name, graph1_name, graph2_name)
-                logging.info(f"    The value of attr {key} are different {value1}/{value2}")
+                logger.info(f"    The value of attr {key} are different {value1}/{value2}")
 
     @staticmethod
     def compare(graph1, graph2, ignore_node=None, ignore_attr=None):
         """Compares two ONNX graphs."""
-        logging.info(f"Begin to read in graph from file {graph1}")
+        logger.info(f"Begin to read in graph from file {graph1}")
         if ignore_attr is None:
             ignore_attr = set()
         else:
@@ -542,7 +541,7 @@ class GraphAnalyze:
             ignore_node = set(ignore_node)
         g1 = GraphAnalyze._load_graph_def_from_pb(graph1)
         gs1 = GraphAnalyze._build_graph_summary(g1)
-        logging.info(f"Begin to read in graph from file {graph2}")
+        logger.info(f"Begin to read in graph from file {graph2}")
         g2 = GraphAnalyze._load_graph_def_from_pb(graph2)
         gs2 = GraphAnalyze._build_graph_summary(g2)
 
@@ -551,11 +550,11 @@ class GraphAnalyze:
         output_names2 = GraphAnalyze._get_output_node_names(gs2)
         output_names1.sort(), output_names2.sort()
         if output_names1 != output_names2:
-            logging.info("The output nodes of the two graphs are different.")
+            logger.info("The output nodes of the two graphs are different.")
             GraphAnalyze._print_diff_nodes(output_names1, output_names2, graph1, graph2)
             return
         if len(output_names1) == 0:
-            logging.info("Cannot find output nodes from the graph, do not support this scenario now")
+            logger.info("Cannot find output nodes from the graph, do not support this scenario now")
             return
         node_names = list(zip(output_names1, output_names2))
         compared_node = set()
@@ -567,7 +566,7 @@ class GraphAnalyze:
                 continue
             compared_node.add(name1)
             if name1 in ignore_node or name2 in ignore_node:
-                logging.warning(f"Skip comparing node {name1}, {name2}")
+                logger.warning(f"Skip comparing node {name1}, {name2}")
                 continue
             node1 = gs1.names_to_node.get(name1, None)
             node2 = gs2.names_to_node.get(name2, None)
@@ -595,7 +594,7 @@ class GraphAnalyze:
         """Strips large strings from an ONNX model file."""
         if not output_path:
             output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
-        logging.info(f"Begin to read from {input_path} and write to {output_path}")
+        logger.info(f"Begin to read from {input_path} and write to {output_path}")
         line_count = drop_count = 0
         c_count = drop_c_count = 0
         with open(output_path, "w") as fw:
@@ -609,7 +608,7 @@ class GraphAnalyze:
                             drop_c_count += len(line)
                             continue
                     fw.write(line)
-        logging.info(f"Dropped lines count {drop_count}, char size {drop_c_count}; total lines count {line_count}, char size {c_count}")
+        logger.info(f"Dropped lines count {drop_count}, char size {drop_c_count}; total lines count {line_count}, char size {c_count}")
 
     @staticmethod
     def print_graph_stat(input_path):
@@ -620,6 +619,6 @@ class GraphAnalyze:
         for node in graph_def.node:
             op_stat[node.op_type] += 1
 
-        logging.info("Graph stats:")
+        logger.info("Graph stats:")
         for op, count in sorted(op_stat.items(), key=lambda x: x[0]):
-            logging.info(f"\t{op} = {count}")
+            logger.info(f"\t{op} = {count}")
