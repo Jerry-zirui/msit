@@ -14,7 +14,7 @@
 
 from components.utils.parser import BaseCommand
 from components.utils.log import logger, set_log_level, LOG_LEVELS
-from graph_extract.graph_extract import GraphAnalyze
+from graph.graph_extract.graph_extract import GraphAnalyze
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
 
