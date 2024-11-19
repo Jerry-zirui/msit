@@ -66,6 +66,6 @@ setup(
     python_requires='>=3.7',
     entry_points={
         'msit_sub_task': msit_sub_task_entry_points,
-        'msit_sub_task_installer': ['msit-graph_analyze=graph_extract.__install__:AnalyzeInstall'],
+        'msit_sub_task_installer': ['msit-graph_analyze=graph.__install__:AnalyzeInstall'],
     },
 )
