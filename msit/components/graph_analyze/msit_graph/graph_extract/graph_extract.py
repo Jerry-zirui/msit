@@ -616,8 +616,16 @@ class GraphAnalyze:
         graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
 
         op_stat = Counter()
-        for node in graph_def.node:
+        
+        def process_node(node):
             op_stat[node.op_type] += 1
+            for attr in node.attribute:
+                if attr.HasField('g'):  # Check if the attribute has a subgraph
+                    for subnode in attr.g.node:
+                        process_node(subnode)
+        
+        for node in graph_def.node:
+            process_node(node)
 
         logger.info("Graph stats:")
         for op, count in sorted(op_stat.items(), key=lambda x: x[0]):
