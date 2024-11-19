@@ -70,7 +70,7 @@ class StatCommand(BaseCommand):
     
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.print_graph_stat(args.input_path)
+        GraphAnalyze.print_graph_stat(args.input)
 
 class StripCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
