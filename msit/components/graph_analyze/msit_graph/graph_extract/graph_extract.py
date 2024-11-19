@@ -55,12 +55,12 @@ class GraphAnalyze:
     @staticmethod
     def _load_graph_def_from_pb(path):
         """Loads an ONNX graph definition from a binary protocol buffer file."""
-        logging.info(f"Loading {input_path}, the graph maybe huge, please wait a minute...")
+        logging.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
         with open(path, "rb") as f:
             data = f.read()
             model = onnx.ModelProto()
             text_format.Parse(data, model)
-        logging.info(f"Load {input_path} success!")
+        logging.info(f"Load {path} success!")
         return model.graph
 
     @staticmethod
