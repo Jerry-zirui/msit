@@ -272,6 +272,36 @@ class TorchDAGAdapter(object):
                 norm_linear_subgraph[norm_node].extend(qkv_linears)
         return norm_linear_subgraph
 
+    def get_pre_head_norm_and_head_pair(self) -> Tuple[str, str]:
+        norm_positions = [i for i, x in enumerate(self._node_list) if x.op_type.lower() in self.norm_nodes]
+        norm_node = self._node_list[norm_positions[-1]].name_in_network
+        lm_head = self._node_list[norm_positions[-1] + 1].name_in_network
+        return norm_node, lm_head
+
+    def get_output_and_down_linear_layers(self) -> Tuple[list, list]:
+        linear_layers = []
+        norm_positions = [i for i, x in enumerate(self._node_list) if x.op_type.lower() in self.norm_nodes]
+        num_norm = len(norm_positions)
+        if num_norm % 2 == 0:
+            # 2 norm per layer (input layer norm and post attention norm) plus norm ahead of lmhead
+            raise ValueError("Anomaly detected in the number of Norm class, "
+                             "unable to correctly identify the model's Norm layer type")
+        norm_indices = range(num_norm)
+        attn_intervals = list(zip(norm_indices[::2], norm_indices[1::2]))
+        mlp_intervals = list(zip(norm_indices[1::2], norm_indices[2::2]))
+
+        output_linear_layers = []
+        for start, end in attn_intervals:
+            interval_linears = [node.name_in_network for node in self._node_list[start + 1: end]]
+            output_linear_layers.append(interval_linears[-1])
+
+        down_linear_layers = []
+        for start, end in mlp_intervals:
+            interval_linears = [node.name_in_network for node in self._node_list[start + 1: end]]
+            down_linear_layers.append(interval_linears[-1])
+
+        return output_linear_layers, down_linear_layers
+
     def get_kv_linears(self):
         '''
         purpose: get the linear names of key and value in the model;

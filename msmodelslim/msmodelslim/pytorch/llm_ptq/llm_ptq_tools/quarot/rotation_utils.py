@@ -1,13 +1,66 @@
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import model_utils
-import torch
+import math
 import typing
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
+
+import tqdm
+import torch
 import transformers
-import tqdm, math
+
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import model_utils
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import quant_utils
-from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import random_hadamard_matrix, apply_exact_had_to_linear, is_pow2
-# from fast_hadamard_transform import hadamard_transform
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import (
+    random_hadamard_matrix, apply_exact_had_to_linear, is_pow2, get_hadK
+)
+from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias, PatternProcess
+from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import TorchDAGAdapter
+
+
+def quarot_rotate_weights(model: torch.nn.Module, dag_adapter: TorchDAGAdapter, fp32_had=True) -> None:
+    norm_linear_subgraph = dag_adapter.get_norm_linear_subgraph()
+    norm_linear_mapping = []
+    for norm in norm_linear_subgraph:
+        norm_module = PatternProcess.get_module_by_name(norm)
+        linear_modules = []
+        for linear in norm_linear_mapping[norm]:
+            linear_module = PatternProcess.get_module_by_name(linear)
+            linear_modules.append(linear_module)
+        norm_linear_mapping.append((norm_module, linear_modules))
+    norm_linear_mapping.append(dag_adapter.get_pre_head_norm_and_head_pair())
+
+    embeddings = model_utils.get_embeddings()
+    norm_class = list(set([m.__class__ for m in model.modules() if "norm" in m.__class__.__name__.lower()]))[0]
+    fuse_layer_norms(model, embeddings, norm_linear_mapping, norm_class)
+    rotate_model(model)
+
+    # Add Online Rotation Wrapper to the model
+    output_layers, down_layers = dag_adapter.get_output_and_down_linear_layers()
+    output_layers = [(linear, PatternProcess.get_module_by_name(linear)) for linear in output_layers]
+    down_layers = [(linear, PatternProcess.get_module_by_name(linear)) for linear in down_layers]
+
+    for name, module in output_layers + down_layers:
+        wrapped = quant_utils.OnlineRotationWrapper(module)
+        tokens = name.split('.')
+        sub_tokens = tokens[:-1]
+        cur_mod = model
+        for s in sub_tokens:
+            cur_mod = getattr(cur_mod, s)
+        setattr(cur_mod, tokens[-1], wrapped)
+
+    for _, module in output_layers:
+        had_K, K = get_hadK(model.config.num_attention_heads)
+        module.online_partial_had = True
+        module.had_K = had_K
+        module.K = K
+        module.had_dim = model.config.hidden_size // model.config.num_attention_heads
+        module.fp32_had = fp32_had
+
+    for _, module in down_layers:
+        had_K, K = get_hadK(model.config.intermediate_size)
+        module.online_full_had = True
+        module.had_K = had_K
+        module.K = K
+        module.had_dim = model.config.hidden_size // model.config.num_attention_heads
+        module.fp32_had = fp32_had
 
 
 def fuse_ln_linear(layernorm: torch.nn.Module, linear_layers: typing.Iterable[torch.nn.Linear]) -> None:
@@ -55,63 +108,31 @@ def bake_mean_into_linear(linear: torch.nn.Linear) -> None:
         linear.bias.data = linear.bias.data.to(linear_dtype)
 
 
-def fuse_layer_norms(model):
-    model_type = model_utils.get_model_type(model)
-
-    kwargs = {'model': model, 'model_type': model_type}
-
+def fuse_layer_norms(
+        model: torch.nn.Module,
+        embeddings: typing.List[torch.nn.Module],
+        norm_linear_mapping: typing.Iterable,
+        norm_type: torch.nn.Module
+):
     # Embedding fusion
-    for W in model_utils.get_embeddings(**kwargs):
+    for W in embeddings:
         dtype = W.weight.dtype
         device = W.weight.device
-        W_ = W.weight.data.to(device=torch.device(utils.DEV), dtype=torch.float64)
+        W_ = W.weight.data.to(device=device, dtype=torch.float32)
         W.weight.data = (W_ - W_.mean(dim=-1, keepdim=True)).to(device=device, dtype=dtype)
-    
-    layers = model_utils.get_transformer_layers(**kwargs)
 
     # Fuse the linear operations in Layernorm into the adjacent linear blocks.
-    for layer in layers:
+    for norm_module, linear_modules in norm_linear_mapping:
+        fuse_ln_linear(norm_module, linear_modules)
 
-        # fuse the input layernorms into the linear layers
-        if model_type == model_utils.LLAMA_MODEL:
-            fuse_ln_linear(layer.post_attention_layernorm, [layer.mlp.up_proj, layer.mlp.gate_proj])
-            fuse_ln_linear(layer.input_layernorm,
-                           [layer.self_attn.q_proj, layer.self_attn.k_proj, layer.self_attn.v_proj])
-        elif model_type == model_utils.BAICHUAN_MODEL:
-            fuse_ln_linear(layer.post_attention_layernorm, [layer.mlp.up_proj, layer.mlp.gate_proj])
-            fuse_ln_linear(layer.input_layernorm,
-                           [layer.self_attn.W_pack])
-        elif model_type == model_utils.OPT_MODEL:
-            fuse_ln_linear(layer.self_attn_layer_norm,
-                           [layer.self_attn.q_proj, layer.self_attn.k_proj, layer.self_attn.v_proj])
-            fuse_ln_linear(layer.final_layer_norm, [layer.fc1])
-        else:
-            raise ValueError(f'Unknown model type {model_type}')
-
-        if model_type == model_utils.OPT_MODEL:
-            bake_mean_into_linear(layer.self_attn.out_proj)
-            bake_mean_into_linear(layer.fc2)
-
-    fuse_ln_linear(model_utils.get_pre_head_layernorm(**kwargs), [model_utils.get_lm_head(**kwargs)])
-
-    if model_type == model_utils.LLAMA_MODEL:
-        norm_type = transformers.models.llama.modeling_llama.LlamaRMSNorm
-    elif model_type == model_utils.BAICHUAN_MODEL:
-        from transformers_modules.baichuan2_13b.modeling_baichuan import RMSNorm
-        norm_type = RMSNorm
-    else:
-        norm_type= torch.nn.LayerNorm
-    
-
+    # After fusing the weights into linear layers, replace the norm class with customized norm class
     model_utils.replace_modules(
         model,
-        # transformers.models.llama.modeling_llama.LlamaRMSNorm if model_type == model_utils.LLAMA_MODEL else torch.nn.LayerNorm,
         norm_type,
         lambda module: model_utils.RMSN(model.config.hidden_size, module.weight.device, dtype=model.dtype),
         replace_layers=False,
     )
     
-
 
 def random_orthogonal_matrix(size, device):
     """

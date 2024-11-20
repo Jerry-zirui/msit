@@ -91,6 +91,8 @@ def get_model_type(model):
         raise ValueError(f'Unknown model type {model}')
     return model_type
 
+
+"""
 def get_embeddings(model, model_type) -> list[torch.nn.Module]:
     if model_type == LLAMA_MODEL or model_type == BAICHUAN_MODEL:
         return [model.model.embed_tokens]
@@ -98,15 +100,40 @@ def get_embeddings(model, model_type) -> list[torch.nn.Module]:
         return [model.model.decoder.embed_tokens, model.model.decoder.embed_positions]
     else:
         raise ValueError(f'Unknown model type {model_type}')
+"""
 
 
-def get_transformer_layers(model, model_type):
+def get_embeddings(model, model_type) -> list[torch.nn.Module]:
+    embedding_list = []
+    for name, module in model.named_modules():
+        lowest_level = name.split(".")[-1]
+        if "embed" in lowest_level:
+            embedding_list.append(module)
+    if len(embedding_list) > 1:
+        return embedding_list[:1]
+    elif len(embedding_list) == 1:
+        return embedding_list
+    else:
+        raise ValueError(f'Cannot recognize model layers!')
+
+
+"""
+def get_transformer_layers(model, model_type): 
     if model_type == LLAMA_MODEL or model_type == BAICHUAN_MODEL:
         return [layer for layer in model.model.layers]
     elif model_type == OPT_MODEL:
         return [layer for layer in model.model.decoder.layers]
     else:
         raise ValueError(f'Unknown model type {model_type}')
+    """
+
+
+def get_transformer_layers(model) -> list[torch.nn.Module]:
+    for name, module in model.named_modules():
+        lowest_level = name.split(".")[-1]
+        if lowest_level == "layers":
+            return [layer for layer in module]
+    raise ValueError(f'Cannot recognize model layers!')
 
 
 def get_lm_head(model, model_type):
@@ -188,34 +215,11 @@ class RMSN(torch.nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         input_dtype = x.dtype
-        if x.dtype == torch.float16:
-            x = x.to(torch.float32)
+        x = x.to(torch.float32)
         variance = x.pow(2).sum(-1, keepdim=True) / self.mean_dim
         x = x * torch.rsqrt(variance + self.eps)
         return self.weight * x.to(input_dtype)
 
-'''
-class RMSN(torch.nn.Module):
-    """
-    This class implements the Root Mean Square Normalization (RMSN) layer.
-    We use the implementation from LLAMARMSNorm here:
-    https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/modeling_llama.py#L75
-    """
-
-    def __init__(self, mean_dim: int, eps=1e-5, dtype=torch.float16):
-        super().__init__()
-        self.eps = eps
-        self.mean_dim = mean_dim
-        self.weight = torch.nn.Parameter(torch.zeros(1))
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        input_dtype = x.dtype
-        if x.dtype == torch.float16:
-            x = x.to(torch.float32)
-        variance = x.pow(2).sum(-1, keepdim=True) / self.mean_dim
-        x = x * torch.rsqrt(variance + self.eps)
-        return x.to(input_dtype)
-'''
 
 def get_layer_io_save_path(args):
     return os.path.join(args.save_path, 'layer_io', f'{args.layer_idx:03d}.pt')

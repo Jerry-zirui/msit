@@ -87,6 +87,7 @@ def unpack_i4(x: torch.Tensor):
     return out.view(out_shape)
 
 
+"""
 class ActQuantizer(torch.nn.Module):
     '''
         A class for quantizing the activations. We only support (both sym. and asym.) per-token quantization
@@ -185,9 +186,10 @@ class ActQuantizer(torch.nn.Module):
 
             self.scale = self.scale.unsqueeze(1).repeat(1, reshaped_x.shape[-1]).reshape(init_shape)
             self.zero = self.zero.unsqueeze(1).repeat(1, reshaped_x.shape[-1]).reshape(init_shape)
+"""
 
 
-class ActQuantWrapper(torch.nn.Module):
+class OnlineRotationWrapper(torch.nn.Module):
     '''
         This class is a wrapper for the activation quantization.
         We extract the FP features in the forward pass and quantize the rest using
@@ -197,13 +199,9 @@ class ActQuantWrapper(torch.nn.Module):
     '''
 
     def __init__(self, module: torch.nn.Linear):
-        super(ActQuantWrapper, self).__init__()
+        super(OnlineRotationWrapper, self).__init__()
         assert isinstance(module, torch.nn.Linear)
         self.module = module
-        self.weight = module.weight
-        self.bias = module.bias
-        self.quantizer = ActQuantizer()
-        self.out_quantizer = ActQuantizer()
         self.register_buffer('had_K', torch.tensor(0))
         self._buffers['had_K'] = None
         self.K = 1
@@ -212,42 +210,26 @@ class ActQuantWrapper(torch.nn.Module):
         self.had_dim = 0
         self.fp32_had = False
 
-    def extra_repr(self) -> str:
-        str_ = f'Input Quantizer Bits: {self.quantizer.bits}'
-        if self.quantizer.bits < 16:
-            str_ += f' (Asymmetric Per-Token)' if not self.quantizer.sym else f' (Symmetric Per-Token)'
-
-        str_ += f'\nOutput Quantizer Bits: {self.out_quantizer.bits}'
-        if self.out_quantizer.bits < 16:
-            str_ += f' (Asymmetric Per-Token)' if not self.out_quantizer.sym else f' (Symmetric Per-Token)'
-
-        return str_
 
     def forward(self, x):
         x_dtype = x.dtype
 
         # Rotate, if needed
         if self.online_full_had:
-            
-            if self.fp32_had:  # Full Hadamard in FP32
-                # x = hadamard_utils.matmul_hadU_cuda(x.float(), self.had_K, self.K).to(x_dtype)
+            if self.fp32_had:  # Full Hadamard in fp32
                 x = hadamard_utils.matmul_hadU(x.float()).to(x_dtype)
-            else:  # Full Hadamard in FP16
-                # x = hadamard_utils.matmul_hadU_cuda(x, self.had_K, self.K)
+            else:  # Full Hadamard in fp16/bf16
                 x = hadamard_utils.matmul_hadU(x)
 
         elif self.online_partial_had:
-            # todo: implement this in QAttention to avoid reshaping!
             if self.fp32_had:
                 x = x.float()
 
             init_shape = x.shape
             if self.K == 1:
-                #x = fast_hadamard_transform.hadamard_transform(
-                #    x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim).transpose(1, 2),
-                #    scale=1 / math.sqrt(init_shape[-1] // self.had_dim)).transpose(1, 2)
                 x = hadamard_utils.hadamard_transform(
-                    x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim).transpose(1, 2), scale=1 / math.sqrt(init_shape[-1] // self.had_dim)
+                    x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim).transpose(1, 2),
+                    scale=1 / math.sqrt(init_shape[-1] // self.had_dim)
                 ).transpose(1, 2)
             else:
                 self.had_K = self.had_K.to(x.device)
@@ -257,140 +239,25 @@ class ActQuantWrapper(torch.nn.Module):
             if self.fp32_had:
                 x = x.to(x_dtype)
             x = x.reshape(init_shape)
-
-        if self.quantizer.bits < 16:  # Quantize, if needed
-            self.quantizer.find_params(x)
-            x = self.quantizer(x).to(x_dtype)
-            self.quantizer.free()
             
         x = self.module(x).to(x_dtype)
 
-        if self.out_quantizer.bits < 16:  # Quantize the output, if needed
-            self.out_quantizer.find_params(x)
-            x = self.out_quantizer(x).to(x_dtype)
-            self.out_quantizer.free()
-
         return x
-
-
-class WeightQuantizer(torch.nn.Module):
-    '''From GPTQ Repo'''
-
-    def __init__(self, shape=1):
-        super(WeightQuantizer, self).__init__()
-        self.register_buffer('maxq', torch.tensor(0))
-        self.register_buffer('scale', torch.zeros(shape))
-        self.register_buffer('zero', torch.zeros(shape))
-
-    def configure(
-            self,
-            bits, perchannel=False, sym=True,
-            mse=False, norm=2.4, grid=100, maxshrink=.8,
-    ):
-        self.bits = bits
-        self.perchannel = perchannel
-        self.sym = sym
-        self.mse = mse
-        self.norm = norm
-        self.grid = grid
-        self.maxshrink = maxshrink
-        if sym:
-            self.maxq = torch.tensor(2 ** (bits - 1) - 1)
-        else:
-            self.maxq = torch.tensor(2 ** bits - 1)
-
-    def find_params(self, x):
-        if self.bits == 16:
-            return
-        dev = x.device
-        self.maxq = self.maxq.to(dev)
-
-        shape = x.shape
-        if self.perchannel:
-            x = x.flatten(1)
-        else:
-            x = x.flatten().unsqueeze(0)
-
-        tmp = torch.zeros(x.shape[0], device=dev)
-        xmin = torch.minimum(x.min(1)[0], tmp)
-        xmax = torch.maximum(x.max(1)[0], tmp)
-
-        if self.sym:
-            xmax = torch.maximum(torch.abs(xmin), xmax).clamp(min=1e-5)
-            self.scale = xmax / self.maxq
-            self.zero = torch.zeros_like(self.scale)
-        else:
-            tmp = (xmin == 0) & (xmax == 0)
-            xmin[tmp] = -1
-            xmax[tmp] = +1
-            self.scale = (xmax - xmin).clamp(min=1e-5) / self.maxq
-            self.zero = torch.round(-xmin / self.scale)
-
-        if self.mse:
-            best = torch.full([x.shape[0]], float('inf'), device=dev)
-            for i in range(int(self.maxshrink * self.grid)):
-                p = 1 - i / self.grid
-                xmin1 = p * xmin
-                xmax1 = p * xmax
-
-                if self.sym:
-                    scale1 = xmax1 / self.maxq
-                    zero1 = torch.zeros_like(scale1)
-                    q = sym_quant_dequant(x, scale1.unsqueeze(1), self.maxq)
-                else:
-
-                    scale1 = (xmax1 - xmin1) / self.maxq
-                    zero1 = torch.round(-xmin1 / scale1)
-                    q = asym_quant_dequant(x, scale1.unsqueeze(1), zero1.unsqueeze(1), self.maxq)
-
-                q -= x
-                q.abs_()
-                q.pow_(self.norm)
-                err = torch.sum(q, 1)
-                tmp = err < best
-                if torch.any(tmp):
-                    best[tmp] = err[tmp]
-                    self.scale[tmp] = scale1[tmp]
-                    self.zero[tmp] = zero1[tmp]
-        if not self.perchannel:
-            tmp = shape[0]
-            self.scale = self.scale.repeat(tmp)
-            self.zero = self.zero.repeat(tmp)
-
-        shape = [-1] + [1] * (len(shape) - 1)
-        self.scale = self.scale.reshape(shape)
-        self.zero = self.zero.reshape(shape)
-        return
-
-    # TODO: This should be better refactored into `forward`, which applies quantize and dequantize. A new method `quantize` should be added (if needed) to return the quantized integers and scales, like in ActQuantizer.
-    def quantize(self, x):
-        x_dtype = x.dtype
-        if self.ready() and self.bits < 16:
-            if self.sym:
-                return sym_quant_dequant(x, self.scale, self.maxq).to(x_dtype)
-            return asym_quant_dequant(x, self.scale, self.zero, self.maxq).to(x_dtype)
-        return x
-
-    def enabled(self):
-        return self.maxq > 0
-
-    def ready(self):
-        return torch.all(self.scale != 0)
 
 
 def add_actquant(module, name='', layers=[torch.nn.Linear,
-                                          ActQuantWrapper]):
-    if isinstance(module, ActQuantWrapper):
+                                          OnlineRotationWrapper]):
+    if isinstance(module, OnlineRotationWrapper):
         return
     for attr in dir(module):
         tmp = getattr(module, attr)
         if type(tmp) in layers:
-            setattr(module, attr, ActQuantWrapper(tmp))
+            setattr(module, attr, OnlineRotationWrapper(tmp))
         if type(tmp) == torch.nn.Sequential:
             replaced = []
             for i, child in enumerate(tmp.children()):
                 if type(child) in layers:
-                    replaced.append(ActQuantWrapper(child))
+                    replaced.append(OnlineRotationWrapper(child))
                 else:
                     replaced.append(child)
             setattr(module, attr, torch.nn.Sequential(*replaced))
@@ -398,7 +265,7 @@ def add_actquant(module, name='', layers=[torch.nn.Linear,
             replaced = []
             for i, child in enumerate(tmp.children()):
                 if type(child) in layers:
-                    replaced.append(ActQuantWrapper(child))
+                    replaced.append(OnlineRotationWrapper(child))
                 else:
                     replaced.append(child)
             setattr(module, attr, torch.nn.ModuleList(replaced))
@@ -407,7 +274,7 @@ def add_actquant(module, name='', layers=[torch.nn.Linear,
 
 
 def find_qlayers(module, layers=[torch.nn.Linear,
-                                 ActQuantWrapper], name=''):
+                                 OnlineRotationWrapper], name=''):
     if type(module) in layers:
         return {name: module}
     res = {}
