@@ -1,0 +1,23 @@
+import torch
+from accelerate.utils import OffloadedWeightsLoader
+
+HF_HOOK = '_hf_hook'
+WEIGHTS_MAP = 'weights_map'
+DEVICE_CPU = 'cpu'
+
+def judge_model_with_accelerate(model: torch.nn.Module) -> bool:
+    """
+
+    """
+    for _, mod in model.named_modules():
+        if hasattr(mod, HF_HOOK):
+            return True
+    return False
+
+def get_offloaded_dataset(model: torch.nn.Module) -> OffloadedWeightsLoader:
+    for _, mod in model.named_modules():
+        if hasattr(mod, HF_HOOK) \
+            and hasattr(mod._hf_hook, WEIGHTS_MAP) \
+            and isinstance(mod._hf_hook.weights_map.dataset, OffloadedWeightsLoader):
+                return mod._hf_hook.weights_map.dataset
+    raise ValueError('please check accelerate is on')

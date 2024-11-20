@@ -35,6 +35,22 @@ class PrepareWeight:
             hook.post_forward(self.module, *[torch.zeros([1])], **{})
 
 
+def upload_module_weights(module: torch.nn.Module, post_force=False, post_recurse=False):
+    if hasattr(module, '_hf_hook'):
+        hook = getattr(module, '_hf_hook')
+
+        if isinstance(hook, UpdateWeightsMapHook):
+            hook.enable_post_force(post_force)
+            hook.enable_post_recurse(post_recurse)
+
+        hook.pre_forward(module, *[], **{})
+
+def offload_module_weights(module: torch.nn.Module):
+    if hasattr(module, '_hf_hook'):
+        hook = getattr(module, '_hf_hook')
+        hook.post_forward(module, *[torch.zeros([1])], **{})
+
+
 class WritableOffloadedWeightsLoader(OffloadedWeightsLoader):
     """
     对OffloadedWeightsLoader的拓展，支持参数写入

@@ -6,7 +6,7 @@ import gc
 import stat
 import copy
 import functools
-from typing import OrderedDict
+from typing import OrderedDict, Mapping
 from tqdm import tqdm
 from tqdm.contrib import tzip
 
@@ -18,6 +18,10 @@ from accelerate.hooks import add_hook_to_module, remove_hook_from_module
 from ascend_utils import ResListToRelease
 from ascend_utils.common.security import get_valid_write_path, check_type
 from msmodelslim import logger as msmodelslim_logger
+from msmodelslim.msmodelslim.pytorch.llm_ptq.accelerate_adapter.offloaded_state_dict import copy_state_dict, \
+    copy_offloaded_state_dict
+from msmodelslim.msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_with_accelerate, \
+    get_offloaded_dataset
 
 try:
     import torch_npu
@@ -50,6 +54,8 @@ STAT_KEY_SMOOTH_SCALE_MASK = "smooth_scale_mask"
 STAT_KEY_SMOOTH_SCALE = "smooth_scale"
 STAT_KEY_VARIANCE = "std"
 
+STATE_DICT_COPY_DIR = "copy"
+
 
 def replace_rms_norm(model: nn.Module, norm_class_name: str):
     for name, module in model.named_modules():
@@ -61,6 +67,17 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
                 new_module.to(module.weight.data.device)
                 move_update_weight_hook_if_need(module, new_module)
                 GraphOpt.set_module(model, name, new_module)
+
+def copy_state_dict(model: torch.nn.Module) -> Mapping:
+    if judge_model_with_accelerate(model):
+        dataset = get_offloaded_dataset(model)
+        save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
+        return copy_offloaded_state_dict(model, save_folder)
+
+    states_dic = {}
+    for key, value in model.state_dict().items():
+        states_dic[key] = copy.deepcopy(value).to('cpu')
+    return states_dic
 
 
 class AntiOutlier(object):
@@ -106,9 +123,7 @@ class AntiOutlier(object):
         self.norm_linear_subgraph = None
 
         # 保存anti_outlier处理前的原始权重，为避免显存的额外占用，原始权重放在内存上
-        states_dic = {}
-        for key, value in self.model.state_dict().items():
-            states_dic[key] = copy.deepcopy(value).to('cpu')
+        states_dic = copy_state_dict(model)
 
         if calib_data is None:
             calib_data = []
