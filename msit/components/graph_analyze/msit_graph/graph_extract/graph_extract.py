@@ -93,15 +93,6 @@ class GraphAnalyze:
         return int(index), name
 
     @staticmethod
-    def _get_node_shape(node):
-        """Retrieves the shape of a node's output."""
-        shape_attr = getattr(node, "output_desc_shape:0", None)
-        if shape_attr is not None:
-            shape = [d.size for d in shape_attr.ints]
-            return shape
-        return []
-
-    @staticmethod
     def _nodes_to_gs(nodes, gs, start_seq):
         """Populates a GraphSummary object with information about nodes."""
         seq = start_seq
@@ -410,44 +401,6 @@ class GraphAnalyze:
                 if in_name in seen_nodes:
                     logger.info(f"Maybe circle: {in_name} -> {node_name}")
 
-    @staticmethod
-    def find_by_attr(input_path, attrs=None):
-        """Finds nodes in the graph by their attributes."""
-        logger.info(f"Begin to read in graph from file {input_path}")
-        
-        if attrs is None or not attrs:
-            logger.info("No attribute keys or values provided.")
-            return
-        
-        # 将 attrs 转换为字典
-        try:
-            keys_to_values = {item.split('=')[0]: item.split('=')[1] for item in attrs}
-        except ValueError:
-            logger.error("Invalid attribute format. Use key=value.")
-            return
-        
-        graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
-        for node in graph_def.node:
-            for attr in node.attribute:
-                expect_val = keys_to_values.get(attr.name, None)
-                if expect_val is not None:
-                    if attr.type == 2:  # Assuming this represents an integer type
-                        if str(attr.i) == expect_val:
-                            logger.info(f"Node found: {node.name}, OpType: {node.op_type}")
-                    else:
-                        logger.warning(f"Does not support attr type {attr.type} yet")
-
-
-    @staticmethod
-    def _get_output_node_names(gs):
-        """Gets the names of nodes that do not have any outputs."""
-        node_names = []
-        for node_name, output_names in gs.names_to_output_names.items():
-            if len(output_names) == 0:
-                node_names.append(node_name)
-            if node_name == "Node_Output":
-                return ["Node_Output", ]
-        return node_names
 
     @staticmethod
     def _print_diff_nodes(nodes1, nodes2, graph1_name, graph2_name):
@@ -463,129 +416,6 @@ class GraphAnalyze:
             for name in names_2_only:
                 logger.info(f"        {name}")
 
-    @staticmethod
-    def _print_diff_input_num(node1, node2, gs1, gs2, graph1_name, graph2_name):
-        """Prints differences in the number of input nodes between two graphs."""
-        name1 = node1.name
-        name2 = node2.name
-        if name1 == name2:
-            node_desc = f"node {name1}"
-        else:
-            node_desc = f"node {name1} in graph {graph1_name} and {name2} in graph {graph2_name}"
-        if len(gs1.names_to_data_input_names[name1]) != len(gs2.names_to_data_input_names[name2]):
-            logger.info(f"The data input count are different({len(gs1.names_to_data_input_names[name1])}/{len(gs2.names_to_data_input_names[name2])}) for {node_desc}")
-            GraphAnalyze._print_diff_nodes(gs1.names_to_data_input_names[name1], gs2.names_to_data_input_names[name2], graph1_name, graph2_name)
-        if len(gs1.names_to_ctrl_input_names[name1]) != len(gs2.names_to_ctrl_input_names[name2]):
-            logger.info(f"The control input count are different({len(gs1.names_to_ctrl_input_names[name1])}/{len(gs2.names_to_ctrl_input_names[name2])}) for {node_desc}")
-            GraphAnalyze._print_diff_nodes(gs1.names_to_ctrl_input_names[name1], gs2.names_to_ctrl_input_names[name2], graph1_name, graph2_name)
-
-    @staticmethod
-    def _get_key_by_type_name(type_no):
-        """Maps an attribute type number to its string representation."""
-        type_name = onnx.AttributeProto.AttributeType.Name(type_no)
-        if type_name.endswith('S'):
-            return type_name.lower()
-        else:
-            return type_name.lower()[0]
-
-    @staticmethod
-    def _compare_node(node1, node2, graph1_name, graph2_name, ignore_attr):
-        """Compares two nodes for differences."""
-        def _print_head_once(node1, node2, graph1, graph2):
-            if not getattr(_print_head_once, "printed", False):
-                if node1 == node2:
-                    logger.info(f"Node name {node1} in graph {graph1} and graph {graph2}")
-                    return
-                logger.info(f"Node name {node1} in graph {graph1} and node name {node2} in graph {graph2}")
-                _print_head_once.printed = True
-
-        if node1.op_type != node2.op_type:
-            logger.info(f"The node type are different {node1.op_type}/{node2.op_type} for node {node1.name} in graph {graph1_name} and node {node2.name} in graph {graph2_name}")
-            return
-
-        # Compare attributes
-        keys_to_attr1 = {attr.name: attr for attr in node1.attribute}
-        keys_to_attr2 = {attr.name: attr for attr in node2.attribute}
-        keys = list((set(keys_to_attr1.keys()) | set(keys_to_attr2.keys())) - ignore_attr)
-        keys.sort()
-        for key in keys:
-            attr1 = keys_to_attr1.get(key, None)
-            attr2 = keys_to_attr2.get(key, None)
-            if attr1 is None:
-                _print_head_once(node1.name, node2.name, graph1_name, graph2_name)
-                logger.warning(f"    The attr {key} does not exist on graph {graph1_name}")
-                continue
-            if attr2 is None:
-                _print_head_once(node1.name, node2.name, graph1_name, graph2_name)
-                logger.warning(f"    The attr {key} does not exist on graph {graph2_name}")
-                continue
-            value1 = getattr(attr1, GraphAnalyze._get_key_by_type_name(attr1.type))
-            value2 = getattr(attr2, GraphAnalyze._get_key_by_type_name(attr2.type))
-            if value1 != value2:
-                _print_head_once(node1.name, node2.name, graph1_name, graph2_name)
-                logger.info(f"    The value of attr {key} are different {value1}/{value2}")
-
-    @staticmethod
-    def compare(graph1, graph2, ignore_node=None, ignore_attr=None):
-        """Compares two ONNX graphs."""
-        logger.info(f"Begin to read in graph from file {graph1}")
-        if ignore_attr is None:
-            ignore_attr = set()
-        else:
-            ignore_attr = set(ignore_attr)
-        if ignore_node is None:
-            ignore_node = set()
-        else:
-            ignore_node = set(ignore_node)
-        g1 = GraphAnalyze._load_graph_def_from_pb(graph1)
-        gs1 = GraphAnalyze._build_graph_summary(g1)
-        logger.info(f"Begin to read in graph from file {graph2}")
-        g2 = GraphAnalyze._load_graph_def_from_pb(graph2)
-        gs2 = GraphAnalyze._build_graph_summary(g2)
-
-        # Get nodes without output, we think that the name of the output node should be the same
-        output_names1 = GraphAnalyze._get_output_node_names(gs1)
-        output_names2 = GraphAnalyze._get_output_node_names(gs2)
-        output_names1.sort(), output_names2.sort()
-        if output_names1 != output_names2:
-            logger.info("The output nodes of the two graphs are different.")
-            GraphAnalyze._print_diff_nodes(output_names1, output_names2, graph1, graph2)
-            return
-        if len(output_names1) == 0:
-            logger.info("Cannot find output nodes from the graph, do not support this scenario now")
-            return
-        node_names = list(zip(output_names1, output_names2))
-        compared_node = set()
-
-        # Iterate the graph back to front, compare all node's attrs
-        while len(node_names) > 0:
-            name1, name2 = node_names.pop(0)
-            if name1 in compared_node:
-                continue
-            compared_node.add(name1)
-            if name1 in ignore_node or name2 in ignore_node:
-                logger.warning(f"Skip comparing node {name1}, {name2}")
-                continue
-            node1 = gs1.names_to_node.get(name1, None)
-            node2 = gs2.names_to_node.get(name2, None)
-            if node1 is None or node2 is None:
-                continue
-            GraphAnalyze._compare_node(node1, node2, graph1, graph2, ignore_attr)
-            if len(gs1.names_to_input_names[name1]) != len(gs2.names_to_input_names[name2]):
-                GraphAnalyze._print_diff_input_num(node1, node2, gs1, gs2, graph1, graph2)
-
-            # Add nodes for the next iteration
-            if len(gs1.names_to_data_input_names[name1]) == len(gs2.names_to_data_input_names[name2]):
-                node_names += list(zip(gs1.names_to_data_input_names[name1], gs2.names_to_data_input_names[name2]))
-            else:
-                # Todo: Find the input node with the same name/type
-                pass
-
-            if len(gs1.names_to_ctrl_input_names[name1]) == len(gs2.names_to_ctrl_input_names[name2]):
-                node_names += list(zip(gs1.names_to_ctrl_input_names[name1], gs2.names_to_ctrl_input_names[name2]))
-            else:
-                # Todo: Find the input node with the same name/type
-                pass
 
     @staticmethod
     def strip(input_path, output_path=None):
