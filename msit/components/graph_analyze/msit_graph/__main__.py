@@ -320,9 +320,9 @@ def get_cmd_instance():
     stat_cmd_instance = StatCommand("stat", "Print stat")
     strip_cmd_instance = StripCommand("strip", "Strip the weight data which have a huge size. This could be useful if the pbtxt has a huge size that can not even be loaded by this tool")
     find_cmd_instance = FindCommand("find", "Find by node type")
-    find_attr_cmd_instance = FindAttrCommand("find_attr", "Find by node attr")
+    #find_attr_cmd_instance = FindAttrCommand("find_attr", "Find by node attr")
     detect_circle_cmd_instance = DetectCircleCommand("detect_circle", "Detects circle dependencies on graphs")
-    compare_cmd_instance = CompareCommand("compare", "Compare two graphs.")
+    #compare_cmd_instance = CompareCommand("compare", "Compare two graphs.")
     extract_cmd_instance= ExtractCommand("extract", """Extract submaps. There are two extraction modes: center diffusion and start-end.
     The center diffusion mode is as follows: Specify one or more nodes as the diffusion center, and then dump the multi-layer nodes upward or downward.
     The start-end mode is to specify one or more groups of start nodes and end nodes, and dump all nodes between the start and end nodes.""")
