@@ -60,10 +60,11 @@ class AitInstaller:
 
 INSTALL_INFO_MAP = [
     {
-        "arg-name": "graph_analyze",
-        "pkg-name": "msit-graph_analyze",
-        "pkg-path": "graph_analyze",
-    },    {
+        "arg-name": "graph-analyze",
+        "pkg-name": "msit-graph-analyze",
+        "pkg-path": "graph-analyze",
+    },    
+    {
         "arg-name": "llm",
         "pkg-name": "msit-llm",
         "pkg-path": "llm",
