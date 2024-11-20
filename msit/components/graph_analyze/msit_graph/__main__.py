@@ -305,9 +305,12 @@ class ExtractCommand(BaseCommand):
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.extract_sub_graph(args.input, args.output, args.name, args.start_node, args.end_node, 
-                                        args.layer_number, args.only_forward, args.only_backward, args.name_prefix, 
-                                        args.without_leaves, args.stop_leaves_count, args.stop_name, args.stop_type)
+        GraphAnalyze.extract_sub_graph(args.input, args.output,
+                         args.name, args.stop_name, args.stop_type, args.stop_leaves_count, args.layer_number=1,  # extract by node names
+                         args.only_forward, args.only_backward,   # extract by node names
+                         args.start_node, args.end_node,  # extract by start and end nodes
+                         args.name_prefix,  # extract by name prefix
+                         args.without_leaves)
 
         
 
