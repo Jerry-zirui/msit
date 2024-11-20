@@ -402,7 +402,7 @@ class GraphAnalyze:
                 if in_name in seen_nodes:
                     is_circle = True
                     logger.info(f"Maybe circle: {in_name} -> {node_name}")
-        if !is_circle:
+        if not is_circle:
             logger.info(f"There is no circle")
 
 
