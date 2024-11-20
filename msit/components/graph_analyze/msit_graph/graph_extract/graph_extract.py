@@ -368,7 +368,7 @@ class GraphAnalyze:
             if not has_input or all_input_not_in_graph:
                 nodes.append(name)
                 continue
-        logger.info(f"Start nodes count {len(nodes)}: {nodes}")
+        logger.debug(f"Start nodes count {len(nodes)}: {nodes}")
 
         while len(nodes) > 0:
             node = nodes.pop(0)
@@ -390,16 +390,20 @@ class GraphAnalyze:
                         logger.error(f"Error: node {out_name} in seen node")
                         continue
                     nodes.append(out_name)
-        logger.info(f"total num {len(gs.names_to_node)}, seen num {len(seen_nodes)}")
+        logger.debug(f"total num {len(gs.names_to_node)}, seen num {len(seen_nodes)}")
 
         dump_node_names = set()
+        is_circle = False
         for node_name in gs.names_to_node:
             if node_name in seen_nodes:
                 continue
             dump_node_names.add(node_name)
             for in_name in gs.names_to_input_names.get(node_name, []):
                 if in_name in seen_nodes:
+                    is_circle = True
                     logger.info(f"Maybe circle: {in_name} -> {node_name}")
+        if !is_circle:
+            logger.info(f"There is no circle")
 
 
     @staticmethod
