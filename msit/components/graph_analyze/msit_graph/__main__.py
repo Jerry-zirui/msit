@@ -216,14 +216,14 @@ class ExtractCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
         parser.add_argument(
             "--input",
-            dest="input_path",
+            dest="input",
             type=check_input_path_legality,
             required=True,
             help="input pb path. E.g: --input /path/to/input.pb"
         )
         parser.add_argument(
             "--output",
-            dest="output_path",
+            dest="output",
             type=str,
             help="output pb path. E.g: --output /path/to/output.pb"
         )
