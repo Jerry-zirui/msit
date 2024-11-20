@@ -11,10 +11,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import argparse
 
 from components.utils.parser import BaseCommand
+from components.utils.file_open_check import FileStat
 from components.utils.log import logger, set_log_level, LOG_LEVELS
-from graph_extract.graph_extract import GraphAnalyze
+from msit_graph.graph_extract.graph_extract import GraphAnalyze
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
 
@@ -40,7 +42,7 @@ def check_input_path_legality(value):
     inputs_list = value.split(',')
     for input_path in inputs_list:
         try:
-            if Rule.input_file().check(path_value, will_raise=True):
+            if Rule.input_file().check(input_path, will_raise=True):
                 file_stat = FileStat(input_path)
         except Exception as err:
             raise argparse.ArgumentTypeError(f"input path:{input_path} is illegal. Please check.") from err
@@ -63,7 +65,7 @@ class StatCommand(BaseCommand):
     
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.print_graph_stat(args.input_path)
+        GraphAnalyze.print_graph_stat(args.input)
 
 class StripCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
@@ -81,7 +83,7 @@ class StripCommand(BaseCommand):
             required=False,
             type=check_output_path_legality,
             default='./',
-            help='output .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt'
+            help='output .pbtxt file. E.g., --output /xx/xxxx/xx.pbtxt'
         )
         parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
@@ -186,23 +188,23 @@ class CompareCommand(BaseCommand):
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.compare(args.gragh1, args.graph2, args.ignore_node, args.ignore_attr)
+        GraphAnalyze.compare(args.graph1, args.graph2, args.ignore_node, args.ignore_attr)
 
         
 class ExtractCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
         parser.add_argument(
-            "-i"
+            "-i",
             "--input",
             type=check_input_path_legality,
             required=True,
             help="input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
-            "-o"
+            "-o",
             "--output",
             type=check_output_path_legality,
-            help="output .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
+            help="output .pbtxt file. E.g., --output /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "--start-node",
@@ -265,27 +267,23 @@ class ExtractCommand(BaseCommand):
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.extract_sub_graph(args.input, args.output, args.name, args.start_node, args.end_node, 
-                                        args.layer_number, args.only_forward, args.only_backward, args.name_prefix, 
-                                        args.without_leaves, args.stop_leaves_count, args.stop_name, args.stop_type)
+        GraphAnalyze.extract_sub_graph(args)
 
         
 
 
 def get_cmd_instance():
-    graph-analyze_help_info = "Graph analyze Tools."
+    graph_analyze_help_info = "Graph analyze Tools."
     stat_cmd_instance = StatCommand("stat", "Print stat")
     strip_cmd_instance = StripCommand("strip", "Strip the weight data which have a huge size. This could be useful if the pbtxt has a huge size that can not even be loaded by this tool")
     find_cmd_instance = FindCommand("find", "Find by node type")
-    find_attr_cmd_instance = FindAttrCommand("find_attr", "Find by node attr")
     detect_circle_cmd_instance = DetectCircleCommand("detect_circle", "Detects circle dependencies on graphs")
-    compare_cmd_instance = CompareCommand("compare", "Compare two graphs.")
     extract_cmd_instance= ExtractCommand("extract", """Extract submaps. There are two extraction modes: center diffusion and start-end.
     The center diffusion mode is as follows: Specify one or more nodes as the diffusion center, and then dump the multi-layer nodes upward or downward.
     The start-end mode is to specify one or more groups of start nodes and end nodes, and dump all nodes between the start and end nodes.""")
 
     instances = [
-        stat_cmd_instance, strip_cmd_instance, find_cmd_instance, detect_circle_cmd_instance, compare_cmd_instance, 
+        stat_cmd_instance, strip_cmd_instance, find_cmd_instance, detect_circle_cmd_instance,
         extract_cmd_instance
     ]
-    return BaseCommand("graph-analyze", graph-analyze_help_info, instances)
+    return BaseCommand("graph-analyze", graph_analyze_help_info, instances)

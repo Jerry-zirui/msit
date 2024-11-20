@@ -164,9 +164,19 @@ class GraphAnalyze:
     LOOKUP_ALL = 3
 
 @staticmethod
-def _lookup_dump_nodes(gs, start_node_names, stop_names, stop_types, stop_leaves_count, layer_num, lookup_directions):
+def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
     """Finds nodes to dump based on specified criteria."""
     dump_tasks = []
+    stop_name = args.stop_name
+    stop_type = args.stop_type
+    if not stop_name:
+        stop_name = set()
+    else:
+        stop_name = set(stop_name)
+    if not stop_type:
+        stop_type = set()
+    else:
+        stop_type = set(stop_type)
     for start_node_name in start_node_names:
         if lookup_directions & GraphAnalyze.LOOKUP_FORWARD:
             dump_tasks.append((start_node_name, 'forward', 0))
@@ -184,10 +194,11 @@ def _lookup_dump_nodes(gs, start_node_names, stop_names, stop_types, stop_leaves
         if not node or node.op_type in stop_types:
             continue
 
-        if depth >= layer_num:
+        if depth >= args.layer_num:
             continue
 
         dump_node_names.add(node_name)
+        stop_leaves_count = args.stop_leaves_count
 
         if direction == 'forward':
             output_node_names = gs.names_to_output_names.get(node_name, [])
@@ -232,25 +243,24 @@ def _lookup_dump_nodes(gs, start_node_names, stop_names, stop_types, stop_leaves
         GraphAnalyze._save_graph_def(out, output_path, as_text=True)
 
     @staticmethod
-    def _find_nodes_by_start_names(gs, name=None, stop_names=None, stop_types=None, stop_leaves_count=0,
-                              layer_number=1, only_forward=False, only_backward=False):
+    def _find_nodes_by_start_names(args, gs):
         """Finds nodes starting from specified names."""
-        if not name:
+        if not args.name:
             return set()
         lookup_directions = GraphAnalyze.LOOKUP_ALL
-        if only_forward:
+        if args.only_forward:
             lookup_directions ^= GraphAnalyze.LOOKUP_BACKWARD
-        if only_backward:
+        if args.only_backward:
             lookup_directions ^= GraphAnalyze.LOOKUP_FORWARD
         if not lookup_directions:
             logger.error("The --only_forward and --only_backward cannot exist at the same time")
             return set()
 
-        start_nodes = [node_name for node_name in name if node_name in gs.names_to_node]
+        start_nodes = [node_name for node_name in args.name if node_name in gs.names_to_node]
 
         logger.info(f"Begin to find dump nodes, start nodes {start_nodes}")
         return GraphAnalyze._lookup_dump_nodes(
-            gs, start_nodes, stop_names, stop_types, stop_leaves_count, layer_number, lookup_directions
+            args, gs, start_nodes, lookup_directions
         )
 
     @staticmethod
@@ -300,17 +310,22 @@ def _lookup_dump_nodes(gs, start_node_names, stop_names, stop_types, stop_leaves
         for name in gs.names_to_node.keys():
             if any(name.startswith(prefix) for prefix in name_prefix):
                 dump_nodes.add(name)
-                    break
+                break
         return dump_nodes
 
     @staticmethod
-    def extract_sub_graph(input_path, output_path=None,
+    def extract_sub_graph(args):
+        """
+        input_path, output_path=None,
                          name=None, stop_name=None, stop_type=None, stop_leaves_count=0, layer_number=1,  # extract by node names
                          only_forward=False, only_backward=False,   # extract by node names
                          start_node=None, end_node=None,  # extract by start and end nodes
                          name_prefix=None,  # extract by name prefix
                          without_leaves=False):
+                         """
         """Extracts a sub-graph from the input graph based on specified criteria."""
+        input_path = args.input
+        output_path = args.output
         if not output_path:
             output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
 
@@ -318,24 +333,15 @@ def _lookup_dump_nodes(gs, start_node_names, stop_names, stop_types, stop_leaves
         graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
 
         gs = GraphAnalyze._build_graph_summary(graph_def)
-        if not stop_name:
-            stop_name = set()
-        else:
-            stop_name = set(stop_name)
-        if not stop_type:
-            stop_type = set()
-        else:
-            stop_type = set(stop_type)
-        dump_node_names = GraphAnalyze._find_nodes_by_start_names(
-            gs, name, stop_name, stop_type, stop_leaves_count, layer_number, only_forward, only_backward
-        )
-        dump_node_names.update(GraphAnalyze._find_nodes_between_start_and_end(gs, start_node, end_node))
-        dump_node_names.update(GraphAnalyze._find_nodes_by_prefixes(gs, name_prefix))
+
+        dump_node_names = GraphAnalyze._find_nodes_by_start_names(args, gs)
+        dump_node_names.update(GraphAnalyze._find_nodes_between_start_and_end(gs, args.start_node, args.end_node))
+        dump_node_names.update(GraphAnalyze._find_nodes_by_prefixes(gs, args.name_prefix))
 
         if not dump_node_names:
             logger.error("No nodes to dump")
             return -1
-        GraphAnalyze._generate_graph(gs, dump_node_names, output_path, without_leaves)
+        GraphAnalyze._generate_graph(gs, dump_node_names, output_path, args.without_leaves)
         return 0
 
     @staticmethod
