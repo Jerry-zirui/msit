@@ -2,7 +2,7 @@ import torch
 import torch_npu
 from torch.distributed.distributed_c10d import _get_default_group
 
-import megatron.core.paralle_state as ps
+import megatron.core.parallel_state as ps
 from megatron.training import get_args
 
 
@@ -19,7 +19,7 @@ def get_golbal_rank(group):
 class GroupINFO:
     def __init__(self) -> None:
         self.tp_group = ps.get_tensor_model_parallel_group()
-        self.pp_group = ps.get_pipelie_model_parallel_group()
+        self.pp_group = ps.get_pipeline_model_parallel_group()
         tp_rank = get_golbal_rank(self.tp_group)
         pp_rank = get_golbal_rank(self.pp_group)
         assert pp_rank == tp_rank
@@ -52,7 +52,7 @@ class GroupINFO:
         return res_str
     
     def get_args(self):
-        args = get_args()
+        args = vars(get_args())
 
         dump_args = [
             "tensor_model_parallel_size",
