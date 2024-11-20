@@ -15,15 +15,17 @@
 from __future__ import division
 from __future__ import print_function
 
-import argparse
-from collections import Counter
-from collections import defaultdict
-import onnx
 import os
 import sys
 import copy
+import argparse
+import onnx
+
+from collections import Counter
+from collections import defaultdict
 
 from google.protobuf import text_format
+
 from components.utils.log import logger
 
 class GraphSummary:
@@ -43,6 +45,8 @@ class GraphSummary:
 
 
 class GraphAnalyze:
+    def __init__(self):
+        pass
 
     @staticmethod
     def _append_file_name_suffix(path, suffix):
@@ -352,7 +356,7 @@ class GraphAnalyze:
         nodes = []
         seen_nodes = set()
         for name in gs.names_to_node:
-            input_names = gs.names_to_input_names[name]
+            input_names = gs.names_to_input_names.get(name, [])
             if len(input_names) == 0:
                 nodes.append(name)
                 continue
