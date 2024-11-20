@@ -199,9 +199,7 @@ class GraphAnalyze:
         dump_nodes = []
         for dump_name in dump_names:
             dump_node = gs.names_to_node.get(dump_name, None)
-            if dump_node is None:
-                logger.warning(f"The node {dump_name} does not exist")
-            else:
+            if dump_node:
                 dump_nodes.append(dump_node)
         dump_nodes.sort(key=lambda node: gs.names_to_seq_num[node.name])
 
