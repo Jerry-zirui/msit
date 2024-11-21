@@ -15,15 +15,16 @@
 
 from configparser import ConfigParser
 from setuptools import setup, find_packages  # type: ignore
+from components.utils.file_open_check import ms_open, MAX_SIZE_LIMITE_CONFIG_FILE
 
 config = ConfigParser()
 config.read('../config/config.ini')
 
 
-with ms_open('requirements.txt', encoding='utf-8') as f:
+with ms_open('requirements.txt', "rb", MAX_SIZE_LIMITE_CONFIG_FILE) as f:
     required = f.read().splitlines()
 
-with ms_open('README.md', encoding='utf-8') as f:
+with ms_open('README.md', "rb", MAX_SIZE_LIMITE_CONFIG_FILE) as f:
     long_description = f.read()
 
 msit_sub_tasks = [

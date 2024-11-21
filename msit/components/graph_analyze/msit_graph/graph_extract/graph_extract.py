@@ -26,7 +26,7 @@ import onnx
 from google.protobuf import text_format
 
 from components.utils.log import logger
-from components.utils.file_open_check import ms_open, OpenException
+from components.utils.file_open_check import ms_open, OpenException, MAX_SIZE_LIMITE_CONFIG_FILE, MAX_SIZE_LIMITE_NORMAL_FILE
 
 
 class GraphSummary:
@@ -72,7 +72,7 @@ class GraphAnalyze:
         """Loads an ONNX graph definition from a binary protocol buffer file."""
         logger.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
         try:
-            with ms_open(path, "rb") as f:
+            with ms_open(path, "rb", MAX_SIZE_LIMITE_NORMAL_FILE) as f:
                 data = f.read()
                 model = onnx.ModelProto()
                 text_format.Parse(data, model)
@@ -495,7 +495,7 @@ class GraphAnalyze:
     def _process_file(input_path, output_path):
         line_count = drop_count = 0
         c_count = drop_c_count = 0
-        with ms_open(input_path, "r") as fr, ms_open(output_path, "w") as fw:
+        with ms_open(input_path, "r", MAX_SIZE_LIMITE_NORMAL_FILE) as fr, ms_open(output_path, "w") as fw:
             for line in fr:
                 line_count += 1
                 c_count += len(line)
