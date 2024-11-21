@@ -15,7 +15,8 @@ from transformers.configuration_utils import PretrainedConfig
 from ascend_utils import ResListToRelease
 from ascend_utils.common.security import get_valid_write_path, check_type
 from msmodelslim import logger as msmodelslim_logger
-from msmodelslim.pytorch.llm_ptq.accelerate_adapter.offloaded_state_dict import copy_offloaded_state_dict
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.offloaded_state_dict import copy_offloaded_state_dict, \
+    DiskStateDictConfig, OFFLOAD_DISK, OFFLOAD_MEMORY, MemoryStateDictConfig
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_with_accelerate, \
     get_offloaded_dataset
 
@@ -65,11 +66,17 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
                 move_update_weight_hook_if_need(module, new_module, as_submodule=True)
                 GraphOpt.set_module(model, name, new_module)
 
-def copy_state_dict(model: torch.nn.Module) -> Mapping:
+def copy_state_dict(model: torch.nn.Module, typ: str=OFFLOAD_DISK) -> Mapping:
     if judge_model_with_accelerate(model):
-        dataset = get_offloaded_dataset(model)
-        save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
-        return copy_offloaded_state_dict(model, save_folder)
+        if typ == OFFLOAD_DISK:
+            dataset = get_offloaded_dataset(model)
+            save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
+            config = DiskStateDictConfig().save_folder(save_folder)
+        elif typ == OFFLOAD_MEMORY:
+            config = MemoryStateDictConfig()
+        else:
+            raise ValueError("state dict type must be disk or memory")
+        return copy_offloaded_state_dict(model, config)
 
     states_dic = {}
     for key, value in model.state_dict().items():
