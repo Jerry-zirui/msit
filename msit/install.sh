@@ -141,7 +141,7 @@ uninstall(){
     then
       pip3 uninstall msit-tensor-view ${all_uninstall}
     fi
-    if [ ! -z $only_graph-analyze ]
+    if [ ! -z $only_graph_analyze ]
     then
       pip3 uninstall msit-graph-analyze ${all_uninstall}
     fi
