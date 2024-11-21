@@ -118,7 +118,7 @@ class FindCommand(BaseCommand):
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.find_by_type(args.input, args.type)
+        GraphAnalyze.find_nodes_by_type(args.input, args.type)
 
 
 class FindAttrCommand(BaseCommand):
