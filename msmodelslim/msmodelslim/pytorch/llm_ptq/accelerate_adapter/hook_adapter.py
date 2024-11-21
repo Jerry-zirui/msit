@@ -107,6 +107,9 @@ class UpdateWeightsMapHook(ModelHook):
         更新WritableOffloadedWeightsLoader的内容，分两种情况，一是参数值有更新，二是添加了新的参数。
         """
 
+        if not self.old_hook_offload:
+            return
+
         weights_map = self.old_hook.weights_map
 
         if weights_map is None:
