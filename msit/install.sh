@@ -24,7 +24,7 @@ only_transplt=
 only_profile=
 only_llm=
 only_tensor_view=
-only_graph-analyze=
+only_graph_analyze=
 arg_help=0
 
 while [[ "$#" -gt 0 ]]; do case $1 in
@@ -40,7 +40,7 @@ while [[ "$#" -gt 0 ]]; do case $1 in
   --profile) only_profile=true;;
   --llm) only_llm=true;;
   --tensor-view) only_tensor_view=true;;
-  --graph-analyze) only_graph-analyze=true;;
+  --graph-analyze) only_graph_analyze=true;;
   --uninstall) uninstall=true;;
   -y) all_uninstall=-y;;
   -h|--help) arg_help=1;;
