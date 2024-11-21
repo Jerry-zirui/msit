@@ -7,12 +7,12 @@ __enabled_adapter = False
 __model_compatible = {}
 
 
-def enable():
+def enable_adapter():
     global __enabled_adapter
     __enabled_adapter = True
 
 
-def disable():
+def disable_adapter():
     global __enabled_adapter
     __enabled_adapter = False
 
