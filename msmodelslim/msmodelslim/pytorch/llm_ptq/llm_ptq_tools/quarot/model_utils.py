@@ -103,7 +103,7 @@ def get_embeddings(model, model_type) -> list[torch.nn.Module]:
 """
 
 
-def get_embeddings(model, model_type) -> list[torch.nn.Module]:
+def get_embeddings(model) -> list[torch.nn.Module]:
     embedding_list = []
     for name, module in model.named_modules():
         lowest_level = name.split(".")[-1]

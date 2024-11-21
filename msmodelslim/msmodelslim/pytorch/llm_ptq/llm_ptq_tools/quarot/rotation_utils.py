@@ -19,48 +19,48 @@ def quarot_rotate_weights(model: torch.nn.Module, dag_adapter: TorchDAGAdapter, 
     norm_linear_subgraph = dag_adapter.get_norm_linear_subgraph()
     norm_linear_mapping = []
     for norm in norm_linear_subgraph:
-        norm_module = PatternProcess.get_module_by_name(norm)
+        norm_module = PatternProcess.get_module_by_name(model, norm)
         linear_modules = []
-        for linear in norm_linear_mapping[norm]:
-            linear_module = PatternProcess.get_module_by_name(linear)
+        for linear in norm_linear_subgraph[norm]:
+            linear_module = PatternProcess.get_module_by_name(model, linear)
             linear_modules.append(linear_module)
         norm_linear_mapping.append((norm_module, linear_modules))
-    norm_linear_mapping.append(dag_adapter.get_pre_head_norm_and_head_pair())
+    pre_head_norm, lm_head = dag_adapter.get_pre_head_norm_and_head_pair()
+    pre_head_norm = PatternProcess.get_module_by_name(model, pre_head_norm)
+    lm_head = PatternProcess.get_module_by_name(model, lm_head)
+    norm_linear_mapping.append((pre_head_norm, [lm_head]))
 
-    embeddings = model_utils.get_embeddings()
+    embeddings = model_utils.get_embeddings(model)
     norm_class = list(set([m.__class__ for m in model.modules() if "norm" in m.__class__.__name__.lower()]))[0]
     fuse_layer_norms(model, embeddings, norm_linear_mapping, norm_class)
     rotate_model(model)
 
     # Add Online Rotation Wrapper to the model
     output_layers, down_layers = dag_adapter.get_output_and_down_linear_layers()
-    output_layers = [(linear, PatternProcess.get_module_by_name(linear)) for linear in output_layers]
-    down_layers = [(linear, PatternProcess.get_module_by_name(linear)) for linear in down_layers]
+    output_layers = [(linear, PatternProcess.get_module_by_name(model, linear)) for linear in output_layers]
+    down_layers = [(linear, PatternProcess.get_module_by_name(model, linear)) for linear in down_layers]
 
     for name, module in output_layers + down_layers:
         wrapped = quant_utils.OnlineRotationWrapper(module)
-        tokens = name.split('.')
-        sub_tokens = tokens[:-1]
+        is_output_layer = name in [n for n, _ in output_layers]
+        if is_output_layer:
+            had_K, K = get_hadK(model.config.num_attention_heads)
+            wrapped.online_partial_had = True
+        else:
+            had_K, K = get_hadK(model.config.intermediate_size)
+            wrapped.online_full_had = True
+        wrapped.had_K = had_K
+        wrapped.K = K
+        wrapped.had_dim = model.config.hidden_size // model.config.num_attention_heads
+        wrapped.fp32_had = fp32_had
+
+        levels = name.split(".")
+        preceding_levels, lowest_level = levels[:-1], levels[-1]
+
         cur_mod = model
-        for s in sub_tokens:
+        for s in preceding_levels:
             cur_mod = getattr(cur_mod, s)
-        setattr(cur_mod, tokens[-1], wrapped)
-
-    for _, module in output_layers:
-        had_K, K = get_hadK(model.config.num_attention_heads)
-        module.online_partial_had = True
-        module.had_K = had_K
-        module.K = K
-        module.had_dim = model.config.hidden_size // model.config.num_attention_heads
-        module.fp32_had = fp32_had
-
-    for _, module in down_layers:
-        had_K, K = get_hadK(model.config.intermediate_size)
-        module.online_full_had = True
-        module.had_K = had_K
-        module.K = K
-        module.had_dim = model.config.hidden_size // model.config.num_attention_heads
-        module.fp32_had = fp32_had
+        setattr(cur_mod, lowest_level, wrapped)
 
 
 def fuse_ln_linear(layernorm: torch.nn.Module, linear_layers: typing.Iterable[torch.nn.Linear]) -> None:
