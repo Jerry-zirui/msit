@@ -4,7 +4,7 @@ from typing import Dict, Optional, Union, Mapping
 
 import torch
 
-from msmodelslim.msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import WritableOffloadedWeightsLoader, \
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import WritableOffloadedWeightsLoader, \
     upload_module_weights, offload_module_weights
 
 

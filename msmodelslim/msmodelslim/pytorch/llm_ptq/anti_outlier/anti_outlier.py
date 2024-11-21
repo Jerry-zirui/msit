@@ -18,9 +18,8 @@ from accelerate.hooks import add_hook_to_module, remove_hook_from_module
 from ascend_utils import ResListToRelease
 from ascend_utils.common.security import get_valid_write_path, check_type
 from msmodelslim import logger as msmodelslim_logger
-from msmodelslim.msmodelslim.pytorch.llm_ptq.accelerate_adapter.offloaded_state_dict import copy_state_dict, \
-    copy_offloaded_state_dict
-from msmodelslim.msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_with_accelerate, \
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.offloaded_state_dict import copy_offloaded_state_dict
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_with_accelerate, \
     get_offloaded_dataset
 
 try:
