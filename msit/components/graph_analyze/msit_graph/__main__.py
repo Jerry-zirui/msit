@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 import argparse
 
 from components.utils.parser import BaseCommand
@@ -21,21 +20,21 @@ from msit_graph.graph_extract.graph_extract import GraphAnalyze
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
 
+from components.utils.check.rule import Rule
+
 def check_output_path_legality(value):
     if not value:
         return value
     path_value = value
     try:
-        file_stat = FileStat(path_value)
-    except FileNotFoundError:
-        raise argparse.ArgumentTypeError(f"output path '{path_value}' does not exist.")
-    except PermissionError:
-        raise argparse.ArgumentTypeError(f"permission denied for output path '{path_value}'.")
+        if Rule.input_file().check(path_value, will_raise=True):
+            file_stat = FileStat(path_value)
     except Exception as err:
-        raise argparse.ArgumentTypeError(f"an unexpected error occurred while checking the output path '{path_value}': {err}")
+        raise argparse.ArgumentTypeError(f"output path is illegal. Please check.") from err
     if not file_stat.is_basically_legal("write", strict_permission=False):
-        raise argparse.ArgumentTypeError(f"output path '{path_value}' cannot be written to.")
+        raise argparse.ArgumentTypeError(f"output path can not be written. Please check.")
     return path_value
+
 
 def check_input_path_legality(value):
     if not value:
@@ -43,15 +42,12 @@ def check_input_path_legality(value):
     inputs_list = value.split(',')
     for input_path in inputs_list:
         try:
-            file_stat = FileStat(input_path)
-        except FileNotFoundError:
-            raise argparse.ArgumentTypeError(f"input path '{input_path}' does not exist.")
-        except PermissionError:
-            raise argparse.ArgumentTypeError(f"permission denied for input path '{input_path}'.")
+            if Rule.input_file().check(input_path, will_raise=True):
+                file_stat = FileStat(input_path)
         except Exception as err:
-            raise argparse.ArgumentTypeError(f"an unexpected error occurred while checking the input path '{input_path}': {err}")
+            raise argparse.ArgumentTypeError(f"input path:{input_path} is illegal. Please check.") from err
         if not file_stat.is_basically_legal('read', strict_permission=False):
-            raise argparse.ArgumentTypeError(f"input path '{input_path}' cannot be read.")
+            raise argparse.ArgumentTypeError(f"input path:{input_path} is illegal. Please check.")
     return value
 
 
@@ -61,12 +57,11 @@ class StatCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input",
             type=check_input_path_legality,
             required = True,
-            help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
+            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
-        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
     
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -78,21 +73,19 @@ class StripCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input",
             type=check_input_path_legality,
             required = True,
-            help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
+            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             '--output',
             '-o',
-            dest="output",
             required=False,
             type=check_output_path_legality,
             default='./',
-            help='output pbtxt path.E.g:--output /xx/xxxx/xx.pbtxt'
+            help='output .pbtxt file. E.g., --output /xx/xxxx/xx.pbtxt'
         )
-        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -105,27 +98,23 @@ class FindCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input",
             type=check_input_path_legality,
             required = True,
-            help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
+            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "-t",
             "--type",
-            dest = "type",
             nargs='+',
             help = "find by node type"
         )
         parser.add_argument(
             "-a",
             "--attr",
-            dest = "attr",
-            default = None,
-            action="append",
+            nargs="+",
             help = "attribute in the form of key=value"
         )
-        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -137,20 +126,17 @@ class FindAttrCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input",
             type=check_input_path_legality,
             required = True,
-            help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
+            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "-a",
             "--attr",
-            dest = "attr",
-            default = None,
-            action="append",
+            nargs="+",
             help = "attribute in the form of key=value"
         )
-        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -163,12 +149,11 @@ class DetectCircleCommand(BaseCommand):
         parser.add_argument(
             "-i",
             "--input",
-            dest = "input",
             type=check_input_path_legality,
             required = True,
-            help = "input pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
+            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
-        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -179,33 +164,27 @@ class CompareCommand(BaseCommand):
         
         parser.add_argument(
             "--graph1",
-            dest = "graph1",
             type=check_input_path_legality,
             required = True,
             help = "The first graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "--graph2",
-            dest = "graph2",
             type=check_input_path_legality,
             required = True,
             help = "The second graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
-            "--ignore_node",
-            dest = "ignore_node",
-            default = None,
-            action="append",
+            "--ignore-node",
+            nargs="+",
             help = "Skip to compare nodes by name in the first graph"
         )    
         parser.add_argument(
-            "--ignore_attr",
-            dest = "ignore_attr",
-            default = None,
-            action="append",
+            "--ignore-attr",
+            nargs="+",
             help = "Skip to compare attributes by name in the first graph"
         )
-        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
@@ -215,108 +194,86 @@ class CompareCommand(BaseCommand):
 class ExtractCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
         parser.add_argument(
+            "-i",
             "--input",
-            dest="input",
             type=check_input_path_legality,
             required=True,
-            help="input pb path. E.g: --input /path/to/input.pb"
+            help="input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
+            "-o",
             "--output",
-            dest="output",
-            type=str,
-            help="output pb path. E.g: --output /path/to/output.pb"
+            type=check_output_path_legality,
+            help="output .pbtxt file. E.g., --output /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
-            "--start_node",
-            dest="start_node",
-            default=None,
-            action="append",
-            help="dest nodes. E.g: --start_node node1 --start_node node2"
+            "--start-node",
+            nargs="+",
+            help="dest nodes. E.g: --start-node node1 --start-node node2"
         )
         parser.add_argument(
-            "--end_node",
-            dest="end_node",
-            default=None,
-            action="append",
-            help="source nodes. E.g: --end_node node1 --end_node node2"
+            "--end-node",
+            nargs="+",
+            help="source nodes. E.g: --end-node node1 --end-node node2"
         )
         parser.add_argument(
             "--name",
-            dest="name",
-            default=None,
-            action="append",
+            nargs="+",
             help="Specifies the node name of the dump. This option can be used repeatedly to specify multiple nodes. E.g: --name node1 --name node2"
         )
         parser.add_argument(
-            "--layer_number",
-            dest="layer_number",
+            "--layer-number",
             type=int,
             default=1,
-            help="front and back layers. E.g: --layer_number 2"
+            help="front and back layers. E.g: --layer-number 2"
         )
         parser.add_argument(
-            "--only_forward",
-            dest="only_forward",
+            "--only-forward",
             action='store_true',
-            help="only dump nodes forward. E.g: --only_forward"
+            help="only dump nodes forward. E.g: --only-forward"
         )
         parser.add_argument(
-            "--only_backward",
-            dest="only_backward",
+            "--only-backward",
             action='store_true',
-            help="only dump nodes backward. E.g: --only_backward"
+            help="only dump nodes backward. E.g: --only-backward"
         )
         parser.add_argument(
-            "--name_prefix",
-            dest="name_prefix",
-            default=None,
-            action="append",
-            help="Specifies the prefix name of node of the dump. This option can be used repeatedly to specify multiple nodes.. E.g: --name_prefix prefix1 --name_prefix prefix2"
+            "--name-prefix",
+            nargs="+",
+            help="Specifies the prefix name of node of the dump. This option can be used repeatedly to specify multiple nodes.. E.g: --name-prefix prefix1 --name-prefix prefix2"
         )
         parser.add_argument(
-            "--without_leaves",
-            dest="without_leaves",
+            "--without-leaves",
             action='store_true',
-            help="Without leaves when generate the result graph. E.g: --without_leaves"
+            help="Without leaves when generate the result graph. E.g: --without-leaves"
         )
         parser.add_argument(
-            "--stop_leaves_count",
-            dest="stop_leaves_count",
+            "--stop-leaves-count",
             type=int,
-            default=20,
-            help="Specify a node type which stop the extract iteration. E.g: --stop_leaves_count 10"
+            default=0,
+            help="Specify a node type which stop the extract iteration. E.g: --stop-leaves-count 10"
         )
         parser.add_argument(
-            "--stop_name",
-            dest="stop_name",
-            default=None,
-            action="append",
-            help="Specify a node name which stop the extract iteration. E.g: --stop_name stop1 --stop_name stop2"
+            "--stop-name",
+            nargs="+",
+            help="Specify a node name which stop the extract iteration. E.g: --stop-name stop1 --stop-name stop2"
         )
         parser.add_argument(
-            "--stop_type",
-            dest="stop_type",
-            default=None,
-            action="append",
-            help="Specify a node type which stop the extract iteration. E.g: --stop_type type1 --stop_type type2"
+            "--stop-type",
+            nargs="+",
+            help="Specify a node type which stop the extract iteration. E.g: --stop-type type1 --stop-type type2"
         )
-        parser.add_argument("-l", "--log-level", dest="log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
-        GraphAnalyze.extract_sub_graph(args.input, args.output,
-                         args.name, args.stop_name, args.stop_type, args.stop_leaves_count, args.layer_number,  # extract by node names
-                         args.only_forward, args.only_backward,   # extract by node names
-                         args.start_node, args.end_node,  # extract by start and end nodes
-                         args.name_prefix,  # extract by name prefix
-                         args.without_leaves)
+        GraphAnalyze.extract_sub_graph(args)
 
         
 
 
 def get_cmd_instance():
-    graph-analyze_help_info = "Graph analyze Tools."
+    graph_analyze_help_info = "Graph analyze Tools."
     stat_cmd_instance = StatCommand("stat", "Print stat")
     strip_cmd_instance = StripCommand("strip", "Strip the weight data which have a huge size. This could be useful if the pbtxt has a huge size that can not even be loaded by this tool")
     find_cmd_instance = FindCommand("find", "Find by node type")
@@ -326,7 +283,7 @@ def get_cmd_instance():
     The start-end mode is to specify one or more groups of start nodes and end nodes, and dump all nodes between the start and end nodes.""")
 
     instances = [
-        stat_cmd_instance, strip_cmd_instance, find_cmd_instance, detect_circle_cmd_instance, compare_cmd_instance, 
+        stat_cmd_instance, strip_cmd_instance, find_cmd_instance, detect_circle_cmd_instance,
         extract_cmd_instance
     ]
-    return BaseCommand("graph-analyze", graph-analyze_help_info, instances)
+    return BaseCommand("graph-analyze", graph_analyze_help_info, instances)
