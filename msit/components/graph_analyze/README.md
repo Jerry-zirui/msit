@@ -1,1 +1,1 @@
-../../docs/graph-analyze/README.md
+../../docs/graph_analyze/README.md
