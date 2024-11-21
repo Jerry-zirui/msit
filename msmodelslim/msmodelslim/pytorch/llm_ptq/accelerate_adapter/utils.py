@@ -15,10 +15,15 @@ def judge_model_with_accelerate(model: torch.nn.Module) -> bool:
     return False
 
 def get_offloaded_dataset(model: torch.nn.Module) -> OffloadedWeightsLoader:
+    """
+    if accelerate is on and offload to disk, return dataset, else return None
+    """
+
     for _, mod in model.named_modules():
         if hasattr(mod, HF_HOOK) \
             and hasattr(mod._hf_hook, WEIGHTS_MAP) \
             and mod._hf_hook.weights_map is not None \
-            and isinstance(mod._hf_hook.weights_map.dataset, OffloadedWeightsLoader):
+            and isinstance(mod._hf_hook.weights_map.dataset, OffloadedWeightsLoader) \
+            and mod._hf_hook.weights_map.dataset.save_folder:
                 return mod._hf_hook.weights_map.dataset
-    raise ValueError('please check accelerate is on')
+    return None

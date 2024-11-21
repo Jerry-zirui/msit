@@ -70,8 +70,12 @@ def copy_state_dict(model: torch.nn.Module, typ: str=OFFLOAD_DISK) -> Mapping:
     if judge_model_with_accelerate(model):
         if typ == OFFLOAD_DISK:
             dataset = get_offloaded_dataset(model)
-            save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
-            config = DiskStateDictConfig().save_folder(save_folder)
+            if dataset is None:
+                # 如果没有加载到 disk，则保持一致，保存 state_dict 到 cpu
+                config = MemoryStateDictConfig()
+            else:
+                save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
+                config = DiskStateDictConfig().save_folder(save_folder)
         elif typ == OFFLOAD_MEMORY:
             config = MemoryStateDictConfig()
         else:
