@@ -64,6 +64,8 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.simulate_tp import ParallelLinearCol
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save_utils import save_file_partial
 
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import *
+
 HF_HOOK = "_hf_hook"
 
 
@@ -97,7 +99,8 @@ class Calibrator(object):
         self.quantized_module_param_dict = defaultdict(list)
         self.fa_module_param_dict = defaultdict(list)
 
-        self.init_model_accelerate(model)
+        replace_device_align_hook_if_needed(model)
+
         # 初始化dag类
         self.dag = self.extract_dag(model)
         # 初始化kvcache类
@@ -112,14 +115,14 @@ class Calibrator(object):
 
         if self.cfg.do_smooth:
             replace_RMSNorm(model)
-        
+
         if not hasattr(self.cfg, 'use_fa_quant'):
             self.cfg.use_fa_quant = False
             self.cfg.fa_tp_size = 1
             self.cfg.fa_amp = 0
 
         # 初始化模型权重json描述
-        self.quant_model_json_description = QuantModelJsonDescription(self.cfg.model_quant_type, 
+        self.quant_model_json_description = QuantModelJsonDescription(self.cfg.model_quant_type,
                                                                       self.cfg.use_kvcache_quant,
                                                                       self.cfg.use_fa_quant)
         if not re.match(r'^L((?!0)\d+|0)$', disable_level):
@@ -147,16 +150,6 @@ class Calibrator(object):
         except Exception as e:
             raise Exception("Please check the model and configuration.", e) from e
         self.logger.info("Quantizer initialized successful!")
-
-    def init_model_accelerate(self, model):
-        try:
-            self.model_with_accelerate = judge_model_with_accelerate(model)
-        except Exception as e:
-            raise Exception("Please check the model and configuration.", e) from e
-        if not self.model_with_accelerate:
-            self.device_org = next(model.parameters()).device
-        else:
-            self.device_org = None
 
     def init_model_device(self, model):
         if self.cfg.device == "cpu":
@@ -246,7 +239,7 @@ class Calibrator(object):
         def update_extremum(kv_cache, name, key, torch_function, value):
             if name not in kv_cache:
                 kv_cache[name] = {}
-                
+
             if key in kv_cache[name]:
                 kv_cache[name][key] = torch_function(kv_cache[name][key], value)
             else:
@@ -278,7 +271,7 @@ class Calibrator(object):
             if isinstance(y, tuple):
                 y = y[0]
             kv_tensor(name, x.shape[-1], y)
-        
+
         hooks = []
         for name, m in model.named_modules():
             if isinstance(m, nn.Linear):
@@ -399,10 +392,7 @@ class Calibrator(object):
         return auto_disable_names
 
     def quantize(self, model):
-        if self.model_with_accelerate:
-            return self.quantize_model(model)
-        else:
-            return self.quantize_model(model).to(self.cfg.device)
+        return self.quantize_model(model)
 
     def enable_quant(self):
         enable_quantization(self.model, self.act_states, self.logger, self.cfg.use_fa_quant)
@@ -484,11 +474,11 @@ class Calibrator(object):
             # 如果浮点权重名称在量化权重名称中，说明是浮点转换为量化的权重，需要把量化权重加入safetensor_weight
             else:
                 self.set_quant_safetensor(ori_model_state_dict_name, safetensor_weight)
-        
+
         if self.cfg.use_fa_quant:
             for attention_module_name in self.fa_module_param_dict:
                 self.set_fa_quant_safetensor(attention_module_name, safetensor_weight)
-            
+
         for key, item in safetensor_weight.items():
             safetensor_weight[key] = item.cpu().contiguous()
 
@@ -530,7 +520,6 @@ class Calibrator(object):
                 self.quant_model_json_description.change_weight_type(quant_param_name, QuantType.FAQuant)
             else:
                 self.quant_model_json_description.change_weight_type(quant_param_name, QuantType.FLOAT)
-
 
     def save_npy(self, output_path):
         quant_weight_dict = {}
@@ -618,66 +607,68 @@ class Calibrator(object):
     def get_quant_params(self):
         self.model.eval()
         for name, module in self.model.named_modules():
-            if self.cfg.use_fa_quant and is_attn_module_and_then_check_quantizer(module, name):
-                quant_param_scale, quant_param_offset, attach_map = export_fa_quant_params(module, name)
-                self.quant_param_dict.update(quant_param_scale)
-                self.quant_param_dict.update(quant_param_offset)
-                self.fa_module_param_dict.update(attach_map)
+            with PrepareWeight(module):
+                if self.cfg.use_fa_quant and is_attn_module_and_then_check_quantizer(module, name):
+                    quant_param_scale, quant_param_offset, attach_map = export_fa_quant_params(module, name)
+                    self.quant_param_dict.update(quant_param_scale)
+                    self.quant_param_dict.update(quant_param_offset)
+                    self.fa_module_param_dict.update(attach_map)
 
-            if isinstance(module, LinearNf4Quantizer):
-                self.quant_param_dict[name + '.weight'] = module.weight
-                if module.bias is not None:
-                    self.quant_param_dict[name + '.bias'] = module.bias
-            if isinstance(module, ParallelLinearCol):
-                quant_param, attach_map = module.get_quant_param()
-                self.quant_param_dict.update(quant_param)
-                self.quantized_module_param_dict.update(attach_map)
-            # 处理 Norm 对应的 weight、bias
-            if isinstance(module, (NormBias, LlamaRMSNormBias)):
-                anti_norm_weight = module.module.weight.cpu() if isinstance(module, NormBias) else module.weight.cpu()
-                anti_norm_bias = module.bias.cpu()
-                anti_norm_name_weight = name + '.module.weight'
-                anti_norm_name_bias = name + '.module.bias'
-                self.quant_param_dict[anti_norm_name_weight] = anti_norm_weight.clone().detach()
-                self.quant_param_dict[anti_norm_name_bias] = anti_norm_bias.clone().detach()
-                self.quantized_module_param_dict[name + '.weight'] = [anti_norm_name_weight, anti_norm_name_bias]
+                if isinstance(module, LinearNf4Quantizer):
+                    self.quant_param_dict[name + '.weight'] = module.weight
+                    if module.bias is not None:
+                        self.quant_param_dict[name + '.bias'] = module.bias
+                if isinstance(module, ParallelLinearCol):
+                    quant_param, attach_map = module.get_quant_param()
+                    self.quant_param_dict.update(quant_param)
+                    self.quantized_module_param_dict.update(attach_map)
+                # 处理 Norm 对应的 weight、bias
+                if isinstance(module, (NormBias, LlamaRMSNormBias)):
+                    anti_norm_weight = module.module.weight.cpu() if isinstance(module,
+                                                                                NormBias) else module.weight.cpu()
+                    anti_norm_bias = module.bias.cpu()
+                    anti_norm_name_weight = name + '.module.weight'
+                    anti_norm_name_bias = name + '.module.bias'
+                    self.quant_param_dict[anti_norm_name_weight] = anti_norm_weight.clone().detach()
+                    self.quant_param_dict[anti_norm_name_bias] = anti_norm_bias.clone().detach()
+                    self.quantized_module_param_dict[name + '.weight'] = [anti_norm_name_weight, anti_norm_name_bias]
 
-            # 处理Linear、以及附属scale、offset等params
-            if isinstance(module, (LinearQuantizer, LinearSparseQuantizer, LowBitLinearQuantizer)):
-                if not module.quant_weight.is_enable:
-                    continue
+                # 处理Linear、以及附属scale、offset等params
+                if isinstance(module, (LinearQuantizer, LinearSparseQuantizer, LowBitLinearQuantizer)):
+                    if not module.quant_weight.is_enable:
+                        continue
 
-                quant_weight, fp_weight, weight_scale, weight_offset = self.get_param_from_quantizer(module)
-                if quant_weight is None:
-                    continue
-                # 各种量化均需要提供 weight
-                quant_weight = quant_weight.cpu()
-                self.quant_param_dict[name + '.weight'] = quant_weight.to(torch.int8)
+                    quant_weight, fp_weight, weight_scale, weight_offset = self.get_param_from_quantizer(module)
+                    if quant_weight is None:
+                        continue
+                    # 各种量化均需要提供 weight
+                    quant_weight = quant_weight.cpu()
+                    self.quant_param_dict[name + '.weight'] = quant_weight.to(torch.int8)
 
-                # W4A16/W8A16 需要提供 weight_scale、weight_offset
-                if self.cfg.model_quant_type in [QuantType.W8A16, QuantType.W4A16, QuantType.W8A8_DYNAMIC]:
-                    self.quant_param_dict[name + '.weight_scale'] = weight_scale
-                    self.quant_param_dict[name + '.weight_offset'] = weight_offset
-                    self.quantized_module_param_dict[name + '.weight'].append(name + '.weight_scale')
-                    self.quantized_module_param_dict[name + '.weight'].append(name + '.weight_offset')
-                # W8A8/W8A8S 需要提供 deq_scale、quant_bias、input_scale、input_offset
-                if self.cfg.model_quant_type in [QuantType.W8A8, QuantType.W8A8S]:
-                    input_scale = module.quant_input.input_scale.cpu()
-                    input_offset = module.quant_input.input_offset.cpu()
-                    self.quant_param_dict[name + '.input_scale'] = input_scale
-                    self.quant_param_dict[name + '.input_offset'] = input_offset
-                    self.quantized_module_param_dict[name + '.weight'].append(name + '.input_scale')
-                    self.quantized_module_param_dict[name + '.weight'].append(name + '.input_offset')
-                    deq_scale = self.deqscale_process(input_scale, weight_scale).to(torch.float32)
-                    correction = (quant_weight.to(torch.float32).sum(dim=1) * input_offset.to(torch.float32)).cpu()
-                    fp_bias = self.change_bias(fp_weight, module)
-                    quant_bias = torch.round(fp_bias / deq_scale - correction)
-                    deq_scale = deqscale2int64_by_dtype(deq_scale, self.model.config.torch_dtype == torch.bfloat16)
+                    # W4A16/W8A16 需要提供 weight_scale、weight_offset
+                    if self.cfg.model_quant_type in [QuantType.W8A16, QuantType.W4A16, QuantType.W8A8_DYNAMIC]:
+                        self.quant_param_dict[name + '.weight_scale'] = weight_scale
+                        self.quant_param_dict[name + '.weight_offset'] = weight_offset
+                        self.quantized_module_param_dict[name + '.weight'].append(name + '.weight_scale')
+                        self.quantized_module_param_dict[name + '.weight'].append(name + '.weight_offset')
+                    # W8A8/W8A8S 需要提供 deq_scale、quant_bias、input_scale、input_offset
+                    if self.cfg.model_quant_type in [QuantType.W8A8, QuantType.W8A8S]:
+                        input_scale = module.quant_input.input_scale.cpu()
+                        input_offset = module.quant_input.input_offset.cpu()
+                        self.quant_param_dict[name + '.input_scale'] = input_scale
+                        self.quant_param_dict[name + '.input_offset'] = input_offset
+                        self.quantized_module_param_dict[name + '.weight'].append(name + '.input_scale')
+                        self.quantized_module_param_dict[name + '.weight'].append(name + '.input_offset')
+                        deq_scale = self.deqscale_process(input_scale, weight_scale).to(torch.float32)
+                        correction = (quant_weight.to(torch.float32).sum(dim=1) * input_offset.to(torch.float32)).cpu()
+                        fp_bias = self.change_bias(fp_weight, module)
+                        quant_bias = torch.round(fp_bias / deq_scale - correction)
+                        deq_scale = deqscale2int64_by_dtype(deq_scale, self.model.config.torch_dtype == torch.bfloat16)
 
-                    self.quant_param_dict[name + '.quant_bias'] = quant_bias.cpu().to(torch.int32)
-                    self.quant_param_dict[name + '.deq_scale'] = deq_scale.cpu()
-                    self.quantized_module_param_dict[name + '.weight'].append(name + '.quant_bias')
-                    self.quantized_module_param_dict[name + '.weight'].append(name + '.deq_scale')
+                        self.quant_param_dict[name + '.quant_bias'] = quant_bias.cpu().to(torch.int32)
+                        self.quant_param_dict[name + '.deq_scale'] = deq_scale.cpu()
+                        self.quantized_module_param_dict[name + '.weight'].append(name + '.quant_bias')
+                        self.quantized_module_param_dict[name + '.weight'].append(name + '.deq_scale')
 
         if hasattr(self.cfg, 'tp_size'):
             self.concat_simulate_linear()
@@ -767,7 +758,6 @@ class Calibrator(object):
                 self.logger.info(f"Running in Data-Free mode, quantizing the layer into NF4 type: {name}")
                 module.quant_weight()
 
-
     def run_amp(self):
         max_input_dict = {}
 
@@ -783,18 +773,21 @@ class Calibrator(object):
                 module.disable_input = True
                 module.disable_quant_weight()
         self.rollback_names.extend(layers_to_disable)
-        self.logger.info('The following linear layers will continue to use floating-point weights for forward computation:\n\t'
-                         + '\n\t'.join([str(name) for name in sorted(self.rollback_names)]))
+        self.logger.info(
+            'The following linear layers will continue to use floating-point weights for forward computation:\n\t'
+            + '\n\t'.join([str(name) for name in sorted(self.rollback_names)]))
 
     def run_fa_amp(self):
         qkv_states_record = collect_fa_quantizer_record(self.model)
         states_num_per_layer = 3
         model_attention_layer_num = len(qkv_states_record.keys()) // states_num_per_layer
         if model_attention_layer_num < self.cfg.fa_amp:
-            self.logger.warning("`fa_amp` exceeds the total attention layer number. Therefore, only up to the total attention layers will skip quantization")
+            self.logger.warning(
+                "`fa_amp` exceeds the total attention layer number. Therefore, only up to the total attention layers will skip quantization")
         disabled_module_names = fully_analyze_activation(qkv_states_record, self.cfg.fa_amp)
-        self.logger.info('The following attention layers will continue to use floating-point weights for forward computation:\n\t'
-                         + '\n\t'.join([str(name) for name in sorted(disabled_module_names)]))
+        self.logger.info(
+            'The following attention layers will continue to use floating-point weights for forward computation:\n\t'
+            + '\n\t'.join([str(name) for name in sorted(disabled_module_names)]))
         for name, module in self.model.named_modules():
             if is_attn_module_and_then_check_quantizer(module, name) and name in disabled_module_names:
                 module.fa_quantizer.reset()
@@ -870,26 +863,24 @@ class Calibrator(object):
                 _set_module(model, cur_decoder_name, quant_mod)
 
         for name, mod in model.named_modules():
-            if name in self.rollback_names:
-                continue
-            if isinstance(mod, nn.Linear) or isinstance(mod, nn.modules.linear.NonDynamicallyQuantizableLinear):
-                if self.cfg.is_lowbit:
-                    quant_mod = LowBitLinearQuantizer(cfg=self.cfg, logger=self.logger, name=name)
-                elif self.cfg.w_method in QuantType.NF4:
-                    quant_mod = LinearNf4Quantizer(cfg=self.cfg, logger=self.logger)
-                elif self.cfg.model_quant_type is not QuantType.W8A8S:
-                    quant_mod = LinearQuantizer(cfg=self.cfg, logger=self.logger)
-                else:
-                    quant_mod = LinearSparseQuantizer(cfg=self.cfg, logger=self.logger)
-                quant_mod.set_param(mod)
-
-                # 拷贝accelerate定义的hook
-                if hasattr(mod, HF_HOOK):
-                    add_hook_to_module(quant_mod, mod._hf_hook)
-                    remove_hook_from_module(mod)
-
-                _set_module(model, name, quant_mod)
-                del mod
+            with PrepareWeight(mod):
+                if name in self.rollback_names:
+                    continue
+                if isinstance(mod, nn.Linear) or isinstance(mod, nn.modules.linear.NonDynamicallyQuantizableLinear):
+                    if self.cfg.is_lowbit:
+                        quant_mod = LowBitLinearQuantizer(cfg=self.cfg, logger=self.logger, name=name)
+                    elif self.cfg.w_method in QuantType.NF4:
+                        quant_mod = LinearNf4Quantizer(cfg=self.cfg, logger=self.logger)
+                    elif self.cfg.model_quant_type is not QuantType.W8A8S:
+                        quant_mod = LinearQuantizer(cfg=self.cfg, logger=self.logger)
+                    else:
+                        quant_mod = LinearSparseQuantizer(cfg=self.cfg, logger=self.logger)
+                    quant_mod.set_param(mod)
+                    move_update_weight_hook_if_need(mod, quant_mod)
+                    _set_module(model, name, quant_mod)
+                    # 可能会有其他地方引用这个模块，但是可能很难找出来，保险起见清空相关参数
+                    clear_unused_module(mod)
+                    del mod
 
         if hasattr(self.cfg, 'tp_size'):
             simulate_linear = self.dag.get_allreduce_linear()
@@ -1015,22 +1006,6 @@ class Calibrator(object):
             enable_int_infer(self.model, self.logger)
 
 
-def load_backup_model(backup_model: nn.Module, device=None, model_with_accelerate: bool = False):
-    # 如果原model带有accelerate的hook，则这些hook也会被拷贝并且这些hook指向的还是model而非backup_model
-    # 1. 修改hook的指向
-    # 2. 将backup_model的权重放在正确的设备上
-
-    if model_with_accelerate:
-        for mod in backup_model.modules():
-            # 拷贝accelerate定义的hook
-            if hasattr(mod, HF_HOOK):
-                add_hook_to_module(mod, mod._hf_hook)
-    else:
-        backup_model.to(device)
-
-    return backup_model
-
-
 def enable_quantization_by_module(name, module, act_states):
     if '.tp_list' in name:
         states_name = ".".join(name.split(".")[:-3])
@@ -1101,13 +1076,6 @@ def set_ratio(model, ratio=0.9, logger=None):
             if logger:
                 logger.debug('Set the ratio: %s', name)
             module.set_ratio(ratio)
-
-
-def judge_model_with_accelerate(model: nn.Module):
-    for _, mod in model.named_modules():
-        if hasattr(mod, HF_HOOK):
-            return True
-    return False
 
 
 def deqscale2int64(scale):

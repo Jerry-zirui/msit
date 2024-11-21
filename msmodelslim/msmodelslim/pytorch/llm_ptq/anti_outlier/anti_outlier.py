@@ -50,6 +50,7 @@ STAT_KEY_SMOOTH_SCALE_MASK = "smooth_scale_mask"
 STAT_KEY_SMOOTH_SCALE = "smooth_scale"
 STAT_KEY_VARIANCE = "std"
 
+
 STATE_DICT_COPY_DIR = "copy"
 
 
@@ -61,7 +62,7 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
             with PrepareWeight(module):
                 new_module = NormBias(module)
                 new_module.to(module.weight.data.device)
-                move_update_weight_hook_if_need(module, new_module)
+                move_update_weight_hook_if_need(module, new_module, as_submodule=True)
                 GraphOpt.set_module(model, name, new_module)
 
 def copy_state_dict(model: torch.nn.Module) -> Mapping:
@@ -148,13 +149,16 @@ class AntiOutlier(object):
             norm_class = [norm_class[0]]
             self.norm_class_name = norm_class[0].__name__.lower()
 
-        self.dag = extract_dag(self.model, dummy_input,
-                               hook_nodes=norm_class, anti_method=self.cfg.anti_method)
+        # 不要保存为成员变量，内部会引用模型以及模型的子模块，导致这些模块的参数正常无法释放
+        dag = extract_dag(self.model, dummy_input,
+                          hook_nodes=norm_class, anti_method=self.cfg.anti_method)
 
-        self.norm_linear_subgraph = self.dag.get_norm_linear_subgraph()
+        self.norm_linear_subgraph = dag.get_norm_linear_subgraph()
         if self.cfg.anti_method == 'm4':
-            self.linear_linear_subgraph = self.dag.get_linear_linear_subgraph()
+            self.linear_linear_subgraph = dag.get_linear_linear_subgraph()
             self.norm_linear_subgraph.update(self.linear_linear_subgraph)
+
+        del dag
 
         replace_rms_norm(self.model, self.norm_class_name)
         gc.collect()
@@ -331,7 +335,7 @@ class AntiOutlier(object):
                     break
             if element_not_tensor:
                 break
-
+                
         if element_not_tensor:
             self.logger.warning("Not all elements in calib_data are torch.Tensor, "
                                 "please make sure that the model can run with model(*(calib_data[0]))")
@@ -362,10 +366,10 @@ class AntiOutlier(object):
                 mod = PatternProcess.get_module_by_name(self.model, name)
                 linear_modules.append(mod)
 
-            with ResListToRelease(
-                    *[PrepareWeight(norm_module, post_force=True, post_recurse=True)] + [
-                        PrepareWeight(mod, post_force=True) for mod in
-                        linear_modules]):
+            prepare_list = [PrepareWeight(norm_module, post_force=True, post_recurse=True)]
+            prepare_list += [PrepareWeight(mod, post_force=True) for mod in linear_modules]
+
+            with ResListToRelease(*prepare_list):
                 if self.cfg.anti_method == 'm1' or self.cfg.anti_method == 'm5':
                     smooth_ln_fcs(self.cfg, norm_module, linear_modules, stats, alpha=self.cfg.alpha)
                 elif self.cfg.anti_method == 'm2':
@@ -374,3 +378,6 @@ class AntiOutlier(object):
                     weight_aware(self.cfg, norm_module, linear_modules, stats)
                 elif self.cfg.anti_method == 'm4':
                     iter_smooth(self.cfg, norm_module, linear_modules, stats, num_attention_heads)
+
+
+    
