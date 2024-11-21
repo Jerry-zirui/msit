@@ -18,6 +18,8 @@ from msmodelslim import logger
 
 import accelerate
 
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.switch import enabled_adapter
+
 
 class DagHook(DirectedAcyclicGraph, ABC):
     """
@@ -44,7 +46,10 @@ class DagHook(DirectedAcyclicGraph, ABC):
         self._replaced_nodes: Set[DagNode] = set()
 
         self._parse_network_structure_tree(self.network, "", None, "")
-        self._parse_network_with_hook(self._inputs)
+        if enabled_adapter():
+            self._parse_network_with_hook(self._inputs)
+        else:
+            self._parse_network(self._inputs)
 
     def __enter__(self):
         """
@@ -450,4 +455,7 @@ class DagHook(DirectedAcyclicGraph, ABC):
 
         self._structure_tree: Dict[int, Dict] = {}
         self._parse_network_structure_tree(self.network, "", None, "")
-        self._parse_network_with_hook(self._inputs, parsed_nodes)
+        if enabled_adapter():
+            self._parse_network_with_hook(self._inputs, parsed_nodes)
+        else:
+            self._parse_network(self._inputs, parsed_nodes)

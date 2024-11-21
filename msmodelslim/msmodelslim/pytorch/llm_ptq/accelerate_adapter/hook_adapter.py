@@ -8,6 +8,8 @@ from accelerate.utils import PrefixedDataset, OffloadedWeightsLoader
 from accelerate.utils import offload_state_dict, offload_weight, save_offload_index
 from accelerate.utils.memory import clear_device_cache
 
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.switch import enabled_adapter
+
 
 class PrepareWeight:
     """
@@ -21,6 +23,9 @@ class PrepareWeight:
         self.post_recurse = post_recurse
 
     def __enter__(self):
+        if not enabled_adapter():
+            return
+
         if hasattr(self.module, '_hf_hook'):
 
             hook = getattr(self.module, '_hf_hook')
@@ -33,6 +38,9 @@ class PrepareWeight:
             hook.pre_forward(self.module, *[], **{})
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        if not enabled_adapter():
+            return
+
         if hasattr(self.module, '_hf_hook'):
             hook = getattr(self.module, '_hf_hook')
 
@@ -209,6 +217,9 @@ def replace_offloaded_weights_loader_if_need(hook: AlignDevicesHook):
 
 
 def replace_device_align_hook_if_needed(module: torch.nn.Module, recurse=True, prefix=""):
+    if not enabled_adapter():
+        return
+
     print(f"replace_device_align_hook_if_needed for {prefix}")
 
     if hasattr(module, '_hf_hook') and isinstance(getattr(module, '_hf_hook'), AlignDevicesHook):
@@ -228,6 +239,8 @@ def move_update_weight_hook_if_need(old_module, new_module, as_submodule=False):
     """
     将old_module的hook移动至new_module，as_submodule设置为True时，old_module将会成为new_module的子模块
     """
+    if not enabled_adapter():
+        return
 
     if hasattr(old_module, '_hf_hook'):
         hook: UpdateWeightsMapHook = getattr(old_module, '_hf_hook')
@@ -273,6 +286,9 @@ def get_state_dict_copy(module: torch.nn.Module, device='cpu'):
 
 
 def clear_unused_module(module: torch.nn.Module):
+    if not enabled_adapter():
+        return
+
     # 情况该模块的参数、子模块、Buffer
     module._parameters = {}
     module._named_modules = {}

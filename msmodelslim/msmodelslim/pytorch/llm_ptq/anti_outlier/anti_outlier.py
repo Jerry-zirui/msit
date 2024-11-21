@@ -1,6 +1,7 @@
 #  Copyright (c) Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
 from __future__ import absolute_import, division, print_function
 
+import os
 import gc
 import stat
 import copy
@@ -15,10 +16,7 @@ from transformers.configuration_utils import PretrainedConfig
 from ascend_utils import ResListToRelease
 from ascend_utils.common.security import get_valid_write_path, check_type
 from msmodelslim import logger as msmodelslim_logger
-from msmodelslim.pytorch.llm_ptq.accelerate_adapter.offloaded_state_dict import copy_offloaded_state_dict, \
-    DiskStateDictConfig, OFFLOAD_DISK, OFFLOAD_MEMORY, MemoryStateDictConfig
-from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_with_accelerate, \
-    get_offloaded_dataset
+
 
 try:
     import torch_npu
@@ -40,7 +38,7 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import (
     weight_aware,
 )
 
-from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import *
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter import *
 
 STAT_KEY_MAX = "max"
 STAT_KEY_MIN = "min"
@@ -66,17 +64,18 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
                 move_update_weight_hook_if_need(module, new_module, as_submodule=True)
                 GraphOpt.set_module(model, name, new_module)
 
-def copy_state_dict(model: torch.nn.Module, typ: str=OFFLOAD_DISK) -> Mapping:
-    if judge_model_with_accelerate(model):
-        if typ == OFFLOAD_DISK:
+def copy_state_dict(model: torch.nn.Module, typ: str='disk') -> Mapping:
+    if check_model_compatible(model):
+        if typ == 'disk':
             dataset = get_offloaded_dataset(model)
             if dataset is None:
                 # 如果没有加载到 disk，则保持一致，保存 state_dict 到 cpu
                 config = MemoryStateDictConfig()
             else:
+                # 否则在现有的 offload 路径下新建 copy 文件夹，然后保存到里面
                 save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
                 config = DiskStateDictConfig().save_folder(save_folder)
-        elif typ == OFFLOAD_MEMORY:
+        elif typ == 'cpu':
             config = MemoryStateDictConfig()
         else:
             raise ValueError("state dict type must be disk or memory")
@@ -115,7 +114,7 @@ class AntiOutlier(object):
         else:
             same_device = self.cfg.device == model.device
 
-        if not judge_model_with_accelerate(model) and not same_device:
+        if not check_model_compatible(model) and not same_device:
             self.logger.warning("Model is not on the deivce indicated in `AntiOutlierConfig`, "
                                 "Model is on the device `{}` while `AntiOutlierConfig` "
                                 "indicates `{}`".format(model.device, self.cfg.device))

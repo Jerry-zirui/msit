@@ -7,6 +7,7 @@ from typing_extensions import Self
 
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import WritableOffloadedWeightsLoader, \
     upload_module_weights, offload_module_weights
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import DEVICE_CPU
 
 OFFLOAD_MEMORY = "memory"
 OFFLOAD_DISK = "disk"
@@ -51,7 +52,7 @@ class MemoryStateDict(dict):
     """
 
     def __setitem__(self, __key: str, __value: torch.Tensor):
-        __value = copy.deepcopy(__value).to('cpu')
+        __value = copy.deepcopy(__value).to(DEVICE_CPU)
         return super().__setitem__(__key, __value)
 
 
