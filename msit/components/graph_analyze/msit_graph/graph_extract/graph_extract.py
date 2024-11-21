@@ -19,15 +19,15 @@ import os
 import sys
 import copy
 import argparse
+
+from collections import Counter, defaultdict, deque
+
 import onnx
-
-from collections import Counter
-from collections import defaultdict
-
 from google.protobuf import text_format
 
 from components.utils.log import logger
-from components.utils.file_open_check import ms_open
+from components.utils.file_open_check import ms_open, OpenException
+
 
 class GraphSummary:
     def __init__(self):
@@ -49,15 +49,26 @@ class GraphAnalyze:
     def __init__(self):
         pass
 
+    
+    LOOKUP_FORWARD = 1
+    LOOKUP_BACKWARD = 2
+    LOOKUP_ALL = 3
+
+
     @staticmethod
     def _append_file_name_suffix(path, suffix):
         """Appends a suffix to the base name of the file in the given path."""
-        tokens = path.split('.')
-        tokens[-2] += '_' + suffix
-        return '.'.join(tokens)
+        tokens = path.rsplit('.', 1)  # Split the path by the last occurrence of '.'
+        if len(tokens) == 1:
+            # If there is no '.', treat the whole path as the base name
+            return tokens[0] + '_' + suffix
+        else:
+            # If there is an extension, split into base name and extension
+            base_name, extension = tokens
+            return f"{base_name}_{suffix}.{extension}"
 
     @staticmethod
-    def _load_graph_def_from_pb(path):
+    def _load_graph_def_from_pbtxt(path):
         """Loads an ONNX graph definition from a binary protocol buffer file."""
         logger.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
         try:
@@ -86,7 +97,7 @@ class GraphAnalyze:
         if as_text:
             try:
                 with ms_open(path, "w") as f:
-                f.write(text_format.MessageToString(model_def))
+                    f.write(text_format.MessageToString(model_def))
             except OpenException as oe:
                 logger.error(f"OpenException occurred: {oe}")
             except FileNotFoundError as fnf:
@@ -117,8 +128,14 @@ class GraphAnalyze:
         name_and_index = tensor_name.rsplit(":", 1)
         if len(name_and_index) != 2:
             logger.warning(f"Invalid node input {tensor_name}")
-        name, index = tensor_name.rsplit(":", 1)
-        return int(index), name
+            raise ValueError(f"Invalid tensor name format: {tensor_name}")
+        
+        name, index = name_and_index
+        try:
+            return int(index), name
+        except ValueError:
+            logger.error(f"Index part of tensor name {tensor_name} is not an integer")
+            raise ValueError(f"Index part of tensor name {tensor_name} is not an integer") from e
 
     @staticmethod
     def _nodes_to_gs(nodes, gs, start_seq):
@@ -159,59 +176,62 @@ class GraphAnalyze:
         GraphAnalyze._nodes_to_gs(graph_def.node, gs, 0)
         return gs
 
-    LOOKUP_FORWARD = 1
-    LOOKUP_BACKWARD = 2
-    LOOKUP_ALL = 3
 
-@staticmethod
-def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
-    """Finds nodes to dump based on specified criteria."""
-    dump_tasks = []
-    stop_name = args.stop_name
-    stop_type = args.stop_type
-    if not stop_name:
-        stop_name = set()
-    else:
-        stop_name = set(stop_name)
-    if not stop_type:
-        stop_type = set()
-    else:
-        stop_type = set(stop_type)
-    for start_node_name in start_node_names:
-        if lookup_directions & GraphAnalyze.LOOKUP_FORWARD:
-            dump_tasks.append((start_node_name, 'forward', 0))
-        if lookup_directions & GraphAnalyze.LOOKUP_BACKWARD:
-            dump_tasks.append((start_node_name, 'backward', 0))
+    @staticmethod
+    def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
+        """Finds nodes to dump based on specified criteria."""
+        dump_tasks = deque()
+        stop_name = args.stop_name
+        stop_type = args.stop_type
 
-    dump_node_names = set()
-    while dump_tasks:
-        node_name, direction, depth = dump_tasks.pop(0)
-        
-        if not node_name or node_name in stop_names:
-            continue
-        
-        node = gs.names_to_node.get(node_name)
-        if not node or node.op_type in stop_types:
-            continue
-
-        if depth >= args.layer_num:
-            continue
-
-        dump_node_names.add(node_name)
-        stop_leaves_count = args.stop_leaves_count
-
-        if direction == 'forward':
-            output_node_names = gs.names_to_output_names.get(node_name, [])
-            if stop_leaves_count == 0 or len(output_node_names) < stop_leaves_count:
-                """If stop_leaves_count is the default value or 
-                the in/out degree of a backbone node is less than stop_leaves_count, continue extracting."""
-                dump_tasks.extend((output_node_name, direction, depth + 1) for output_node_name in output_node_names)
+        if not stop_name:
+            stop_names = set()
         else:
-            input_node_names = gs.names_to_input_names.get(node_name, [])
-            if stop_leaves_count == 0 or len(input_node_names) < stop_leaves_count:
-                dump_tasks.extend((input_node_name, direction, depth + 1) for input_node_name in input_node_names)
+            stop_names = set(stop_name)
 
-    return dump_node_names
+        if not stop_type:
+            stop_types = set()
+        else:
+            stop_types = set(stop_type)
+
+        for start_node_name in start_node_names:
+            if lookup_directions & GraphAnalyze.LOOKUP_FORWARD:
+                dump_tasks.append((start_node_name, 'forward', 0))
+            if lookup_directions & GraphAnalyze.LOOKUP_BACKWARD:
+                dump_tasks.append((start_node_name, 'backward', 0))
+
+        dump_node_names = set()
+
+        while dump_tasks:
+            node_name, direction, depth = dump_tasks.popleft()
+            
+            if not node_name or node_name in stop_names:
+                continue
+            
+            node = gs.names_to_node.get(node_name)
+            if not node or node.op_type in stop_types:
+                continue
+
+            if depth >= args.layer_num:
+                continue
+
+            dump_node_names.add(node_name)
+            stop_leaves_count = args.stop_leaves_count
+
+            if direction == 'forward':
+                output_node_names = gs.names_to_output_names.get(node_name, [])
+                if stop_leaves_count == 0 or len(output_node_names) < stop_leaves_count:
+                    dump_tasks.extend(
+                        (output_node_name, direction, depth + 1) for output_node_name in output_node_names
+                    )
+            else:
+                input_node_names = gs.names_to_input_names.get(node_name, [])
+                if stop_leaves_count == 0 or len(input_node_names) < stop_leaves_count:
+                    dump_tasks.extend(
+                        (input_node_name, direction, depth + 1) for input_node_name in input_node_names
+                    )
+
+        return dump_node_names
 
     @staticmethod
     def _generate_graph(gs, backbone_names, output_path, without_leaves):
@@ -276,20 +296,23 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
 
         logger.info("Begin to lookup nodes by start and end nodes...")
         dump_nodes = set()
+
         for start, end in zip(start_names, end_names):
             nodes_to_end = set()
-            que = [end, ]
+            que = deque([end])
+            
             while que:
-                node_name = que.pop(0)
+                node_name = que.popleft()
                 if not node_name or node_name in nodes_to_end or node_name == start:
                     continue
                 nodes_to_end.add(node_name)
                 que.extend(gs.names_to_input_names.get(node_name, []))
 
             dump_nodes_this_pattern = set()
-            que = [start, ]
+            que = deque([start])
+            
             while que:
-                node_name = que.pop(0)
+                node_name = que.popleft()
                 if node_name in dump_nodes_this_pattern or node_name == end or node_name not in nodes_to_end:
                     continue
                 dump_nodes_this_pattern.add(node_name)
@@ -315,14 +338,6 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
 
     @staticmethod
     def extract_sub_graph(args):
-        """
-        input_path, output_path=None,
-                         name=None, stop_name=None, stop_type=None, stop_leaves_count=0, layer_number=1,  # extract by node names
-                         only_forward=False, only_backward=False,   # extract by node names
-                         start_node=None, end_node=None,  # extract by start and end nodes
-                         name_prefix=None,  # extract by name prefix
-                         without_leaves=False):
-                         """
         """Extracts a sub-graph from the input graph based on specified criteria."""
         input_path = args.input
         output_path = args.output
@@ -330,7 +345,7 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
             output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
 
         logger.info(f"Begin to read in graph from file {input_path}")
-        graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
+        graph_def = GraphAnalyze._load_graph_def_from_pbtxt(input_path)
 
         gs = GraphAnalyze._build_graph_summary(graph_def)
 
@@ -345,10 +360,10 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
         return 0
 
     @staticmethod
-    def find_by_type(input_path, node_type=None):
+    def find_nodes_by_type(input_path, node_type=None):
         """Finds nodes in the graph by their operation type."""
         logger.info(f"Begin to read in graph from file {input_path}")
-        graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
+        graph_def = GraphAnalyze._load_graph_def_from_pbtxt(input_path)
 
         node_types_to_names = {}
         if node_type is not None:
@@ -366,52 +381,67 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
     def detect_circle(input_path):
         """Detects circular references in the graph."""
         logger.info(f"Begin to read in graph from file {input_path}")
-        graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
+        graph_def = GraphAnalyze._load_graph_def_from_pbtxt(input_path)
         gs = GraphAnalyze._build_graph_summary(graph_def)
         logger.info("Load graph end")
 
-        # Collect start nodes which have no input or have outer input nodes.
-        nodes = []
-        seen_nodes = set()
+        start_nodes = GraphAnalyze._find_start_nodes(gs)
+        seen_nodes = GraphAnalyze._traverse_graph(start_nodes, gs)
+        dump_node_names, is_circle = GraphAnalyze._detect_circles(seen_nodes, gs)
+
+        if is_circle:
+            for node_name in dump_node_names:
+                for in_name in gs.names_to_input_names.get(node_name, []):
+                    if in_name in seen_nodes:
+                        logger.info(f"Maybe circle: {in_name} -> {node_name}")
+        else:
+            logger.info("There is no circle")
+
+    @staticmethod
+    def _find_start_nodes(gs):
+        nodes = deque()
         for name in gs.names_to_node:
             input_names = gs.names_to_input_names.get(name, [])
-            if not input_names:
+            if not input_names or not GraphAnalyze._has_valid_inner_input(input_names, gs):
                 nodes.append(name)
-                continue
-            
-            has_valid_input = False
-            for input_name in input_names:
-                if len(input_name) > 0 and input_name in gs.names_to_node:
-                    has_valid_input = True
-                    break
-            
-            if not has_valid_input:
-                nodes.append(name)
+        logger.debug(f"Start nodes count {len(nodes)}: {list(nodes)}")
+        return nodes
 
-        logger.debug(f"Start nodes count {len(nodes)}: {nodes}")
+    @staticmethod
+    def _has_valid_inner_input(input_names, gs):
+        for input_name in input_names:
+            if input_name and input_name in gs.names_to_node:
+                return True
+        return False
 
-        while len(nodes) > 0:
-            node = nodes.pop(0)
+    @staticmethod
+    def _traverse_graph(start_nodes, gs):
+        seen_nodes = set()
+        while start_nodes:
+            node = start_nodes.popleft()
             if not node:
                 continue
             seen_nodes.add(node)
             for out_name in set(gs.names_to_output_names.get(node, [])):
                 if not out_name:
                     continue
-                all_input_seen = True
-                for out_input_name in set(gs.names_to_input_names.get(out_name, [])):
-                    if not out_input_name:
-                        continue
-                    if out_input_name not in seen_nodes:
-                        all_input_seen = False
-                        break
-                if all_input_seen:
-                    if out_name in seen_nodes:
-                        logger.debug(f"Node {out_name} in seen node")
-                        continue
-                    nodes.append(out_name)
-        logger.debug(f"total num {len(gs.names_to_node)}, seen num {len(seen_nodes)}")
+                if GraphAnalyze._all_inputs_seen(out_name, seen_nodes, gs):
+                    if out_name not in seen_nodes:
+                        start_nodes.append(out_name)
+        logger.debug(f"Total num {len(gs.names_to_node)}, seen num {len(seen_nodes)}")
+        return seen_nodes
 
+    @staticmethod
+    def _all_inputs_seen(out_name, seen_nodes, gs):
+        for out_input_name in set(gs.names_to_input_names.get(out_name, [])):
+            if not out_input_name:
+                continue
+            if out_input_name not in seen_nodes:
+                return False
+        return True
+
+    @staticmethod
+    def _detect_circles(seen_nodes, gs):
         dump_node_names = set()
         is_circle = False
         for node_name in gs.names_to_node:
@@ -421,9 +451,7 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
             for in_name in gs.names_to_input_names.get(node_name, []):
                 if in_name in seen_nodes:
                     is_circle = True
-                    logger.info(f"Maybe circle: {in_name} -> {node_name}")
-        if not is_circle:
-            logger.info(f"There is no circle")
+        return dump_node_names, is_circle
 
 
     @staticmethod
@@ -447,21 +475,9 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
         if not output_path:
             output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
         logger.info(f"Begin to read from {input_path} and write to {output_path}")
-        line_count = drop_count = 0
-        c_count = drop_c_count = 0
+        
         try:
-            with ms_open(input_path, "r") as fr, ms_open(output_path, "w") as fw:
-                for line in fr:
-                    line_count += 1
-                    c_count += len(line)
-                    
-                    if line.startswith("      s:") and len(line) > 10240:
-                        drop_count += 1
-                        drop_c_count += len(line)
-                        logger.info(f"Dropped line {line_count}: {line[:50]}...")
-                        continue
-                    
-                    fw.write(line)
+            line_count, drop_count, c_count, drop_c_count = GraphAnalyze._process_file(input_path, output_path)
         except OpenException as oe:
             logger.error(f"OpenException occurred: {oe}")
         except FileNotFoundError as fnf:
@@ -476,9 +492,36 @@ def _lookup_dump_nodes(args, gs, start_node_names, lookup_directions):
             logger.info(f"Dropped lines count {drop_count}, char size {drop_c_count}; total lines count {line_count}, char size {c_count}")
 
     @staticmethod
+    def _process_file(input_path, output_path):
+        line_count = drop_count = 0
+        c_count = drop_c_count = 0
+        with ms_open(input_path, "r") as fr, ms_open(output_path, "w") as fw:
+            for line in fr:
+                line_count += 1
+                c_count += len(line)
+                if GraphAnalyze._should_drop_line(line):
+                    drop_count += 1
+                    drop_c_count += len(line)
+                    logger.info(f"Dropped line {line_count}: {line[:50]}...")
+                    continue
+                
+                fw.write(line)
+        return line_count, drop_count, c_count, drop_c_count
+
+    @staticmethod
+    def _should_drop_line(line):
+        return line.startswith("      s:") and len(line) > 10240
+
+    @staticmethod
+    def _append_file_name_suffix(file_path, suffix):
+        base, ext = os.path.splitext(file_path)
+        return f"{base}_{suffix}{ext}"
+
+
+    @staticmethod
     def print_graph_stat(input_path):
         """Prints statistics about the operations in an ONNX graph."""
-        graph_def = GraphAnalyze._load_graph_def_from_pb(input_path)
+        graph_def = GraphAnalyze._load_graph_def_from_pbtxt(input_path)
 
         op_stat = Counter()
         

@@ -16,11 +16,11 @@ import argparse
 from components.utils.parser import BaseCommand
 from components.utils.file_open_check import FileStat
 from components.utils.log import logger, set_log_level, LOG_LEVELS
+from components.utils.check.rule import Rule
 from msit_graph.graph_extract.graph_extract import GraphAnalyze
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
 
-from components.utils.check.rule import Rule
 
 def check_output_path_legality(value):
     if not value:
@@ -58,14 +58,15 @@ class StatCommand(BaseCommand):
             "-i",
             "--input",
             type=check_input_path_legality,
-            required = True,
-            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
+            required=True,
+            help="input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
     
     def handle(self, args, **kwargs) -> None:
         set_log_level(args.log_level)
         GraphAnalyze.print_graph_stat(args.input)
+
 
 class StripCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
@@ -74,8 +75,8 @@ class StripCommand(BaseCommand):
             "-i",
             "--input",
             type=check_input_path_legality,
-            required = True,
-            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
+            required=True,
+            help="input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             '--output',
@@ -92,27 +93,26 @@ class StripCommand(BaseCommand):
         GraphAnalyze.strip(args.input, args.output)
 
 
-
 class FindCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
         parser.add_argument(
             "-i",
             "--input",
             type=check_input_path_legality,
-            required = True,
-            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
+            required=True,
+            help="input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "-t",
             "--type",
             nargs='+',
-            help = "find by node type"
+            help="find by node type"
         )
         parser.add_argument(
             "-a",
             "--attr",
             nargs="+",
-            help = "attribute in the form of key=value"
+            help="attribute in the form of key=value"
         )
         parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
@@ -127,14 +127,14 @@ class FindAttrCommand(BaseCommand):
             "-i",
             "--input",
             type=check_input_path_legality,
-            required = True,
-            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
+            required=True,
+            help="input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "-a",
             "--attr",
             nargs="+",
-            help = "attribute in the form of key=value"
+            help="attribute in the form of key=value"
         )
         parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
@@ -150,8 +150,8 @@ class DetectCircleCommand(BaseCommand):
             "-i",
             "--input",
             type=check_input_path_legality,
-            required = True,
-            help = "input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
+            required=True,
+            help="input .pbtxt file. E.g., --input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
@@ -159,30 +159,31 @@ class DetectCircleCommand(BaseCommand):
         set_log_level(args.log_level)
         GraphAnalyze.detect_circle(args.input)
 
+
 class CompareCommand(BaseCommand):
     def add_arguments(self, parser, **kwargs) -> None:
         
         parser.add_argument(
             "--graph1",
             type=check_input_path_legality,
-            required = True,
-            help = "The first graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
+            required=True,
+            help="The first graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "--graph2",
             type=check_input_path_legality,
-            required = True,
-            help = "The second graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
+            required=True,
+            help="The second graph pbtxt path.E.g:--input /xx/xxxx/xx.pbtxt"
         )
         parser.add_argument(
             "--ignore-node",
             nargs="+",
-            help = "Skip to compare nodes by name in the first graph"
+            help="Skip to compare nodes by name in the first graph"
         )    
         parser.add_argument(
             "--ignore-attr",
             nargs="+",
-            help = "Skip to compare attributes by name in the first graph"
+            help="Skip to compare attributes by name in the first graph"
         )
         parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
 
@@ -219,7 +220,8 @@ class ExtractCommand(BaseCommand):
         parser.add_argument(
             "--name",
             nargs="+",
-            help="Specifies the node name of the dump. This option can be used repeatedly to specify multiple nodes. E.g: --name node1 --name node2"
+            help="""Specifies the node name of the dump. This option can be used repeatedly
+                    to specify multiple nodes.E.g: --name node1 --name node2"""
         )
         parser.add_argument(
             "--layer-number",
@@ -240,7 +242,8 @@ class ExtractCommand(BaseCommand):
         parser.add_argument(
             "--name-prefix",
             nargs="+",
-            help="Specifies the prefix name of node of the dump. This option can be used repeatedly to specify multiple nodes.. E.g: --name-prefix prefix1 --name-prefix prefix2"
+            help="""Specifies the prefix name of node of the dump. This option can be used repeatedly 
+                    to specify multiple nodes. E.g: --name-prefix prefix1 --name-prefix prefix2"""
         )
         parser.add_argument(
             "--without-leaves",
@@ -275,12 +278,17 @@ class ExtractCommand(BaseCommand):
 def get_cmd_instance():
     graph_analyze_help_info = "Graph analyze Tools."
     stat_cmd_instance = StatCommand("stat", "Print stat")
-    strip_cmd_instance = StripCommand("strip", "Strip the weight data which have a huge size. This could be useful if the pbtxt has a huge size that can not even be loaded by this tool")
+    strip_cmd_instance = StripCommand("strip", """Strip the weight data which have a huge size. 
+    This could be useful if the pbtxt has a huge size that can not even be loaded by this tool""")
     find_cmd_instance = FindCommand("find", "Find by node type")
     detect_circle_cmd_instance = DetectCircleCommand("detect_circle", "Detects circle dependencies on graphs")
-    extract_cmd_instance= ExtractCommand("extract", """Extract submaps. There are two extraction modes: center diffusion and start-end.
-    The center diffusion mode is as follows: Specify one or more nodes as the diffusion center, and then dump the multi-layer nodes upward or downward.
-    The start-end mode is to specify one or more groups of start nodes and end nodes, and dump all nodes between the start and end nodes.""")
+    extract_cmd_instance= ExtractCommand("extract", """Extract submaps. 
+        There are two extraction modes: center diffusion and start-end.
+        The center diffusion mode is as follows: Specify one or more nodes as the diffusion center, 
+        and then dump the multi-layer nodes upward or downward.
+        The start-end mode is to specify one or more groups of start nodes and end nodes, 
+        and dump all nodes between the start and end nodes."""
+    )
 
     instances = [
         stat_cmd_instance, strip_cmd_instance, find_cmd_instance, detect_circle_cmd_instance,
