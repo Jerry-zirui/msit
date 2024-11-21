@@ -62,7 +62,7 @@ INSTALL_INFO_MAP = [
     {
         "arg-name": "graph-analyze",
         "pkg-name": "msit-graph-analyze",
-        "pkg-path": "graph-analyze",
+        "pkg-path": "graph_analyze",
     },    
     {
         "arg-name": "llm",
