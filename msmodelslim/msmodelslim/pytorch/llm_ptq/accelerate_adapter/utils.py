@@ -18,6 +18,7 @@ def get_offloaded_dataset(model: torch.nn.Module) -> OffloadedWeightsLoader:
     for _, mod in model.named_modules():
         if hasattr(mod, HF_HOOK) \
             and hasattr(mod._hf_hook, WEIGHTS_MAP) \
+            and mod._hf_hook.weights_map is not None \
             and isinstance(mod._hf_hook.weights_map.dataset, OffloadedWeightsLoader):
                 return mod._hf_hook.weights_map.dataset
     raise ValueError('please check accelerate is on')

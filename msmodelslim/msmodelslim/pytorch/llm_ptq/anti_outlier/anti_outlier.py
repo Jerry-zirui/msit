@@ -1,19 +1,16 @@
 #  Copyright (c) Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
 from __future__ import absolute_import, division, print_function
 
-import os
 import gc
 import stat
 import copy
 import functools
 from typing import OrderedDict, Mapping
 from tqdm import tqdm
-from tqdm.contrib import tzip
 
 import torch
 import torch.nn as nn
 from transformers.configuration_utils import PretrainedConfig
-from accelerate.hooks import add_hook_to_module, remove_hook_from_module
 
 from ascend_utils import ResListToRelease
 from ascend_utils.common.security import get_valid_write_path, check_type
@@ -106,7 +103,7 @@ class AntiOutlier(object):
         else:
             same_device = self.cfg.device == model.device
 
-        if not same_device:
+        if not judge_model_with_accelerate(model) and not same_device:
             self.logger.warning("Model is not on the deivce indicated in `AntiOutlierConfig`, "
                                 "Model is on the device `{}` while `AntiOutlierConfig` "
                                 "indicates `{}`".format(model.device, self.cfg.device))

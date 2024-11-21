@@ -147,7 +147,8 @@ def replace_offloaded_weights_loader(hook: AlignDevicesHook):
 
 
 def replace_device_align_hook_if_needed(module: torch.nn.Module, recurse=False):
-    if hasattr(module, '_hf_hook') and isinstance(getattr(module, '_hf_hook'), AlignDevicesHook):
+    if hasattr(module, '_hf_hook') and isinstance(getattr(module, '_hf_hook'), AlignDevicesHook) \
+            and module._hf_hook.weights_map is not None:
         old_hook = getattr(module, '_hf_hook')
         replace_offloaded_weights_loader(old_hook)
         new_hook = UpdateWeightsMapHook(getattr(module, '_hf_hook'))
