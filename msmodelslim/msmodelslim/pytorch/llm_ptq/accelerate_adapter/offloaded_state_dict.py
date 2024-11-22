@@ -60,7 +60,7 @@ class DiskStateDictConfig(StateDictConfig):
     ARG_SAVE_FOLDER = "save_folder"
 
     def __init__(self) -> None:
-        super().__init__(save_folder=None)
+        super().__init__()
         self.__save_folder = None
 
     def save_folder(self, __save_folder: Optional[Union[str, os.PathLike]]) -> Self:
