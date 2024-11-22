@@ -13,25 +13,28 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import (
 )
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias, PatternProcess
 from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import TorchDAGAdapter
+from torch.backends.mkl import verbose
 
 
 def quarot_rotate_weights(model: torch.nn.Module, dag_adapter: TorchDAGAdapter, fp32_had=True) -> None:
     norm_linear_subgraph = dag_adapter.get_norm_linear_subgraph()
-    norm_linear_mapping = []
-    for norm in norm_linear_subgraph:
-        norm_module = PatternProcess.get_module_by_name(model, norm)
-        linear_modules = []
-        for linear in norm_linear_subgraph[norm]:
-            linear_module = PatternProcess.get_module_by_name(model, linear)
-            linear_modules.append(linear_module)
-        norm_linear_mapping.append((norm_module, linear_modules))
+    norm_linear_mapping = [
+        (
+            PatternProcess.get_module_by_name(model, norm),
+            [PatternProcess.get_module_by_name(model, linear) for linear in norm_linear_subgraph[norm]]
+        ) for norm in norm_linear_subgraph
+    ]
     pre_head_norm, lm_head = dag_adapter.get_pre_head_norm_and_head_pair()
-    pre_head_norm = PatternProcess.get_module_by_name(model, pre_head_norm)
-    lm_head = PatternProcess.get_module_by_name(model, lm_head)
-    norm_linear_mapping.append((pre_head_norm, [lm_head]))
+    norm_linear_mapping.append(
+        (
+            PatternProcess.get_module_by_name(model, pre_head_norm),
+            [PatternProcess.get_module_by_name(model, lm_head)]
+        )
+    )
 
     embeddings = model_utils.get_embeddings(model)
     norm_class = list(set([m.__class__ for m in model.modules() if "norm" in m.__class__.__name__.lower()]))[0]
+
     fuse_layer_norms(model, embeddings, norm_linear_mapping, norm_class)
     rotate_model(model)
 
@@ -72,24 +75,23 @@ def fuse_ln_linear(layernorm: torch.nn.Module, linear_layers: typing.Iterable[to
         linear_device = linear.weight.device
 
         # Calculating new weight and bias
-        W_ = linear.weight.data.to(device=utils.DEV, dtype=torch.float64)
+        W_ = linear.weight.data.to(device=linear_device, dtype=torch.float32)
         if isinstance(layernorm, NormBias):
-            linear.weight.data = (W_ * layernorm.module.weight.to(device=utils.DEV, dtype=torch.float64))
+            linear.weight.data = (W_ * layernorm.module.weight.to(device=linear_device, dtype=torch.float32))
         else:
-            linear.weight.data = (W_ * layernorm.weight.to(device=utils.DEV, dtype=torch.float64))
+            linear.weight.data = (W_ * layernorm.weight.to(device=linear_device, dtype=torch.float32))
 
 
         if hasattr(layernorm, 'bias'):
-            # TODO 添加对NormBias的判断
             if linear.bias is None:
-                linear.bias = torch.nn.Parameter(torch.zeros(linear.out_features, dtype=torch.float64))
-            # TODO anti之后的linear有bias且bias在cpu上
-            linear.bias.data = linear.bias.data.to(device=utils.DEV, dtype=torch.float64) + torch.matmul(W_, layernorm.bias.to(device=utils.DEV, dtype=torch.float64))
+                linear.bias = torch.nn.Parameter(torch.zeros(linear.out_features, dtype=torch.float32))
+            linear.bias.data = (linear.bias.data.to(device=linear_device, dtype=torch.float32)
+                                + torch.matmul(W_, layernorm.bias.to(device=linear_device, dtype=torch.float32)))
             linear.bias.data = linear.bias.data.to(device=linear_device, dtype=linear_dtype)
         
         linear.weight.data = linear.weight.data.to(device=linear_device, dtype=linear_dtype)
         del W_
-        torch.npu.empty_cache()
+        utils.cleanup_memory(verbose=False)
 
 
 def bake_mean_into_linear(linear: torch.nn.Linear) -> None:
@@ -112,7 +114,7 @@ def fuse_layer_norms(
         model: torch.nn.Module,
         embeddings: typing.List[torch.nn.Module],
         norm_linear_mapping: typing.Iterable,
-        norm_type: torch.nn.Module
+        norm_type: typing.Type[torch.nn.Module]
 ):
     # Embedding fusion
     for W in embeddings:
@@ -147,8 +149,8 @@ def random_orthogonal_matrix(size, device):
     Returns:
     torch.Tensor: An orthogonal matrix of the specified size.
     """
-    torch.cuda.empty_cache()
-    random_matrix = torch.randn(size, size, dtype=torch.float64).to(device)
+    utils.cleanup_memory(verbose=False)
+    random_matrix = torch.randn(size, size, dtype=torch.float32).to(device)
     q, r = torch.linalg.qr(random_matrix)
     q *= torch.sign(torch.diag(r)).unsqueeze(0)
     return q
@@ -165,15 +167,14 @@ def get_orthogonal_matrix(size, mode, device=utils.DEV):
 
 def rotate_embeddings(model, Q: torch.Tensor) -> None:
     # Rotate the embeddings.
-    model_type = model_utils.model_type_extractor(model)
-    for W in model_utils.get_embeddings(model, model_type):
+    for W in model_utils.get_embeddings(model):
         dtype = W.weight.data.dtype
         device = W.weight.data.device
-        W_ = W.weight.data.to(device=torch.device(utils.DEV), dtype=torch.float64)
+        W_ = W.weight.data.to(device=torch.device(device), dtype=torch.float32)
         W.weight.data = torch.matmul(W_, Q).to(device=device, dtype=dtype)
         
         del W_
-        torch.npu.empty_cache()
+        utils.cleanup_memory(verbose=False)
 
 
 def rotate_attention_inputs(layer, Q, model_type) -> None:
@@ -209,6 +210,7 @@ def rotate_attention_output(layer, Q, model_type) -> None:
         b = W.bias.data.to(device=utils.DEV, dtype=torch.float64)
         W.bias.data = torch.matmul(Q.T, b).to(dtype=dtype, device=device)
 
+
 def rotate_mlp_input(layer, Q, model_type):
     # Rotate the MLP input weights.
     if model_type == model_utils.LLAMA_MODEL or model_type == model_utils.BAICHUAN_MODEL:
@@ -242,28 +244,6 @@ def rotate_mlp_output(layer, Q, model_type):
     if W.bias is not None:
         b = W.bias.data.to(device=utils.DEV, dtype=torch.float64)
         W.bias.data = torch.matmul(Q.T, b).to(dtype=dtype).to(device)
-
-
-"""
-def matmul_hadU_cuda_had(X, hadK, transpose=False):
-    '''
-    Apply hadamard transformation. 
-    It reshapes X and applies Walsh-Hadamard transform to the last dimension. 
-    Then, it will multiply the retult by another hadamard matrix.
-    '''
-    from fast_hadamard_transform import hadamard_transform
-    from hadamard_utils import get_had172
-    n = X.shape[-1]
-    K = hadK.shape[-1]
-
-    if transpose:
-        hadK = hadK.T.contiguous()
-    input = X.float().cuda().view(-1, K, n // K)
-    input = hadamard_transform(input.contiguous(), scale=1 / math.sqrt(n))
-    input = hadK.to(input.device).to(input.dtype) @ input
-    return input.to(X.device).to(X.dtype).reshape(
-        X.shape)
-"""
 
 
 def rotate_faster_down_proj(layer, model_type, hardK):
@@ -317,7 +297,7 @@ def rotate_model(model):
     model_type = model_utils.model_type_extractor(model)
     rotate_embeddings(model, Q)
     rotate_head(model, Q)
-    utils.cleanup_memory()
+    utils.cleanup_memory(verbose=False)
     
     layers = model_utils.get_transformer_layers(model,
                                                 model_type=model_type)
