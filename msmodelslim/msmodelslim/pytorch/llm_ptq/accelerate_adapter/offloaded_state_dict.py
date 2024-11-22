@@ -1,59 +1,58 @@
-import copy
 import os
-from typing import Dict, Optional, Union, Mapping, MutableMapping
+from abc import ABC, abstractmethod
+from typing import Optional, Union, Mapping, Type
 
 import torch
 from typing_extensions import Self
 
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter import get_state_dict_copy
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import WritableOffloadedWeightsLoader, \
-    upload_module_weights, offload_module_weights
-from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import DEVICE_CPU
+    get_offloaded_weights_loader_if_have
 
 OFFLOAD_MEMORY = "memory"
 OFFLOAD_DISK = "disk"
 
 
-class StateDictConfig(dict):
+class StateDictConfig(ABC):
     typ = None
 
+    @property
+    @abstractmethod
+    def args(self) -> Mapping:
+        raise NotImplementedError(
+            f"config [{type(self).__name__}] is missing the required \"args\" method")
 
-def create_state_dict(config: StateDictConfig) -> MutableMapping:
-    if not isinstance(config, StateDictConfig):
-        raise ValueError("state dict config must be StateDictConfig")
 
-    offload_typ = config.typ
-    if offload_typ == OFFLOAD_MEMORY:
-        return MemoryStateDict(**config)
-    elif offload_typ == OFFLOAD_DISK:
-        return DiskStateDict(**config)
+class StateDictBase(Mapping, ABC):
+    @classmethod
+    @abstractmethod
+    def from_model(cls, model: torch.nn.Module, config: StateDictConfig) -> Self:
+        raise NotImplementedError(
+            f"State Dict [{cls.__name__}] is missing the required \"from_model\" method")
 
 
 def copy_offloaded_state_dict(model: torch.nn.Module, config: StateDictConfig) -> Mapping:
-    remove_handler = []
-    for name, m in model.named_modules():
-        remove_handler.append(m.register_state_dict_pre_hook(
-            lambda module, prefix, keep_vars: upload_module_weights(module)))
-        remove_handler.append(m._register_state_dict_hook(
-            lambda module, state_dict, prefix, local_metadata: offload_module_weights(module)))
-    new_state_dict = create_state_dict(config)
-    new_state_dict = model.state_dict(destination=new_state_dict)
-    for handler in remove_handler:
-        handler.remove()
-    return new_state_dict
+    if not isinstance(config, StateDictConfig):
+        raise ValueError("state dict config must be StateDictConfig")
+
+    return select_state_dict(config.typ).from_model(model, config)
 
 
 class MemoryStateDictConfig(StateDictConfig):
     typ = OFFLOAD_MEMORY
 
+    def args(self) -> Mapping:
+        return {}
 
-class MemoryStateDict(dict):
+
+class MemoryStateDict(dict, StateDictBase):
     """
 
     """
 
-    def __setitem__(self, __key: str, __value: torch.Tensor):
-        __value = copy.deepcopy(__value).to(DEVICE_CPU)
-        return super().__setitem__(__key, __value)
+    @classmethod
+    def from_model(cls, model: torch.nn.Module, config: MemoryStateDictConfig):
+        return MemoryStateDict(get_state_dict_copy(model))
 
 
 class DiskStateDictConfig(StateDictConfig):
@@ -62,16 +61,21 @@ class DiskStateDictConfig(StateDictConfig):
 
     def __init__(self) -> None:
         super().__init__(save_folder=None)
+        self.__save_folder = None
 
     def save_folder(self, __save_folder: Optional[Union[str, os.PathLike]]) -> Self:
         if not isinstance(__save_folder, (str, os.PathLike)):
             raise ValueError("path to state dict must be str or os.PathLike")
 
-        self[self.ARG_SAVE_FOLDER] = __save_folder
+        self.__save_folder = __save_folder
         return self
 
+    @property
+    def args(self):
+        return {self.ARG_SAVE_FOLDER: self.__save_folder}
 
-class DiskStateDict(WritableOffloadedWeightsLoader):
+
+class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
     """
 
     """
@@ -79,3 +83,28 @@ class DiskStateDict(WritableOffloadedWeightsLoader):
     def __init__(self, save_folder: Optional[Union[str, os.PathLike]]):
         os.makedirs(save_folder, exist_ok=True)
         super().__init__(save_folder=save_folder, index={})
+
+    @classmethod
+    def from_model(cls, model: torch.nn.Module, config: DiskStateDictConfig):
+        state_dict = cls(**config.args)
+        weights_loader = get_offloaded_weights_loader_if_have(model)
+        for key, value in model.state_dict().items():
+            print(f"{key} is on {value.device.type}")
+            if value.device.type == 'meta':
+                # load from model's offload weights loader
+                state_dict[key] = weights_loader[key].clone().detach()
+            else:
+                state_dict[key] = value.clone().detach()
+        return state_dict
+
+
+__default_state_dict = MemoryStateDict
+
+__state_dict_class_map = {
+    OFFLOAD_MEMORY: MemoryStateDict,
+    OFFLOAD_DISK: DiskStateDict,
+}
+
+
+def select_state_dict(typ: str) -> Type[StateDictBase]:
+    return __state_dict_class_map.get(typ, None) or __default_state_dict
