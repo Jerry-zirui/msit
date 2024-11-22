@@ -14,20 +14,51 @@
 
 import os
 import stat
+import sys
 from collections import namedtuple
 from pathlib import Path
+from dataclasses import dataclass
 
 import torch
 from safetensors.torch import safe_open
+import torch_npu
 
 from components.utils.util import safe_torch_load
-from components.utils.file_open_check import ms_open
 from msit_llm.common.log import logger
 from msit_llm.common.utils import load_file_to_read_common_check
 from msit_llm.common.constant import MAX_WEIGHT_DATA_SIZE
+from components.utils.check.rule import Rule
+  
 
 _SCENARIOS = ["torch_to_float_atb", "float_atb_to_quant_atb", "torch_to_float_python_atb"]
 SCENARIOS = namedtuple("SCENARIOS", _SCENARIOS)(*_SCENARIOS)
+
+@dataclass
+class NPUSocInfo:
+    soc_name:str = ""
+    soc_version: int = -1
+    need_nz: bool = False
+
+    def __post_init__(self):
+        SOC_VERSION = (100, 101, 102, 103, 104, 200, 201, 202, 203)
+        self.soc_version = torch_npu._C._npu_get_soc_version()
+        if self.soc_version in SOC_VERSION:
+            self.need_nz = True
+
+
+def load_atb_speed():
+    atb_speed_home_path: str = os.getenv("ATB_SPEED_HOME_PATH", None)
+    try:
+        Rule.input_dir().check(atb_speed_home_path)
+    except Exception as e:
+        logger.error(f'Failed to abtain ATB_SPEED_HOME_PATH, err:{e}')
+    lib_path = os.path.join(atb_speed_home_path, "lib/libatb_speed_torch.so")   
+    try:
+        Rule.input_file().check(lib_path)
+    except Exception as e:
+        logger.error(f'Failed to load libatb_speed_torch.so, err:{e}')
+    torch.classes.load_library(lib_path)
+    sys.path.append(os.path.join(atb_speed_home_path, 'lib'))
 
 
 def get_transform_scenario(source_path, to_python=False):
@@ -51,7 +82,7 @@ def get_transform_scenario(source_path, to_python=False):
 def write_file(save_path, string):
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     modes = stat.S_IWUSR | stat.S_IRUSR
-    with ms_open(save_path, 'w') as ff:
+    with os.fdopen(os.open(save_path, flags, modes), 'w') as ff:
         ff.write(string)
 
 
