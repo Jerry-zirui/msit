@@ -20,10 +20,10 @@ config = ConfigParser()
 config.read('../config/config.ini')
 
 
-with ms_open('requirements.txt', encoding='utf-8') as f:
+with open('requirements.txt', encoding='utf-8') as f:
     required = f.read().splitlines()
 
-with ms_open('README.md', encoding='utf-8') as f:
+with open('README.md', encoding='utf-8') as f:
     long_description = f.read()
 
 msit_sub_tasks = [

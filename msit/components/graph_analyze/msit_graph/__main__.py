@@ -81,9 +81,7 @@ class StripCommand(BaseCommand):
         parser.add_argument(
             '--output',
             '-o',
-            required=False,
             type=check_output_path_legality,
-            default='./',
             help='output .pbtxt file. E.g., --output /xx/xxxx/xx.pbtxt'
         )
         parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")

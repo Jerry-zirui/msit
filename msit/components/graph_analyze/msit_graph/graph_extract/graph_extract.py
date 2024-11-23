@@ -212,7 +212,7 @@ class GraphAnalyze:
             if not node or node.op_type in stop_types:
                 continue
 
-            if depth >= args.layer_num:
+            if depth >= args.layer_number:
                 continue
 
             dump_node_names.add(node_name)
@@ -369,7 +369,7 @@ class GraphAnalyze:
         if node_type is not None:
             node_type = set(node_type)
             for node in graph_def.node:
-                if node.op_type in node_types:
+                if node.op_type in node_type:
                     node_types_to_names.setdefault(node.op_type, []).append(node.name)
         for node_type, node_names in node_types_to_names.items():
             logger.info(f"Node type {node_type}:")
