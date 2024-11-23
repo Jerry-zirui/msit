@@ -7,16 +7,20 @@ import stat
 import copy
 import functools
 from typing import OrderedDict, Mapping
+from collections import OrderedDict as OrderedDict_CHECK
+
 from tqdm import tqdm
+from tqdm.contrib import tzip
 
 import torch
 import torch.nn as nn
 from transformers.configuration_utils import PretrainedConfig
+from accelerate.hooks import add_hook_to_module, remove_hook_from_module
 
 from ascend_utils import ResListToRelease
 from ascend_utils.common.security import get_valid_write_path, check_type
 from msmodelslim import logger as msmodelslim_logger
-
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.switch import enabled_adapter
 
 try:
     import torch_npu
@@ -36,6 +40,8 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import (
     smooth_ln_fcs,
     os_ln_fcs,
     weight_aware,
+    attach_op,
+    Multiplier,
 )
 
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter import *
@@ -49,8 +55,94 @@ STAT_KEY_SMOOTH_SCALE_MASK = "smooth_scale_mask"
 STAT_KEY_SMOOTH_SCALE = "smooth_scale"
 STAT_KEY_VARIANCE = "std"
 
+_PREDEFINED_FUSIONS = {
+    "SD3Transformer2DModel":
+    {
+        tuple(): ("context_embedder",)
+    }
+}
+
+_PREDEFINED_FUSION_KWARGS = {
+    "SD3Transformer2DModel":
+    {
+        "check_group_fusions": False
+    }
+}
 
 STATE_DICT_COPY_DIR = "copy"
+
+def judge_model_with_accelerate(model: nn.Module):
+    for _, mod in model.named_modules():
+        if hasattr(mod, '_hf_hook'):
+            return True
+    return False
+
+
+def model_to_cpu(model):
+    if not judge_model_with_accelerate(model):
+        model.to("cpu")
+        return
+
+    for _, mod in model.named_modules():
+        try:
+            # npu, cuda -> cpu
+            mod.cpu()
+        except Exception as e:
+            # meta -> cpu
+            logger.info("Transfering meta model to cpu device...", e)
+            if hasattr(mod, "_hf_hook"):
+                mod._hf_hook.detach_hook(mod)
+
+
+def model_to_org_device_with_buffer(model, device_org='cpu'):
+    if not judge_model_with_accelerate(model):
+        model.to(device_org)
+
+    # 将原模型的权重恢复到GPU（或meta）上
+    for _, mod in model.named_modules():
+        if hasattr(mod, '_hf_hook'):
+            mod._hf_hook.init_hook(mod)
+    for name, mod in model.named_modules():
+        # 需要将之前在cpu上可能产生的buffer同步转移到module所在的设备上
+        if not hasattr(mod, '_buffers'):
+            continue
+        if not judge_model_with_accelerate(model):
+            device = model.device
+        elif hasattr(model, 'hf_device_map') and name in model.hf_device_map:
+            device = f"npu:{model.hf_device_map[name]}" if "npu" in model.device.type else model.hf_device_map[name]
+        elif hasattr(mod, 'device'):
+            device = mod.device
+        else:
+            continue
+        for buffer_name, buffer in mod._buffers.items():
+            if buffer is not None:
+                mod.register_buffer(buffer_name, buffer.to(device))
+
+
+def deepcopy_model(model,
+                   logger,
+                   device_org=None,
+                   model_with_accelerate=True):
+    # 原模型转移到CPU上
+    for mod in model.modules():
+        try:
+            # npu, cuda -> cpu
+            mod.cpu()
+        except Exception as e:
+            # meta -> cpu
+            logger.info("Transfering meta model to cpu device...", e)
+            if hasattr(mod, "_hf_hook"):
+                mod._hf_hook.detach_hook(mod)
+
+    # 深拷贝model
+    new_model = copy.deepcopy(model)
+
+    # 删除accelerate封装的forward函数，将备份的forward函数恢复
+    new_model = remove_hook_from_module(new_model, True)
+
+    model_to_org_device_with_buffer(model, device_org)
+
+    return new_model
 
 
 def replace_rms_norm(model: nn.Module, norm_class_name: str):
@@ -58,10 +150,21 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
         if module.__class__.__name__.lower() == 'layernorm':
             pass
         elif norm_class_name != 'layernorm' and module.__class__.__name__.lower() == norm_class_name.lower():
-            with PrepareWeight(module):
+            if enabled_adapter():
+                with PrepareWeight(module):
+                    new_module = NormBias(module)
+                    new_module.to(module.weight.data.device)
+                    move_update_weight_hook_if_need(module, new_module, as_submodule=True)
+                    GraphOpt.set_module(model, name, new_module)
+            else:
                 new_module = NormBias(module)
-                new_module.to(module.weight.data.device)
-                move_update_weight_hook_if_need(module, new_module, as_submodule=True)
+
+                if hasattr(module, '_hf_hook'):
+                    module._hf_hook.weights_map = None
+                    new_module.old_hook = module._hf_hook
+                else:
+                    new_module.to(module.weight.data.device)
+
                 GraphOpt.set_module(model, name, new_module)
 
 def copy_state_dict(model: torch.nn.Module, typ: str='disk') -> Mapping:
@@ -105,6 +208,7 @@ class AntiOutlier(object):
             raise TypeError("model must be nn.Module, please check it.")
         self.calib_data = [] if calib_data is None else self.check_calib_data(calib_data)
         check_type(cfg, AntiOutlierConfig, param_name="config")
+        self.with_accelerate = judge_model_with_accelerate(model)
 
         self.cfg = cfg
         self.device = self.cfg.device
@@ -130,49 +234,85 @@ class AntiOutlier(object):
         replace_device_align_hook_if_needed(model)
 
         self.norm_class_name = norm_class_name
-        self.model = model
-        self.norm_linear_subgraph = None
+        if not enabled_adapter():
+            self.org_model = model
 
         # 保存anti_outlier处理前的原始权重，为避免显存的额外占用，原始权重放在内存上
         states_dic = copy_state_dict(model)
+
+        try:
+            self.model_with_accelerate = judge_model_with_accelerate(model)
+        except Exception as e:
+            raise Exception("Please check the model and configuration.", e) from e
+        if not self.model_with_accelerate:
+            self.device_org = next(model.parameters()).device
+        else:
+            self.device_org = None
+
+        if not enabled_adapter() and model.device.type != 'cpu':
+            self.model = deepcopy_model(model,
+                                        self.logger,
+                                        device_org=self.device_org,
+                                        model_with_accelerate=self.model_with_accelerate).float()
+        else:
+            self.model = model
+
+        self.norm_linear_subgraph = None
 
         if calib_data is None:
             calib_data = []
         else:
             self.calib_data = calib_data
 
+        arch_fusions = _PREDEFINED_FUSIONS[self.cfg.arch] if self.cfg.arch in _PREDEFINED_FUSIONS else None
+
         try:
-            self.init_dag()
+            self.init_dag(arch_fusions)
         except Exception as e:
             raise Exception("Please check your config, model and input!", e) from e
 
         # 保存anti_outlier处理前的原始权重，作为属性存入model中
         setattr(self.model, 'ori_state_dict', states_dic)
 
-    def init_dag(self):
-        dummy_input = input_to_cpu(self.calib_data[0][0])
-        dummy_input = dummy_input[:1]
-
-        if self.norm_class_name is not None:
-            norm_class = list(OrderedDict.fromkeys([m.__class__ for m in self.model.modules() if
-                                                    self.norm_class_name.lower() == m.__class__.__name__.lower()]))
+    def init_dag(self, predefined_fusions=None):
+        if predefined_fusions is not None:
+            self.norm_linear_subgraph = predefined_fusions
         else:
-            norm_class = list(
-                OrderedDict.fromkeys(
-                    [m.__class__ for m in self.model.modules() if "norm" in m.__class__.__name__.lower()]))
-            norm_class = [norm_class[0]]
-            self.norm_class_name = norm_class[0].__name__.lower()
+            dummy_input = input_to_cpu(self.calib_data[0][0])
+            dummy_input = dummy_input[:1]
 
-        # 不要保存为成员变量，内部会引用模型以及模型的子模块，导致这些模块的参数正常无法释放
-        dag = extract_dag(self.model, dummy_input,
-                          hook_nodes=norm_class, anti_method=self.cfg.anti_method)
+            if self.norm_class_name is not None:
+                norm_class = list(OrderedDict.fromkeys([m.__class__ for m in self.model.modules() if
+                                                        self.norm_class_name.lower() == m.__class__.__name__.lower()]))
+            else:
+                norm_class = list(
+                    OrderedDict.fromkeys(
+                        [m.__class__ for m in self.model.modules() if "norm" in m.__class__.__name__.lower()]))
+                norm_class = [norm_class[0]]
+                self.norm_class_name = norm_class[0].__name__.lower()
 
-        self.norm_linear_subgraph = dag.get_norm_linear_subgraph()
-        if self.cfg.anti_method == 'm4':
-            self.linear_linear_subgraph = dag.get_linear_linear_subgraph()
-            self.norm_linear_subgraph.update(self.linear_linear_subgraph)
+            if not enabled_adapter():
+                self.dag = extract_dag(self.model, dummy_input,
+                                    hook_nodes=norm_class, anti_method=self.cfg.anti_method)
 
-        del dag
+                self.norm_linear_subgraph = self.dag.get_norm_linear_subgraph()
+                if self.cfg.anti_method == 'm4':
+                    self.linear_linear_subgraph = self.dag.get_linear_linear_subgraph()
+                    self.norm_linear_subgraph.update(self.linear_linear_subgraph)
+
+            else:
+                # 不要保存为成员变量，内部会引用模型以及模型的子模块，导致这些模块的参数正常无法释放
+                dag = extract_dag(self.model, dummy_input,
+                                  hook_nodes=norm_class, anti_method=self.cfg.anti_method)
+                self.norm_linear_subgraph = dag.get_norm_linear_subgraph()
+                if self.cfg.anti_method == 'm4':
+                    self.linear_linear_subgraph = dag.get_linear_linear_subgraph()
+                    self.norm_linear_subgraph.update(self.linear_linear_subgraph)
+                del dag
+
+        if not enabled_adapter():
+            del self.model
+            self.model = self.org_model
 
         replace_rms_norm(self.model, self.norm_class_name)
         gc.collect()
@@ -190,10 +330,11 @@ class AntiOutlier(object):
         # buffer the latest tensor
         if name not in act_stats:
             act_stats[name] = {}
-            act_stats[name]['tensor'] = tensor
+            if self.cfg.arch not in _PREDEFINED_FUSIONS:
+                act_stats[name]['tensor'] = tensor
 
         hidden_dim = tensor.shape[-1]
-        tensor = tensor.view(-1, hidden_dim).detach()  # [N,C]
+        tensor = tensor.reshape(-1, hidden_dim).detach()  # [N,C]
         coming_max = torch.max(tensor, dim=0)[0]  # [C]
         coming_min = torch.min(tensor, dim=0)[0]  # [C]
 
@@ -286,8 +427,11 @@ class AntiOutlier(object):
 
         for i in tqdm(range(len(self.calib_data))):
             inputs = self.calib_data[i]
-            input_dict = self.trans_to_dict(inputs)
-            self.model(**input_dict)
+            if self.cfg.arch not in _PREDEFINED_FUSIONS:
+                input_dict = self.trans_to_dict(inputs)
+                self.model(**input_dict)
+            else:
+                self.model(**inputs)
 
         for name in act_stats:
             stat_dict = act_stats[name]
@@ -324,16 +468,16 @@ class AntiOutlier(object):
             torch.save(self.model, f)
 
     def get_num_attention_heads(self):
-        check_type(self.model.config, PretrainedConfig, param_name="model.config")
+        check_type(self.model.config, (PretrainedConfig, OrderedDict_CHECK), param_name="model.config")
 
         num_attention_heads = None
-        key_attention_heads = ["num_attention_heads", "n_head"]
+        key_attention_heads = ["num_attention_heads", "n_head", "num_heads"]
         for key in key_attention_heads:
             if hasattr(self.model.config, key):
                 num_attention_heads = getattr(self.model.config, key)
         if not num_attention_heads:
             raise ValueError(
-                f"the config of model must have num_attention_heads or n_head, \
+                f"the config of model must have num_attention_heads, n_head or num_heads, \
                                 please check or moddify the config file"
             )
         return num_attention_heads
@@ -342,28 +486,39 @@ class AntiOutlier(object):
         check_type(calib_data, list, param_name='calib_data')
         for i, calib_data_item in enumerate(calib_data):
             element_not_tensor = False
-            check_type(calib_data_item, list, param_name=f'calib_data[{i}]')
-            for item in calib_data_item:
-                if not isinstance(item, torch.Tensor):
-                    element_not_tensor = True
-                    break
-            if element_not_tensor:
-                break
-                
+            check_type(calib_data_item, (list, dict), param_name=f'calib_data[{i}]')
+            if isinstance(calib_data_item, list):
+                for item in calib_data_item:
+                    if not isinstance(item, torch.Tensor):
+                        element_not_tensor = True
+                        break
+            elif isinstance(calib_data_item, dict):
+                for _, value in calib_data_item.items():
+                    if not isinstance(value, torch.Tensor):
+                        element_not_tensor = True
+                        break
         if element_not_tensor:
             self.logger.warning("Not all elements in calib_data are torch.Tensor, "
                                 "please make sure that the model can run with model(*(calib_data[0]))")
+
         return calib_data
 
     def _process(self):
         act_stats = self.os_stats()
         if self.cfg.anti_method == 'm4':
             num_attention_heads = self.get_num_attention_heads()
+            fusion_kwargs = _PREDEFINED_FUSION_KWARGS[self.cfg.arch] \
+                if self.cfg.arch in _PREDEFINED_FUSION_KWARGS else {}
+        scale_min = 1e-3 if self.cfg.arch in _PREDEFINED_FUSION_KWARGS else 1e-5
+        for norm_name_group in tqdm(self.norm_linear_subgraph.keys()):
+            linear_names = self.norm_linear_subgraph[norm_name_group]
+            if  isinstance(norm_name_group, str):
+                norm_module = PatternProcess.get_module_by_name(self.model, norm_name_group)
+            elif len(norm_name_group) > 0:
+                norm_module = PatternProcess.get_module_by_name(self.model, norm_name_group[0])
+            else:
+                norm_module = None
 
-        for norm_name in tqdm(self.norm_linear_subgraph.keys()):
-            norm_module = PatternProcess.get_module_by_name(self.model, norm_name)
-
-            linear_names = self.norm_linear_subgraph[norm_name]
             linear_modules = []
             linear_name = linear_names[0]
 
@@ -380,6 +535,11 @@ class AntiOutlier(object):
                 mod = PatternProcess.get_module_by_name(self.model, name)
                 linear_modules.append(mod)
 
+            if norm_module is None:
+                norm_module =  Multiplier(
+                    torch.ones_like(stats[STAT_KEY_SMOOTH_SCALE]).to(linear_modules[0].weight.device)
+                )
+
             prepare_list = [PrepareWeight(norm_module, post_force=True, post_recurse=True)]
             prepare_list += [PrepareWeight(mod, post_force=True) for mod in linear_modules]
 
@@ -391,7 +551,14 @@ class AntiOutlier(object):
                 elif self.cfg.anti_method == 'm3':
                     weight_aware(self.cfg, norm_module, linear_modules, stats)
                 elif self.cfg.anti_method == 'm4':
-                    iter_smooth(self.cfg, norm_module, linear_modules, stats, num_attention_heads)
-
-
-    
+                    iter_smooth(
+                        self.cfg,
+                        norm_module,
+                        linear_modules,
+                        stats,
+                        num_attention_heads,
+                        scale_min=scale_min,
+                        **fusion_kwargs,
+                    )
+                    if isinstance(norm_module, Multiplier):
+                        attach_op(self.model, norm_module, linear_modules, linear_names)
