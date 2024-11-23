@@ -18,6 +18,7 @@ from ascend_utils.common.security.type import check_mapping_element
 from msmodelslim import logger as msmodelslim_logger
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter import enable_adapter, check_model_compatible, \
     get_offloaded_dataset, MemoryStateDictConfig, DiskStateDictConfig, copy_offloaded_state_dict
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.lazy_handler import LazyTensor, handle_lazy_tensor
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config import QuantConfig
 from ascend_utils.common.security import (get_valid_write_path, SafeWriteUmask, check_element_type,
                                           check_type, get_write_directory, check_number, check_int)
@@ -494,21 +495,38 @@ class Calibrator(object):
         # 修改 safetensor 权重
         safetensor_weight = {}
         quant_model_state_dict_list = list(self.quant_param_dict.keys())
-        for ori_model_state_dict_name, ori_model_state_dict in self.ori_fp_weight.items():
-            # 如果浮点权重名称不在量化权重名称中，说明是浮点独有的权重，需要把浮点权重加入safetensor_weight
-            if ori_model_state_dict_name not in quant_model_state_dict_list:
-                # Norm 有额外的anti weight、bias，单独补充
-                self.set_fp_safetensor(ori_model_state_dict_name, safetensor_weight, ori_model_state_dict)
+        if enabled_adapter():
+            for ori_model_state_dict_name in self.ori_fp_weight:
+                # 如果浮点权重名称不在量化权重名称中，说明是浮点独有的权重，需要把浮点权重加入safetensor_weight
+                if ori_model_state_dict_name not in quant_model_state_dict_list:
+                    # Norm 有额外的anti weight、bias，单独补充
+                    self.set_fp_safetensor(ori_model_state_dict_name, safetensor_weight,
+                                           LazyTensor(lambda state_dict, k: state_dict[k].clone(),
+                                                      state_dict=self.ori_fp_weight,
+                                                      k=ori_model_state_dict_name))
 
-            # 如果浮点权重名称在量化权重名称中，说明是浮点转换为量化的权重，需要把量化权重加入safetensor_weight
-            else:
-                self.set_quant_safetensor(ori_model_state_dict_name, safetensor_weight)
+                # 如果浮点权重名称在量化权重名称中，说明是浮点转换为量化的权重，需要把量化权重加入safetensor_weight
+                else:
+                    self.set_quant_safetensor(ori_model_state_dict_name, safetensor_weight)
+        else:
+            for ori_model_state_dict_name, ori_model_state_dict in self.ori_fp_weight.items():
+                # 如果浮点权重名称不在量化权重名称中，说明是浮点独有的权重，需要把浮点权重加入safetensor_weight
+                if ori_model_state_dict_name not in quant_model_state_dict_list:
+                    # Norm 有额外的anti weight、bias，单独补充
+                    self.set_fp_safetensor(ori_model_state_dict_name, safetensor_weight, ori_model_state_dict.clone())
+
+                # 如果浮点权重名称在量化权重名称中，说明是浮点转换为量化的权重，需要把量化权重加入safetensor_weight
+                else:
+                    self.set_quant_safetensor(ori_model_state_dict_name, safetensor_weight)
 
         if self.cfg.use_fa_quant:
             for attention_module_name in self.fa_module_param_dict:
                 self.set_fa_quant_safetensor(attention_module_name, safetensor_weight)
 
         for key, item in safetensor_weight.items():
+            if isinstance(item, LazyTensor):
+                continue
+
             safetensor_weight[key] = item.cpu().contiguous()
 
         self.logger.info("The directory path for the saved safetensors is %s", quant_model_weight_path)
@@ -516,12 +534,13 @@ class Calibrator(object):
             if part_file_size is not None:
                 save_file_partial(safetensor_weight, quant_model_weight_path, part_file_size)
             else:
+                handle_lazy_tensor(safetensor_weight)
                 save_file(safetensor_weight, quant_model_weight_path)
         self.logger.info("Safetensors weight saved successfully!")
         self.quant_model_json_description.save(quant_model_description_path)
 
     def set_fp_safetensor(self, ori_model_state_dict_name, safetensor_weight, ori_model_state_dict):
-        safetensor_weight[ori_model_state_dict_name] = ori_model_state_dict.clone()
+        safetensor_weight[ori_model_state_dict_name] = ori_model_state_dict
         self.quant_model_json_description.change_weight_type(ori_model_state_dict_name, QuantType.FLOAT)
         if ori_model_state_dict_name in self.quantized_module_param_dict:
             for quant_param_name in self.quantized_module_param_dict[ori_model_state_dict_name]:
@@ -567,7 +586,9 @@ class Calibrator(object):
         for name, module in self.model.named_modules():
             weight_name = name + '.weight'
             if isinstance(module, (LinearQuantizer, LinearSparseQuantizer, LowBitLinearQuantizer)):
-                quant_weight_dict[name] = self.quant_param_dict.get(weight_name)
+                weight_tensor = self.quant_param_dict.get(weight_name)
+                quant_weight_dict[name] = weight_tensor.value if isinstance(weight_tensor, LazyTensor) \
+                    else weight_tensor
                 if self.cfg.model_quant_type in [QuantType.W8A8, QuantType.W8A8S]:
                     quant_bias_dict[name] = self.quant_param_dict.get(name + '.quant_bias')
                     deq_scale_dict[name] = self.quant_param_dict.get(name + '.deq_scale')
@@ -658,7 +679,16 @@ class Calibrator(object):
                     anti_norm_bias = module.bias.cpu()
                     anti_norm_name_weight = name + '.module.weight'
                     anti_norm_name_bias = name + '.module.bias'
-                    self.quant_param_dict[anti_norm_name_weight] = anti_norm_weight.clone().detach()
+                    anti_norm_name_weight_value = anti_norm_weight.clone().detach()
+                    if enabled_adapter():
+                        def get_anti_norm_weight(mod: torch.nn.Module) -> torch.Tensor:
+                            with PrepareWeight(mod):
+                                return mod.module.weight.cpu() if isinstance(module,
+                                    NormBias) else mod.weight.cpu().clone().detach()
+                        anti_norm_name_weight_value = LazyTensor(
+                            get_anti_norm_weight, tensor=anti_norm_name_weight_value, mod=module)
+                    self.quant_param_dict[anti_norm_name_weight] = anti_norm_name_weight_value
+
                     self.quant_param_dict[anti_norm_name_bias] = anti_norm_bias.clone().detach()
                     self.quantized_module_param_dict[name + '.weight'] = [anti_norm_name_weight, anti_norm_name_bias]
 
@@ -670,9 +700,18 @@ class Calibrator(object):
                     quant_weight, fp_weight, weight_scale, weight_offset = self.get_param_from_quantizer(module)
                     if quant_weight is None:
                         continue
+
                     # 各种量化均需要提供 weight
                     quant_weight = quant_weight.cpu()
-                    self.quant_param_dict[name + '.weight'] = quant_weight.to(torch.int8)
+                    save_quant_weight = quant_weight.to(torch.int8)
+                    if enabled_adapter():
+                        def get_quant_weight(mod: torch.nn.Module) -> torch.Tensor:
+                            with PrepareWeight(mod):
+                                value, _, _, _ = self.get_param_from_quantizer(mod)
+                                return value.cpu().to(torch.int8)
+                        save_quant_weight = LazyTensor(get_quant_weight,
+                                                  tensor=save_quant_weight, mod=module)
+                    self.quant_param_dict[name + '.weight'] = save_quant_weight
 
                     # W4A16/W8A16 需要提供 weight_scale、weight_offset
                     if self.cfg.model_quant_type in [QuantType.W8A16, QuantType.W4A16, QuantType.W8A8_DYNAMIC]:
