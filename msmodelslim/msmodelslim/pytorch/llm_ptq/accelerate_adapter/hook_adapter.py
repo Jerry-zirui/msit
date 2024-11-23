@@ -135,10 +135,22 @@ class UpdateWeightsMapHook(ModelHook):
             raise ValueError("old_hook must be AlignDevicesHook")
 
         self.old_hook = old_hook
+        self.init_force = False
+        self.init_recurse = False
         self.post_force = False
         self.post_recurse = False
         self.depth = 0
         self.old_hook_offload = old_hook.offload
+
+    def enable_init_force(self, enable: bool) -> bool:
+        old_enable = self.init_force
+        self.init_force = enable
+        return old_enable
+
+    def enable_init_recurse(self, enable: bool) -> bool:
+        old_enable = self.init_recurse
+        self.init_recurse = enable
+        return old_enable
 
     def enable_post_force(self, enable: bool) -> bool:
         old_enable = self.post_force
@@ -264,7 +276,7 @@ def replace_device_align_hook_if_needed(module: torch.nn.Module, recurse=True, p
         replace_device_align_hook_if_needed(module, recurse, prefix=f"{prefix}.{name}")
 
 
-def move_update_weight_hook_if_need(old_module, new_module, as_submodule=False):
+def move_update_weight_hook_if_need(old_module, new_module, as_submodule=False, force_update=False):
     """
     将old_module的hook移动至new_module，as_submodule设置为True时，old_module将会成为new_module的子模块
     """
@@ -275,7 +287,11 @@ def move_update_weight_hook_if_need(old_module, new_module, as_submodule=False):
         hook: UpdateWeightsMapHook = getattr(old_module, '_hf_hook')
         remove_hook_from_module(old_module)
         hook.old_hook.place_submodules = as_submodule
+        old_init_force = hook.enable_init_force(force_update)
+        old_init_recurse = hook.enable_init_recurse(as_submodule)
         add_hook_to_module(new_module, hook)
+        hook.enable_init_force(old_init_force)
+        hook.enable_init_recurse(old_init_recurse)
 
 
 def get_offloaded_weights_loader_if_have(module, recurse=True) -> WritableOffloadedWeightsLoader:
