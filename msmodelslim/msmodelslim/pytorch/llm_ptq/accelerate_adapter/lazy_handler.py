@@ -2,13 +2,15 @@ from typing import Callable
 
 import torch
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save_utils import get_tensor_size
 
-
-def handle_lazy_tensor(dic: dict):
+def handle_lazy_tensor(dic: dict) -> None:
     for key, tensor in dic:
         if isinstance(tensor, LazyTensor):
             dic[key] = tensor.value
+
+
+def get_tensor_size(tensor: torch.Tensor) -> int:
+    return tensor.numel() * tensor.element_size()
 
 
 class LazyTensor:

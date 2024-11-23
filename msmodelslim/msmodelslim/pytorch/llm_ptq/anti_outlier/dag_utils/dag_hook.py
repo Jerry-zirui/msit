@@ -242,6 +242,10 @@ class DagHook(DirectedAcyclicGraph, ABC):
                     dag_node: DagNode = DagNode(model, name_in_network, self.ops_type, node_inputs, node_outputs)
                 dag_hook._dag_node_list.append(dag_node)
                 replace_stack.pop()
+
+                # 清理内存
+                del self.infos[id(model)]
+
                 return output
 
         # create hook for special module types
