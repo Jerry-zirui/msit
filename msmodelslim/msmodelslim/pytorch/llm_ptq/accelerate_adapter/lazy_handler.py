@@ -15,7 +15,7 @@ class LazyTensor:
     def __init__(self, func: Callable[..., torch.Tensor], tensor: torch.Tensor = None, **kwargs):
         self._func = func
         self._kwargs = kwargs
-        self._size = tensor and get_tensor_size(tensor)
+        self._size = tensor is not None and get_tensor_size(tensor)
 
         if self._size is not None:
             return
