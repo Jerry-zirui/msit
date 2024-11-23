@@ -92,9 +92,9 @@ class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
             print(f"{key} is on {value.device.type}")
             if value.device.type == 'meta':
                 # load from model's offload weights loader
-                state_dict[key] = weights_loader[key].clone().detach()
+                state_dict[key] = weights_loader[key].clone().detach().cpu()
             else:
-                state_dict[key] = value.clone().detach()
+                state_dict[key] = value.clone().detach().cpu()
         return state_dict
 
 
