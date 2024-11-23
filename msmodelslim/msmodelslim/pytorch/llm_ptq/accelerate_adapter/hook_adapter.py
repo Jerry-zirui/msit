@@ -5,8 +5,9 @@ from typing import Mapping, Dict, Optional, Union
 import torch
 from accelerate.hooks import ModelHook, AlignDevicesHook, remove_hook_from_module, add_hook_to_module
 from accelerate.utils import PrefixedDataset, OffloadedWeightsLoader
-from accelerate.utils import offload_state_dict, offload_weight, save_offload_index
+from accelerate.utils import offload_state_dict, offload_weight, save_offload_index, load_offloaded_weight
 from accelerate.utils.memory import clear_device_cache
+from safetensors import safe_open
 
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.switch import enabled_adapter
 
@@ -44,12 +45,11 @@ class PrepareWeight:
         if hasattr(self.module, '_hf_hook'):
             hook = getattr(self.module, '_hf_hook')
 
+            hook.post_forward(self.module, *[torch.zeros([1])])
             # restore old state
             if isinstance(hook, UpdateWeightsMapHook):
                 hook.enable_post_force(self.post_force)
                 hook.enable_post_recurse(self.post_recurse)
-
-            hook.post_forward(self.module, *[torch.zeros([1])])
 
 
 def upload_module_weights(module: torch.nn.Module, post_force=False, post_recurse=False):
@@ -62,10 +62,12 @@ def upload_module_weights(module: torch.nn.Module, post_force=False, post_recurs
 
         hook.pre_forward(module, *[], **{})
 
+
 def offload_module_weights(module: torch.nn.Module):
     if hasattr(module, '_hf_hook'):
         hook = getattr(module, '_hf_hook')
         hook.post_forward(module, *[torch.zeros([1])], **{})
+
 
 class WritableOffloadedWeightsLoader(OffloadedWeightsLoader):
     """
@@ -94,6 +96,33 @@ class WritableOffloadedWeightsLoader(OffloadedWeightsLoader):
         offload_state_dict(self.save_folder, {key: value})
         self.update_all_keys()
         return
+
+    def __getitem__(self, key: str):
+        # State dict gets priority
+        if key in self.state_dict:
+            return self.state_dict[key]
+        weight_info = self.index[key]
+        if weight_info.get("safetensors_file") is not None:
+            device = "cpu" if self.device is None else self.device
+            tensor = None
+            try:
+                # device默认gpu触发CUDA初始化，此处约束为NPU
+                with safe_open(weight_info["safetensors_file"], framework="pt", device=f"npu:{device}") as f:
+                    tensor = f.get_tensor(weight_info.get("weight_name", key))
+            except TypeError:
+                # if failed to get_tensor on the device, such as bf16 on mps, try to load it on CPU first
+                with safe_open(weight_info["safetensors_file"], framework="pt", device="cpu") as f:
+                    tensor = f.get_tensor(weight_info.get("weight_name", key))
+
+            if "dtype" in weight_info:
+                tensor = tensor.to(getattr(torch, weight_info["dtype"]))
+
+            if tensor.device != torch.device(device):
+                tensor = tensor.to(device)
+            return tensor
+
+        weight_file = os.path.join(self.save_folder, f"{key}.dat")
+        return load_offloaded_weight(weight_file, weight_info)
 
 
 class UpdateWeightsMapHook(ModelHook):

@@ -35,7 +35,7 @@ def copy_offloaded_state_dict(model: torch.nn.Module, config: StateDictConfig) -
     if not isinstance(config, StateDictConfig):
         raise ValueError("state dict config must be StateDictConfig")
 
-    return select_state_dict(config.typ).from_model(model, config)
+    return _select_state_dict(config.typ).from_model(model, config)
 
 
 class MemoryStateDictConfig(StateDictConfig):
@@ -47,7 +47,7 @@ class MemoryStateDictConfig(StateDictConfig):
 
 class MemoryStateDict(dict, StateDictBase):
     """
-
+    输入存入内存的state_dict
     """
 
     @classmethod
@@ -77,7 +77,7 @@ class DiskStateDictConfig(StateDictConfig):
 
 class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
     """
-
+    数据存入磁盘的state_dict
     """
 
     def __init__(self, save_folder: Optional[Union[str, os.PathLike]]):
@@ -98,13 +98,13 @@ class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
         return state_dict
 
 
-__default_state_dict = MemoryStateDict
+_default_state_dict = MemoryStateDict
 
-__state_dict_class_map = {
+_state_dict_class_map = {
     OFFLOAD_MEMORY: MemoryStateDict,
     OFFLOAD_DISK: DiskStateDict,
 }
 
 
-def select_state_dict(typ: str) -> Type[StateDictBase]:
-    return __state_dict_class_map.get(typ, None) or __default_state_dict
+def _select_state_dict(typ: str) -> Type[StateDictBase]:
+    return _state_dict_class_map.get(typ, _default_state_dict)

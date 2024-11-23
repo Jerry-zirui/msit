@@ -14,12 +14,13 @@ import numpy as np
 import torch.nn as nn
 from safetensors.torch import save_file
 
-from accelerate.hooks import add_hook_to_module, remove_hook_from_module
-
+from ascend_utils.common.security.type import check_mapping_element
 from msmodelslim import logger as msmodelslim_logger
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter import enable_adapter, check_model_compatible, \
+    get_offloaded_dataset, MemoryStateDictConfig, DiskStateDictConfig, copy_offloaded_state_dict
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config import QuantConfig
 from ascend_utils.common.security import (get_valid_write_path, SafeWriteUmask, check_element_type,
-                                          check_type, check_dict_element, get_write_directory, check_number, check_int)
+                                          check_type, get_write_directory, check_number, check_int)
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import (
     NormBias, extract_dag, input_to_cpu, norm_class_detect, class_detect
 )
@@ -67,6 +68,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save_utils import save_file_parti
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import *
 
 HF_HOOK = "_hf_hook"
+STATE_DICT_COPY_DIR = "copy"
 
 
 class Calibrator(object):
@@ -156,7 +158,7 @@ class Calibrator(object):
             same_device = self.cfg.device == model.device.type
         else:
             same_device = self.cfg.device == model.device
-        if not same_device:
+        if not enable_adapter() and not same_device:
             self.logger.warning("Model is not on the deivce indicated in `QuantConfig`, "
                                 "Model is on the device `{}` while `QuantConfig` "
                                 "indicates `{}`".format(model.device, self.cfg.device))
@@ -179,15 +181,35 @@ class Calibrator(object):
         if hasattr(model, 'ori_state_dict'):
             ori_fp_weight = getattr(model, 'ori_state_dict')
         else:
-            ori_fp_weight = {}
-            for key, value in model.state_dict().items():
-                if not isinstance(value, torch.Tensor):
-                    self.logger.warning("The original float weight[{key}]is not torch.Tensor, "
-                                        "it won't be saved, may raise error.")
-                    continue
-                ori_fp_weight[key] = value.cpu()
-        check_dict_element(ori_fp_weight, value_type=torch.Tensor, param_name='ori_fp_weight',
-                           additional_msg="Failed to get original float weight, please check the model.")
+            ori_fp_weight = self.copy_ori_model_weight(model)
+        check_mapping_element(ori_fp_weight, value_type=torch.Tensor, param_name='ori_fp_weight',
+                              additional_msg="Failed to get original float weight, please check the model.")
+        return ori_fp_weight
+
+    def copy_ori_model_weight(self, model: torch.nn.Module, typ: str = 'disk') -> Mapping:
+        if check_model_compatible(model):
+            if typ == 'disk':
+                dataset = get_offloaded_dataset(model)
+                if dataset is None:
+                    # 如果没有加载到 disk，则保持一致，保存 state_dict 到 cpu
+                    config = MemoryStateDictConfig()
+                else:
+                    # 否则在现有的 offload 路径下新建 copy 文件夹，然后保存到里面
+                    save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
+                    config = DiskStateDictConfig().save_folder(save_folder)
+            elif typ == 'cpu':
+                config = MemoryStateDictConfig()
+            else:
+                raise ValueError("state dict type must be disk or memory")
+            return copy_offloaded_state_dict(model, config)
+
+        ori_fp_weight = {}
+        for key, value in model.state_dict().items():
+            if not isinstance(value, torch.Tensor):
+                self.logger.warning("The original float weight[{key}]is not torch.Tensor, "
+                                    "it won't be saved, may raise error.")
+                continue
+            ori_fp_weight[key] = value.cpu()
         return ori_fp_weight
 
     def extract_dag(self, model):
