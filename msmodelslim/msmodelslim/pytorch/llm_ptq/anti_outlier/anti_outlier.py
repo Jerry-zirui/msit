@@ -109,6 +109,10 @@ class AntiOutlier(object):
         self.cfg = cfg
         self.device = self.cfg.device
 
+        # 开启低显存低内存模式
+        if self.cfg.enabled_low_memory:
+            enable_adapter()
+
         if self.cfg.device == "cpu":
             same_device = self.cfg.device == model.device.type
         else:

@@ -25,7 +25,8 @@ class AntiOutlierConfig:
             anti_method="m2",
             dev_type='cpu',
             dev_id=None,
-            w_sym=True
+            w_sym=True,
+            enabled_low_memory=False,
     ):
         # Basic setting
         self.w_bit = w_bit
@@ -34,6 +35,7 @@ class AntiOutlierConfig:
         self.dev_type = dev_type
         self.dev_id = dev_id
         self.w_sym = w_sym
+        self.enabled_low_memory = enabled_low_memory # 是否开启低显存低内存模式
         self.w_signed = True
         self.a_signed = True
         self.a_sym = False
@@ -47,6 +49,7 @@ class AntiOutlierConfig:
         check_type(self.a_bit, int, param_name='a_bit')
         check_type(self.anti_method, str, param_name='anti_method')
         check_type(self.w_sym, bool, param_name='w_sym')
+        check_type(self.enabled_low_memory, bool, param_name='low_memory_mode')
 
         if self.anti_method not in _ANTI_METHODS:
             raise ValueError("Configuration param `anti_method` must be in choices {}"

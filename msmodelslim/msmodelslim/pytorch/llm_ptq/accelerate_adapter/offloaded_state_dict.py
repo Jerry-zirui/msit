@@ -1,6 +1,6 @@
 import os
 from abc import ABC, abstractmethod
-from typing import Optional, Union, Mapping, Type
+from typing import Optional, Union, Mapping, Type, Dict
 
 import torch
 from typing_extensions import Self
@@ -100,7 +100,7 @@ class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
 
 _default_state_dict = MemoryStateDict
 
-_state_dict_class_map = {
+_state_dict_class_map: Dict[str, StateDictBase] = {
     OFFLOAD_MEMORY: MemoryStateDict,
     OFFLOAD_DISK: DiskStateDict,
 }

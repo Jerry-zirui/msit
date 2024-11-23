@@ -91,6 +91,13 @@ class Calibrator(object):
         self.use_kvcache_quant = cfg.use_kvcache_quant
         self.norm_class_name = cfg.norm_class_name
 
+        if not self.cfg.enabled_low_memory and enabled_adapter():
+            raise ValueError("low memory mode is on, must keep on")
+
+        if self.cfg.enabled_low_memory:
+            enable_adapter()
+
+
         if model.dtype != model.config.torch_dtype:
             self.logger.warning(f'The model dtype {model.dtype} is not consistent with the model.config.torch_dtype '
                                 f'{model.config.torch_dtype}. The model will be regarded as {model.config.torch_dtype}'
