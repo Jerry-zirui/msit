@@ -1,12 +1,12 @@
-from typing import Callable
+from typing import Callable, Mapping, MutableMapping
 
 import torch
 
 
-def handle_lazy_tensor(dic: dict) -> None:
-    for key, tensor in dic:
-        if isinstance(tensor, LazyTensor):
-            dic[key] = tensor.value
+def handle_lazy_tensor(dic: MutableMapping) -> None:
+    for key in dic:
+        if isinstance(dic[key], LazyTensor):
+            dic[key] = dic[key].value
 
 
 def get_tensor_size(tensor: torch.Tensor) -> int:
