@@ -92,10 +92,10 @@ class Calibrator(object):
         self.use_kvcache_quant = cfg.use_kvcache_quant
         self.norm_class_name = cfg.norm_class_name
 
-        if not self.cfg.is_adapter_enabled and enabled_adapter():
+        if not (hasattr(self.cfg, "is_adapter_enabled") and self.cfg.is_adapter_enabled) and enabled_adapter():
             raise ValueError("low memory mode is on, must keep on")
 
-        if self.cfg.is_adapter_enabled:
+        if hasattr(self.cfg, "is_adapter_enabled") and self.cfg.is_adapter_enabled:
             enable_adapter()
 
 
@@ -166,7 +166,7 @@ class Calibrator(object):
             same_device = self.cfg.device == model.device.type
         else:
             same_device = self.cfg.device == model.device
-        if not enable_adapter() and not same_device:
+        if not enabled_adapter() and not same_device:
             self.logger.warning("Model is not on the deivce indicated in `QuantConfig`, "
                                 "Model is on the device `{}` while `QuantConfig` "
                                 "indicates `{}`".format(model.device, self.cfg.device))
