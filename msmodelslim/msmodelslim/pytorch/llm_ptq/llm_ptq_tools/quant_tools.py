@@ -92,10 +92,10 @@ class Calibrator(object):
         self.use_kvcache_quant = cfg.use_kvcache_quant
         self.norm_class_name = cfg.norm_class_name
 
-        if not self.cfg.enabled_low_memory and enabled_adapter():
+        if not self.cfg.is_adapter_enabled and enabled_adapter():
             raise ValueError("low memory mode is on, must keep on")
 
-        if self.cfg.enabled_low_memory:
+        if self.cfg.is_adapter_enabled:
             enable_adapter()
 
 
@@ -121,7 +121,7 @@ class Calibrator(object):
             self.transformer_class = class_detect(model, 'GLMTransformer')
 
         # 记录浮点模型权重
-        self.ori_fp_weight = self.get_ori_model_weight(model)
+        self.ori_fp_weight = self.get_ori_model_weight(model, self.cfg)
 
         if self.cfg.do_smooth:
             replace_RMSNorm(model)
@@ -185,17 +185,18 @@ class Calibrator(object):
             return True
         return False
 
-    def get_ori_model_weight(self, model):
+    def get_ori_model_weight(self, model: torch.nn.Module, cfg: QuantConfig):
         if hasattr(model, 'ori_state_dict'):
             ori_fp_weight = getattr(model, 'ori_state_dict')
         else:
-            ori_fp_weight = self.copy_ori_model_weight(model)
+            ori_fp_weight = self.copy_ori_model_weight(model, cfg)
         check_mapping_element(ori_fp_weight, value_type=torch.Tensor, param_name='ori_fp_weight',
                               additional_msg="Failed to get original float weight, please check the model.")
         return ori_fp_weight
 
-    def copy_ori_model_weight(self, model: torch.nn.Module, typ: str = 'disk') -> Mapping:
+    def copy_ori_model_weight(self, model: torch.nn.Module, cfg: QuantConfig) -> Mapping:
         if check_model_compatible(model):
+            typ = cfg.offload_type or 'disk'
             if typ == 'disk':
                 dataset = get_offloaded_dataset(model)
                 if dataset is None:
@@ -495,7 +496,7 @@ class Calibrator(object):
         # 修改 safetensor 权重
         safetensor_weight = {}
         quant_model_state_dict_list = list(self.quant_param_dict.keys())
-        if enabled_adapter():
+        if enabled_adapter() and self.cfg.should_save_lazily:
             for ori_model_state_dict_name in self.ori_fp_weight:
                 # 如果浮点权重名称不在量化权重名称中，说明是浮点独有的权重，需要把浮点权重加入safetensor_weight
                 if ori_model_state_dict_name not in quant_model_state_dict_list:
@@ -680,7 +681,7 @@ class Calibrator(object):
                     anti_norm_name_weight = name + '.module.weight'
                     anti_norm_name_bias = name + '.module.bias'
                     anti_norm_name_weight_value = anti_norm_weight.clone().detach()
-                    if enabled_adapter():
+                    if enabled_adapter() and self.cfg.should_save_lazily:
                         def get_anti_norm_weight(mod: torch.nn.Module) -> torch.Tensor:
                             with PrepareWeight(mod):
                                 return mod.module.weight.cpu() if isinstance(module,
@@ -704,7 +705,7 @@ class Calibrator(object):
                     # 各种量化均需要提供 weight
                     quant_weight = quant_weight.cpu()
                     save_quant_weight = quant_weight.to(torch.int8)
-                    if enabled_adapter():
+                    if enabled_adapter() and self.cfg.should_save_lazily:
                         def get_quant_weight(mod: torch.nn.Module) -> torch.Tensor:
                             with PrepareWeight(mod):
                                 value, _, _, _ = self.get_param_from_quantizer(mod)

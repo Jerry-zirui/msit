@@ -214,7 +214,7 @@ class AntiOutlier(object):
         self.device = self.cfg.device
 
         # 开启低显存低内存模式
-        if self.cfg.enabled_low_memory:
+        if self.cfg.is_adapter_enabled:
             enable_adapter()
 
         if self.cfg.device == "cpu":
@@ -238,7 +238,7 @@ class AntiOutlier(object):
             self.org_model = model
 
         # 保存anti_outlier处理前的原始权重，为避免显存的额外占用，原始权重放在内存上
-        states_dic = copy_state_dict(model)
+        states_dic = copy_state_dict(model, self.cfg.offload_type)
 
         try:
             self.model_with_accelerate = judge_model_with_accelerate(model)
