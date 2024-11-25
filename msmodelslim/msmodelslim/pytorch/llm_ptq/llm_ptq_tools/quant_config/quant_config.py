@@ -220,7 +220,7 @@ class QuantConfig:
             offload_type: state_dict 下放设备，可选（1）disk 磁盘；（2）memory 内存
             should_save_lazily: 是否开启保存时懒计算权重，开启后量化保存耗时增加，降低内存使用
         """
-        self._cur_config = QuantConfigFactory.get_quant_config('simulate_tp',
+        self._cur_config = QuantConfigFactory.get_quant_config('low_memory',
                                                                last_config=self._cur_config,
                                                                offload_type=offload_type,
                                                                should_save_lazily=should_save_lazily)
