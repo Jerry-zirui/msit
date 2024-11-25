@@ -278,8 +278,11 @@ class TorchDAGAdapter(object):
         lm_head = self._node_list[norm_positions[-1] + 1].name_in_network
         return norm_node, lm_head
 
-    def get_output_and_down_linear_layers(self) -> Tuple[list, list]:
-        linear_layers = []
+    def get_attn_or_mlp_linear_layers(
+            self,
+            require_attn_over_mlp: bool,
+            require_input_over_output: bool
+    ) -> List[List[str]]:
         norm_positions = [i for i, x in enumerate(self._node_list) if x.op_type.lower() in self.norm_nodes]
         num_norm = len(norm_positions)
         if num_norm % 2 == 0:
@@ -287,22 +290,24 @@ class TorchDAGAdapter(object):
             raise ValueError("Anomaly detected in the number of Norm class, "
                              "unable to correctly identify the model's Norm layer type")
         norm_indices = range(num_norm)
-        attn_intervals = list(zip(norm_indices[::2], norm_indices[1::2]))
-        mlp_intervals = list(zip(norm_indices[1::2], norm_indices[2::2]))
 
-        output_linear_layers = []
-        for i, j in attn_intervals:
+        if require_attn_over_mlp:
+            # attn_linear_intervals
+            intervals = list(zip(norm_indices[::2], norm_indices[1::2]))
+        else:
+            # mlp_linear_intervals
+            intervals = list(zip(norm_indices[1::2], norm_indices[2::2]))
+
+        linear_layers = []
+        for i, j in intervals:
             start, end = norm_positions[i], norm_positions[j]
             interval_linears = [node.name_in_network for node in self._node_list[start + 1: end]]
-            output_linear_layers.append(interval_linears[-1])
+            if require_input_over_output:
+                linear_layers.append(interval_linears[:-1])
+            else:
+                linear_layers.append(interval_linears[-1])
 
-        down_linear_layers = []
-        for i, j in mlp_intervals:
-            start, end = norm_positions[i], norm_positions[j]
-            interval_linears = [node.name_in_network for node in self._node_list[start + 1: end]]
-            down_linear_layers.append(interval_linears[-1])
-
-        return output_linear_layers, down_linear_layers
+        return linear_layers
 
     def get_kv_linears(self):
         '''
