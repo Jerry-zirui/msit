@@ -59,6 +59,7 @@ class AntiOutlierConfig:
 
         # check low_memory config, must be {"offload_type": "disk|memory"}
         self.is_adapter_enabled = low_memory is not None
+        self.offload_type = OFFLOAD_DISK
         if self.is_adapter_enabled:
             check_type(low_memory, dict, param_name='low_memory')
             for key in low_memory:
