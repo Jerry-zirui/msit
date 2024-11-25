@@ -684,7 +684,7 @@ class Calibrator(object):
                     if enabled_adapter() and self.cfg.should_save_lazily:
                         def get_anti_norm_weight(mod: torch.nn.Module) -> torch.Tensor:
                             with PrepareWeight(mod):
-                                return mod.module.weight.cpu() if isinstance(module,
+                                return mod.module.weight.cpu() if isinstance(mod,
                                     NormBias) else mod.weight.cpu().clone().detach()
                         anti_norm_name_weight_value = LazyTensor(
                             get_anti_norm_weight, tensor=anti_norm_name_weight_value, mod=module)
