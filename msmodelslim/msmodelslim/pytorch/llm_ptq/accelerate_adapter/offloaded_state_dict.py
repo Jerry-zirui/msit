@@ -8,6 +8,7 @@ from typing_extensions import Self
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter import get_state_dict_copy
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import WritableOffloadedWeightsLoader, \
     get_offloaded_weights_loader_if_have
+from msmodelslim import logger as msmodelslim_logger
 
 OFFLOAD_MEMORY = "memory"
 OFFLOAD_DISK = "disk"
@@ -80,6 +81,8 @@ class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
     数据存入磁盘的state_dict
     """
 
+    logger = msmodelslim_logger
+
     def __init__(self, save_folder: Optional[Union[str, os.PathLike]]):
         os.makedirs(save_folder, exist_ok=True)
         super().__init__(save_folder=save_folder, index={})
@@ -89,7 +92,7 @@ class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
         state_dict = cls(**config.args)
         weights_loader = get_offloaded_weights_loader_if_have(model)
         for key, value in model.state_dict().items():
-            print(f"{key} is on {value.device.type}")
+            cls.logger.debug(f"{key} is on {value.device.type}")
             if value.device.type == 'meta':
                 # load from model's offload weights loader
                 state_dict[key] = weights_loader[key].clone().detach().cpu()

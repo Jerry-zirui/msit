@@ -131,10 +131,11 @@ class UpdateWeightsMapHook(ModelHook):
     包装AlignDevicesHook并拓展其功能，可以支持模块动态添加参数
     """
 
+    logger = msmodelslim_logger
+
     def __init__(self, old_hook: AlignDevicesHook):
         if not isinstance(old_hook, AlignDevicesHook):
             raise ValueError("old_hook must be AlignDevicesHook")
-        self.logger = msmodelslim_logger
         self.old_hook = old_hook
         self.init_force = False
         self.init_recurse = False
