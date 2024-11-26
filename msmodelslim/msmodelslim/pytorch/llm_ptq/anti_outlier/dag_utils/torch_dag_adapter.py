@@ -305,7 +305,7 @@ class TorchDAGAdapter(object):
             if require_input_over_output:
                 linear_layers.append(interval_linears[:-1])
             else:
-                linear_layers.append(interval_linears[-1])
+                linear_layers.append(interval_linears[-1:])
 
         return linear_layers
 

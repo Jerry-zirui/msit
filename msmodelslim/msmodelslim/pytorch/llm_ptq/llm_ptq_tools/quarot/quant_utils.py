@@ -217,9 +217,9 @@ class OnlineRotationWrapper(torch.nn.Module):
         # Rotate, if needed
         if self.online_full_had:
             if self.fp32_had:  # Full Hadamard in fp32
-                x = hadamard_utils.matmul_hadU(x.float()).to(x_dtype)
+                x = hadamard_utils.matmul_had(x.float()).to(x_dtype)
             else:  # Full Hadamard in fp16/bf16
-                x = hadamard_utils.matmul_hadU(x)
+                x = hadamard_utils.matmul_had(x)
 
         elif self.online_partial_had:
             if self.fp32_had:

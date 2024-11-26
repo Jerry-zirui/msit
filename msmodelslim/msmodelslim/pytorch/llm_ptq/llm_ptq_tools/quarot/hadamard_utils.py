@@ -1,3 +1,4 @@
+import os
 import math
 import scipy
 import torch
@@ -5,7 +6,9 @@ import numpy as np
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
 
 
-HADAMARD_MATRICES = np.load("hadamard_matrice.npy", allow_pickle=True).item()
+cur_dir = os.path.dirname(os.path.abspath(__file__))
+binary_file_path = os.path.join(cur_dir, "hadamard_matrice.npy")
+HADAMARD_MATRICES = np.load(binary_file_path, allow_pickle=True).item()
 
 
 # Adapted from https://github.com/Cornell-RelaxML/quip-sharp/blob/main/lib/utils/matmul_had.py
@@ -86,7 +89,7 @@ def get_hadk(n, transpose=False):
         if not is_pow2(n):
             raise ValueError(f"{n}-order hadamard matrix construct failed")
         k = 1
-    if hadk and transpose:
+    if hadk is not None and transpose:
         hadk = hadk.T
 
     return hadk, k
