@@ -10,6 +10,7 @@ from accelerate.utils.memory import clear_device_cache
 from safetensors import safe_open
 
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.switch import enabled_adapter
+from msmodelslim import logger as msmodelslim_logger
 
 
 class PrepareWeight:
@@ -133,7 +134,7 @@ class UpdateWeightsMapHook(ModelHook):
     def __init__(self, old_hook: AlignDevicesHook):
         if not isinstance(old_hook, AlignDevicesHook):
             raise ValueError("old_hook must be AlignDevicesHook")
-
+        self.logger = msmodelslim_logger
         self.old_hook = old_hook
         self.init_force = False
         self.init_recurse = False
@@ -186,9 +187,9 @@ class UpdateWeightsMapHook(ModelHook):
             if force_update or key not in weights_map:
 
                 if key not in weights_map:
-                    print(f"{weights_map.prefix + key} not in weight map, add it")
+                    self.logger.debug(f"{weights_map.prefix + key} not in weight map, add it")
                 else:
-                    print(f"update {weights_map.prefix + key} in weight map")
+                    self.logger.debug(f"update {weights_map.prefix + key} in weight map")
 
                 dataset = weights_map.dataset
 
@@ -205,13 +206,13 @@ class UpdateWeightsMapHook(ModelHook):
         self.depth = 0
         self.old_hook.offload = self.old_hook_offload
         self.update_weights_map(module, force_update=True, recurse=True)
-        print(f"init_hook {self.get_prefix()} depth={self.depth}")
+        self.logger.debug(f"init_hook {self.get_prefix()} depth={self.depth}")
         return self.old_hook.init_hook(module)
 
     def detach_hook(self, module):
         self.depth = 0
         self.old_hook.offload = self.old_hook_offload
-        print(f"detach_hook {self.get_prefix()} depth={self.depth}")
+        self.logger.debug(f"detach_hook {self.get_prefix()} depth={self.depth}")
         return self.old_hook.detach_hook(module)
 
     def pre_forward(self, module, *args, **kwargs):
@@ -222,7 +223,7 @@ class UpdateWeightsMapHook(ModelHook):
             # 对于嵌套的情况，不要再从WritableOffloadedWeightsLoader中再次加载
             self.old_hook.offload = False
 
-        print(f"pre_forward {self.get_prefix()} depth={self.depth}")
+        self.logger.debug(f"pre_forward {self.get_prefix()} depth={self.depth}")
 
         args, kwargs = self.old_hook.pre_forward(module, *args, **kwargs)
 
@@ -237,7 +238,7 @@ class UpdateWeightsMapHook(ModelHook):
             self.old_hook.offload = self.old_hook_offload
             self.update_weights_map(module, force_update=self.post_force, recurse=self.post_recurse)
 
-        print(f"post_forward {self.get_prefix()} depth={self.depth}")
+        self.logger.debug(f"post_forward {self.get_prefix()} depth={self.depth}")
 
         output = self.old_hook.post_forward(module, output)
 
@@ -261,7 +262,7 @@ def replace_device_align_hook_if_needed(module: torch.nn.Module, recurse=True, p
     if not enabled_adapter():
         return
 
-    print(f"replace_device_align_hook_if_needed for {prefix}")
+    msmodelslim_logger.debug(f"replace_device_align_hook_if_needed for {prefix}")
 
     if hasattr(module, '_hf_hook') and isinstance(getattr(module, '_hf_hook'), AlignDevicesHook):
         old_hook = getattr(module, '_hf_hook')
@@ -321,7 +322,7 @@ def get_state_dict_copy(module: torch.nn.Module, device='cpu'):
     state_dict = {}
     weights_loader = get_offloaded_weights_loader_if_have(module)
     for key, value in module.state_dict().items():
-        print(f"{key} is on {value.device.type}")
+        msmodelslim_logger.debug(f"{key} is on {value.device.type}")
         if value.device.type == 'meta':
             # load from model's offload weights loader
             state_dict[key] = weights_loader[key].clone().detach().to(device)
