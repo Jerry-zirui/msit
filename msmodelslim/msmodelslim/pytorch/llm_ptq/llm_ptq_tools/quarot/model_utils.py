@@ -1,5 +1,4 @@
 import torch
-import transformers
 
 
 def get_embeddings(model) -> list[torch.nn.Module]:

@@ -6,7 +6,6 @@ import torch
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import model_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import quant_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import (
     random_hadamard_matrix, apply_exact_had_to_linear, is_pow2, get_hadk, matmul_had, hadamard_transform
 )
@@ -15,14 +14,6 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import
 
 
 class OnlineRotationWrapper(torch.nn.Module):
-    '''
-        This class is a wrapper for the activation quantization.
-        We extract the FP features in the forward pass and quantize the rest using
-        the self.quantizer object.
-        If a rotation Q is provided, the weight matrix will be rotated,
-        a pre-forward hook will be registerd to rotate the activation before quantization.
-    '''
-
     def __init__(self, module: torch.nn.Linear):
         super(OnlineRotationWrapper, self).__init__()
         assert isinstance(module, torch.nn.Linear)
@@ -114,7 +105,7 @@ def quarot_rotate_weights(model: torch.nn.Module, dag_adapter: TorchDAGAdapter, 
 
 def wrap_online_rotation_and_configure(attention_output_projs, mlp_output_projs, fp32_had, model):
     for name, module in attention_output_projs + mlp_output_projs:
-        wrapped = quant_utils.OnlineRotationWrapper(module)
+        wrapped = OnlineRotationWrapper(module)
         is_output_layer = name in [n for n, _ in attention_output_projs]
         if is_output_layer:
             had_K, K = get_hadk(model.config.num_attention_heads)
@@ -285,7 +276,7 @@ def rotate_head(lm_head: torch.nn.Linear, Q: torch.Tensor) -> None:
 
 
 def rotate_v_proj(W: torch.nn.Linear, head_dim: int, packed_weight = False):
-    apply_exact_had_to_linear(W, had_dim=head_dim, output=True, pack=packed_weight)
+    apply_exact_had_to_linear(W, had_dim=head_dim, output=True, packed_weight=packed_weight)
 
 
 def rotate_o_proj(W: torch.nn.Linear):

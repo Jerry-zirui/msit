@@ -1,6 +1,5 @@
 import os
 import math
-import scipy
 import torch
 import numpy as np
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
@@ -151,7 +150,7 @@ def random_hadamard_matrix(size, device):
     return matmul_had(Q).to(device)
 
 
-def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack_weight=False):
+def apply_exact_had_to_linear(module, had_dim=-1, output=False, packed_weight=False):
     if not isinstance(module, torch.nn.Linear):
         raise TypeError
 
@@ -162,8 +161,8 @@ def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack_weight=Fals
     dtype = weight.dtype
     device = weight.device
 
-    weight = weight.to(device=utils.DEV, dtype=torch.float64)
-    if pack_weight:
+    weight = weight.to(device=utils.DEV, dtype=torch.float32)
+    if packed_weight:
         qkv = torch.split(weight, weight.shape[0] // 3, dim=0)
         weight = qkv[-1]
 
@@ -183,7 +182,7 @@ def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack_weight=Fals
             ).reshape(transposed_shape).t()
         else:
             raise NotImplementedError("Not implemented (or tested) yet!")
-    if pack_weight:
+    if packed_weight:
         q, k = qkv[0], qkv[1]
         weight = torch.cat([q, k, weight], dim=0)
     module.weight.data = weight.to(device=device, dtype=dtype)
