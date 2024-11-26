@@ -57,19 +57,20 @@ STAT_KEY_VARIANCE = "std"
 
 _PREDEFINED_FUSIONS = {
     "SD3Transformer2DModel":
-    {
-        tuple(): ("context_embedder",)
-    }
+        {
+            tuple(): ("context_embedder",)
+        }
 }
 
 _PREDEFINED_FUSION_KWARGS = {
     "SD3Transformer2DModel":
-    {
-        "check_group_fusions": False
-    }
+        {
+            "check_group_fusions": False
+        }
 }
 
 STATE_DICT_COPY_DIR = "copy"
+
 
 def judge_model_with_accelerate(model: nn.Module):
     for _, mod in model.named_modules():
@@ -167,7 +168,8 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
 
                 GraphOpt.set_module(model, name, new_module)
 
-def copy_state_dict(model: torch.nn.Module, typ: str='disk') -> Mapping:
+
+def copy_state_dict(model: torch.nn.Module, typ: str = 'disk') -> Mapping:
     if check_model_compatible(model):
         if typ == 'disk':
             dataset = get_offloaded_dataset(model)
@@ -238,7 +240,8 @@ class AntiOutlier(object):
             self.org_model = model
 
         # 保存anti_outlier处理前的原始权重，为避免显存的额外占用，原始权重放在内存上
-        states_dic = copy_state_dict(model, self.cfg.offload_type)
+        states_dic = {} if enabled_adapter() and self.cfg.anti_method == 'm4' else copy_state_dict(model,
+                                                                                                   self.cfg.offload_type)
 
         try:
             self.model_with_accelerate = judge_model_with_accelerate(model)
@@ -272,7 +275,8 @@ class AntiOutlier(object):
             raise Exception("Please check your config, model and input!", e) from e
 
         # 保存anti_outlier处理前的原始权重，作为属性存入model中
-        setattr(self.model, 'ori_state_dict', states_dic)
+        if not enabled_adapter():
+            setattr(self.model, 'ori_state_dict', states_dic)
 
     def init_dag(self, predefined_fusions=None):
         if predefined_fusions is not None:
@@ -293,7 +297,7 @@ class AntiOutlier(object):
 
             if not enabled_adapter():
                 self.dag = extract_dag(self.model, dummy_input,
-                                    hook_nodes=norm_class, anti_method=self.cfg.anti_method)
+                                       hook_nodes=norm_class, anti_method=self.cfg.anti_method)
 
                 self.norm_linear_subgraph = self.dag.get_norm_linear_subgraph()
                 if self.cfg.anti_method == 'm4':
@@ -512,7 +516,7 @@ class AntiOutlier(object):
         scale_min = 1e-3 if self.cfg.arch in _PREDEFINED_FUSION_KWARGS else 1e-5
         for norm_name_group in tqdm(self.norm_linear_subgraph.keys()):
             linear_names = self.norm_linear_subgraph[norm_name_group]
-            if  isinstance(norm_name_group, str):
+            if isinstance(norm_name_group, str):
                 norm_module = PatternProcess.get_module_by_name(self.model, norm_name_group)
             elif len(norm_name_group) > 0:
                 norm_module = PatternProcess.get_module_by_name(self.model, norm_name_group[0])
@@ -536,7 +540,7 @@ class AntiOutlier(object):
                 linear_modules.append(mod)
 
             if norm_module is None:
-                norm_module =  Multiplier(
+                norm_module = Multiplier(
                     torch.ones_like(stats[STAT_KEY_SMOOTH_SCALE]).to(linear_modules[0].weight.device)
                 )
 

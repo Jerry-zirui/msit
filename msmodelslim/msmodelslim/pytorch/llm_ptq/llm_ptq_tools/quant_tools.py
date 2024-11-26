@@ -120,8 +120,7 @@ class Calibrator(object):
             self.attention_class = class_detect(model, 'attention')
             self.transformer_class = class_detect(model, 'GLMTransformer')
 
-        # 记录浮点模型权重
-        self.ori_fp_weight = self.get_ori_model_weight(model, self.cfg)
+
 
         if self.cfg.do_smooth:
             replace_RMSNorm(model)
@@ -142,8 +141,13 @@ class Calibrator(object):
         model = self.init_model_device(model)
         self.last_layer_name = None
         self.rollback_names = None
+        self.quant_linear_names = None
         self.act_states = None
         self.rollback_names_process(model)
+
+        # 记录浮点模型权重
+        self.ori_fp_weight = self.get_ori_model_weight(model, self.cfg)
+
         if self.cfg.use_fa_quant:
             configure_fa(model, tp_size=self.cfg.fa_tp_size)
 
@@ -206,10 +210,11 @@ class Calibrator(object):
                     # 否则在现有的 offload 路径下新建 copy 文件夹，然后保存到里面
                     save_folder = os.path.join(dataset.save_folder, STATE_DICT_COPY_DIR)
                     config = DiskStateDictConfig().save_folder(save_folder)
-            elif typ == 'cpu':
+            elif typ == 'memory':
                 config = MemoryStateDictConfig()
             else:
                 raise ValueError("state dict type must be disk or memory")
+            config.skip_keys = set([f"{name}.weight"] for name in self.quant_linear_names)
             return copy_offloaded_state_dict(model, config)
 
         ori_fp_weight = {}
@@ -391,6 +396,7 @@ class Calibrator(object):
             self.logger.info(f"The model contains a total of {len(label_threshold_dict)} nn.Linear layers.")
             auto_disable_names = self.get_auto_disable_names(label_threshold_dict)
             self.rollback_names = list(set(self.rollback_names + auto_disable_names))
+            self.quant_linear_names = [name for name in quant_name_list if name not in self.rollback_names]
 
             if self.disable_level != 'L0':
                 self.logger.info('Automatically disabled layer names are:\n\t' +

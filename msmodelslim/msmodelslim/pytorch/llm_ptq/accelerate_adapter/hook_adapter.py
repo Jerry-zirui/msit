@@ -319,12 +319,14 @@ def get_offloaded_weights_loader_if_have(module, recurse=True) -> WritableOffloa
             return loader
 
 
-def get_state_dict_copy(module: torch.nn.Module, device='cpu'):
+def get_state_dict_copy(module: torch.nn.Module, skip_keys=None, device='cpu'):
     state_dict = {}
     weights_loader = get_offloaded_weights_loader_if_have(module)
     for key, value in module.state_dict().items():
         msmodelslim_logger.debug(f"{key} is on {value.device.type}")
-        if value.device.type == 'meta':
+        if skip_keys is not None and key in skip_keys:
+            state_dict[key] = torch.zeros([1])
+        elif value.device.type == 'meta':
             # load from model's offload weights loader
             state_dict[key] = weights_loader[key].clone().detach().to(device)
         else:

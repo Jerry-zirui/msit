@@ -16,6 +16,7 @@ OFFLOAD_DISK = "disk"
 
 class StateDictConfig(ABC):
     typ = None
+    skip_keys = None
 
     @property
     @abstractmethod
@@ -53,7 +54,7 @@ class MemoryStateDict(dict, StateDictBase):
 
     @classmethod
     def from_model(cls, model: torch.nn.Module, config: MemoryStateDictConfig):
-        return MemoryStateDict(get_state_dict_copy(model))
+        return MemoryStateDict(get_state_dict_copy(model, skip_keys=config.skip_keys))
 
 
 class DiskStateDictConfig(StateDictConfig):
@@ -93,7 +94,9 @@ class DiskStateDict(WritableOffloadedWeightsLoader, StateDictBase):
         weights_loader = get_offloaded_weights_loader_if_have(model)
         for key, value in model.state_dict().items():
             cls.logger.debug(f"{key} is on {value.device.type}")
-            if value.device.type == 'meta':
+            if config.skip_keys is not None and key in config.skip_keys:
+                state_dict[key] = torch.zeros([1])
+            elif value.device.type == 'meta':
                 # load from model's offload weights loader
                 state_dict[key] = weights_loader[key].clone().detach().cpu()
             else:
