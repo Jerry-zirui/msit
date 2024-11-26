@@ -1,11 +1,5 @@
-import os
-import typing
-import logging
-
 import torch
 import transformers
-
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
 
 
 def get_embeddings(model) -> list[torch.nn.Module]:

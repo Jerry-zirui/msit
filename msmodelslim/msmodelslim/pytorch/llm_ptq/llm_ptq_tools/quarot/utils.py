@@ -1,16 +1,10 @@
-import argparse
-import pprint
+import random
+
 import torch
 import torch_npu
-import random
+
 import numpy as np
-import os
-from datetime import datetime
-import logging
-
-
-from accelerate import dispatch_model, infer_auto_device_map
-from accelerate.utils import get_balanced_memory
+from msmodelslim import logger
 
 
 DEV = torch.device('cpu')
@@ -44,7 +38,7 @@ def cleanup_memory(verbose=True) -> None:
         torch.cuda.empty_cache()
         memory_after = total_reserved_mem()
         if verbose:
-            logging.info(
+            logger.info(
                 f"GPU memory{caller_name}: {memory_before / (1024 ** 3):.2f} -> {memory_after / (1024 ** 3):.2f} GB"
                 f" ({(memory_after - memory_before) / (1024 ** 3):.2f} GB)"
             )
@@ -52,7 +46,7 @@ def cleanup_memory(verbose=True) -> None:
         torch.npu.empty_cache()
         memory_after = total_reserved_mem()
         if verbose:
-            logging.info(
+            logger.info(
                 f"GPU memory{caller_name}: {memory_before / (1024 ** 3):.2f} -> {memory_after / (1024 ** 3):.2f} GB"
                 f" ({(memory_after - memory_before) / (1024 ** 3):.2f} GB)"
             )

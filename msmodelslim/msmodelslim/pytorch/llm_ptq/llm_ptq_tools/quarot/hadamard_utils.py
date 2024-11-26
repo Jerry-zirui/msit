@@ -151,10 +151,9 @@ def random_hadamard_matrix(size, device):
     return matmul_had(Q).to(device)
 
 
-def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack=False):
+def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack_weight=False):
     if not isinstance(module, torch.nn.Linear):
         raise TypeError
-    in_features, out_features = module.in_features, module.out_features
 
     if had_dim != -1 and not is_pow2(had_dim):
         raise ValueError("Hadamard dimension must be a power of 2!")
@@ -162,9 +161,9 @@ def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack=False):
     weight = module.weight.data
     dtype = weight.dtype
     device = weight.device
-    init_shape = weight.shape
+
     weight = weight.to(device=utils.DEV, dtype=torch.float64)
-    if pack:
+    if pack_weight:
         qkv = torch.split(weight, weight.shape[0] // 3, dim=0)
         weight = qkv[-1]
 
@@ -172,7 +171,7 @@ def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack=False):
         if output:
             weight = matmul_had(weight.t()).t()
         if not output:
-            weight = matmul_had(weight, transpose=True)
+            weight = matmul_had(weight, transpose=False)
     else:
         # Apply Hadamard to the last had_dim chunks of the weights
         if output:
@@ -184,65 +183,7 @@ def apply_exact_had_to_linear(module, had_dim=-1, output=False, pack=False):
             ).reshape(transposed_shape).t()
         else:
             raise NotImplementedError("Not implemented (or tested) yet!")
-    if pack:
-        q, k = qkv[0], qkv[1]
-        weight = torch.cat([q, k, weight], dim=0)
-    module.weight.data = weight.to(device=device, dtype=dtype)
-
-
-def apply_exact_had_to_output_weight(module, had_dim=-1, output=False, pack=False):
-    if not isinstance(module, torch.nn.Linear):
-        raise TypeError
-    in_features, out_features = module.in_features, module.out_features
-
-    if had_dim != -1 and not is_pow2(had_dim):
-        raise ValueError("Hadamard dimension must be a power of 2!")
-
-    weight = module.weight.data
-    dtype = weight.dtype
-    device = weight.device
-    init_shape = weight.shape
-    weight = weight.to(device=utils.DEV, dtype=torch.float64)
-    if pack:
-        qkv = torch.split(weight, weight.shape[0] // 3, dim=0)
-        weight = qkv[-1]
-
-    if had_dim == -1:
-        if output:
-            weight = matmul_had(weight.t()).t()
-        if not output:
-            if in_features == 5120:
-                H_128 = torch.Tensor(scipy.linalg.hadamard(128)).cpu().double()
-                I_40 = torch.eye(40).cpu().double()
-                H_40 = get_had40().cpu().double()
-                I_128 = torch.eye(128).cpu().double()
-                H_5120 = (torch.kron(I_40, H_128) @ torch.kron(H_40, I_128)) / math.sqrt(5120)
-                weight = (H_5120 @ weight.t()).t()
-            else:
-                had_k, k = get_hadk(in_features)
-                if had_k is None:
-                    H = torch.Tensor(scipy.linalg.hadamard(in_features // k)).double() / math.sqrt(in_features)
-                else:
-                    H_2n = torch.Tensor(scipy.linalg.hadamard(in_features // k))
-                    I_K = torch.eye(k).cpu().double()
-                    H_K = had_k
-                    I_2n = torch.eye(in_features // k).cpu().double()
-                    H = (torch.kron(I_K, H_2n) @ torch.kron(H_K, I_2n)) / math.sqrt(in_features)
-                weight = (H @ weight.t()).t()
-
-    else:
-        # Apply Hadamard to the last had_dim chunks of the weights
-        if output:
-            weight = weight.t()
-            transposed_shape = weight.shape
-            weight = hadamard_transform(
-                weight.reshape(-1, transposed_shape[-1] // had_dim, had_dim),
-                scale=1 / math.sqrt(had_dim)
-            ).reshape(transposed_shape).t()
-        else:
-            raise NotImplementedError("Not implemented (or tested) yet!")
-
-    if pack:
+    if pack_weight:
         q, k = qkv[0], qkv[1]
         weight = torch.cat([q, k, weight], dim=0)
     module.weight.data = weight.to(device=device, dtype=dtype)

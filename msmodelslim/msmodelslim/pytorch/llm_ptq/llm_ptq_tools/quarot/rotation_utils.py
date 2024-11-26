@@ -3,17 +3,70 @@ import typing
 
 import tqdm
 import torch
-import transformers
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import model_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot import quant_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quarot.hadamard_utils import (
-    random_hadamard_matrix, apply_exact_had_to_linear, is_pow2, get_hadk, apply_exact_had_to_output_weight
+    random_hadamard_matrix, apply_exact_had_to_linear, is_pow2, get_hadk, matmul_had, hadamard_transform
 )
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias, PatternProcess
 from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import TorchDAGAdapter
-from torch.backends.mkl import verbose
+
+
+class OnlineRotationWrapper(torch.nn.Module):
+    '''
+        This class is a wrapper for the activation quantization.
+        We extract the FP features in the forward pass and quantize the rest using
+        the self.quantizer object.
+        If a rotation Q is provided, the weight matrix will be rotated,
+        a pre-forward hook will be registerd to rotate the activation before quantization.
+    '''
+
+    def __init__(self, module: torch.nn.Linear):
+        super(OnlineRotationWrapper, self).__init__()
+        assert isinstance(module, torch.nn.Linear)
+        self.module = module
+        self.register_buffer('had_K', torch.tensor(0))
+        self._buffers['had_K'] = None
+        self.K = 1
+        self.online_full_had = False
+        self.online_partial_had = False
+        self.had_dim = 0
+        self.fp32_had = False
+
+    def forward(self, x):
+        x_dtype = x.dtype
+
+        # Rotate, if needed
+        if self.online_full_had:
+            if self.fp32_had:  # Full Hadamard in fp32
+                x = matmul_had(x.float()).to(x_dtype)
+            else:  # Full Hadamard in fp16/bf16
+                x = matmul_had(x)
+
+        elif self.online_partial_had:
+            if self.fp32_had:
+                x = x.float()
+
+            init_shape = x.shape
+            if self.K == 1:
+                x = hadamard_transform(
+                    x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim).transpose(1, 2),
+                    scale=1 / math.sqrt(init_shape[-1] // self.had_dim)
+                ).transpose(1, 2)
+            else:
+                self.had_K = self.had_K.to(x.device)
+                x = (self.had_K.to(x.dtype) @ x.reshape(-1, init_shape[-1] // self.had_dim, self.had_dim)) / math.sqrt(
+                    init_shape[-1] // self.had_dim)
+
+            if self.fp32_had:
+                x = x.to(x_dtype)
+            x = x.reshape(init_shape)
+
+        x = self.module(x).to(x_dtype)
+
+        return x
 
 
 def quarot_rotate_weights(model: torch.nn.Module, dag_adapter: TorchDAGAdapter, fp32_had=True) -> None:
@@ -210,13 +263,12 @@ def rotate_mlp_output(W: torch.nn.Linear, Q: torch.Tensor):
     device = W.weight.data.device
     W_ = W.weight.data.to(device=utils.DEV, dtype=torch.float32)
     W.weight.data = torch.matmul(Q.T, W_).to(dtype=dtype).to(device)
-    # apply_exact_had_to_linear(W, had_dim=-1, output=False)  # apply exact (inverse) hadamard on the weights of mlp output
-    apply_exact_had_to_output_weight(W, had_dim=-1, output=False)
+    apply_exact_had_to_linear(W, had_dim=-1, output=False)
     if W.bias is not None:
         b = W.bias.data.to(device=utils.DEV, dtype=torch.float32)
         W.bias.data = torch.matmul(Q.T, b).to(dtype=dtype).to(device)
 
-    del W_, b
+    del W_
     utils.cleanup_memory(verbose=False)
 
 
@@ -237,7 +289,7 @@ def rotate_v_proj(W: torch.nn.Linear, head_dim: int, packed_weight = False):
 
 
 def rotate_o_proj(W: torch.nn.Linear):
-    apply_exact_had_to_output_weight(W, had_dim=-1, output=False)
+    apply_exact_had_to_linear(W, had_dim=-1, output=False)
 
 
 # @torch.inference_mode()
