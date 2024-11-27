@@ -317,7 +317,7 @@ class LinearQuantizer(nn.Module):
     Class to quantize given linear layer weights
     """
 
-    def __init__(self, cfg=None, logger=None):
+    def __init__(self, cfg=None, logger=None, is_dynamic=False):
         """
         cfg: quantizaton configuration
         """
