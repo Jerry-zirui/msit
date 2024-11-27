@@ -12,7 +12,7 @@ MindStudio ModelSlim，昇腾模型压缩工具。 【Powered by MindStudio】
 msModelSlim当前处于逐步开源过程中，计划通过630,930,1230三个版本进行过渡。  
 
 630、930版本支持通过CANN或开源方式使用，两边版本将保持一致，后续功能优化、新增将更新在开源版本中。  
-630版本CANN，下载链接  
+930版本CANN，下载链接  
 [arm 版本](https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%208.0.RC2/Ascend-cann-toolkit_8.0.RC2_linux-aarch64.run?response-content-type=application/octet-stream)  
 [x86 版本](https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%208.0.RC2/Ascend-cann-toolkit_8.0.RC2_linux-x86_64.run?response-content-type=application/octet-stream) 
 **注意** 该版本存在已知问题，使用modelslim调用接口时，部分功能存在异常。请使用msmodelslim调用。 
