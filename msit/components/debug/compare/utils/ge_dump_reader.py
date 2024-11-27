@@ -153,5 +153,5 @@ class GEDumpFileReader(DumpFileReader):
 
         return key_to_folder
 
-    def _get_keys(self) -> set:
+    def get_keys(self) -> set:
         return set(self.key_to_folder.keys())
