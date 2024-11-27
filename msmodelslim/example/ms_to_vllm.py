@@ -1,7 +1,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
 
 
-
 import argparse
 import json
 import torch
@@ -148,10 +147,10 @@ def load_json_info(json_file_path):
                     
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", type=str, default=None， type=ArgsChecker(Rule.config_file()))
-    parser.add_argument("--json", type=str, default=None， type=ArgsChecker(Rule.config_file()))
+    parser.add_argument("--model", type=str, default=None, type=ArgsChecker(Rule.config_file()))
+    parser.add_argument("--json", type=str, default=None, type=ArgsChecker(Rule.config_file()))
     parser.add_argument("--save_path", type=str, default='res.safetensors', help="The path to save converted quant weights")
-    parser.add_argument("--w_bit", type=int, default=4，type=ArgsChecker(Rule.to_int().greater_than(0)))
+    parser.add_argument("--w_bit", type=int, default=4, type=ArgsChecker(Rule.to_int().greater_than(0)))
     parser.add_argument("--target_tool", type=str, default="awq")
     args = parser.parse_args()
 
