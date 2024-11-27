@@ -140,6 +140,9 @@ class GEDumpFileReader(DumpFileReader):
 
         return npu_tensor
 
+    def get_keys(self) -> set:
+        return set(self.key_to_folder.keys())
+    
     def _map_keys_to_folders(self) -> dict:
         key_to_folder = {}
         json_path = os.path.join(self.json_path, 'op_map_updated.json')
@@ -153,5 +156,4 @@ class GEDumpFileReader(DumpFileReader):
 
         return key_to_folder
 
-    def _get_keys(self) -> set:
-        return set(self.key_to_folder.keys())
+
