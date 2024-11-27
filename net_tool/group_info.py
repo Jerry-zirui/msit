@@ -8,7 +8,9 @@ from megatron.training import get_args
 
 LOCAL_RANK_MAP = {
     "pp": ps.get_pipeline_model_parallel_rank,
-    "tp": ps.get_tensor_model_parallel_rank
+    "tp": ps.get_tensor_model_parallel_rank,
+    "ep": ps.get_expert_model_parallel_rank,
+    "dp": ps.get_data_parallel_rank
 }
 
 
@@ -20,13 +22,18 @@ class GroupINFO:
     def __init__(self) -> None:
         self.tp_group = ps.get_tensor_model_parallel_group()
         self.pp_group = ps.get_pipeline_model_parallel_group()
+        self.ep_group = ps.get_expert_model_parallel_group()
+        self.dp_group = ps.get_data_parallel_group()
+
         tp_rank = get_golbal_rank(self.tp_group)
         pp_rank = get_golbal_rank(self.pp_group)
         assert pp_rank == tp_rank
         self.global_rank = tp_rank
         self.group_dict = {
             "pp": self.pp_group,
-            "tp": self.tp_group
+            "tp": self.tp_group,
+            "ep": self.ep_group,
+            "dp": self.dp_group
         }
 
     def get_group_map(self):
