@@ -880,7 +880,7 @@ class Calibrator(object):
         # 将输入mod_list中第idx个decoder layer中，在linears中的linear进行量化
         for name, mod in mod_list[idx].named_modules():
             full_name = '.'.join([list_name, str(idx), name])
-            if name in self.rollback_names:
+            if full_name in self.rollback_names:
                 continue
             if isinstance(mod, torch.nn.Linear) and _linear_in_pattern(name, linears):
                 quant_mod = TileKMeansLinearQuantizer(self.cfg, self.logger, full_name)
