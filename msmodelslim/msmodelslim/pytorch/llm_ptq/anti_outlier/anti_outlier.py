@@ -496,4 +496,10 @@ class AntiOutlier(object):
                 disable_anti_set = set(self.cfg.disable_anti_names)
                 if all(linear_name not in disable_anti_set for linear_name in linear_names):
                     flex_smooth(self.cfg, norm_module, linear_modules, stats)
-
+                anti_flag = True
+                for linear_name in linear_names:
+                    if linear_name in self.cfg.disable_anti_names:
+                        anti_flag = False
+                        break
+                if anti_flag:
+                    flex_smooth(self.cfg, norm_module, linear_modules, stats)
