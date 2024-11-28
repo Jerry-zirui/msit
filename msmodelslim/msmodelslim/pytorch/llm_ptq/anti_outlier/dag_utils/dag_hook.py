@@ -15,6 +15,7 @@ from ascend_utils.common.utils import (
 from ascend_utils.core.dag.dag import DirectedAcyclicGraph
 from ascend_utils.core.dag.dag_node import DagNode
 from ascend_utils.core.dag.dag_node_io import DagNodeIO
+from msmodelslim import logger
 
 
 class DagHook(DirectedAcyclicGraph, ABC):

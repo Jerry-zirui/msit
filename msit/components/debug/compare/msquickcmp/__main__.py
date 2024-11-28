@@ -29,6 +29,7 @@ from components.debug.compare.msquickcmp.common.args_check import (
 from msquickcmp.common.utils import logger
 from components.debug.compare.msquickcmp.dump.dump_process import dump_process
 from msquickcmp.dump.args_adapter import DumpArgsAdapter
+from components.utils.check import Rule, ArgsChecker
 
 CANN_PATH = os.environ.get('ASCEND_TOOLKIT_HOME', "/usr/local/Ascend/ascend-toolkit/latest")
 
@@ -339,11 +340,13 @@ class DumpCommand(BaseCommand):
             '--device-pattern',
             required=False,
             dest="device_pattern",
+            choices=["cpu", "npu"],
             help="Enter inference in npu or cpu device. For example: -dp cpu")
         parser.add_argument(
             '--tf-json',
             required=False,
             dest="tf_json_path",
+            type=ArgsChecker(Rule.input_file().check_extensions("json")),
             help="When dump saved_model, you need provide tf-ops-json file path.")
         parser.add_argument(
             "--exec",
@@ -365,7 +368,7 @@ class DumpCommand(BaseCommand):
 
     def handle(self, args):
         output_path = "./" if args.out_path == '' else args.out_path
-        if not is_enough_disk_space_left(output_path):
+        if not is_enough_disk_space_left(output_path, logger=logger):
             raise OSError("Please make sure that the remaining disk space in the dump path is greater than 2 GB")
         if args.exec:
             from components.debug.compare.msquickcmp.dump.mietorch.dump_config import DumpConfig

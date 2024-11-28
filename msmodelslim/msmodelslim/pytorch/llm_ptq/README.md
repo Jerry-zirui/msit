@@ -5,7 +5,7 @@
 ### 前提条件
 
 - 仅支持在以下产品中使用。
-    - Atlas 推理系列产品（Ascend 310P处理器）。
+    - Atlas 推理系列产品（Atlas 300I Duo 推理卡）。
     - Atlas 训练系列产品。
     - Atlas A2训练系列产品/Atlas 800I A2推理产品。
 
@@ -26,7 +26,25 @@ export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 #配置量化将会执行的设备序�
 说明
 仅Atlas 训练系列产品和Atlas A2训练系列产品/Atlas 800I A2推理产品支持此功能。
 
+- （可选）如果需要在大模型量化工具中使用NF的权重量化方式，
+说明
+仅Atlas 训练系列产品和Atlas A2训练系列产品/Atlas 800I A2推理产品支持此功能。
+
+### 已验证模型列表
+
+[已验证模型列表](../../../docs/大模型已验证列表.xlsx)  
+
+说明
+
+大模型压缩技术主要针对常规大语言模型进行量化压缩，但在量化拥有特殊结构的模型时，msModelSlim工具可能存在以下限制：
+
+MOE模型支持W8A8_per-token量化场景、W8A16 per-channel量化场景和W8A16 per-group量化场景，不支持lowbit稀疏量化场景。
+多模态模型仅支持W8A16量化场景，不支持W8A8量化场景和lowbit算法稀疏量化场景。
+
 ### 功能实现流程
+图1 量化接口调用流程
+
+![量化接口调用流程](量化接口调用流程.png)
 
 关键步骤说明如下：
 
@@ -72,10 +90,13 @@ export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 #配置量化将会执行的设备序�
 pip3 install protobuf==4.24.1
 pip3 install sentencepiece==0.1.99
 pip3 install sympy==1.11.1
+pip3 install transformer==4.43.0 # 参考ChatGLM2-6B仓chatglm2-6b/config.json里的相关版本要求
 ```
 
-3. 新建模型的量化脚本quant.py，编辑quant.py文件，根据实际的量化场景导入样例代码，参考加粗字体信息提示，并根据实际情况进行修改。
-    - W8A8 per_channel量化场景导入的样例代码如下，kvcache、lowbit算法以及per_token算法量化场景导入的代码样例请参考w8a8量化场景。
+3. 新建模型的quant.py量化脚本，编辑quant.py文件，根据实际的量化场景导入样例代码，参考加粗字体信息提示，并根据实际情况进行修改。
+
+    - W8A8 per_channel量化场景导入的样例代码如下，kvcache、lowbit算法以及per_token算法量化场景导入的代码样例请参考[w8a8量化场景](量化及稀疏量化场景导入代码样例.md)。
+
 ```
 # 导入相关依赖
 import torch 
@@ -83,11 +104,10 @@ import torch_npu   # 若需要cpu上进行量化，可忽略此步骤
 from transformers import AutoTokenizer, AutoModel
 
 # for local path
-tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2', trust_remote_code=True)
+tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2') # 若存在自定义代码，需要配置参数trust_remote_code=True，请确保加载的modeling文件的安全性。
 model = AutoModel.from_pretrained(
-    pretrained_model_name_or_path='./chatglm2',
-    trust_remote_code=True,
-  ).npu()    # 若在npu上进行多卡量化时，需要先参考前提条件进行配置，并配置device_map='auto',创建model时需去掉.npu()；若在cpu上进行量化时，需要配置torch_dtype=torch.float32，创建model时需去掉.npu()
+    pretrained_model_name_or_path='./chatglm2'
+  ).npu()    # 若在npu上进行多卡量化时，需要先参考前提条件进行配置，并配置device_map='auto',创建model时需去掉.npu()；若在cpu上进行量化时，需要配置torch_dtype=torch.float32，创建model时需去掉.npu();  若存在自定义代码，需要配置参数trust_remote_code=True，请确保加载的modeling文件的安全性。
 # 准备校准数据，请根据实际情况修改
 calib_list = ["中国的首都在哪里？",
               "请做一首诗歌：",
@@ -101,7 +121,7 @@ def get_calib_dataset(tokenizer, calib_list):
         inputs = tokenizer([calib_data], return_tensors='pt').to(model.device)   
         print(inputs)
         calib_dataset.append([inputs.data['input_ids'], inputs.data['attention_mask']])     
-        return calib_dataset
+    return calib_dataset
 
 dataset_calib = get_calib_dataset(tokenizer, calib_list)  #校准数据获取
 
@@ -112,7 +132,7 @@ quant_config = QuantConfig(
     a_bit=8, 
     w_bit=8,       
     disable_names=['transformer.encoder.layers.0.self_attention.query_key_value','transformer.encoder.layers.0.self_attention.dense', 'transformer.encoder.layers.0.mlp.dense_h_to_4h'], 
-    dev_id=model.device.index， 
+    dev_id=model.device.index, 
     dev_type='npu',   # 在cpu进行量化时，需配置参数dev_type='cpu'，并取消dev_id=model.device.index参数的配置
     act_method=3,
     pr=0.5, 
@@ -133,10 +153,9 @@ import torch_npu   # 若需要cpu上进行量化，可忽略此步骤
 from transformers import AutoTokenizer, AutoModel
 
 # for local path
-tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2', trust_remote_code=True) 
+tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2') 
 model = AutoModel.from_pretrained(
-    pretrained_model_name_or_path='./chatglm2',
-    trust_remote_code=True,
+    pretrained_model_name_or_path='./chatglm2'
     ).npu()    # 若在npu上进行多卡量化时，需要先参考前提条件进行配置，并配置device_map='auto'，创建model时需去掉.npu()；若在cpu上进行量化时，需要配置torch_dtype=torch.float32，创建model时需去掉.npu()
 # 准备校准数据，请根据实际情况修改，W8A16 Label-Free模式下请忽略此步骤
 calib_list = ["中国的首都在哪里？",
@@ -178,7 +197,8 @@ print('Save quant weight success!')
 python3 quant.py
 ```
 量化任务完成后，可能会存在模型精度下降的情况，可以参考精度保持策略进行配置优化减少精度损耗。
-
+### 量化及稀疏量化场景导入代码样例
+其他场景样例可参考[此处](量化及稀疏量化场景导入代码样例.md)
 ### 量化后权重文件
 - npy格式
 当save_type设置为['numpy']或不设置时，量化权重会保存为npy文件，npy储存格式为字典，其中key值为各层Linear的名字，例如ChatGLM2-6B模型的transformer.encoder.layers.0.self_attention.query_key_value，value值为第0层query_key_value的Linear权重。

@@ -206,12 +206,13 @@ def find_index(nodes, weight_name):
     raise LookupError
 
 
-def init_quant_param(weight_name,
-                     input_scale_dict,
-                     input_offset_dict,
-                     weight_scale_dict,
-                     weight_offset_dict,
-                     quant_weight_dict):
+def init_quant_param(params):
+    weight_name = params.weight_name
+    input_scale_dict = params.input_scale_dict
+    input_offset_dict = params.input_offset_dict
+    weight_scale_dict = params.weight_scale_dict
+    weight_offset_dict = params.weight_offset_dict
+    quant_weight_dict = params.quant_weight_dict
 
     quant_param = {}
     quant_param["input_scale"] = input_scale_dict[weight_name]
@@ -262,8 +263,15 @@ def quantize_model_deploy(graph,
         node_input = copy.deepcopy(fp_node.input)
         node_output = copy.deepcopy(fp_node.output)
 
-        quant_param = init_quant_param(weight_name, input_scale_dict, input_offset_dict, weight_scale_dict,
-                                       weight_offset_dict, quant_weight_dict)
+        init_quant_params = InitQuantParams(
+            weight_name=weight_name,
+            input_scale_dict=input_scale_dict,
+            input_offset_dict=input_offset_dict,
+            weight_scale_dict=weight_scale_dict,
+            weight_offset_dict=weight_offset_dict,
+            quant_weight_dict=quant_weight_dict
+        )
+        quant_param = init_quant_param(init_quant_params)
 
         onnx_node_quant = convert_quant(quant_param, node_input, weight_name, quant_index)
         onnx_node_add = None

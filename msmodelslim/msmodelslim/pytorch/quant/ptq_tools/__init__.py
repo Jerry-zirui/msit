@@ -3,7 +3,6 @@
 
 from msmodelslim.pytorch.quant.ptq_tools.quant_config import QuantConfig
 
-__all__ = ['QuantConfig']
 
 try:
     from msmodelslim.pytorch.quant.ptq_tools.quant_tools import Calibrator

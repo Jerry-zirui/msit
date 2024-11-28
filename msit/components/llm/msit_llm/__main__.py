@@ -23,7 +23,7 @@ from msit_llm.opcheck.opchecker import OpChecker, NAMEDTUPLE_PRECISION_METRIC, N
 from msit_llm.errcheck.process import process_error_check
 from msit_llm.common.utils import str2bool, check_positive_integer, check_device_integer, safe_string, \
     check_ids_string, check_number_list, check_output_path_legality, check_input_path_legality, check_process_integer, \
-    check_dump_time_integer, check_data_can_convert_to_int
+    check_dump_time_integer, check_data_can_convert_to_int, load_file_to_read_common_check
 from msit_llm.bc_analyze import Synthesizer, Analyzer
 from msit_llm.common.log import logger, set_log_level, LOG_LEVELS
 
@@ -58,7 +58,7 @@ class DumpCommand(BaseCommand):
             dest="range",
             type=check_number_list,
             default="0,0",
-            help='The range of saving tensor.Eg:0,10')
+            help='The range of saving tensor.Eg:0,10.And please ensure that the input length does not exceed 500.')
 
         parser.add_argument(
             '--save-operation-child',
@@ -164,7 +164,7 @@ class DumpCommand(BaseCommand):
             logger.warning("Please ensure that your execution command is secure.")
             init_dump_task(args)
             # 有的大模型推理任务启动后，输入对话时有提示符，使用subprocess拉起子进程无法显示提示符
-            if not is_enough_disk_space_left(args.output):
+            if not is_enough_disk_space_left(args.output, logger=logger):
                 raise OSError("Please make sure that the remaining disk space in the dump path is greater than 2 GB")
             cmds = args.exec.split()
             subprocess.run(cmds, shell=False)
@@ -502,7 +502,7 @@ class Transform(BaseCommand):
 
             quant_disable_names = ["lm_head"]
             if args.quant_disable_names is not None and os.path.isfile(args.quant_disable_names):
-                check_input_path_legality(args.quant_disable_names)
+                args.quant_disable_names = load_file_to_read_common_check(args.quant_disable_names)
                 with open(args.quant_disable_names) as ff:
                     quant_disable_names = [ii.strip() for ii in ff.readlines()]
             elif args.quant_disable_names is not None:

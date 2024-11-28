@@ -135,7 +135,7 @@ class PathChecker(Checker):
         if flag:
             return self.f_status.ftype is not FileType.SYMLINK, f"Soft link: {self.instance}"
         else:
-            return True
+            return True, "Soft link check passed."
 
     @rule()
     def is_uid_matched(self, *uids: int) -> Union["PathChecker", CheckResult]:
@@ -228,4 +228,4 @@ class PathChecker(Checker):
 
     @rule("Wrong file suffix")
     def check_extensions(self, extensions) -> Union["PathChecker", CheckResult]:
-        return os.path.splitext(self.f_status.extension)[-1] == extensions
+        return self.f_status.extension == extensions or self.f_status.extension == '.' + extensions

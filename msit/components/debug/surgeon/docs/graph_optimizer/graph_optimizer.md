@@ -8,6 +8,7 @@ Graph Optimizer是直接承担onnx图优化的组件，指定需要使用的知�
 
 ## 类图
 
+其中InferTestCfg中soc参数soc_version为具体的芯片型号
 ```mermaid
 classDiagram
     class GraphOptimizer {
@@ -17,7 +18,7 @@ classDiagram
 
     class InferTestCfg {
         +converter: str = 'atc'
-        +soc: str = 'Ascend310P3'
+        +soc: str = 'soc_version'
         +device: int = 0
         +loop: int = 100
         +threshold: float = -0.02

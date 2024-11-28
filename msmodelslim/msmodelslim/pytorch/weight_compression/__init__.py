@@ -2,5 +2,3 @@
 
 from .compress_config import CompressConfig
 from .compress_tools import Compressor
-
-__all__ = ['CompressConfig', 'Compressor']

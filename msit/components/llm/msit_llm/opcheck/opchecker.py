@@ -21,9 +21,10 @@ from collections import namedtuple
 import torch
 import torch_npu
 
+from components.utils.check.rule import Rule
 from msit_llm.common.log import logger
 from msit_llm.common.constant import GLOBAL_HISTORY_AIT_DUMP_PATH_LIST, RAW_INPUT_PATH
-from msit_llm.common.utils import check_data_file_size
+from msit_llm.common.utils import load_file_to_read_common_check
 
 
 NAMEDTUPLE_PRECISION_METRIC = namedtuple('precision_metric', ['abs', 'kl', 'cos_sim'])('abs', 'kl', 'cos_sim')
@@ -74,11 +75,16 @@ class OpChecker:
 
         logger_text = f"lib_opchecker_path is {lib_opchecker_path}"
         logger.info(logger_text)
-        if not os.path.exists(lib_opchecker_path):
-            logger_text = f"{lib_opchecker_path} not exists, check if msit_llm installed correctly"
-            logger.error(logger_text)
+
+        # check the path of libopchecker.so before opening it
+        check_res = Rule.input_file().check(lib_opchecker_path)
+        if not check_res:
+            logger.error(
+                "%r loading failed due to %s, check if msit_llm install correctly", lib_opchecker_path, check_res
+            )
             return False
 
+        # Loading libopchecker.so
         try:
             ctypes.cdll.LoadLibrary(lib_opchecker_path).RegisterAll()
         except Exception:
@@ -356,11 +362,12 @@ class OpChecker:
         tensor_path = dirpath
 
         op_param = {}
+        
         json_path = os.path.join(dirpath, 'op_param.json')
-        try:
-            if os.path.isfile(json_path) and check_data_file_size(json_path):
-                with open(json_path, 'r') as f:
-                    op_param = json.load(f)
+        try:  
+            json_path = load_file_to_read_common_check(json_path)  
+            with open(json_path, 'r') as f:
+                op_param = json.load(f)
         except Exception as e:
             logger_text = f"Cannot loads json file to json! Json file: {json_path} \n Exception: {e}"
             logger.debug(logger_text)

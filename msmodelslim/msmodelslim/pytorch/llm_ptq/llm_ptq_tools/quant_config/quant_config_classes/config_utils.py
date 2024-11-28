@@ -65,6 +65,15 @@ def set_per_group_param(config):
                              "per-group scenario. Please check the config.")
 
 
+def set_fa_quant_param(config):
+    if not hasattr(config, "use_fa_quant"):
+        config.use_fa_quant = False
+    if not hasattr(config, "fa_amp"):
+        config.fa_amp = 0
+    if not hasattr(config, "fa_tp_size"):
+        config.fa_tp_size = 1
+
+
 def check_dynamic_config(config):
     check_type(config.is_dynamic, bool, param_name='is_dynamic')
     if config.is_dynamic:
@@ -107,6 +116,23 @@ def check_lowbit_config(config):
         raise ValueError("act_method can not be 3 when running lowbit.")
 
 
+def check_NF4_config(config):
+    if config.w_method == 'NF':
+        msmodelslim_logger.warning("Mm_tensor don't work, NF4 only support block-size quantization.")
+        if config.w_bit != 4:
+            raise ValueError("w_bit must be 4 when running NF quantization.")
+        if config.a_bit != 16:
+            raise ValueError("a_bit must be 16 when running NF quantization.")
+        if config.is_lowbit:
+            raise ValueError("When using NF4 quantization, is_lowbit should be set to False.")
+        if config.use_fa_quant:
+            raise ValueError("NF4 and FA cannot be quantized at the same time!")
+        if config.use_kvcache_quant:
+            raise ValueError("NF4 and kvcache cannot be quantized at the same time!")
+        if hasattr(config, "tp_size"):
+            raise ValueError("NF4 and SimulateTP cannot be quantized at the same time!")
+        
+
 def check_and_generate_config_param(config):
     """
     所有config的校验都置于该函数，便于给所有BaseConfig类调用
@@ -115,6 +141,7 @@ def check_and_generate_config_param(config):
     """
     set_quant_param(config)
     set_lowbit_param(config)
+    set_fa_quant_param(config)
     config.device, config.dev_id = validate_device(config.dev_type, config.dev_id, _SUPPORTED_DEVICES)
     check_type(config.w_bit, int, param_name="w_bit")
     check_type(config.a_bit, int, param_name="a_bit")
@@ -132,6 +159,10 @@ def check_and_generate_config_param(config):
     check_type(config.disable_last_linear, bool, param_name='disable_last_linear')
     check_type(config.use_kvcache_quant, bool, param_name="use_kvcache_quant")
     check_type(config.group_size, int, param_name="group_size")
+    check_number(config.percdamp, float, 0, 1, param_name="percdamp")
+
+    if config.use_kvcache_quant and config.use_fa_quant:
+        raise ValueError("KV-cache and FA cannot be quantized at the same time!")
 
     check_number(config.percdamp, float, 0, 1, param_name="percdamp")
 
@@ -139,10 +170,16 @@ def check_and_generate_config_param(config):
     check_lowbit_config(config)
     check_dynamic_config(config)
     set_per_group_param(config)
+    check_NF4_config(config)
 
-    config.model_quant_type = QuantType.get_quant_type(w_bit=config.w_bit, a_bit=config.a_bit,
-                                                       is_sparse=config.co_sparse,
-                                                       is_dynamic=config.is_dynamic,
-                                                       is_lowbit=config.is_lowbit)
+    params = {
+        'w_bit': config.w_bit,
+        'a_bit': config.a_bit,
+        'w_method': config.w_method,
+        'is_sparse': config.co_sparse,
+        'is_dynamic': config.is_dynamic,
+        'is_lowbit': config.is_lowbit,
+    }
+    config.model_quant_type = QuantType.get_quant_type(params)
     WeightQuantMethod.check_quant_type(config.model_quant_type, w_method=config.w_method)
     config.w_hessian, config.hqq = WeightQuantMethod.get_wmethod_config(config.w_method)

@@ -29,6 +29,8 @@ from msquickcmp.common import utils, tf_common
 if tf_common.check_tf_version(tf_common.VERSION_TF2X):
     import tfdbg_ascend as dbg
 
+from components.utils.util import load_file_to_read_common_check
+
 
 class TfDebugRunner(object):
     """
@@ -61,17 +63,18 @@ class TfDebugRunner(object):
 
     def _load_graph(self):
         try:
+            self.args.model_path = load_file_to_read_common_check(self.args.model_path)
             with tf.io.gfile.GFile(self.args.model_path, 'rb') as f:
                 global_graph_def = tf.compat.v1.GraphDef.FromString(f.read())
         except Exception as err:
-            utils.logger.error("Failed to load the model %s. %s" % (self.args.model_path, err))
+            utils.logger.error("Failed to load the model %r. %r" % (self.args.model_path, err))
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_OPEN_FILE_ERROR) from err
         self.global_graph = tf.Graph()
         try:
             with self.global_graph.as_default():
                 tf.import_graph_def(global_graph_def, name='')
         except Exception as err:
-            utils.logger.error("Failed to load the model %s. %s" % (self.args.model_path, err))
+            utils.logger.error("Failed to load the model %r. %r" % (self.args.model_path, err))
             raise AccuracyCompareException(utils.ACCURACY_COMPARISON_OPEN_FILE_ERROR) from err
         utils.logger.info("Load the model %s successfully." % self.args.model_path)
 

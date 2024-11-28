@@ -22,11 +22,20 @@ class QuantType(str, Enum):
     W8A8S = "W8A8S"  # 稀疏量化，Matmul的weight、activation均为8bit，且weight经过稀疏(权重数值分布范围可能小于8bit)
     W8A8SC = "W8A8SC"  # 稀疏量化压缩后的权重
     FLOAT = "FLOAT"  # 浮点
-    KV8 = 'C8'  # kvcache量化，kvcache为8bit
+    KV8 = "C8"  # kvcache量化，kvcache为8bit
+    FAQuant = "FAQuant" # flashattention量化为8bit
+    NF4 = "NF4"  # Normal Float 4-Bit量化
     W8A8_DYNAMIC = "W8A8_DYNAMIC"  # W8A8静态量化与per-token动态量化混合量化
 
     @staticmethod
-    def get_quant_type(w_bit, a_bit, is_sparse, is_dynamic, is_lowbit):
+    def get_quant_type(params):
+        w_bit = params['w_bit']
+        a_bit = params['a_bit']
+        w_method = params['w_method']
+        is_sparse = params['is_sparse']
+        is_dynamic = params['is_dynamic']
+        is_lowbit = params['is_lowbit']
+        
         if is_dynamic:
             return QuantType.get_dynamic_quant_type(w_bit, a_bit)
         if is_sparse:
@@ -35,6 +44,8 @@ class QuantType(str, Enum):
             return QuantType.W8A8
         if w_bit == 8 and a_bit == 16:
             return QuantType.W8A16
+        if w_bit == 4 and a_bit == 16 and w_method in QuantType.NF4:
+            return QuantType.NF4
         if w_bit == 4 and a_bit == 16:
             return QuantType.W4A16
         if w_bit == 16 and a_bit == 16:
@@ -45,7 +56,7 @@ class QuantType(str, Enum):
 
     @staticmethod
     def is_value_in_enum(quant_type_value):
-        return quant_type_value in ["UNKNOWN", "W8A16", "W4A16", "W8A8", "W8A8S", "W8A8SC", "FLOAT", "W8A8_DYNAMIC"]
+        return quant_type_value in ["UNKNOWN", "W8A16", "W4A16", "W8A8", "W8A8S", "W8A8SC", "FLOAT", "W8A8_DYNAMIC", "NF4"]
 
     @staticmethod
     def check_instance_of_enum(instance):
@@ -54,7 +65,7 @@ class QuantType(str, Enum):
 
     @staticmethod
     def check_datafree_quant_type(quant_type_value):
-        if quant_type_value not in [QuantType.W8A16, QuantType.W4A16, QuantType.W8A8_DYNAMIC]:
+        if quant_type_value not in [QuantType.W8A16, QuantType.W4A16, QuantType.W8A8_DYNAMIC, QuantType.NF4]:
             raise ValueError(f"QuantType.{quant_type_value} does not support Data-Free, please check your QuantConfig.")
 
     @staticmethod
@@ -66,13 +77,18 @@ class QuantType(str, Enum):
 
 class QuantModelJsonDescription:
     model_quant_type_name = "model_quant_type"
+    kv_cache_type_name = "kv_cache_type"
+    fa_quant_type_name = "fa_quant_type"
 
-    def __init__(self, model_quant_type, use_kvcache_quant=False):
+    def __init__(self, model_quant_type, use_kvcache_quant=False, use_fa_quant=False):
         self.quant_model_description = {}
         QuantType.check_instance_of_enum(model_quant_type)
         self.model_quant_type = model_quant_type
         self.change_model_type(model_quant_type)
+        if use_kvcache_quant and use_fa_quant:
+            raise ValueError("KV-cache and FA cannot be quantized at the same time!")
         self.change_kvcache_type(use_kvcache_quant)
+        self.change_fa_quant_type(use_fa_quant)
 
     @staticmethod
     def check_description(quant_model_json_description=None, quant_model_json_description_path=None):
@@ -156,7 +172,13 @@ class QuantModelJsonDescription:
 
     def change_kvcache_type(self, use_kvcache_quant):
         if use_kvcache_quant:
-            self.quant_model_description['kv_cache_type'] = QuantType.KV8
+            self.quant_model_description[QuantModelJsonDescription.kv_cache_type_name] = QuantType.KV8
+
+    def change_fa_quant_type(self, use_fa_quant):        
+        if use_fa_quant:
+            if self.model_quant_type != QuantType.W8A8:
+                raise ValueError("FA quantization is only applicable in the W8A8 quantization scenario")
+            self.quant_model_description[QuantModelJsonDescription.fa_quant_type_name] = QuantType.FAQuant
 
     def change_weight_type(self, weight_name, weight_quant_type):
         QuantType.check_instance_of_enum(weight_quant_type)
@@ -175,6 +197,7 @@ class WeightQuantMethod(str, Enum):
     MinMax = 'MinMax'
     GPTQ = 'GPTQ'
     HQQ = 'HQQ'
+    NF = 'NF'
 
     @staticmethod
     def get_wmethod_config(w_method):
@@ -186,6 +209,8 @@ class WeightQuantMethod(str, Enum):
             w_hessian = True
         elif w_method == WeightQuantMethod.HQQ:
             hqq = True
+        elif w_method == WeightQuantMethod.NF:
+            pass
         else:
             raise ValueError(f"w_method {w_method} illegal, please check it.")
         return w_hessian, hqq
@@ -197,5 +222,5 @@ class WeightQuantMethod(str, Enum):
 
     @staticmethod
     def check_datafree_wmethod(w_method):
-        if w_method not in [WeightQuantMethod.MinMax, WeightQuantMethod.HQQ]:
+        if w_method not in [WeightQuantMethod.MinMax, WeightQuantMethod.HQQ, WeightQuantMethod.NF]:
             raise ValueError(f"w_method {w_method} does not support Data-Free, please check it.")

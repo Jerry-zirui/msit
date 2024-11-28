@@ -30,39 +30,12 @@ class SaveInput(nn.Module):
         self.source_name = source_name
         self.is_channel_first = is_channel_first
 
-    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        if inputs.dim() != 2:
-            perm = [0] + list(range(2, inputs.dim())) + [1]
-            input_data = inputs.permute(perm) if self.is_channel_first else inputs
-            input_data = input_data.reshape([-1, input_data.shape[-1]])
-        else:
-            input_data = inputs
-
-        cur_num_samples = input_data.shape[0]
-        input_data = torch.matmul(input_data.T, input_data)
-        input_data = self.input_data * self.num_samples + input_data
-        num_samples = self.num_samples + cur_num_samples
-        self.input_data.data.copy_(torch.div(input_data, num_samples))
-        self.num_samples.data.copy_(num_samples)
-
-        return inputs
-
-
-def replace_module_with_saving_input(network, decompose_config=None, prefix_name=""):
-    for name, child_module in network.named_children():
-        full_name = prefix_name + name
-        if isinstance(child_module, nn.Linear) or isinstance(child_module, nn.Conv2d):
-            if decompose_config is not None and full_name not in decompose_config:
-                continue  # Convert only those need to decompose
-
-            if isinstance(child_module, nn.Linear):
-                layer_with_input = nn.Sequential(SaveInput(child_module.in_features, full_name, False), child_module)
-            else:
-                layer_with_input = nn.Sequential(SaveInput(child_module.in_channels, full_name, True), child_module)
-            setattr(network, name, layer_with_input)
-        elif hasattr(child_module, "named_children"):
-            cur_prefix_name = full_name + "."
-            replace_module_with_saving_input(child_module, decompose_config, prefix_name=cur_prefix_name)
+        if isinstance(cell, nn.Dense):
+            layer_with_input = nn.SequentialCell([SaveInput(cell.in_channels, name, is_channel_first=False), cell])
+            update_cell(network, cell, name, layer_with_input)
+        elif isinstance(cell, nn.Conv2d):
+            layer_with_input = nn.SequentialCell([SaveInput(cell.in_channels, name, is_channel_first=True), cell])
+            update_cell(network, cell, name, layer_with_input)
     return network
 
 

@@ -9,6 +9,7 @@ from ascend_utils.mindspore.quant.ptq_quant.process_utils import convert_equact_
 from ascend_utils.common.security import get_valid_write_path
 from ascend_utils.common.security.mindspore import check_mindspore_cell
 from ascend_utils.common.security.mindspore import check_mindspore_input
+from msmodelslim import logger
 
 
 def save_model(file_name, quantized_model, *input_data, file_format='AIR'):

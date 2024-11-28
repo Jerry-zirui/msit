@@ -7,6 +7,17 @@ MindStudio ModelSlim，昇腾模型压缩工具。 【Powered by MindStudio】
 
 昇腾压缩加速工具，一个以加速为目标、压缩为技术、昇腾为根本的亲和压缩工具。支持训练加速和推理加速，包括模型低秩分解、稀疏训练、训练后量化、量化感知训练等功能，昇腾AI模型开发用户可以灵活调用Python API接口，对模型进行性能调优，并支持导出不同格式模型，在昇腾AI处理器上运行。
 
+## [大模型已验证列表](docs/大模型已验证列表.md)
+
+## 使用案例及调优指南
+
+[Attention量化使用说明](docs/FA量化使用说明.md)
+<br>[w8a8精度调优策略](docs/w8a8精度调优策略.md)
+<br>[w8a16&w4a16精度调优策略精度调优策略](docs/w8a16&w4a16精度调优策略.md)
+<br>[稀疏量化精度调试案例](docs/稀疏量化精度调试案例.md)
+<br>[量化及稀疏量化场景导入代码样例](msmodelslim/pytorch/llm_ptq/量化及稀疏量化场景导入代码样例.md)
+<br>[msModelSlim量化权重转AutoAWQ&AutoGPTQ使用指南](docs/msModelSlim量化权重转AutoAWQ&AutoGPTQ使用指南.md)
+
 ## 使用说明
 
 msModelSlim当前处于逐步开源过程中，计划通过630,930,1230三个版本进行过渡。  
@@ -18,16 +29,17 @@ msModelSlim当前处于逐步开源过程中，计划通过630,930,1230三个版
 **注意** 该版本存在已知问题，使用modelslim调用接口时，部分功能存在异常。请使用msmodelslim调用。 
 
 版本交替期间提供两种方式使用msModelSlim工具：  
-1、下载安装CANN并配置环境变量  
-2、下载安装CANN并配置环境变量，下载安装开源版本msModelSlim  
-    操作步骤：
-    git clone下载本仓代码；
-    设置CANN环境变量；
-    进入msmodelslim目录，运行脚本install.sh。
+1. 下载安装CANN并配置环境变量  
+2. 下载安装开源版本msModelSlim  
+    **操作步骤：**
+    - git clone下载本仓代码；
+    - 进入到刚刚clone下来的msmodelslim的目录 `cd msit/msmodelslim`；
+    - 设置CANN环境变量；
+    - 进入msmodelslim目录，运行安装脚本 `bash install.sh`;
+    - (可选，稀疏量化场景下需要此步骤)进入python环境路径 `cd 环境路径/env/.../site-packages/msmodelslim/pytorch/weight_compression/compress_graph/`
+    - (可选，稀疏量化场景下需要此步骤)编译weight_compression组件 `sudo bash build.sh {CANN包安装路径}/ascend-toolkit/latest`
+    - (可选，稀疏量化场景下需要此步骤)给build文件夹相关权限 `sudo chown -R 750 build`
 
-930版本尚未发布。  
-
-1230版本尚未发布，只支持通过开源方式使用。
 
 ### 环境准备
 
@@ -53,7 +65,7 @@ export PATH=/usr/local/python3.7.5/bin:$PATH
         - 请参考《[Ascend Extension for PyTorch 配置与安装](https://www.hiascend.com/document/detail/zh/Pytorch/60RC1/configandinstg/instg/insg_0001.html)》，安装PyTorch框架、torch_npu插件、Torchvision依赖和Apex混合精度模块。
         - 若PyTorch下需要统计模型的参数量信息，则执行如下命令安装依赖thop。
           如下命令如果使用非root用户安装，需要在安装命令后加上--user，例如：pip3 install thop --user。
-### 特性清单
+## 特性清单
 - msModelSlim针对开发者的差异化需求，提供了以下模型压缩方案：
 
 | 功能名称                          | 功能简介                                                                                                                                                  |
@@ -68,5 +80,6 @@ export PATH=/usr/local/python3.7.5/bin:$PATH
 | [Transformer类模型权重剪枝调优](msmodelslim/pytorch/prune/transformer_prune)          | 模型权重剪枝是一种通过移除模型中不重要的权重（即那些对模型性能影响较小的权重）来减少模型复杂度的技术。剪枝后的模型权重更少，从而可以减少模型的存储需求，并可能加快模型的推理速度。                                                             |
 | [基于重要性评估的剪枝调优](msmodelslim/pytorch/prune)                  | 基于重要性评估进行剪枝调优是一种常用的方法，它涉及到评估模型中每个权重的重要性，并据此决定哪些权重应该被剪枝。  基于重要性评估的剪枝调优可以显著减少模型的大小，提高模型的推理效率，同时尽量保持模型的性能。这种方法在深度学习模型压缩和加速中非常有用，特别是在需要部署模型到资源受限的环境中的情况下。 |
 
+### [Python API接口说明](docs/Python-API接口说明) 
 #### 许可证
 [Apache License 2.0](LICENSE)
