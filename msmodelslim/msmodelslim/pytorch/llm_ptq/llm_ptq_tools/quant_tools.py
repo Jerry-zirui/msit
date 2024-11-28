@@ -647,7 +647,7 @@ class Calibrator(object):
                 self.quantized_module_param_dict.update(attach_map)
             if isinstance(module, TileKMeansLinearQuantizer):
                 with torch.no_grad():
-                    quant_param, attach_map = module.get_quant_params()
+                    quant_param, attach_map = module.get_quant_param()
                     self.quant_param_dict.update(quant_param)
                     self.quantized_module_param_dict.update(attach_map)
             # 处理 Norm 对应的 weight、bias
