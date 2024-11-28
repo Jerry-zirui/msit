@@ -44,8 +44,10 @@ def get_input_data_for_each_layer(network, decompose_config, datasets, max_iter=
 
     """ Convert Linear to a block with SaveInput, saving input_data for each Linear layer """
     _ = network.eval()
-    replace_module_with_saving_input(network, decompose_config)
-    is_npu_available = False
+    try:
+        replace_module_with_saving_input(network, decompose_config)
+    except Exception as e:
+        raise Exception("Error from replace_module_with_saving_input function.", e) from e    is_npu_available = False
     if hasattr(network, "npu"):
         network = network.npu()
         is_npu_available = True

@@ -62,7 +62,10 @@ def replace_module_with_saving_input(network, decompose_config=None, prefix_name
             setattr(network, name, layer_with_input)
         elif hasattr(child_module, "named_children"):
             cur_prefix_name = full_name + "."
-            replace_module_with_saving_input(child_module, decompose_config, prefix_name=cur_prefix_name)
+            try:
+                replace_module_with_saving_input(child_module, decompose_config, prefix_name=cur_prefix_name)
+            except Exception as e:
+                raise Exception("Error from replace_module_with_saving_input function.", e) from e
     return network
 
 
@@ -263,14 +266,16 @@ def decompose_network_recursion(
             setattr(network, name, decomposed)
         elif hasattr(child_module, "named_children"):
             cur_prefix_name = full_name + "."
-            decompose_network_recursion(
-                network=child_module,
-                decompose_config=decompose_config,
-                input_data_dict=input_data_dict,
-                do_decompose_weight=do_decompose_weight,
-                prefix_name=cur_prefix_name,
-            )
-
+            try:
+                decompose_network_recursion(
+                    network=child_module,
+                    decompose_config=decompose_config,
+                    input_data_dict=input_data_dict,
+                    do_decompose_weight=do_decompose_weight,
+                    prefix_name=cur_prefix_name,
+                )
+            except Exception as e:
+                raise Exception("Error from decompose_network_recursion function.", e) from e
     return network
 
 

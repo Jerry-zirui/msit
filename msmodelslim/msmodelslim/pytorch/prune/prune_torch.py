@@ -13,6 +13,8 @@ from msmodelslim.pytorch.prune.prune_policy import PrunePolicyGraphConv2D, \
     ImportanceInfo, PrunePolicyGraphLinear, PrunePolicy
 from msmodelslim import logger
 
+def chn_weight(chn_weight):
+    return torch.abs(chn_weight).mean().item()
 
 class PruneTorch:
     def __init__(self, network: Union[torch.nn.Module, DagTorchHook],
@@ -26,7 +28,7 @@ class PruneTorch:
         else:
             raise ValueError("network must be torch.nn.Module or Dag")
 
-        self._importance_evaluation_function = lambda chn_weight: torch.abs(chn_weight).mean().item()
+        self._importance_evaluation_function = chn_weight
         self._node_reserved_ratio = 0.5
         self._align = 16
 
