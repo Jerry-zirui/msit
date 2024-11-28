@@ -5,6 +5,7 @@ from multiprocessing import cpu_count
 from ascend_utils.common.security.type import check_type, check_element_type, check_character
 
 from msmodelslim import logger
+from ascend_utils.common.security.type import check_type
 
 
 class CompressConfig:
