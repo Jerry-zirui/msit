@@ -28,8 +28,8 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_modules import (
     Quantizer, LinearQuantizer, LinearNf4Quantizer, layer_wise_calib
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
-    # fake_quantize_save, get_features, linear_quantization_params, fully_analyze_activation
-    fake_quantize_save, get_features, linear_quantization_params
+    fake_quantize_save, get_features, linear_quantization_params, fully_analyze_activation
+    # fake_quantize_save, get_features, linear_quantization_params
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
     set_kvcache_vari_func, new_forward
@@ -800,7 +800,19 @@ class Calibrator(object):
                          + '\n\t'.join([str(name) for name in sorted(self.rollback_names)]))
 
     def run_fa_amp(self):
-        return
+        qkv_states_record = collect_fa_quantizer_record(self.model)
+        states_num_per_layer = 3
+        model_attention_layer_num = len(qkv_states_record.keys()) // states_num_per_layer
+        if model_attention_layer_num < self.cfg.fa_amp:
+            self.logger.warning("`fa_amp` exceeds the total attention layer number. Therefore, "
+                                "only up to the total attention layers will skip quantization")
+        disabled_module_names = fully_analyze_activation(qkv_states_record, self.cfg.fa_amp)
+        self.logger.info('The following attention layers will continue to use floating-point weights for forward computation:\n\t'
+                         + '\n\t'.join([str(name) for name in sorted(disabled_module_names)]))
+        for name, module in self.model.named_modules():
+            if is_attn_module_and_then_check_quantizer(module, name) and name in disabled_module_names:
+                module.fa_quantizer.reset()
+                module.fa_quantizer.disable_calibration()
 
     def run_datafree_mode(self):
         for name, module in self.model.named_modules():
@@ -883,7 +895,7 @@ class Calibrator(object):
                     is_dynamic = self.cfg.is_dynamic
                     if "experts" in name:
                         if self.cfg.model_quant_type is QuantType.W8A8:
-                            model_quant_type = True
+                            is_dynamic = True
                     quant_mod = LinearQuantizer(cfg=self.cfg, logger=self.logger, is_dynamic=is_dynamic)
                 else:
                     quant_mod = LinearSparseQuantizer(cfg=self.cfg, logger=self.logger)
@@ -1042,6 +1054,7 @@ def enable_quantization_by_module(name, module, act_states):
         states_name = ".".join(name.split(".")[:-3])
     else:
         states_name = ".".join(name.split(".")[:-1])
+    range_param=0
     if states_name in act_states:
         abs_max_tensor = max(abs(act_states[states_name]["t_max"]), abs(act_states[states_name]["t_min"]))
         range_param = abs_max_tensor / act_states[states_name]["std"]
@@ -1058,7 +1071,12 @@ def enable_quantization(model, act_states, logger=None, use_fa_quant=False):
     for name, module in model.named_modules():
         if isinstance(module, Quantizer):
             enable_quantization_by_module(name, module, act_states)
-
+        if isinstance(module, LowBitQuantizer):
+            module.enable_quantization()
+            if module.is_input:
+                module.init_act_and_observer(module.cfg)
+        if isinstance(module, QuantXDecoderLayer):
+            module.calibration = True
 
 def disable_calibration(model, logger=None, custom_class=None, use_fa_quant=False):
     _ = logger  # Bypassing not using
