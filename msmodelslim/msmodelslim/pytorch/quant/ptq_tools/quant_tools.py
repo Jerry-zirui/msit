@@ -15,7 +15,6 @@ from ascend_utils.common.security import check_type, get_valid_write_path, SafeW
     get_valid_read_path, safe_delete_path_if_exists, json_safe_dump
 from msmodelslim.pytorch.quant.ptq_tools.quant_modules import Quantizer, Conv2dQuantizer, LinearQuantizer
 from msmodelslim.pytorch.quant.ptq_tools.quant_deploy import quantize_model_deploy, convert_linear_params
-from msmodelslim.pytorch.quant.ptq_tools.quant_deploy import ConvertLinearParams, ModelDeployQuantParams
 from msmodelslim.pytorch.quant.ptq_tools.ptq_kia.quant_funcs import amp_decision  # squant algorithm api
 from ascend_utils.common.security.pytorch import check_torch_module
 from msmodelslim import logger
@@ -277,7 +276,8 @@ class Calibrator(object):
             quant_weight=quant_weight
         )
         input_scale, input_offset, weight_scale, weight_offset, quant_weight = \
-            convert_linear_params(linear_params)
+            convert_linear_params(model, input_scale, input_offset,
+                                  weight_scale, weight_offset, quant_weight)
         quantized_weight_namd = []
         for item in nodes:
             if item.op_type == "Conv":

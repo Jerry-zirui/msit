@@ -33,6 +33,9 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
     set_kvcache_vari_func, new_forward
 )
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
+    set_kvcache_vari_func, new_forward
+)
 from msmodelslim.pytorch.llm_sparsequant.atomic_power_outlier import quant_one_weight_by_outliers
 from msmodelslim.pytorch.llm_sparsequant.sparsequant_modules import LinearSparseQuantizer
 from msmodelslim.pytorch.lowbit.atomic_power_outlier import \

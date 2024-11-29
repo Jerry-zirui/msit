@@ -24,6 +24,7 @@ from msmodelslim.onnx.squant_ptq.onnx_ptq_kia.quant_funcs_onnx import (
     disable_first_layer,
     disable_last_layer,
 )
+from ascend_utils.common import acl_inference
 from msmodelslim.onnx.squant_ptq.aok.tool_main import aok_export
 from msmodelslim import logger
 

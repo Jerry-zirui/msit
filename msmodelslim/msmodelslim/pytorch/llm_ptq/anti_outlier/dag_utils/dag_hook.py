@@ -7,6 +7,7 @@ from typing import Union, Optional, Callable, Any, List, Tuple, Dict, Iterable, 
 
 import torch
 
+from msmodelslim import logger
 from ascend_utils.common.hook import FunctionReplace
 from ascend_utils.common.utils import (
     CallParams, ResListToRelease, concatenate_name_in_network, OperatorAttrName
