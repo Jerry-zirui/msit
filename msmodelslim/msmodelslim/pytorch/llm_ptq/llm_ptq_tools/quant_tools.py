@@ -29,7 +29,6 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_modules import (
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
     fake_quantize_save, get_features, linear_quantization_params, fully_analyze_activation
-    # fake_quantize_save, get_features, linear_quantization_params
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
     set_kvcache_vari_func, new_forward
@@ -1054,7 +1053,7 @@ def enable_quantization_by_module(name, module, act_states):
         states_name = ".".join(name.split(".")[:-3])
     else:
         states_name = ".".join(name.split(".")[:-1])
-    range_param=0
+    range_param = 0
     if states_name in act_states:
         abs_max_tensor = max(abs(act_states[states_name]["t_max"]), abs(act_states[states_name]["t_min"]))
         range_param = abs_max_tensor / act_states[states_name]["std"]
