@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 # Copyright Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 
-__all__ = ['QuantConfig']
-
 from msmodelslim.pytorch.quant.ptq_tools.quant_config import QuantConfig
 
 

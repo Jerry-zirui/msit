@@ -85,6 +85,7 @@ class PruneConfig(object):
                 are ids of the weight.
         """
         self._check_pattern(pattern)
+        logger.warning("using custom patterns, please be aware of ReDoS attack risks!")
         self._check_layer_id_map(layer_id_map)
         block_params = {"pattern": pattern, "layer_id_map": layer_id_map}
         self.prune_blocks_params.append(block_params)

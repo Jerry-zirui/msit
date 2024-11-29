@@ -164,6 +164,8 @@ def check_and_generate_config_param(config):
     if config.use_kvcache_quant and config.use_fa_quant:
         raise ValueError("KV-cache and FA cannot be quantized at the same time!")
 
+    check_number(config.percdamp, float, 0, 1, param_name="percdamp")
+
     check_sparse_config(config)
     check_lowbit_config(config)
     check_dynamic_config(config)
