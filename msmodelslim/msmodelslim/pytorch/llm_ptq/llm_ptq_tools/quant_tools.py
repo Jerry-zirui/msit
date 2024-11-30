@@ -34,8 +34,9 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_modules import (
     Quantizer, LinearQuantizer, LinearNf4Quantizer, layer_wise_calib
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
-    fake_quantize_save, get_features, linear_quantization_params, fully_analyze_activation
-)
+    # fake_quantize_save, get_features, linear_quantization_params, fully_analyze_activation
+        fake_quantize_save, get_features, linear_quantization_params
+    )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
     set_kvcache_vari_func, new_forward
 )
@@ -893,19 +894,20 @@ class Calibrator(object):
                          + '\n\t'.join([str(name) for name in sorted(self.rollback_names)]))
 
     def run_fa_amp(self):
-        qkv_states_record = collect_fa_quantizer_record(self.model)
-        states_num_per_layer = 3
-        model_attention_layer_num = len(qkv_states_record.keys()) // states_num_per_layer
-        if model_attention_layer_num < self.cfg.fa_amp:
-            self.logger.warning("`fa_amp` exceeds the total attention layer number. Therefore, "
-                                "only up to the total attention layers will skip quantization")
-        disabled_module_names = fully_analyze_activation(qkv_states_record, self.cfg.fa_amp)
-        self.logger.info('The following attention layers will continue to use floating-point weights for forward computation:\n\t'
-                         + '\n\t'.join([str(name) for name in sorted(disabled_module_names)]))
-        for name, module in self.model.named_modules():
-            if is_attn_module_and_then_check_quantizer(module, name) and name in disabled_module_names:
-                module.fa_quantizer.reset()
-                module.fa_quantizer.disable_calibration()
+        return
+        # qkv_states_record = collect_fa_quantizer_record(self.model)
+        # states_num_per_layer = 3
+        # model_attention_layer_num = len(qkv_states_record.keys()) // states_num_per_layer
+        # if model_attention_layer_num < self.cfg.fa_amp:
+        #     self.logger.warning("`fa_amp` exceeds the total attention layer number. Therefore, "
+        #                         "only up to the total attention layers will skip quantization")
+        # disabled_module_names = fully_analyze_activation(qkv_states_record, self.cfg.fa_amp)
+        # self.logger.info('The following attention layers will continue to use floating-point weights for forward computation:\n\t'
+        #                  + '\n\t'.join([str(name) for name in sorted(disabled_module_names)]))
+        # for name, module in self.model.named_modules():
+        #     if is_attn_module_and_then_check_quantizer(module, name) and name in disabled_module_names:
+        #         module.fa_quantizer.reset()
+        #         module.fa_quantizer.disable_calibration()
 
     def run_datafree_mode(self):
         for name, module in self.model.named_modules():
