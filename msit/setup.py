@@ -34,9 +34,15 @@ msit_sub_tasks = [
     }
 ]
 
-msit_sub_task_entry_points = [
-    f"{t.get('name')}:{t.get('help_info')} = {t.get('module')}:{t.get('attr')}" for t in msit_sub_tasks
-]
+msit_sub_task_entry_points = []
+for t in msit_sub_tasks:
+    name = t.get('name')
+    help_info = t.get('help_info')
+    module = t.get('module')
+    attr = t.get('attr')
+
+    entory_point = f"{name}:{help_info} = {module}:{attr}"
+    msit_sub_task_entry_points.append(entory_point)
 
 
 class DevelopWithShUmask(develop):
@@ -61,7 +67,7 @@ class InstallWithShUmask(install):
 
 setup(
     name="msit",
-    version="7.0.0c912",
+    version="7.0.0c1120",
     description="msIT, MindStudio Inference Tools",
     long_description_content_type="text/markdown",
     url=config.get("URL", "msit_url"),

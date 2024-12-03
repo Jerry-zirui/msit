@@ -6,12 +6,16 @@ from typing import Union, List, Tuple, Dict, Set
 import torch
 from torch import Tensor
 
-from msmodelslim import logger
-from msmodelslim.pytorch.prune.prune_policy import PrunePolicyGraphConv2D, \
-    ImportanceInfo, PrunePolicyGraphLinear, PrunePolicy
 from ascend_utils.common.utils import CallParams
 from ascend_utils.pytorch.dag.dag_torch_hook import DagTorchHook
 
+from msmodelslim.pytorch.prune.prune_policy import PrunePolicyGraphConv2D, \
+    ImportanceInfo, PrunePolicyGraphLinear, PrunePolicy
+from msmodelslim import logger
+
+
+def chn_weight(x):
+    return torch.abs(x).mean().item()
 
 class PruneTorch:
     def __init__(self, network: Union[torch.nn.Module, DagTorchHook],
@@ -25,7 +29,7 @@ class PruneTorch:
         else:
             raise ValueError("network must be torch.nn.Module or Dag")
 
-        self._importance_evaluation_function = lambda chn_weight: torch.abs(chn_weight).mean().item()
+        self._importance_evaluation_function = chn_weight
         self._node_reserved_ratio = 0.5
         self._align = 16
 

@@ -36,31 +36,53 @@ class ReqStatus(Enum):
     PREFILL_HOLD = 8
 
 
-DEFAULT_FREQ = 1000000000
+cpu_frequency = None
 SYS_TS = psutil.boot_time()
 
 
 def find_config_files(folder_path):
     config_path = None
+    info_path = None
     for root, _, files in os.walk(folder_path):
         for filename in files:
             if filename == 'host_start.log':
                 config_path = os.path.join(root, filename)
-    if config_path is None:
-        raise ValueError(f"No valid config files found in {folder_path}, please check.")
-    return config_path
+            if filename == 'info.json':
+                info_path = os.path.join(root, filename)
+    if config_path is None or info_path is None:
+        raise ValueError(f"Failed to get 'host_start.log' or 'info.json' from {folder_path}, please check.")
+    return config_path, info_path
 
 
-def get_sys_start_cnt(folder_path):
+def get_start_cnt(folder_path):
     sys_start_cnt = 0
-    config_path = find_config_files(folder_path)
+    cpu_start_cnt = 0
+    config_path, _ = find_config_files(folder_path)
     with open(config_path, 'r') as f:
-        for line in f.readlines():
+        for line in f:
             if "cntvct:" in line:
-                key, value = line.strip.spilt(": ")
-                if key == "cntvct":
-                    sys_start_cnt = int(value)
-    return sys_start_cnt
+                sys_start_cnt = int(line.strip().split(": ")[1])
+            elif "clock_monotonic_raw:" in line:
+                cpu_start_cnt = int(line.strip().split(": ")[1])
+    if sys_start_cnt == 0 or cpu_start_cnt == 0:
+        raise ValueError(f"Failed to find 'cntvct' or 'clock_monotonic_raw' in {config_path}, please check.")
+    return sys_start_cnt, cpu_start_cnt
+
+
+def get_default_freq(folder_path):
+    global cpu_frequency
+    _, info_path = find_config_files(folder_path)
+    file_description = os.open(info_path, os.O_RDONLY)
+    with os.fdopen(file_description, 'r') as info:
+        data = json.load(info)
+        if 'CPU' not in data or not isinstance(data['CPU'], list) or len(data['CPU']) == 0:
+            raise ValueError(f"Invalid or missing 'CPU' data in {info_path}.")
+        cpu_data = data['CPU'][0]
+        cpu_frequency = cpu_data.get('Frequency', None)
+        if cpu_frequency is None:
+            raise KeyError(f"Missing 'Frequency' value in 'CPU' data.")
+        cpu_frequency = float(cpu_frequency) * 1000 * 1000
+
 
 def load_data_from_database(db_path):
     conn = sqlite3.connect(db_path)
@@ -80,11 +102,24 @@ def load_data_from_database(db_path):
 
 def concat_data_from_folder(folder_path):
     full_df = pd.DataFrame()
+    
+    def merge_message(series):
+        series_merge = series.sort_values("mark_id")
+        series_merge.iloc[0, series_merge.columns.get_loc("message")] = "".join(series_merge["message"])
+        return series_merge.iloc[0]
+    
     for root, _, files in os.walk(folder_path):
         for filename in files:
             if filename == 'msproftx.db':
                 db_path = os.path.join(root, filename)
                 data_df = load_data_from_database(db_path)
+                
+                span_info = data_df[["mark_id", "message"]].apply(
+                    lambda x: extract_span_info_from_message(x["message"], x["mark_id"]), axis=1
+                )
+                data_df[["span_id", "message"]] = pd.DataFrame(span_info.tolist())
+                data_df = data_df.groupby("span_id").apply(merge_message, include_groups=False)
+                
                 full_df = pd.concat([full_df, data_df], ignore_index=True)
     if full_df.empty:
         raise ValueError(f"No valid database found in {folder_path}, please check.")
@@ -92,12 +127,13 @@ def concat_data_from_folder(folder_path):
     return full_df
 
 
-def convert_syscnt_to_ts(cnt, sys_start_cnt):
-    return (SYS_TS + ((cnt - sys_start_cnt) / DEFAULT_FREQ)) * 1000
+def convert_syscnt_to_ts(cnt, start_cnt):
+    global cpu_frequency
+    return (SYS_TS + ((cnt - start_cnt) / cpu_frequency)) * 1000 * 1000
 
 
-def extract_span_info_from_message(message):
-    span_id = None
+def extract_span_info_from_message(message, mark_id):
+    span_id = str(mark_id)
     if message.startswith('span') and '|' in message and '=' in message:
         span_part = message.split("|")[0]
         span_id = span_part.split("=")[1]
@@ -114,13 +150,13 @@ def convert_message_to_json(message):
         return json.loads(message)
 
 
-def extract_ids_from_reslist(message):
+def extract_ids_from_reslist(message, rid_map):
     res_list = message.get('resList', None)
     rid = []
     token_id = []
     if res_list:
         for req in res_list:
-            rid.append(req.get('rid', None))
+            rid.append(rid_map.get(req.get('rid', None), req.get('rid', None)))
             token_id.append(req.get('iter', None))
         if len(res_list) > 1:
             return ','.join(rid), ','.join(token_id)
@@ -129,75 +165,54 @@ def extract_ids_from_reslist(message):
     return res_list, res_list
 
 
-def extract_rid(message):
+def extract_rid(message, rid_map):
     rid_from_message = message.get('rid', None)
     if rid_from_message is not None:
-        return str(rid_from_message)
+        return str(rid_map.get(rid_from_message, rid_from_message))
 
-    rid_from_reslist, _ = extract_ids_from_reslist(message)
+    rid_from_reslist, _ = extract_ids_from_reslist(message, rid_map)
     if rid_from_reslist is not None:
         return rid_from_reslist
     else:
         return rid_from_message
 
 
-def extract_batch_type(message):
-    _, token_id = extract_ids_from_reslist(message)
+def extract_batch_type(message, rid_map):
+    _, token_id = extract_ids_from_reslist(message, rid_map)
     if token_id is None:
         return token_id
     token_list = token_id.split(',') if isinstance(token_id, str) else [token_id]
-    if len(token_list) == 1 and token_list[0] == '0':
+    if all(token == '0' for token in token_list):
         return 'Prefill'
-    elif '0' in token_list:
+    elif '0' in token_list and len(set(token_list)) > 1:
         return 'Prefill, Decode'
     else:
         return 'Decode'
 
 
-def modify_rid(rid):
-    if rid is not None:
-        if rid.startswith('endpoint_common_'):
-            rid_num = int(rid[len('endpoint_common_'):])
-            return str(rid_num - 1)
-    return rid
-
-
 def get_state_name_by_value(value):
-    if value:
-        return ReqStatus(value).name
+    if value is not None:
+        try:
+            return ReqStatus(value).name
+        except ValueError:
+            return str(value)
     else:
-        return value
+        raise ValueError("Failed to get ReqState since new_value is None.")
 
 
 def find_during_time_by_span_id(all_data_df):
-    span_with_dur_time = {}
-    all_data_df['during_time'] = None
-
-    for _, data in all_data_df.iterrows():
-        if data['event_type'] == 'start/end':
-            span_with_dur_time[data['mark_id']] = {
-                'during_time': data['end_time'] - data['start_time'],
-                'start_time': data['start_time']
-            }
-
-    for idx, data in all_data_df.iterrows():
-        if data['span_id'] is not None:
-            span_id = int(data['span_id'])
-            if span_id in span_with_dur_time:
-                all_data_df.loc[idx, 'during_time'] = span_with_dur_time[span_id]['during_time']
-                all_data_df.loc[idx, 'start_time'] = span_with_dur_time[span_id]['start_time']
+    all_data_df['during_time'] = all_data_df['end_time'] - all_data_df['start_time']
     return all_data_df
 
 
 def data_convert(all_data_df, sys_start_cnt):
     all_data_df['start_time'] = convert_syscnt_to_ts(all_data_df['start_time'], sys_start_cnt)
     all_data_df['end_time'] = convert_syscnt_to_ts(all_data_df['end_time'], sys_start_cnt)
-    all_data_df[['span_id', 'message']] = (all_data_df['message'].apply
-                                           (lambda x: pd.Series(extract_span_info_from_message(x))))
     all_data_df['message'] = all_data_df['message'].apply(lambda x: convert_message_to_json(x))
-    all_data_df['rid'] = all_data_df['message'].apply(lambda x: extract_rid(x))
-    all_data_df['batch_type'] = all_data_df['message'].apply(lambda x: extract_batch_type(x))
-    all_data_df['rid'] = all_data_df['rid'].apply(lambda x: modify_rid(x))
+    all_data_df['type'] = all_data_df['message'].apply(lambda x: x.get("type"))
+    rid_link_map = {x.get("from"): x.get("to") for x in all_data_df[all_data_df["type"] == 3]["message"]}
+    all_data_df['rid'] = all_data_df['message'].apply(lambda x: extract_rid(x, rid_link_map))
+    all_data_df['batch_type'] = all_data_df['message'].apply(lambda x: extract_batch_type(x, rid_link_map))
     all_data_df['name'] = all_data_df['message'].apply(lambda x: x.get('name', None))
     all_data_df.loc[all_data_df['name'] == 'ReqState', 'name'] = (
         all_data_df.loc[all_data_df['name'] == 'ReqState', 'message'].apply(
@@ -216,6 +231,10 @@ def add_args_for_state_type(message):
         args['queueSize'] = message.get('size', None)
     if name == 'deviceKvCache':
         args['kvCacheValue'] = message.get('value', None)
+        args['name'] = message.get('event', None)
+    if name == 'hostKvCache':
+        args['kvCacheValue'] = message.get('value', None)
+        args['name'] = message.get('event', None)
     if name == 'ReqDeQueue':
         args['queueID'] = message.get('queue', None)
         args['queueSize'] = message.get('size', None)
@@ -227,8 +246,8 @@ def add_args_for_state_type(message):
 def create_trace_events(all_data_df, cpu_data_df):
     trace_events = []
 
-    for idx, data in all_data_df.iterrows():
-        if data['event_type'] == 'marker' and data['name'] is not None and data['span_id'] is None:
+    for _, data in all_data_df.iterrows():
+        if data['event_type'] == 'marker' and data['name'] is not None:
             trace_events.append(
                 {
                     "name": data['name'],
@@ -240,7 +259,7 @@ def create_trace_events(all_data_df, cpu_data_df):
                     "args": {**{'rid': data['rid']}, **add_args_for_state_type(data['message'])}
                 },
             )
-        if data['span_id'] is not None:
+        if data['event_type'] == "start/end" and data['name'] is not None:
             trace_events.append(
                 {
                     "name": data['name'],
@@ -258,43 +277,28 @@ def create_trace_events(all_data_df, cpu_data_df):
                 },
             )
         if data['rid'] is not None:
-            if idx == 0:
-                trace_events.append(
-                    {
-                        "name": "flow_" + data['rid'],
-                        "ph": "s",
-                        "id": int(data['rid']),
+            rids = str(data["rid"]).split(",")
+            for rid in rids:
+                flow_event = {
+                        "name": "flow_" + rid,
+                        "id": rid,
+                        "cat": rid,
                         "pid": data['pid'],
                         "tid": data['name'],
                         "ts": data['start_time']
                     }
-                )
-            if idx > 0:
-                trace_events.append(
-                    {
-                        "name": "flow_" + data['rid'],
-                        "ph": "f",
-                        "bp": "e",
-                        "id": int(data['rid']),
-                        "pid": data['pid'],
-                        "tid": data['name'],
-                        "ts": data['start_time']
-                    }
-                )
-                trace_events.append(
-                    {
-                        "name": "flow_" + data['rid'],
-                        "ph": "s",
-                        "id": int(data['rid']),
-                        "pid": data['pid'],
-                        "tid": data['name'],
-                        "ts": data['start_time']
-                    }
-                )
-        if data['name'] == 'deviceKvCache':
+                if data["name"] == "httpReq":
+                    flow_event["ph"] = 's'
+                elif data["name"] == "httpRes":
+                    flow_event["ph"] = 'f'
+                    flow_event["bp"] = 'e'
+                else:
+                    flow_event["ph"] = 't'
+                trace_events.append(flow_event)
+        if data['type'] == 1:
             trace_events.append(
                 {
-                    "name": "NPU Usage",
+                    "name": data["name"],
                     "ph": "C",
                     "ts": data['start_time'],
                     "pid": data['pid'],
@@ -317,7 +321,7 @@ def sort_trace_events_by_cat(trace_events):
     sorting_order = ['Metrics', 'Request Status', 'Execute']
 
     def get_sorting_key(event):
-        if 'cat' in event:
+        if 'cat' in event and event["cat"] in sorting_order:
             return sorting_order.index(event['cat'])
         else:
             return float('inf')
@@ -327,7 +331,23 @@ def sort_trace_events_by_cat(trace_events):
         key=get_sorting_key
     )
     event_without_cat = [event for event in trace_events if 'cat' not in event]
-    sorted_trace_events = sort_events_by_cat + event_without_cat
+    
+    tid_sorting_order = ['deviceKvCache', 'hostKvCache', 'httpReq', 'httpRes', 'ReqEnQueue',
+                         'ReqDeQueue', 'ReqState', 'BatchSchedule', 'modelExec']
+    
+    main_pid = 0
+    for event_info in trace_events:
+        if event_info.get("name") in tid_sorting_order:
+            main_pid = event_info.get("pid")
+            break
+    tid_sorting_meta = [dict(
+        name="thread_sort_index",
+        ph="M",
+        pid=main_pid,
+        tid=tid,
+        args=dict(sort_index=index)) for index, tid in enumerate(tid_sorting_order)]
+        
+    sorted_trace_events = sort_events_by_cat + event_without_cat + tid_sorting_meta
     return sorted_trace_events
 
 
@@ -373,7 +393,7 @@ def parse_args():
         type=check_output_path_valid,
         default=os.getcwd(),
         help='Output file path to save results.')
-    
+
     args = parser.parse_args()
     return args.db_path, args.output
 
@@ -383,7 +403,7 @@ def check_input_path_valid(path):
         raise argparse.ArgumentTypeError(f"Path does not exist: {path}")
     if not os.path.isdir(path):
         raise argparse.ArgumentTypeError(f"Path is not a valid directory: {path}")
-    if '..' in path or path.startswith('/'):
+    if '..' in path:
         raise argparse.ArgumentTypeError(f"Path contains illegal characters: {path}")
     return path
 
@@ -397,10 +417,10 @@ def check_output_path_valid(path):
     return path
 
 
-def read_cpu_data_from_db(db_path, sys_start_cnt):
+def read_cpu_data_from_db(db_path, cpu_start_cnt):
     cpu_data_df = find_cpu_data_from_folder(db_path)
-    cpu_data_df['start_time'] = convert_syscnt_to_ts(cpu_data_df['start_time'], sys_start_cnt)
-    cpu_data_df['end_time'] = convert_syscnt_to_ts(cpu_data_df['end_time'], sys_start_cnt)
+    cpu_data_df['start_time'] = convert_syscnt_to_ts(cpu_data_df['start_time'], cpu_start_cnt)
+    cpu_data_df['end_time'] = convert_syscnt_to_ts(cpu_data_df['end_time'], cpu_start_cnt)
     return cpu_data_df
 
 
@@ -422,10 +442,10 @@ def load_cpu_data_from_database(db_path):
     cursor = conn.cursor()
 
     cursor.execute("""
-            SELECT *
-            FROM CpuUsage
-            WHERE cpu_no == 'Avg'
-        """)
+        SELECT *
+        FROM CpuUsage
+        WHERE cpu_no == 'Avg'
+    """)
 
     cpu_data = cursor.fetchall()
     columns = [description[0] for description in cursor.description]
@@ -436,9 +456,10 @@ def load_cpu_data_from_database(db_path):
 
 def main():
     db_path, output = parse_args()
-    sys_start_cnt = get_sys_start_cnt(db_path)
+    sys_start_cnt, cpu_start_cnt = get_start_cnt(db_path)
+    get_default_freq(db_path)
     all_data_df = concat_data_from_folder(db_path)
-    cpu_data_df = read_cpu_data_from_db(db_path, sys_start_cnt)
+    cpu_data_df = read_cpu_data_from_db(db_path, cpu_start_cnt)
     all_data_df = data_convert(all_data_df, sys_start_cnt)
     trace_data = create_trace_events(all_data_df, cpu_data_df)
     save_trace_data_into_json(trace_data, output)
