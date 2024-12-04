@@ -55,7 +55,7 @@ def gptq_qweight_pack(iweight:torch.Tensor, w_bit:4):
     i = 0
     row = 0
     storage_bits = 32
-    intweight = intweight.numpy().astype(np.uint32)
+    iweight = iweight.numpy().astype(np.uint32)
     qweight = np.zeros((iweight.shape[0] // storage_bits * w_bit, iweight.shape[1]), dtype=np.uint32)
     while row < qweight.shape[0]:
         if w_bit in [4, 8]:
@@ -145,6 +145,7 @@ def load_json_info(json_file_path):
 
     return quant_info
                     
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=str, default=None, type=ArgsChecker(Rule.config_file()))
