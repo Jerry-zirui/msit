@@ -90,6 +90,11 @@ def init_dump_task(args):
     else:
         os.environ.pop(ATB_DUMP_TYPE, None)  # Ensure none is set
 
+    if "stats" in args.type and "tensor" in args.type:
+        os.environ[ATB_SAVE_TENSOR_STATISTICS] = "1"
+    else:
+        os.environ.pop(ATB_SAVE_TENSOR_STATISTICS, None)  # Ensure none is set
+
     if "onnx" in args.type and ("model" in args.type or "layer" in args.type):
         os.environ[ATB_DUMP_SUB_PROC_INFO_SAVE_PATH] = os.path.join(str(args.output), str(os.getpid()))
         subprocess_info_path = os.path.join(args.output, str(os.getpid()))
