@@ -57,7 +57,7 @@ std::string GetFullPath(const std::string &originPath)
         return originPath;
     }
 
-    std::string cwd = getcwd(NULL, 0);
+    std::string cwd = getcwd(nullptr, 0);
 
     return std::move(cwd + PATH_SEPARATOR + originPath);
 }
