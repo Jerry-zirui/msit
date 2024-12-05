@@ -1,7 +1,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
 
 
-
 import argparse
 import json
 import torch
@@ -56,7 +55,7 @@ def gptq_qweight_pack(iweight:torch.Tensor, w_bit:4):
     i = 0
     row = 0
     storage_bits = 32
-    intweight = intweight.numpy().astype(np.uint32)
+    iweight = iweight.numpy().astype(np.uint32)
     qweight = np.zeros((iweight.shape[0] // storage_bits * w_bit, iweight.shape[1]), dtype=np.uint32)
     while row < qweight.shape[0]:
         if w_bit in [4, 8]:
@@ -146,12 +145,13 @@ def load_json_info(json_file_path):
 
     return quant_info
                     
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", type=str, default=None， type=ArgsChecker(Rule.config_file()))
-    parser.add_argument("--json", type=str, default=None， type=ArgsChecker(Rule.config_file()))
+    parser.add_argument("--model", type=str, default=None, type=ArgsChecker(Rule.config_file()))
+    parser.add_argument("--json", type=str, default=None, type=ArgsChecker(Rule.config_file()))
     parser.add_argument("--save_path", type=str, default='res.safetensors', help="The path to save converted quant weights")
-    parser.add_argument("--w_bit", type=int, default=4，type=ArgsChecker(Rule.to_int().greater_than(0)))
+    parser.add_argument("--w_bit", type=int, default=4, type=ArgsChecker(Rule.to_int().greater_than(0)))
     parser.add_argument("--target_tool", type=str, default="awq")
     args = parser.parse_args()
 
