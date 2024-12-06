@@ -132,7 +132,7 @@ class TestGraphAnalyze(unittest.TestCase):
         self.assertEqual(gs.names_to_seq_num["trans_TransData_2"], 2)
         self.assertEqual(gs.names_to_seq_num["Reshape_6"], 3)
 
- def test__build_graph_summary_given_graph_def_when_valid_then_returns_correct_graph_summary(self):
+    def test__build_graph_summary_given_graph_def_when_valid_then_returns_correct_graph_summary(self):
         node1 = MagicMock(name="trans_TransData_0:0", input=["Reshape_5:0"], output=["trans_TransData_0:0"], op_type="ge:TransData")
         node2 = MagicMock(name="MatMul_1/v2:0", input=["trans_TransData_0:0", "_sub_682_unknow_Data_1719:0", "", ""], output=["MatMul_1/v2:0"], op_type="ge:MatMulV3")
         node3 = MagicMock(name="trans_TransData_2:0", input=["MatMul_1/v2:0"], output=["trans_TransData_2:0"], op_type="ge:TransData")
