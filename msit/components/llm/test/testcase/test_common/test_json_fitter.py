@@ -82,7 +82,7 @@ class TestAtbJsonDictNodeParse(unittest.TestCase):
             ]
         }
         expected_result = [
-            {'name': 'child1'}, 
+            {'name': 'child1'},
             {'name': 'grandchild'}
         ]
         result = atb_json_dict_node_parse(atb_json_dict, -1)
@@ -94,7 +94,7 @@ class TestAtbJsonDictNodeParse(unittest.TestCase):
             "name": "root",
             "nodes": [
                 {"name": "child1"},
-                {"name": "child2", "nodes": 
+                {"name": "child2", "nodes":
                     [{"name": "grandchild"}]
                 }
             ]
@@ -148,7 +148,7 @@ class TestAtbParamToOnnxAttribute(unittest.TestCase):
     def test_unicode_decode_error(self, mock_debug):
         # Testing undecoded strings
         param_name = "test_param"
-        param_value = "\xff\xff"  
+        param_value = "\xff\xff"
         expected_result = {
             "name": param_name,
             "type": "STRINGS"
@@ -467,7 +467,7 @@ class TestAtbShapeToOnnxShape(unittest.TestCase):
             build_onnx_shape_info("input_tensor_1", input_shapes[0]),
             build_onnx_shape_info("input_tensor_2", input_shapes[1])
         ]
-        
+
         atb_shape_to_onnx_shape(value_info, input_names, input_shapes)
         self.assertEqual(value_info, expected_value_info)
 
@@ -486,7 +486,7 @@ class TestAtbShapeToOnnxShape(unittest.TestCase):
         expected_value_info = [
             build_onnx_shape_info("input_tensor_1", input_shapes[0])
         ]
-        
+
         atb_shape_to_onnx_shape(value_info, input_names, input_shapes)
         self.assertEqual(value_info, expected_value_info)
 
