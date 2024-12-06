@@ -60,6 +60,164 @@ class GraphAnalyze:
         pass
 
     @staticmethod
+    def load_graph_def_from_pbtxt(path):
+        """Loads an ONNX graph definition from a binary protocol buffer file."""
+        logger.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
+        try:
+            with ms_open(path, "rb", MAX_SIZE_LIMITE_NORMAL_FILE) as f:
+                data = f.read()
+                model = onnx.ModelProto()
+                text_format.Parse(data, model)
+                logger.info(f"Load {path} success!")
+                return model.graph
+        except OpenException as oe:
+            logger.error(f"OpenException occurred: {oe}")
+        except FileNotFoundError as fnf:
+            logger.error(f"File not found: {fnf}")
+        except PermissionError as pe:
+            logger.error(f"Permission error: {pe}")
+        except text_format.ParseError as pe:
+            logger.error(f"Parse error: {pe}")
+        except Exception as e:
+            logger.error(f"An unexpected error occurred: {e}")
+        return None
+
+    @staticmethod
+    def extract_sub_graph(args):
+        """Extracts a sub-graph from the input graph based on specified criteria."""
+        input_path = args.input
+        output_path = args.output
+        if not output_path:
+            output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
+
+        logger.info(f"Begin to read in graph from file {input_path}")
+        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
+
+        gs = GraphAnalyze._build_graph_summary(graph_def)
+
+        dump_node_names = GraphAnalyze._find_nodes_by_start_names(args, gs)
+        dump_node_names.update(GraphAnalyze._find_nodes_between_start_and_end(gs, args.start_node, args.end_node))
+        dump_node_names.update(GraphAnalyze._find_nodes_by_prefixes(gs, args.name_prefix))
+
+        if not dump_node_names:
+            logger.error("No nodes to dump")
+            return -1
+        GraphAnalyze._generate_graph(gs, dump_node_names, output_path, args.without_leaves)
+        return 0
+
+    @staticmethod
+    def find_nodes_by_type(input_path, node_type=None):
+        """Finds nodes in the graph by their operation type."""
+        logger.info(f"Begin to read in graph from file {input_path}")
+        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
+
+        node_types_to_names = {}
+        if node_type is not None:
+            node_type = set(node_type)
+            for node in graph_def.node:
+                if node.op_type in node_type:
+                    node_types_to_names.setdefault(node.op_type, []).append(node.name)
+        for node_type, node_names in node_types_to_names.items():
+            logger.info(f"Node type {node_type}:")
+            node_names.sort()
+            for node_name in node_names:
+                logger.info(f"  {node_name}")
+
+    @staticmethod
+    def strip(input_path, output_path=None):
+        """Strips Cons/ Data Node and Attribute from an ONNX model file."""
+        if not output_path:
+            output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
+        logger.info(f"Begin to read from {input_path} and write to {output_path}")
+        
+        try:
+            line_count, drop_count, c_count, drop_c_count = GraphAnalyze._process_file(input_path, output_path)
+        except OpenException as oe:
+            logger.error(f"OpenException occurred: {oe}")
+        except FileNotFoundError as fnf:
+            logger.error(f"File not found: {fnf}")
+        except PermissionError as pe:
+            logger.error(f"Permission error: {pe}")
+        except text_format.ParseError as pe:
+            logger.error(f"Parse error: {pe}")
+        except Exception as e:
+            logger.error(f"An unexpected error occurred: {e}")
+        finally:
+            logger.info(f"Dropped lines count {drop_count}, char size {drop_c_count}; total lines count {line_count}, char size {c_count}")
+
+    @staticmethod
+    def _process_file(input_path, output_path):
+        """
+        Processes a subgraph by iterating through its nodes, copying nodes that are not of type
+        "ge:Const" or "ge:Data", and removes all attributes from the copied nodes.
+
+        Args:
+            subgraph (onnx.GraphProto): The subgraph to process.
+        """
+        graph = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
+        logger.info(f"\t total node = {len(graph.node)}")
+
+        out = onnx.GraphProto()
+        nodes_copy = []
+
+        def process_node(node):
+            if node.op_type not in ("ge:Const", "ge:Data"):
+                node_copy = copy.deepcopy(node)
+                node_copy.ClearField('attribute')
+                nodes_copy.append(node_copy)
+
+        def process_subgraph(subgraph):
+            subgraph_nodes = []
+            for subnode in subgraph.node:
+                if subnode.op_type not in ("ge:Const", "ge:Data"):
+                    subnode_copy = copy.deepcopy(subnode)
+                    subnode_copy.ClearField('attribute')  # Remove all attributes
+                    subgraph_nodes.append(subnode_copy)
+            subgraph.ClearField('node')
+            subgraph.node.extend(subgraph_nodes)
+
+        for node in graph.node:
+            if node.op_type == "subgraph":
+                node_copy = copy.deepcopy(node)
+                for attr in node_copy.attribute:
+                    if attr.HasField('g'):  # Check if the attribute has a subgraph
+                        process_subgraph(attr.g)
+                nodes_copy.append(node_copy)
+            else:
+                process_node(node)
+
+        nodes_copy.sort(key=lambda node: node.name)
+        out.node.extend(nodes_copy)
+        logger.info(f"save to {output_path}")
+        logger.info(f"total node = {len(out.node)}")
+
+        # Save graph
+        model_def = onnx.helper.make_model(out, producer_name='onnx-subgraph')
+        with open(output_path, 'w') as f:
+            f.write(text_format.MessageToString(model_def))
+
+    @staticmethod
+    def print_graph_stat(input_path):
+        """Prints statistics about the operations in an ONNX graph."""
+        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
+
+        op_stat = Counter()
+        
+        def process_node(node):
+            op_stat[node.op_type] += 1
+            for attr in node.attribute:
+                if attr.HasField('g'):  # Check if the attribute has a subgraph
+                    for subnode in attr.g.node:
+                        process_node(subnode)
+        
+        for node in graph_def.node:
+            process_node(node)
+
+        logger.info("Graph stats:")
+        for op, count in sorted(op_stat.items(), key=lambda x: x[0]):
+            logger.info(f"\t{op} = {count}")
+
+    @staticmethod
     def _append_file_name_suffix(path, suffix):
         """Appends a suffix to the base name of the file in the given path."""
         tokens = path.rsplit('.', 1)  # Split the path by the last occurrence of '.'
@@ -365,161 +523,3 @@ class GraphAnalyze:
                 dump_nodes.add(name)
                 break
         return dump_nodes
-
-    @staticmethod
-    def load_graph_def_from_pbtxt(path):
-        """Loads an ONNX graph definition from a binary protocol buffer file."""
-        logger.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
-        try:
-            with ms_open(path, "rb", MAX_SIZE_LIMITE_NORMAL_FILE) as f:
-                data = f.read()
-                model = onnx.ModelProto()
-                text_format.Parse(data, model)
-                logger.info(f"Load {path} success!")
-                return model.graph
-        except OpenException as oe:
-            logger.error(f"OpenException occurred: {oe}")
-        except FileNotFoundError as fnf:
-            logger.error(f"File not found: {fnf}")
-        except PermissionError as pe:
-            logger.error(f"Permission error: {pe}")
-        except text_format.ParseError as pe:
-            logger.error(f"Parse error: {pe}")
-        except Exception as e:
-            logger.error(f"An unexpected error occurred: {e}")
-            return None
-
-    @staticmethod
-    def extract_sub_graph(args):
-        """Extracts a sub-graph from the input graph based on specified criteria."""
-        input_path = args.input
-        output_path = args.output
-        if not output_path:
-            output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
-
-        logger.info(f"Begin to read in graph from file {input_path}")
-        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
-
-        gs = GraphAnalyze._build_graph_summary(graph_def)
-
-        dump_node_names = GraphAnalyze._find_nodes_by_start_names(args, gs)
-        dump_node_names.update(GraphAnalyze._find_nodes_between_start_and_end(gs, args.start_node, args.end_node))
-        dump_node_names.update(GraphAnalyze._find_nodes_by_prefixes(gs, args.name_prefix))
-
-        if not dump_node_names:
-            logger.error("No nodes to dump")
-            return -1
-        GraphAnalyze._generate_graph(gs, dump_node_names, output_path, args.without_leaves)
-        return 0
-
-    @staticmethod
-    def find_nodes_by_type(input_path, node_type=None):
-        """Finds nodes in the graph by their operation type."""
-        logger.info(f"Begin to read in graph from file {input_path}")
-        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
-
-        node_types_to_names = {}
-        if node_type is not None:
-            node_type = set(node_type)
-            for node in graph_def.node:
-                if node.op_type in node_type:
-                    node_types_to_names.setdefault(node.op_type, []).append(node.name)
-        for node_type, node_names in node_types_to_names.items():
-            logger.info(f"Node type {node_type}:")
-            node_names.sort()
-            for node_name in node_names:
-                logger.info(f"  {node_name}")
-
-    @staticmethod
-    def strip(input_path, output_path=None):
-        """Strips Cons/ Data Node and Attribute from an ONNX model file."""
-        if not output_path:
-            output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
-        logger.info(f"Begin to read from {input_path} and write to {output_path}")
-        
-        try:
-            line_count, drop_count, c_count, drop_c_count = GraphAnalyze._process_file(input_path, output_path)
-        except OpenException as oe:
-            logger.error(f"OpenException occurred: {oe}")
-        except FileNotFoundError as fnf:
-            logger.error(f"File not found: {fnf}")
-        except PermissionError as pe:
-            logger.error(f"Permission error: {pe}")
-        except text_format.ParseError as pe:
-            logger.error(f"Parse error: {pe}")
-        except Exception as e:
-            logger.error(f"An unexpected error occurred: {e}")
-        finally:
-            logger.info(f"Dropped lines count {drop_count}, char size {drop_c_count}; total lines count {line_count}, char size {c_count}")
-
-    @staticmethod
-    def _process_file(input_path, output_path):
-        """
-        Processes a subgraph by iterating through its nodes, copying nodes that are not of type
-        "ge:Const" or "ge:Data", and removes all attributes from the copied nodes.
-
-        Args:
-            subgraph (onnx.GraphProto): The subgraph to process.
-        """
-        graph = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
-        logger.info(f"\t total node = {len(graph.node)}")
-
-        out = onnx.GraphProto()
-        nodes_copy = []
-
-        def process_node(node):
-            if node.op_type not in ("ge:Const", "ge:Data"):
-                node_copy = copy.deepcopy(node)
-                node_copy.ClearField('attribute')
-                nodes_copy.append(node_copy)
-
-        def process_subgraph(subgraph):
-            subgraph_nodes = []
-            for subnode in subgraph.node:
-                if subnode.op_type not in ("ge:Const", "ge:Data"):
-                    subnode_copy = copy.deepcopy(subnode)
-                    subnode_copy.ClearField('attribute')  # Remove all attributes
-                    subgraph_nodes.append(subnode_copy)
-            subgraph.ClearField('node')
-            subgraph.node.extend(subgraph_nodes)
-
-        for node in graph.node:
-            if node.op_type == "subgraph":
-                node_copy = copy.deepcopy(node)
-                for attr in node_copy.attribute:
-                    if attr.HasField('g'):  # Check if the attribute has a subgraph
-                        process_subgraph(attr.g)
-                nodes_copy.append(node_copy)
-            else:
-                process_node(node)
-
-        nodes_copy.sort(key=lambda node: node.name)
-        out.node.extend(nodes_copy)
-        logger.info(f"save to {output_path}")
-        logger.info(f"total node = {len(out.node)}")
-
-        # Save graph
-        model_def = onnx.helper.make_model(out, producer_name='onnx-subgraph')
-        with open(output_path, 'w') as f:
-            f.write(text_format.MessageToString(model_def))
-
-    @staticmethod
-    def print_graph_stat(input_path):
-        """Prints statistics about the operations in an ONNX graph."""
-        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
-
-        op_stat = Counter()
-        
-        def process_node(node):
-            op_stat[node.op_type] += 1
-            for attr in node.attribute:
-                if attr.HasField('g'):  # Check if the attribute has a subgraph
-                    for subnode in attr.g.node:
-                        process_node(subnode)
-        
-        for node in graph_def.node:
-            process_node(node)
-
-        logger.info("Graph stats:")
-        for op, count in sorted(op_stat.items(), key=lambda x: x[0]):
-            logger.info(f"\t{op} = {count}")
