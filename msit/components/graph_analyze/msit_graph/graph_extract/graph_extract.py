@@ -26,8 +26,12 @@ import onnx
 from google.protobuf import text_format
 
 from components.utils.log import logger
-from components.utils.file_open_check import ms_open, OpenException, 
-    MAX_SIZE_LIMITE_CONFIG_FILE, MAX_SIZE_LIMITE_NORMAL_FILE
+from components.utils.file_open_check import(
+    ms_open, 
+    OpenException, 
+    MAX_SIZE_LIMITE_CONFIG_FILE, 
+    MAX_SIZE_LIMITE_NORMAL_FILE,
+)
 
 
 class GraphSummary:
@@ -66,29 +70,6 @@ class GraphAnalyze:
             # If there is an extension, split into base name and extension
             base_name, extension = tokens
             return f"{base_name}_{suffix}.{extension}"
-
-    @staticmethod
-    def _load_graph_def_from_pbtxt(path):
-        """Loads an ONNX graph definition from a binary protocol buffer file."""
-        logger.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
-        try:
-            with ms_open(path, "rb", MAX_SIZE_LIMITE_NORMAL_FILE) as f:
-                data = f.read()
-                model = onnx.ModelProto()
-                text_format.Parse(data, model)
-                logger.info(f"Load {path} success!")
-                return model.graph
-        except OpenException as oe:
-            logger.error(f"OpenException occurred: {oe}")
-        except FileNotFoundError as fnf:
-            logger.error(f"File not found: {fnf}")
-        except PermissionError as pe:
-            logger.error(f"Permission error: {pe}")
-        except text_format.ParseError as pe:
-            logger.error(f"Parse error: {pe}")
-        except Exception as e:
-            logger.error(f"An unexpected error occurred: {e}")
-            return None
 
     @staticmethod
     def _save_graph_def(graph_def, path, as_text=False):
@@ -133,7 +114,7 @@ class GraphAnalyze:
         name, index = name_and_index
         try:
             return int(index), name
-        except ValueError:
+        except ValueError as e:
             logger.error(f"Index part of tensor name {tensor_name} is not an integer")
             raise ValueError(f"Index part of tensor name {tensor_name} is not an integer") from e
 
@@ -386,6 +367,29 @@ class GraphAnalyze:
         return dump_nodes
 
     @staticmethod
+    def load_graph_def_from_pbtxt(path):
+        """Loads an ONNX graph definition from a binary protocol buffer file."""
+        logger.info(f"Loading {path}, the graph maybe huge, please wait a minute...")
+        try:
+            with ms_open(path, "rb", MAX_SIZE_LIMITE_NORMAL_FILE) as f:
+                data = f.read()
+                model = onnx.ModelProto()
+                text_format.Parse(data, model)
+                logger.info(f"Load {path} success!")
+                return model.graph
+        except OpenException as oe:
+            logger.error(f"OpenException occurred: {oe}")
+        except FileNotFoundError as fnf:
+            logger.error(f"File not found: {fnf}")
+        except PermissionError as pe:
+            logger.error(f"Permission error: {pe}")
+        except text_format.ParseError as pe:
+            logger.error(f"Parse error: {pe}")
+        except Exception as e:
+            logger.error(f"An unexpected error occurred: {e}")
+            return None
+
+    @staticmethod
     def extract_sub_graph(args):
         """Extracts a sub-graph from the input graph based on specified criteria."""
         input_path = args.input
@@ -394,7 +398,7 @@ class GraphAnalyze:
             output_path = GraphAnalyze._append_file_name_suffix(input_path, "sub")
 
         logger.info(f"Begin to read in graph from file {input_path}")
-        graph_def = GraphAnalyze._load_graph_def_from_pbtxt(input_path)
+        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
 
         gs = GraphAnalyze._build_graph_summary(graph_def)
 
@@ -412,7 +416,7 @@ class GraphAnalyze:
     def find_nodes_by_type(input_path, node_type=None):
         """Finds nodes in the graph by their operation type."""
         logger.info(f"Begin to read in graph from file {input_path}")
-        graph_def = GraphAnalyze._load_graph_def_from_pbtxt(input_path)
+        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
 
         node_types_to_names = {}
         if node_type is not None:
@@ -457,8 +461,8 @@ class GraphAnalyze:
         Args:
             subgraph (onnx.GraphProto): The subgraph to process.
         """
-        graph = _load_graph_def_from_pbtxt(input_path)
-        logging.info(f"\t total node = {len(graph.node)}")
+        graph = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
+        logger.info(f"\t total node = {len(graph.node)}")
 
         out = onnx.GraphProto()
         nodes_copy = []
@@ -491,8 +495,8 @@ class GraphAnalyze:
 
         nodes_copy.sort(key=lambda node: node.name)
         out.node.extend(nodes_copy)
-        logging.info(f"save to {output_path}")
-        logging.info(f"total node = {len(out.node)}")
+        logger.info(f"save to {output_path}")
+        logger.info(f"total node = {len(out.node)}")
 
         # Save graph
         model_def = onnx.helper.make_model(out, producer_name='onnx-subgraph')
@@ -502,7 +506,7 @@ class GraphAnalyze:
     @staticmethod
     def print_graph_stat(input_path):
         """Prints statistics about the operations in an ONNX graph."""
-        graph_def = GraphAnalyze._load_graph_def_from_pbtxt(input_path)
+        graph_def = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
 
         op_stat = Counter()
         
