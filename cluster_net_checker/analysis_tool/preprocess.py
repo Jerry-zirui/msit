@@ -37,7 +37,7 @@ def resolve_database_paths(path: Path) -> Tuple[List[Path], List[Path]]:
     """
     db_files, meta_files = [], []
     for sub_path in path.rglob(pattern=DB_PATTERN):  # 递归搜索数据库文件
-        if sub_path.is_file():  # 确保是文件
+        if sub_path.is_file():
             db_files.append(sub_path)
     for sub_path in path.rglob(pattern=META_PATTERN):  # 递归搜索元数据文件
         if sub_path.is_file():
