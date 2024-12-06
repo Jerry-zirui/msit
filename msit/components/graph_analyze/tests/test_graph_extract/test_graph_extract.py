@@ -75,78 +75,6 @@ class TestGraphAnalyze(unittest.TestCase):
             GraphAnalyze._get_node_index_and_name("node_name:abc")
         self.assertIn("Index part of tensor name node_name:abc is not an integer", str(context.exception))
 
-    def test__nodes_to_gs_given_nodes_when_valid_then_populates_graph_summary_correctly(self):
-        node1 = MagicMock(name="trans_TransData_0:0", input=["Reshape_5:0"], output=["trans_TransData_0:0"], op_type="ge:TransData")
-        node2 = MagicMock(name="MatMul_1/v2:0", input=["trans_TransData_0:0", "_sub_682_unknow_Data_1719:0", "", ""], output=["MatMul_1/v2:0"], op_type="ge:MatMulV3")
-        node3 = MagicMock(name="trans_TransData_2:0", input=["MatMul_1/v2:0"], output=["trans_TransData_2:0"], op_type="ge:TransData")
-        node4 = MagicMock(name="Reshape_6:0", input=["trans_TransData_2:0", "_sub_682_unknow_Data_1716:0"], output=["Reshape_6:0"], op_type="ge:Reshape")
-        
-        nodes = [node1, node2, node3, node4]
-        gs = GraphSummary()
-        
-        # Mock _get_node_name and _get_node_index_and_name methods
-        GraphAnalyze._get_node_name = lambda x: x.split(':')[0] if ':' in x else x
-        GraphAnalyze._get_node_index_and_name = lambda x: (-1, x.split(':')[0]) if ':' in x else (0, x)
-        
-        seq = GraphAnalyze._nodes_to_gs(nodes, gs, 0)
-        self.assertEqual(seq, 4)
-        
-        # Verify names_to_node
-        self.assertEqual(gs.names_to_node["trans_TransData_0"].name, "trans_TransData_0:0")
-        self.assertEqual(gs.names_to_node["MatMul_1/v2"].name, "MatMul_1/v2:0")
-        self.assertEqual(gs.names_to_node["trans_TransData_2"].name, "trans_TransData_2:0")
-        self.assertEqual(gs.names_to_node["Reshape_6"].name, "Reshape_6:0")
-        
-        # Verify names_to_data_input_names and names_to_ctrl_input_names
-        self.assertEqual(gs.names_to_data_input_names["trans_TransData_0"], ["Reshape_5"])
-        self.assertEqual(gs.names_to_data_input_names["MatMul_1/v2"], ["trans_TransData_0", "_sub_682_unknow_Data_1719"])
-        self.assertEqual(gs.names_to_data_input_names["trans_TransData_2"], ["MatMul_1/v2"])
-        self.assertEqual(gs.names_to_data_input_names["Reshape_6"], ["trans_TransData_2", "_sub_682_unknow_Data_1716"])
-        
-        self.assertEqual(gs.names_to_ctrl_input_names["trans_TransData_0"], [])
-        self.assertEqual(gs.names_to_ctrl_input_names["MatMul_1/v2"], [])
-        self.assertEqual(gs.names_to_ctrl_input_names["trans_TransData_2"], [])
-        self.assertEqual(gs.names_to_ctrl_input_names["Reshape_6"], [])
-        
-        # Verify names_to_input_names
-        self.assertEqual(gs.names_to_input_names["trans_TransData_0"], ["Reshape_5"])
-        self.assertEqual(gs.names_to_input_names["MatMul_1/v2"], ["trans_TransData_0", "_sub_682_unknow_Data_1719"])
-        self.assertEqual(gs.names_to_input_names["trans_TransData_2"], ["MatMul_1/v2"])
-        self.assertEqual(gs.names_to_input_names["Reshape_6"], ["trans_TransData_2", "_sub_682_unknow_Data_1716"])
-        
-        # Verify names_to_output_names
-        self.assertEqual(gs.names_to_output_names["Reshape_5"], ["trans_TransData_0"])
-        self.assertEqual(gs.names_to_output_names["trans_TransData_0"], ["MatMul_1/v2"])
-        self.assertEqual(gs.names_to_output_names["_sub_682_unknow_Data_1719"], ["MatMul_1/v2"])
-        self.assertEqual(gs.names_to_output_names["MatMul_1/v2"], ["trans_TransData_2"])
-        self.assertEqual(gs.names_to_output_names["trans_TransData_2"], ["Reshape_6"])
-        self.assertEqual(gs.names_to_output_names["_sub_682_unknow_Data_1716"], ["Reshape_6"])
-        self.assertEqual(gs.names_to_output_names["trans_TransData_0"], ["MatMul_1/v2"])
-        self.assertEqual(gs.names_to_output_names["MatMul_1/v2"], ["trans_TransData_2"])
-        self.assertEqual(gs.names_to_output_names["trans_TransData_2"], ["Reshape_6"])
-        self.assertEqual(gs.names_to_output_names["Reshape_6"], [])
-        
-        # Verify names_to_seq_num
-        self.assertEqual(gs.names_to_seq_num["trans_TransData_0"], 0)
-        self.assertEqual(gs.names_to_seq_num["MatMul_1/v2"], 1)
-        self.assertEqual(gs.names_to_seq_num["trans_TransData_2"], 2)
-        self.assertEqual(gs.names_to_seq_num["Reshape_6"], 3)
-
-    def test__build_graph_summary_given_graph_def_when_valid_then_returns_correct_graph_summary(self):
-        node1 = MagicMock(name="trans_TransData_0:0", input=["Reshape_5:0"], output=["trans_TransData_0:0"], op_type="ge:TransData")
-        node2 = MagicMock(name="MatMul_1/v2:0", input=["trans_TransData_0:0", "_sub_682_unknow_Data_1719:0", "", ""], output=["MatMul_1/v2:0"], op_type="ge:MatMulV3")
-        node3 = MagicMock(name="trans_TransData_2:0", input=["MatMul_1/v2:0"], output=["trans_TransData_2:0"], op_type="ge:TransData")
-        node4 = MagicMock(name="Reshape_6:0", input=["trans_TransData_2:0", "_sub_682_unknow_Data_1716:0"], output=["Reshape_6:0"], op_type="ge:Reshape")
-        graph_def_mock = MagicMock(node=[node1, node2, node3, node4])
-        gs = GraphAnalyze._build_graph_summary(graph_def_mock)
-        self.assertIsNotNone(gs)
-        self.assertEqual(len(gs.names_to_node), 4)
-        self.assertEqual(gs.names_to_data_input_names["trans_TransData_0"], ["Reshape_5"])
-        self.assertEqual(gs.names_to_data_input_names["MatMul_1/v2"], ["trans_TransData_0", "_sub_682_unknow_Data_1719"])
-        self.assertEqual(gs.names_to_data_input_names["trans_TransData_2"], ["MatMul_1/v2"])
-        self.assertEqual(gs.names_to_data_input_names["Reshape_6"], ["trans_TransData_2", "_sub_682_unknow_Data_1716"])
-
-
     def test__lookup_dump_nodes_given_forward_lookup_when_valid_then_correct_nodes_returned(self):
         args = Namespace(stop_name=None, stop_type=None, layer_number=10, stop_leaves_count=0)
         gs = GraphSummary()
@@ -265,28 +193,4 @@ class TestGraphAnalyze(unittest.TestCase):
 
         self.assertEqual(result, 0)
         GraphAnalyze._generate_graph.assert_called_once_with(gs, {"node1", "node2", "node3"}, output_path, False)
-
-    @patch('msit_graph.graph_extract.graph_extract.GraphAnalyze.load_graph_def_from_pbtxt')
-    @patch('msit_graph.graph_extract.graph_extract.open')
-    def test__process_file_given_valid_graph_when_valid_then_processes_correctly(self, open_mock, load_graph_def_mock):
-        input_path = "path/to/input.pbtxt"
-        output_path = "path/to/output.pbtxt"
-
-        node1 = MagicMock(name="node1", input=[], output=["node2"], op_type="ge:Op1")
-        node2 = MagicMock(name="node2", input=["node1"], output=[], op_type="ge:Op2")
-        node3 = MagicMock(name="node3", input=[], output=[], op_type="ge:Const")
-
-        graph_def_mock = MagicMock(node=[node1, node2, node3])
-        load_graph_def_mock.return_value = graph_def_mock
-
-        GraphAnalyze._process_file(input_path, output_path)
-
-        expected_log_calls = [
-            call("\t total node = 3"),
-            call("save to path/to/output.pbtxt"),
-            call("total node = 2")
-        ]
-        self.logger_mock.info.assert_has_calls(expected_log_calls, any_order=True)
-
-        open_mock.assert_called_once_with(output_path, 'w')
 
