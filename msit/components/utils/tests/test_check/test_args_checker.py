@@ -11,8 +11,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pytest
 from argparse import ArgumentTypeError
+import pytest
 
 from components.utils.check import Rule, ArgsChecker
 
