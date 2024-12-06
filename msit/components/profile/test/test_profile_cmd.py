@@ -21,7 +21,7 @@ from torch import nn
 
 try:
     import acl
-except ImportError as e:
+except:
     acl = None
 
 
