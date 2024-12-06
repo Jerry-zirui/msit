@@ -44,6 +44,7 @@ def resolve_database_paths(path: Path) -> Tuple[List[Path], List[Path]]:
             meta_files.append(sub_path)
     return db_files, meta_files
 
+
 def connect_and_process(database_path: Path, query_sql: str) -> object:
     """
     连接数据库并执行SQL查询，然后处理查询结果。
@@ -55,6 +56,7 @@ def connect_and_process(database_path: Path, query_sql: str) -> object:
         df = pd.read_sql_query(query_sql, conn)  # 执行查询并将结果加载到DataFrame
     return dataframe_process(df)  # 处理DataFrame
 
+
 def dataframe_process(df: pd.DataFrame) -> object:
     """
     处理DataFrame，将其转换为字典。
@@ -63,6 +65,7 @@ def dataframe_process(df: pd.DataFrame) -> object:
     """
     df.set_index('rank', inplace=True)  # 将'rank'列设置为索引
     return df.to_dict(orient="index")  # 将DataFrame转换为字典
+
 
 def process_meta_file(meta_path_list: List[Path]) -> dict:
     """
@@ -87,8 +90,10 @@ def process_meta_file(meta_path_list: List[Path]) -> dict:
         global_rank = meta_dict["global_rank"]  # 获取全局排名
         ranks_in_pp_group = list_str_to_list(meta_dict["ranks_in_pp_group"])  # 处理PP组排名
         ranks_in_tp_group = list_str_to_list(meta_dict["ranks_in_tp_group"])  # 处理TP组排名
-        communication_group[global_rank] = {"pp_group_ranks": ranks_in_pp_group, "tp_group_ranks": ranks_in_tp_group}  # 存储通信组信息
+        # 存储通信组信息
+        communication_group[global_rank] = {"pp_group_ranks": ranks_in_pp_group, "tp_group_ranks": ranks_in_tp_group}
     return communication_group
+
 
 def data_preparation(input_path: Union[str, Path], output_path: Union[str, Path]):
     """
