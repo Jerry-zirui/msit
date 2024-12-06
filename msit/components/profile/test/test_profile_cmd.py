@@ -12,16 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
-import pytest
 import subprocess
 import shutil
 
+import pytest
 import torch
 from torch import nn
 
 try:
     import acl
-except:
+except ImportError as e:
     acl = None
 
 

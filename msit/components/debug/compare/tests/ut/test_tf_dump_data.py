@@ -19,7 +19,7 @@ from msquickcmp.adapter_cli.args_adapter import CmpArgsAdapter
 
 try:
     from msquickcmp.tf.tf_save_model_dump_data import TfSaveModelDumpData
-except:
+except ImportError as e:
     TfSaveModelDumpData = None
 
 
