@@ -375,7 +375,7 @@ class GraphAnalyze:
         Args:
             subgraph (onnx.GraphProto): The subgraph to process.
         """
-        graph = GraphAnalyze.load_graph_def_from_pbtxt(input_path)
+        graph = load_graph_def_from_pbtxt(input_path)
         logger.info(f"\t total node = {len(graph.node)}")
 
         out = onnx.GraphProto()
