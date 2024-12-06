@@ -8,24 +8,13 @@ from pathlib import Path
 import sqlite3
 import pandas as pd
 
-# DB_PATTERN = "ascend_pytorch_profiler_*.db"
 # 定义数据库文件匹配模式，这里匹配名为"cluster_analysis.db"的数据库文件
 DB_PATTERN = "cluster_analysis.db"
 
 # 定义元数据文件匹配模式，这里匹配名为"profiler_metadata.json"的元数据文件
 META_PATTERN = "profiler_metadata.json"
 
-# QUERY_SQL = """select
-#     datetime(a.startNs / 1000000000, 'unixepoch') || '.' || printf('%09d', a.startNs % 1000000000) AS formatted_start_ns
-#     ,datetime(a.endNs / 1000000000, 'unixepoch') || '.' || printf('%09d', a.endNs % 1000000000) AS formatted_end_ns
-#     ,*
-# from (TASK a left join COMMUNICATION_TASK_INFO b on a.globalTaskId=b.globalTaskId) c left join COMMUNICATION_OP d on c.opId=d.opId
-# """
-
 # 定义SQL查询语句，用于从数据库中选择特定的任务信息
-# 这个查询语句选择了任务的开始和结束时间（格式化为可读的日期时间格式）、
-# 以及任务的详细信息，并将任务信息与通信任务信息进行左连接查询。
-# 由于您提供了一个新的QUERY_SQL，我将使用您提供的新的查询语句。
 QUERY_SQL = """
 select
     [index] as rank,
