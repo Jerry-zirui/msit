@@ -11,7 +11,6 @@ from msit_llm.transform.float_atb_to_quant_atb.utils import (
     check_libclang_so,
     filter_chinese_char,
     update_contents,
-    CODE_CHAR,
 )
 
 # Mock logger to capture log messages
