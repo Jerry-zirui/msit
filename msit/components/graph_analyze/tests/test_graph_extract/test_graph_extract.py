@@ -1,12 +1,12 @@
 import os
 import sys
 import copy
-from collections import deque, Counter
+import unittest
 from argparse import Namespace
+from collections import deque, Counter
+from unittest.mock import MagicMock, patch, call
 
 from onnx import ModelProto, GraphProto
-import unittest
-from unittest.mock import MagicMock, patch, call
 
 # Mocking the required modules and classes
 sys.modules['onnx'] = MagicMock()
