@@ -1,139 +1,114 @@
-import pytest
 import os
-from pathlib import Path
-from msit_llm.transform.float_atb_to_quant_atb.transform_quant import TransformQuant
-from msit_llm.transform.float_atb_to_quant_atb.utils import check_libclang_so
+import pytest
+from unittest.mock import patch, mock_open, MagicMock
+from msit_llm.transform.float_atb_to_quant_atb.transform_quant import TransformQuant, transform_quant
 from msit_llm.common.log import logger
 
-# 模拟依赖项
-class MockCursor:
-    def __init__(self, kind, spelling=None, children=None, is_definition=False):
-        self.kind = kind
-        self.spelling = spelling
-        self.children = children or []
-        self.is_definition = is_definition
+# Mocking the necessary modules and functions
+@pytest.fixture
+def mock_clang():
+    with patch('clang.cindex') as mock_cindex:
+        yield mock_cindex
 
-    def get_children(self):
-        return self.children
+@pytest.fixture
+def mock_ms_open():
+    with patch('components.utils.file_open_check.ms_open', new_callable=mock_open, read_data="test_data") as mock_file:
+        yield mock_file
 
-    def get_arguments(self):
-        return self.children
+@pytest.fixture
+def mock_load_file_to_read_common_check():
+    with patch('msit_llm.common.utils.load_file_to_read_common_check') as mock_load:
+        yield mock_load
 
-class MockIndex:
-    def create(self, excludeDecls=True):
-        return self
+@pytest.fixture
+def mock_check_libclang_so():
+    with patch('msit_llm.transform.float_atb_to_quant_atb.utils.check_libclang_so') as mock_check:
+        yield mock_check
 
-    def parse(self, temp_file, args=None, unsaved_files=None):
-        return MockCursor(kind=None)
+@pytest.fixture
+def mock_glob():
+    with patch('glob.glob') as mock_glob:
+        yield mock_glob
 
-@pytest.fixture(scope="module", autouse=True)
-def mock_dependencies(monkeypatch):
-    monkeypatch.setattr("clang.cindex.CursorKind", MockCursor)
-    monkeypatch.setattr("clang.cindex.Index", MockIndex())
-    monkeypatch.setattr("msit_llm.common.utils.load_file_to_read_common_check", lambda x: x)
-    monkeypatch.setattr("components.utils.file_open_check.ms_open", lambda x, mode, max_size: open(x, mode))
+# Test cases
+def test_transform_quant_given_valid_cpp_and_hpp_files_when_transforming_then_success(mock_clang, mock_ms_open, mock_load_file_to_read_common_check, mock_check_libclang_so, mock_glob):
+    mock_glob.return_value = ["test.cpp"]
+    mock_load_file_to_read_common_check.return_value = "test.cpp"
+    mock_clang.Index.create.return_value.parse.return_value.cursor.get_children.return_value = [MagicMock(kind=mock_clang.CursorKind.ENUM_DECL)]
+    mock_clang.CursorKind.ENUM_DECL = mock_clang.CursorKind.ENUM_DECL
+    mock_clang.CursorKind.FUNCTION_DECL = mock_clang.CursorKind.FUNCTION_DECL
+    mock_clang.CursorKind.STRUCT_DECL = mock_clang.CursorKind.STRUCT_DECL
+    mock_clang.CursorKind.VAR_DECL = mock_clang.CursorKind.VAR_DECL
 
-def test_transform_quant_given_valid_cpp_file_path_when_init_then_success():
-    cpp_file_path = "test.cpp"
-    transform_quant = TransformQuant(cpp_file_path)
-    assert transform_quant is not None
-    assert transform_quant.cpp_file_path == cpp_file_path
+    transform_quant("test.cpp")
+    assert mock_ms_open.call_count == 2  # One for reading, one for writing
 
-def test_transform_quant_given_invalid_cpp_file_path_when_init_then_error():
+def test_transform_quant_given_cpp_file_only_when_transforming_then_success(mock_clang, mock_ms_open, mock_load_file_to_read_common_check, mock_check_libclang_so, mock_glob):
+    mock_glob.return_value = ["test.cpp"]
+    mock_load_file_to_read_common_check.return_value = "test.cpp"
+    mock_clang.Index.create.return_value.parse.return_value.cursor.get_children.return_value = [MagicMock(kind=mock_clang.CursorKind.ENUM_DECL)]
+    mock_clang.CursorKind.ENUM_DECL = mock_clang.CursorKind.ENUM_DECL
+    mock_clang.CursorKind.FUNCTION_DECL = mock_clang.CursorKind.FUNCTION_DECL
+    mock_clang.CursorKind.STRUCT_DECL = mock_clang.CursorKind.STRUCT_DECL
+    mock_clang.CursorKind.VAR_DECL = mock_clang.CursorKind.VAR_DECL
+
+    transform_quant("test.cpp")
+    assert mock_ms_open.call_count == 2  # One for reading, one for writing
+
+def test_transform_quant_given_enable_sparse_when_transforming_then_success(mock_clang, mock_ms_open, mock_load_file_to_read_common_check, mock_check_libclang_so, mock_glob):
+    mock_glob.return_value = ["test.cpp"]
+    mock_load_file_to_read_common_check.return_value = "test.cpp"
+    mock_clang.Index.create.return_value.parse.return_value.cursor.get_children.return_value = [MagicMock(kind=mock_clang.CursorKind.ENUM_DECL)]
+    mock_clang.CursorKind.ENUM_DECL = mock_clang.CursorKind.ENUM_DECL
+    mock_clang.CursorKind.FUNCTION_DECL = mock_clang.CursorKind.FUNCTION_DECL
+    mock_clang.CursorKind.STRUCT_DECL = mock_clang.CursorKind.STRUCT_DECL
+    mock_clang.CursorKind.VAR_DECL = mock_clang.CursorKind.VAR_DECL
+
+    transform_quant("test.cpp", enable_sparse=True)
+    assert mock_ms_open.call_count == 2  # One for reading, one for writing
+
+def test_transform_quant_given_no_enum_declaration_when_transforming_then_failure(mock_clang, mock_ms_open, mock_load_file_to_read_common_check, mock_check_libclang_so, mock_glob):
+    mock_glob.return_value = ["test.cpp"]
+    mock_load_file_to_read_common_check.return_value = "test.cpp"
+    mock_clang.Index.create.return_value.parse.return_value.cursor.get_children.return_value = []
+
+    with pytest.raises(ValueError):
+        transform_quant("test.cpp")
+
+def test_transform_quant_given_non_existent_cpp_file_when_transforming_then_failure(mock_check_libclang_so):
     with pytest.raises(FileNotFoundError):
-        TransformQuant("invalid.cpp")
+        transform_quant("non_existent.cpp")
 
-def test_transform_quant_given_valid_cpp_file_path_when_call_then_success(tmp_path):
-    cpp_file_path = tmp_path / "test.cpp"
-    cpp_file_path.write_text("enum { IN_QKV };")
-    transform_quant = TransformQuant(str(cpp_file_path))
-    target_cpp_file_path, target_hpp_file_path = transform_quant()
-    assert target_cpp_file_path.startswith(str(tmp_path))
-    assert target_hpp_file_path.startswith(str(tmp_path))
-
-def test_transform_quant_given_enable_sparse_true_when_call_then_success(tmp_path):
-    cpp_file_path = tmp_path / "test.cpp"
-    cpp_file_path.write_text("enum { IN_QKV };")
-    transform_quant = TransformQuant(str(cpp_file_path), enable_sparse=True)
-    target_cpp_file_path, target_hpp_file_path = transform_quant()
-    assert "sparse_quant_" in target_cpp_file_path
-    assert "sparse_quant_" in target_hpp_file_path
-
-def test_transform_quant_given_valid_cpp_file_path_when_parse_file_as_cursor_then_success():
-    cpp_file_path = "test.cpp"
-    cursor, contents = TransformQuant.parse_file_as_cursor(cpp_file_path)
-    assert cursor is not None
-    assert contents is not None
-
-def test_transform_quant_given_invalid_cpp_file_path_when_parse_file_as_cursor_then_error():
+def test_transform_quant_given_invalid_file_extension_when_transforming_then_failure(mock_check_libclang_so, mock_glob):
+    mock_glob.return_value = []
     with pytest.raises(FileNotFoundError):
-        TransformQuant.parse_file_as_cursor("invalid.cpp")
+        transform_quant("test.txt")
 
-def test_transform_quant_given_valid_cpp_file_path_when_to_quant_file_path_then_success():
-    cpp_file_path = "test.cpp"
-    quant_file_path = TransformQuant.to_quant_file_path(cpp_file_path)
-    assert quant_file_path.startswith("quant_")
+def test_transform_quant_given_large_file_when_transforming_then_success(mock_clang, mock_ms_open, mock_load_file_to_read_common_check, mock_check_libclang_so, mock_glob):
+    mock_glob.return_value = ["large_file.cpp"]
+    mock_load_file_to_read_common_check.return_value = "large_file.cpp"
+    mock_clang.Index.create.return_value.parse.return_value.cursor.get_children.return_value = [MagicMock(kind=mock_clang.CursorKind.ENUM_DECL)]
+    mock_clang.CursorKind.ENUM_DECL = mock_clang.CursorKind.ENUM_DECL
+    mock_clang.CursorKind.FUNCTION_DECL = mock_clang.CursorKind.FUNCTION_DECL
+    mock_clang.CursorKind.STRUCT_DECL = mock_clang.CursorKind.STRUCT_DECL
+    mock_clang.CursorKind.VAR_DECL = mock_clang.CursorKind.VAR_DECL
 
-def test_transform_quant_given_valid_cpp_file_path_when_write_to_file_then_success(tmp_path):
-    file_path = tmp_path / "test.cpp"
-    contents = "test content"
-    TransformQuant.write_to_file(str(file_path), contents)
-    assert file_path.read_text() == contents
+    transform_quant("large_file.cpp")
+    assert mock_ms_open.call_count == 2  # One for reading, one for writing
 
-def test_transform_quant_given_valid_cpp_file_path_when_is_in_tensor_count_then_success():
-    assert TransformQuant.is_in_tensor_count("IN_QKV_COUNT")
-    assert not TransformQuant.is_in_tensor_count("IN_QKV")
+def test_transform_quant_given_missing_clang_module_when_transforming_then_failure():
+    with patch('clang.cindex', None):
+        with pytest.raises(ModuleNotFoundError):
+            transform_quant("test.cpp")
 
-def test_transform_quant_given_valid_cpp_file_path_when_get_in_tensor_added_then_success():
-    enum_cursor = MockCursor(kind=None, children=[MockCursor(kind=None, spelling="IN_QKV")])
-    transform_quant = TransformQuant("test.cpp")
-    in_tensor_added = transform_quant.get_in_tensor_added(enum_cursor)
-    assert in_tensor_added is not None
+def test_transform_quant_given_special_characters_in_file_when_transforming_then_success(mock_clang, mock_ms_open, mock_load_file_to_read_common_check, mock_check_libclang_so, mock_glob):
+    mock_glob.return_value = ["special_chars.cpp"]
+    mock_load_file_to_read_common_check.return_value = "special_chars.cpp"
+    mock_clang.Index.create.return_value.parse.return_value.cursor.get_children.return_value = [MagicMock(kind=mock_clang.CursorKind.ENUM_DECL)]
+    mock_clang.CursorKind.ENUM_DECL = mock_clang.CursorKind.ENUM_DECL
+    mock_clang.CursorKind.FUNCTION_DECL = mock_clang.CursorKind.FUNCTION_DECL
+    mock_clang.CursorKind.STRUCT_DECL = mock_clang.CursorKind.STRUCT_DECL
+    mock_clang.CursorKind.VAR_DECL = mock_clang.CursorKind.VAR_DECL
 
-def test_transform_quant_given_valid_cpp_file_path_when_update_in_tensor_added_enum_then_success():
-    enum_cursor = MockCursor(kind=None, children=[MockCursor(kind=None, spelling="IN_QKV")])
-    transform_quant = TransformQuant("test.cpp")
-    contents = "enum { IN_QKV };"
-    insert_contents, insert_start, insert_end = transform_quant.update_in_tensor_added_enum(enum_cursor, contents)
-    assert insert_contents is not None
-
-def test_transform_quant_given_valid_cpp_file_path_when_update_in_tensor_count_then_success():
-    cursor = MockCursor(kind=None, spelling="IN_QKV_COUNT")
-    transform_quant = TransformQuant("test.cpp")
-    contents = "IN_QKV_COUNT = 1;"
-    insert_contents, insert_start, insert_end = transform_quant.update_in_tensor_count(cursor, contents)
-    assert insert_contents is not None
-
-def test_transform_quant_given_valid_cpp_file_path_when_update_from_json_then_success():
-    cursor = MockCursor(kind=None, children=[MockCursor(kind=None, spelling="json_param"), MockCursor(kind=None, spelling="in_param")])
-    transform_quant = TransformQuant("test.cpp")
-    contents = "void from_json(const json& json_param, Param& in_param);"
-    insert_contents, insert_start, insert_end = transform_quant.update_from_json(cursor, contents)
-    assert insert_contents is not None
-
-def test_transform_quant_given_valid_cpp_file_path_when_update_param_struct_then_success():
-    cursor = MockCursor(kind=None)
-    transform_quant = TransformQuant("test.cpp")
-    contents = "struct Param {};"
-    insert_contents, insert_start, insert_end = transform_quant.update_param_struct(cursor, contents)
-    assert insert_contents is not None
-
-def test_transform_quant_given_valid_cpp_file_path_when_is_layer_function_then_success():
-    cursor = MockCursor(kind=None, spelling="layer_function", is_definition=True, children=[MockCursor(kind=None, spelling="atb::Operation")])
-    transform_quant = TransformQuant("test.cpp")
-    assert transform_quant.is_layer_function(cursor)
-
-def test_transform_quant_given_valid_cpp_file_path_when_do_transform_quant_then_success():
-    transform_quant = TransformQuant("test.cpp")
-    contents = transform_quant.do_transform_quant(is_cpp=True)
-    assert contents is not None
-
-def test_transform_quant_given_valid_source_path_when_transform_quant_then_success(tmp_path):
-    source_path = tmp_path / "test.cpp"
-    source_path.write_text("enum { IN_QKV };")
-    transform_quant(str(source_path))
-    assert (tmp_path / "quant_test.cpp").exists()
-
-def test_transform_quant_given_invalid_source_path_when_transform_quant_then_error():
-    with pytest.raises(FileNotFoundError):
-        transform_quant("invalid_path")
+    transform_quant("special_chars.cpp")
+    assert mock_ms_open.call_count == 2  # One for reading, one for writing

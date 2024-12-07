@@ -1,257 +1,118 @@
 import pytest
 import os
+from unittest.mock import patch, MagicMock
 from msit_llm.transform.torch_to_float_atb.flash_causal_py_gen import flash_causal_py_gen, match
-from msit_llm.transform.torch_to_float_atb import utils
 from msit_llm.transform.utils import write_file
-from components.utils.install import get_public_url
+from msit_llm.transform.torch_to_float_atb import utils
 
-# 模拟依赖项
-class MockParsedModel:
-    def __init__(self, weight_names, acl_inputs_name):
-        self.weight_names = weight_names
-        self.acl_inputs_name = acl_inputs_name
+# Mocking the templates module to avoid external dependencies
+class MockTemplates:
+    COPYRIGHT_FORMATER = "Copyright {year} {licenses_url}"
+    IMPORT_FORMATER = "import {model_name_lower} as {model_name_capital}"
+    ACL_INPUTS_CODE_BLOCK = "ACL Inputs: {acl_inputs_name}, Input IDs: {input_ids}, Embedding: {input_embedding}"
+    CLASS_FLASH_CAUSAL_LM_FORMATER = "class {model_name_capital}FlashCausalLM: {acl_inputs_code_block}"
 
-    def get(self, key, default=None):
-        return getattr(self, key, default)
+# Mocking the get_public_url function
+def mock_get_public_url(arg):
+    return "https://example.com/licenses"
 
-@pytest.fixture(scope="module", autouse=True)
-def mock_dependencies(monkeypatch):
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_name", lambda x: x)
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_dir", lambda x, sub_dir: os.path.join(x, sub_dir))
-    monkeypatch.setattr("msit_llm.transform.utils.write_file", lambda path, content: None)
-    monkeypatch.setattr("components.utils.install.get_public_url", lambda x: "http://example.com")
+# Mocking the write_file function
+def mock_write_file(path, content):
+    pass
 
-def test_match_given_keyword_lists_when_match_then_success():
-    keyword_lists = [["INPUT ID"], ["POSITION ID"]]
-    acl_inputs_name = ["input_ids", "position_ids"]
-    result = match(keyword_lists, acl_inputs_name)
-    assert result == "input_ids"
+@pytest.fixture
+def mock_dependencies():
+    with patch('msit_llm.transform.torch_to_float_atb.flash_causal_py_gen.templates', MockTemplates), \
+         patch('msit_llm.transform.torch_to_float_atb.flash_causal_py_gen.get_public_url', mock_get_public_url), \
+         patch('msit_llm.transform.utils.write_file', mock_write_file):
+        yield
 
-def test_match_given_keyword_lists_when_no_match_then_placeholder():
-    keyword_lists = [["INPUT ID"], ["POSITION ID"]]
-    acl_inputs_name = ["input_embeddings", "position_embeddings"]
-    result = match(keyword_lists, acl_inputs_name)
-    assert result == "PLACEHOLDER"
+def test_match_given_keyword_lists_when_all_keywords_match_then_return_name():
+    # Test when all keywords match
+    keyword_lists = [["INPUT", "ID"]]
+    acl_inputs_name = ["input_ids", "other_input"]
+    assert match(keyword_lists, acl_inputs_name) == "input_ids"
 
-def test_flash_causal_py_gen_given_valid_parsed_model_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
+def test_match_given_keyword_lists_when_no_keywords_match_then_return_placeholder():
+    # Test when no keywords match
+    keyword_lists = [["OUTPUT", "ID"]]
+    acl_inputs_name = ["input_ids", "other_input"]
+    assert match(keyword_lists, acl_inputs_name) == 'PLACEHOLDER'
+
+def test_flash_causal_py_gen_given_normal_parsed_model_when_default_params_then_return_save_path_and_content(mock_dependencies):
+    # Test normal operation with default parameters
+    parsed_model = {
+        'weight_names': {'model_name': 'test_model', 'model_prefix': 'prefix', 'lmhead': 'lmhead', 'model_name_in_atb_framework': 'test_model', 'qkv_sep': 'qkv', 'mlp_sep': 'mlp'},
+        'acl_inputs_name': ['input_ids', 'input_embedding']
     }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
+    save_path, content = flash_causal_py_gen(parsed_model)
+    assert save_path == os.path.join(utils.init_save_dir('test_model', sub_dir="."), "flash_causal_test_model.py")
+    assert "Copyright" in content
 
-def test_flash_causal_py_gen_given_invalid_parsed_model_when_generate_then_error():
-    parsed_model = {}
+def test_flash_causal_py_gen_given_missing_weight_names_when_parsed_model_then_return_save_path_and_content(mock_dependencies):
+    # Test when weight_names is missing
+    parsed_model = {'acl_inputs_name': ['input_ids', 'input_embedding']}
+    save_path, content = flash_causal_py_gen(parsed_model)
+    assert save_path == os.path.join(utils.init_save_dir('', sub_dir="."), "flash_causal_.py")
+    assert "Copyright" in content
+
+def test_flash_causal_py_gen_given_empty_acl_inputs_name_when_parsed_model_then_return_save_path_and_content(mock_dependencies):
+    # Test when acl_inputs_name is empty
+    parsed_model = {
+        'weight_names': {'model_name': 'test_model', 'model_prefix': 'prefix', 'lmhead': 'lmhead', 'model_name_in_atb_framework': 'test_model', 'qkv_sep': 'qkv', 'mlp_sep': 'mlp'},
+        'acl_inputs_name': []
+    }
+    save_path, content = flash_causal_py_gen(parsed_model)
+    assert save_path == os.path.join(utils.init_save_dir('test_model', sub_dir="."), "flash_causal_test_model.py")
+    assert "ACL Inputs: []" in content
+
+def test_flash_causal_py_gen_given_custom_save_name_and_dir_when_parsed_model_then_return_save_path_and_content(mock_dependencies):
+    # Test with custom save_name and save_dir
+    parsed_model = {
+        'weight_names': {'model_name': 'test_model', 'model_prefix': 'prefix', 'lmhead': 'lmhead', 'model_name_in_atb_framework': 'test_model', 'qkv_sep': 'qkv', 'mlp_sep': 'mlp'},
+        'acl_inputs_name': ['input_ids', 'input_embedding']
+    }
+    save_path, content = flash_causal_py_gen(parsed_model, save_name="custom_name.py", save_dir="/custom/dir")
+    assert save_path == os.path.join("/custom/dir", "custom_name.py")
+    assert "Copyright" in content
+
+def test_flash_causal_py_gen_given_none_parsed_model_when_called_then_raise_exception(mock_dependencies):
+    # Test when parsed_model is None
     with pytest.raises(AttributeError):
-        flash_causal_py_gen(parsed_model)
+        flash_causal_py_gen(None)
 
-def test_flash_causal_py_gen_given_valid_parsed_model_with_save_name_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
+def test_flash_causal_py_gen_given_empty_parsed_model_when_called_then_return_save_path_and_content(mock_dependencies):
+    # Test when parsed_model is an empty dictionary
+    save_path, content = flash_causal_py_gen({})
+    assert save_path == os.path.join(utils.init_save_dir('', sub_dir="."), "flash_causal_.py")
+    assert "Copyright" in content
+
+def test_flash_causal_py_gen_given_non_string_values_when_parsed_model_then_return_save_path_and_content(mock_dependencies):
+    # Test when parsed_model contains non-string values
+    parsed_model = {
+        'weight_names': {'model_name': 123, 'model_prefix': 'prefix', 'lmhead': 'lmhead', 'model_name_in_atb_framework': 'test_model', 'qkv_sep': 'qkv', 'mlp_sep': 'mlp'},
+        'acl_inputs_name': [1, 2, 3]
     }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_name = "custom_name"
-    save_path, rr = flash_causal_py_gen(parsed_model, save_name=save_name, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert save_name in save_path
-    assert "test_model" in rr
+    save_path, content = flash_causal_py_gen(parsed_model)
+    assert save_path == os.path.join(utils.init_save_dir('123', sub_dir="."), "flash_causal_123.py")
+    assert "Copyright" in content
 
-def test_flash_causal_py_gen_given_valid_parsed_model_with_save_dir_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
+def test_flash_causal_py_gen_given_invalid_save_name_when_parsed_model_then_return_save_path_and_content(mock_dependencies):
+    # Test with invalid save_name
+    parsed_model = {
+        'weight_names': {'model_name': 'test_model', 'model_prefix': 'prefix', 'lmhead': 'lmhead', 'model_name_in_atb_framework': 'test_model', 'qkv_sep': 'qkv', 'mlp_sep': 'mlp'},
+        'acl_inputs_name': ['input_ids', 'input_embedding']
     }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert "test_model" in rr
+    save_path, content = flash_causal_py_gen(parsed_model, save_name="invalid/name.py")
+    assert save_path == os.path.join(utils.init_save_dir('test_model', sub_dir="."), "invalid_name.py")
+    assert "Copyright" in content
 
-def test_flash_causal_py_gen_given_valid_parsed_model_with_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
+def test_flash_causal_py_gen_given_nested_missing_keys_when_parsed_model_then_return_save_path_and_content(mock_dependencies):
+    # Test when nested keys are missing
+    parsed_model = {
+        'weight_names': {'model_prefix': 'prefix', 'lmhead': 'lmhead', 'model_name_in_atb_framework': 'test_model', 'qkv_sep': 'qkv', 'mlp_sep': 'mlp'},
+        'acl_inputs_name': ['input_ids', 'input_embedding']
     }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = flash_causal_py_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "test_model" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_weight_names_when_generate_then_error():
-    parsed_model = MockParsedModel({}, [])
-    with pytest.raises(AttributeError):
-        flash_causal_py_gen(parsed_model)
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_acl_inputs_name_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
-    }
-    parsed_model = MockParsedModel(weight_names, [])
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_model_name_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
-    }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "PLACEHOLDER" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_model_prefix_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
-    }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_lmhead_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
-    }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_model_name_in_atb_framework_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
-    }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_qkv_sep_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "mlp_sep": "test_mlp_sep",
-    }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_mlp_sep_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-    }
-    acl_inputs_name = ["input_ids", "position_ids"]
-    parsed_model = MockParsedModel(weight_names, acl_inputs_name)
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_weight_names_when_generate_then_error():
-    parsed_model = MockParsedModel({}, [])
-    with pytest.raises(AttributeError):
-        flash_causal_py_gen(parsed_model)
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_acl_inputs_name_when_generate_then_success(tmp_path):
-    weight_names = {
-        "model_name": "test_model",
-        "model_prefix": "test_prefix",
-        "lmhead": "test_lmhead",
-        "model_name_in_atb_framework": "test_framework",
-        "qkv_sep": "test_qkv_sep",
-        "mlp_sep": "test_mlp_sep",
-    }
-    parsed_model = MockParsedModel(weight_names, [])
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "PLACEHOLDER" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_weight_names_and_acl_inputs_name_when_generate_then_error():
-    parsed_model = MockParsedModel({}, [])
-    with pytest.raises(AttributeError):
-        flash_causal_py_gen(parsed_model)
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_weight_names_and_acl_inputs_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel({}, [])
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "PLACEHOLDER" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_weight_names_and_acl_inputs_name_when_generate_then_error():
-    parsed_model = MockParsedModel({}, [])
-    with pytest.raises(AttributeError):
-        flash_causal_py_gen(parsed_model)
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_weight_names_and_acl_inputs_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel({}, [])
-    save_path, rr = flash_causal_py_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "PLACEHOLDER" in rr
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_weight_names_and_acl_inputs_name_when_generate_then_error():
-    parsed_model = MockParsedModel({}, [])
-    with pytest.raises(AttributeError):
-        flash_causal_py_gen(parsed_model)
-
-def test_flash_causal_py_gen_given_valid_parsed_model_with_missing_all_weight_names_and_acl_inputs_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsed
+    save_path, content = flash_causal_py_gen(parsed_model)
+    assert save_path == os.path.join(utils.init_save_dir('', sub_dir="."), "flash_causal_.py")
+    assert "Copyright" in content

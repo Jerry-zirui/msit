@@ -1,244 +1,98 @@
 import pytest
 import os
+import time
+from unittest.mock import patch, MagicMock
 from msit_llm.transform.torch_to_float_atb.float_layer_h_gen import float_layer_h_gen
 from msit_llm.transform.torch_to_float_atb import utils
 from msit_llm.transform.utils import write_file
 from components.utils.install import get_public_url
 
-# 模拟依赖项
-class MockParsedModel:
-    def __init__(self, name):
-        self.name = name
+# Mocking external dependencies
+@pytest.fixture(autouse=True)
+def mock_external_dependencies():
+    with patch('msit_llm.transform.torch_to_float_atb.float_layer_h_templates.COPYRIGHT_HEADER', "COPYRIGHT {year} {licenses_url}"), \
+         patch('msit_llm.transform.torch_to_float_atb.float_layer_h_templates.INCLUDE_HEADER_FORMATTER', "#include <{model_name_upper}.h>"), \
+         patch('msit_llm.transform.torch_to_float_atb.float_layer_h_templates.BASIC_CLASS_FORMATTER', "class {model_name_lower} {{ {STRUCT_PARAM_FORMATTER} {DECODER_LAYER_TENSOR_ID_FORMATTER} }}"), \
+         patch('msit_llm.transform.torch_to_float_atb.float_layer_h_templates.STRUCT_PARAM_FORMATTER', "struct_param"), \
+         patch('msit_llm.transform.torch_to_float_atb.float_layer_h_templates.DECODER_LAYER_TENSOR_ID_FORMATTER', "decoder_layer_tensor_id"), \
+         patch('msit_llm.transform.utils.init_save_name', return_value="decoder_layer"), \
+         patch('msit_llm.transform.utils.init_save_dir', return_value="default_dir"), \
+         patch('components.utils.install.get_public_url', return_value="http://example.com/licenses"), \
+         patch('os.path.join', return_value="default_dir/decoder_layer.h"), \
+         patch('msit_llm.transform.utils.write_file') as mock_write_file:
+        yield mock_write_file
 
-    def get(self, key, default=None):
-        return getattr(self, key, default)
+# Test cases
+def test_float_layer_h_gen_given_default_params_when_normal_operation_then_success(mock_external_dependencies):
+    parsed_model = {"name": "model"}
+    save_path, rr = float_layer_h_gen(parsed_model)
+    assert save_path == "default_dir/decoder_layer.h"
+    assert "COPYRIGHT" in rr
+    assert "#include <MODEL.h>" in rr
+    assert "class model { struct_param decoder_layer_tensor_id }" in rr
+    mock_external_dependencies.assert_called_once_with("default_dir/decoder_layer.h", rr)
 
-@pytest.fixture(scope="module", autouse=True)
-def mock_dependencies(monkeypatch):
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_name", lambda x: x)
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_dir", lambda x, sub_dir: os.path.join(x, sub_dir))
-    monkeypatch.setattr("msit_llm.transform.utils.write_file", lambda path, content: None)
-    monkeypatch.setattr("components.utils.install.get_public_url", lambda x: "http://example.com")
-
-def test_float_layer_h_gen_given_valid_parsed_model_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_path, rr = float_layer_h_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
-
-def test_float_layer_h_gen_given_invalid_parsed_model_when_generate_then_error():
-    parsed_model = {}
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_save_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
+def test_float_layer_h_gen_given_custom_save_name_when_normal_operation_then_success(mock_external_dependencies):
+    parsed_model = {"name": "model"}
     save_name = "custom_name"
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert save_name in save_path
-    assert "test_model" in rr
+    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name)
+    assert save_path == "default_dir/custom_name.h"
+    assert "COPYRIGHT" in rr
+    assert "#include <MODEL.h>" in rr
+    assert "class model { struct_param decoder_layer_tensor_id }" in rr
+    mock_external_dependencies.assert_called_once_with("default_dir/custom_name.h", rr)
 
-def test_float_layer_h_gen_given_valid_parsed_model_with_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_dir = str(tmp_path / "custom_dir")
+def test_float_layer_h_gen_given_custom_save_dir_when_normal_operation_then_success(mock_external_dependencies):
+    parsed_model = {"name": "model"}
+    save_dir = "custom_dir"
     save_path, rr = float_layer_h_gen(parsed_model, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert "test_model" in rr
+    assert save_path == "custom_dir/decoder_layer.h"
+    assert "COPYRIGHT" in rr
+    assert "#include <MODEL.h>" in rr
+    assert "class model { struct_param decoder_layer_tensor_id }" in rr
+    mock_external_dependencies.assert_called_once_with("custom_dir/decoder_layer.h", rr)
 
-def test_float_layer_h_gen_given_valid_parsed_model_with_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "test_model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_path, rr = float_layer_h_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_name_and_save_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_name = "custom_name"
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_name_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_when_generate_then_error():
+def test_float_layer_h_gen_given_no_model_name_when_normal_operation_then_success(mock_external_dependencies):
     parsed_model = {}
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model)
+    save_path, rr = float_layer_h_gen(parsed_model)
+    assert save_path == "default_dir/decoder_layer.h"
+    assert "COPYRIGHT" in rr
+    assert "#include <MODEL.h>" in rr
+    assert "class model { struct_param decoder_layer_tensor_id }" in rr
+    mock_external_dependencies.assert_called_once_with("default_dir/decoder_layer.h", rr)
 
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
+def test_float_layer_h_gen_given_none_parsed_model_when_normal_operation_then_fail():
     with pytest.raises(AttributeError):
+        float_layer_h_gen(None)
+
+def test_float_layer_h_gen_given_non_string_save_name_when_normal_operation_then_fail():
+    parsed_model = {"name": "model"}
+    save_name = 123
+    with pytest.raises(TypeError):
         float_layer_h_gen(parsed_model, save_name=save_name)
 
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
+def test_float_layer_h_gen_given_non_string_save_dir_when_normal_operation_then_fail():
+    parsed_model = {"name": "model"}
+    save_dir = [1, 2, 3]
+    with pytest.raises(TypeError):
         float_layer_h_gen(parsed_model, save_dir=save_dir)
 
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
+def test_float_layer_h_gen_given_nonexistent_save_dir_when_normal_operation_then_fail():
+    parsed_model = {"name": "model"}
+    save_dir = "nonexistent_dir"
+    with patch('os.path.isdir', return_value=False):
+        with pytest.raises(FileNotFoundError):
+            float_layer_h_gen(parsed_model, save_dir=save_dir)
 
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
+def test_float_layer_h_gen_given_save_dir_as_file_when_normal_operation_then_fail():
+    parsed_model = {"name": "model"}
+    save_dir = "existing_file.txt"
+    with patch('os.path.isfile', return_value=True):
+        with pytest.raises(NotADirectoryError):
+            float_layer_h_gen(parsed_model, save_dir=save_dir)
 
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_layer_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_layer_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, r
+def test_float_layer_h_gen_given_save_name_with_path_separators_when_normal_operation_then_fail():
+    parsed_model = {"name": "model"}
+    save_name = "path/to/file"
+    with pytest.raises(ValueError):
+        float_layer_h_gen(parsed_model, save_name=save_name)

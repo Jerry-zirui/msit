@@ -1,237 +1,119 @@
 import pytest
 from msit_llm.transform.float_atb_to_quant_atb.transform_quant_cpp_layer_function import TransformQuantCppLayerFunction
 
-# 模拟依赖项
+# Mocking the required dependencies
+class MockCursor:
+    def __init__(self, tokens):
+        self.tokens = tokens
+
+    def get_tokens(self):
+        return self.tokens
+
 class MockToken:
-    def __init__(self, spelling):
+    def __init__(self, spelling, extent=None):
         self.spelling = spelling
-        self.extent = MockExtent()
+        self.extent = extent or MockExtent(0, 0)
 
 class MockExtent:
-    def __init__(self):
-        self.start = MockPosition()
-        self.end = MockPosition()
+    def __init__(self, start, end):
+        self.start = MockPosition(start)
+        self.end = MockPosition(end)
 
 class MockPosition:
-    def __init__(self):
-        self.offset = 0
+    def __init__(self, offset):
+        self.offset = offset
 
-@pytest.fixture(scope="module", autouse=True)
-def mock_dependencies(monkeypatch):
-    monkeypatch.setattr("clang.cindex.CursorKind", MockToken)
-    monkeypatch.setattr("clang.cindex.Index", MockIndex())
-    monkeypatch.setattr("msit_llm.common.utils.load_file_to_read_common_check", lambda x: x)
-    monkeypatch.setattr("components.utils.file_open_check.ms_open", lambda x, mode, max_size: open(x, mode))
+# Helper function to create a list of MockToken objects
+def create_tokens(token_spellings):
+    return [MockToken(spelling) for spelling in token_spellings]
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_init_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    assert transform_quant is not None
-    assert transform_quant.contents == contents
-    assert transform_quant.cursor == cursor
-    assert transform_quant.in_tensor_added == in_tensor_added
+# Unit tests
+def test_transform_quant_cpp_layer_function_given_valid_input_when_normal_operation_then_success():
+    contents = "valid C++ code"
+    cursor = MockCursor(create_tokens(["atb", "Node", "&", "node1", "operation", "param1"]))
+    in_tensor_added = ["tensor1"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) > 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_call_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    updates = transform_quant()
-    assert updates is not None
+def test_transform_quant_cpp_layer_function_given_valid_input_when_sparse_enabled_then_success():
+    contents = "valid C++ code"
+    cursor = MockCursor(create_tokens(["atb", "Node", "&", "node1", "operation", "param1"]))
+    in_tensor_added = ["tensor1"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added, enable_sparse=True)
+    updates = transform()
+    assert len(updates) > 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_get_atb_nodes_and_parameters_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    atb_node_params, atb_param_nodes = transform_quant.get_atb_nodes_and_parameters()
-    assert atb_node_params is not None
-    assert atb_param_nodes is not None
+def test_transform_quant_cpp_layer_function_given_mixed_parameter_types_when_grouping_then_success():
+    contents = "C++ code with mixed parameter types"
+    cursor = MockCursor(create_tokens(["atb", "Node", "&", "node1", "operation", "normParam", "atb", "Node", "&", "node2", "operation", "linearParam"]))
+    in_tensor_added = ["tensor1", "tensor2"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) > 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_get_atb_parameters_type_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    atb_param_types = transform_quant.get_atb_parameters_type()
-    assert atb_param_types is not None
+def test_transform_quant_cpp_layer_function_given_large_number_of_parameters_when_processing_then_success():
+    contents = "C++ code with a large number of parameters"
+    tokens = ["atb", "Node", "&", "node1", "operation", "param1"] * 100
+    cursor = MockCursor(create_tokens(tokens))
+    in_tensor_added = ["tensor1"] * 100
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) > 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_groupby_param_type_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    param_groups = transform_quant.groupby_param_type()
-    assert param_groups is not None
+def test_transform_quant_cpp_layer_function_given_empty_contents_when_processing_then_no_error():
+    contents = ""
+    cursor = MockCursor(create_tokens([]))
+    in_tensor_added = []
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) == 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_get_all_norm_nodes_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    norm_nodes = transform_quant.get_all_norm_nodes()
-    assert norm_nodes is not None
+def test_transform_quant_cpp_layer_function_given_minimal_input_when_processing_then_success():
+    contents = "atb Node"
+    cursor = MockCursor(create_tokens(["atb", "Node"]))
+    in_tensor_added = ["tensor1"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) == 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_is_mlp_norm_node_using_attn_norm_param_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    result = transform_quant.is_mlp_norm_node_using_attn_norm_param()
-    assert result is not None
+def test_transform_quant_cpp_layer_function_given_missing_parameters_when_processing_then_no_error():
+    contents = "C++ code with missing parameters"
+    cursor = MockCursor(create_tokens(["atb", "Node", "&", "node1", "operation"]))
+    in_tensor_added = ["tensor1"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) == 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_seek_till_node_operation_line_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    insert_start, insert_end, cur_id = transform_quant.seek_till_node_operation_line(0, "test")
-    assert insert_start is not None
-    assert insert_end is not None
-    assert cur_id is not None
+def test_transform_quant_cpp_layer_function_given_invalid_parameters_when_processing_then_no_error():
+    contents = "C++ code with invalid parameters"
+    cursor = MockCursor(create_tokens(["atb", "Node", "&", "node1", "operation", "invalidParam"]))
+    in_tensor_added = ["tensor1"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) == 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_seek_till_name_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.seek_till_name(0, "test")
-    assert cur_id is not None
+def test_transform_quant_cpp_layer_function_given_very_large_contents_when_processing_then_success():
+    contents = "C++ code" * 10000
+    tokens = ["atb", "Node", "&", "node1", "operation", "param1"] * 10000
+    cursor = MockCursor(create_tokens(tokens))
+    in_tensor_added = ["tensor1"] * 10000
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) > 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_seek_till_previous_semicolon_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.seek_till_previous_semicolon(0)
-    assert cur_id is not None
+def test_transform_quant_cpp_layer_function_given_missing_semicolons_when_processing_then_no_error():
+    contents = "C++ code with missing semicolons"
+    cursor = MockCursor(create_tokens(["atb", "Node", "&", "node1", "operation", "param1"]))
+    in_tensor_added = ["tensor1"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) == 0
 
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_insert_contents_for_attention_norm_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    insert_contents = transform_quant.insert_contents_for_attention_norm("test")
-    assert insert_contents is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_insert_contents_for_mlp_norm_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    insert_contents = transform_quant.insert_contents_for_mlp_norm("test", "test")
-    assert insert_contents is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_insert_contents_for_mlp_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    insert_contents = transform_quant.insert_contents_for_mlp("test")
-    assert insert_contents is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_insert_contents_for_qkv_linear_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    insert_contents = transform_quant.insert_contents_for_qkv_linear("test")
-    assert insert_contents is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_insert_contents_for_output_linear_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    insert_contents = transform_quant.insert_contents_for_output_linear("test")
-    assert insert_contents is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_intensor_id_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.update_intensor_id(0, "test")
-    assert cur_id is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_for_attention_norm_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.update_for_attention_norm(0, "test", "test")
-    assert cur_id is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_for_mlp_norm_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.update_for_mlp_norm(0, "test", "test")
-    assert cur_id is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_for_mlp_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.update_for_mlp(0, "test", "test")
-    assert cur_id is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_for_sparse_linear_param_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    transform_quant.update_for_sparse_linear_param(0)
-    assert len(transform_quant.updates) > 0
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_for_qkv_linear_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.update_for_qkv_linear(0, "test", "test")
-    assert cur_id is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_for_separate_qkv_linear_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.update_for_separate_qkv_linear(0, "test", "test")
-    assert cur_id is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_update_for_output_linear_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    cur_id = transform_quant.update_for_output_linear(0, "test", "test")
-    assert cur_id is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_is_mlp_norm_node_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    result = transform_quant.is_mlp_norm_node(0)
-    assert result is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_is_output_linear_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    result = transform_quant.is_output_linear("test", "test")
-    assert result is not None
-
-def test_transform_quant_cpp_layer_function_given_valid_contents_when_is_separate_qkv_node_operation_then_success():
-    contents = "test content"
-    cursor = MockToken("test")
-    in_tensor_added = ["IN_QKV"]
-    transform_quant = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
-    result = transform_quant.is_separate_qkv_node_operation("test", 0)
-    assert result is not None
+def test_transform_quant_cpp_layer_function_given_extra_semicolons_when_processing_then_no_error():
+    contents = "C++ code with extra semicolons"
+    cursor = MockCursor(create_tokens(["atb", "Node", "&", "node1", "operation", "param1", ";", ";"]))
+    in_tensor_added = ["tensor1"]
+    transform = TransformQuantCppLayerFunction(contents, cursor, in_tensor_added)
+    updates = transform()
+    assert len(updates) == 0

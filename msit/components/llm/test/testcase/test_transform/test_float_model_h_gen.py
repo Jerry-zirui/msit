@@ -1,452 +1,205 @@
 import pytest
 import os
+from unittest.mock import patch, MagicMock
 from msit_llm.transform.torch_to_float_atb.float_model_h_gen import float_model_h_gen
-from msit_llm.transform.torch_to_float_atb import utils
-from msit_llm.transform.utils import write_file
-from components.utils.install import get_public_url
 
-# 模拟依赖项
-class MockParsedModel:
-    def __init__(self, name):
-        self.name = name
+# Mocking the necessary imports and functions
+@pytest.fixture(autouse=True)
+def mock_dependencies():
+    with patch('msit_llm.transform.torch_to_float_atb.float_model_h_templates.COPYRIGHT_HEADER', "COPYRIGHT {year} {licenses_url}"), \
+         patch('msit_llm.transform.torch_to_float_atb.float_model_h_templates.INCLUDE_HEADER_FORMATTER', "#include <{model_name_upper}.h>"), \
+         patch('msit_llm.transform.torch_to_float_atb.float_model_h_templates.BASIC_CLASS_FORMATTER', "class {model_name_lower} {{ {STRUCT_PARAM_FORMATTER} }}"), \
+         patch('msit_llm.transform.torch_to_float_atb.float_model_h_templates.STRUCT_PARAM_FORMATTER', "struct_param"), \
+         patch('msit_llm.transform.torch_to_float_atb.utils.init_save_name', return_value="default_name"), \
+         patch('msit_llm.transform.torch_to_float_atb.utils.init_save_dir', return_value="/default/dir"), \
+         patch('msit_llm.transform.utils.write_file'), \
+         patch('components.utils.install.get_public_url', return_value="http://example.com/licenses"):
+        yield
 
-    def get(self, key, default=None):
-        return getattr(self, key, default)
+# Test cases
+def test_float_model_h_gen_given_default_parameters_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelA"}
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELA.h>class modela { struct_param }"
 
-@pytest.fixture(scope="module", autouse=True)
-def mock_dependencies(monkeypatch):
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_name", lambda x: x)
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_dir", lambda x, sub_dir: os.path.join(x, sub_dir))
-    monkeypatch.setattr("msit_llm.transform.utils.write_file", lambda path, content: None)
-    monkeypatch.setattr("components.utils.install.get_public_url", lambda x: "http://example.com")
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model)
 
-def test_float_model_h_gen_given_valid_parsed_model_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_path, rr = float_model_h_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
 
-def test_float_model_h_gen_given_invalid_parsed_model_when_generate_then_error():
+def test_float_model_h_gen_given_no_name_in_parsed_model_when_normal_execution_then_success():
+    # Arrange
     parsed_model = {}
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODEL.h>class model { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_custom_save_name_and_dir_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelB"}
+    save_name = "custom_name"
+    save_dir = "/tmp"
+    expected_save_path = os.path.join(save_dir, save_name + ".h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELB.h>class modelb { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model, save_name, save_dir)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_only_save_name_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelC"}
+    save_name = "custom_name"
+    expected_save_path = os.path.join("/default/dir", save_name + ".h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELC.h>class modelc { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_only_save_dir_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelD"}
+    save_dir = "/tmp"
+    expected_save_path = os.path.join(save_dir, "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELD.h>class modeld { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model, save_dir=save_dir)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_empty_parsed_model_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {}
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODEL.h>class model { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_unexpected_keys_in_parsed_model_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"unexpected_key": "value"}
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODEL.h>class model { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_empty_save_name_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelE"}
+    save_name = ""
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELE.h>class modele { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_empty_save_dir_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelF"}
+    save_dir = ""
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELF.h>class modelf { struct_param }"
+
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model, save_dir=save_dir)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_parsed_model_is_none_when_normal_execution_then_failure():
+    # Arrange
+    parsed_model = None
+
+    # Act & Assert
     with pytest.raises(AttributeError):
         float_model_h_gen(parsed_model)
 
-def test_float_model_h_gen_given_valid_parsed_model_with_save_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_name = "custom_name"
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert save_name in save_path
-    assert "test_model" in rr
+def test_float_model_h_gen_given_save_name_is_none_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelG"}
+    save_name = None
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELG.h>class modelg { struct_param }"
 
-def test_float_model_h_gen_given_valid_parsed_model_with_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_dir = str(tmp_path / "custom_dir")
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name)
+
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
+
+def test_float_model_h_gen_given_save_dir_is_none_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelH"}
+    save_dir = None
+    expected_save_path = os.path.join("/default/dir", "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELH.h>class modelh { struct_param }"
+
+    # Act
     save_path, rr = float_model_h_gen(parsed_model, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert "test_model" in rr
 
-def test_float_model_h_gen_given_valid_parsed_model_with_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "test_model" in rr
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
 
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_path, rr = float_model_h_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "model" in rr
+def test_float_model_h_gen_given_save_dir_is_relative_path_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelI"}
+    save_dir = "relative/path"
+    expected_save_path = os.path.join(save_dir, "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELI.h>class modeli { struct_param }"
 
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_name_and_save_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_name = "custom_name"
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_dir = str(tmp_path / "custom_dir")
+    # Act
     save_path, rr = float_model_h_gen(parsed_model, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert "model" in rr
 
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_name_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr
 
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_when_generate_then_error():
-    parsed_model = {}
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model)
+def test_float_model_h_gen_given_save_dir_does_not_exist_when_normal_execution_then_success():
+    # Arrange
+    parsed_model = {"name": "ModelJ"}
+    save_dir = "/non/existent/dir"
+    expected_save_path = os.path.join(save_dir, "default_name.h")
+    expected_rr = "COPYRIGHT 2023 http://example.com/licenses#include <MODELJ.h>class modelj { struct_param }"
 
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name)
+    # Act
+    save_path, rr = float_model_h_gen(parsed_model, save_dir=save_dir)
 
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_h_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_h_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr
+    # Assert
+    assert save_path == expected_save_path
+    assert rr == expected_rr

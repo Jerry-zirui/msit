@@ -1,244 +1,88 @@
 import pytest
 import os
+from unittest.mock import patch, MagicMock
 from msit_llm.transform.torch_to_float_atb.float_model_cpp_gen import float_model_cpp_gen
-from msit_llm.transform.torch_to_float_atb import utils
-from msit_llm.transform.utils import write_file
-from components.utils.install import get_public_url
 
-# 模拟依赖项
-class MockParsedModel:
-    def __init__(self, name):
-        self.name = name
+# Mocking the external dependencies
+@pytest.fixture
+def mock_dependencies():
+    with patch('msit_llm.transform.torch_to_float_atb.float_model_cpp_templates') as mock_templates, \
+         patch('msit_llm.transform.torch_to_float_atb.utils.init_save_name') as mock_init_save_name, \
+         patch('msit_llm.transform.torch_to_float_atb.utils.init_save_dir') as mock_init_save_dir, \
+         patch('msit_llm.transform.utils.write_file') as mock_write_file, \
+         patch('components.utils.install.get_public_url') as mock_get_public_url, \
+         patch('time.localtime') as mock_localtime:
+        mock_localtime.return_value.tm_year = 2023
+        mock_get_public_url.return_value = 'http://example.com/licenses'
+        mock_init_save_name.return_value = 'mock_save_name'
+        mock_init_save_dir.return_value = 'mock_save_dir'
+        mock_write_file.return_value = None
+        yield mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url
 
-    def get(self, key, default=None):
-        return getattr(self, key, default)
+# Test cases
+def test_float_model_cpp_gen_given_valid_parsed_model_when_default_params_then_success(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    parsed_model = {"name": "model"}
+    save_path, rr = float_model_cpp_gen(parsed_model)
+    assert save_path == os.path.join('mock_save_dir', 'mock_save_name.cpp')
+    assert rr.startswith(mock_templates.COPYRIGHT_HEADER.format(year=2023, licenses_url='http://example.com/licenses'))
 
-@pytest.fixture(scope="module", autouse=True)
-def mock_dependencies(monkeypatch):
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_name", lambda x: x)
-    monkeypatch.setattr("msit_llm.transform.torch_to_float_atb.utils.init_save_dir", lambda x, sub_dir: os.path.join(x, sub_dir))
-    monkeypatch.setattr("msit_llm.transform.utils.write_file", lambda path, content: None)
-    monkeypatch.setattr("components.utils.install.get_public_url", lambda x: "http://example.com")
+def test_float_model_cpp_gen_given_valid_parsed_model_when_save_name_provided_then_success(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    parsed_model = {"name": "model"}
+    save_path, rr = float_model_cpp_gen(parsed_model, save_name="custom_name")
+    assert save_path == os.path.join('mock_save_dir', 'custom_name.cpp')
+    assert rr.startswith(mock_templates.COPYRIGHT_HEADER.format(year=2023, licenses_url='http://example.com/licenses'))
 
-def test_float_model_cpp_gen_given_valid_parsed_model_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "test_model" in rr
+def test_float_model_cpp_gen_given_valid_parsed_model_when_save_dir_provided_then_success(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    parsed_model = {"name": "model"}
+    save_path, rr = float_model_cpp_gen(parsed_model, save_dir="custom_dir")
+    assert save_path == os.path.join('custom_dir', 'mock_save_name.cpp')
+    assert rr.startswith(mock_templates.COPYRIGHT_HEADER.format(year=2023, licenses_url='http://example.com/licenses'))
 
-def test_float_model_cpp_gen_given_invalid_parsed_model_when_generate_then_error():
+def test_float_model_cpp_gen_given_valid_parsed_model_when_both_save_name_and_save_dir_provided_then_success(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    parsed_model = {"name": "model"}
+    save_path, rr = float_model_cpp_gen(parsed_model, save_name="custom_name", save_dir="custom_dir")
+    assert save_path == os.path.join('custom_dir', 'custom_name.cpp')
+    assert rr.startswith(mock_templates.COPYRIGHT_HEADER.format(year=2023, licenses_url='http://example.com/licenses'))
+
+def test_float_model_cpp_gen_given_parsed_model_without_name_when_default_params_then_success(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
     parsed_model = {}
+    save_path, rr = float_model_cpp_gen(parsed_model)
+    assert save_path == os.path.join('mock_save_dir', 'mock_save_name.cpp')
+    assert rr.startswith(mock_templates.COPYRIGHT_HEADER.format(year=2023, licenses_url='http://example.com/licenses'))
+
+def test_float_model_cpp_gen_given_parsed_model_is_none_when_default_params_then_fail(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
     with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model)
+        float_model_cpp_gen(None)
 
-def test_float_model_cpp_gen_given_valid_parsed_model_with_save_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_name = "custom_name"
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert save_name in save_path
-    assert "test_model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert "test_model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel("test_model")
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "test_model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_path, rr = float_model_cpp_gen(parsed_model, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_name_and_save_name_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_name = "custom_name"
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=str(tmp_path))
-    assert save_path.startswith(str(tmp_path))
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_name_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = MockParsedModel(None)
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_when_generate_then_error():
-    parsed_model = {}
+def test_float_model_cpp_gen_given_parsed_model_is_not_dict_when_default_params_then_fail(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
     with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model)
+        float_model_cpp_gen("not_a_dict")
 
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name)
+def test_float_model_cpp_gen_given_invalid_save_name_when_default_params_then_fail(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    with pytest.raises(ValueError):
+        float_model_cpp_gen({"name": "model"}, save_name="invalid/name")
 
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_dir=save_dir)
+def test_float_model_cpp_gen_given_invalid_save_dir_when_default_params_then_fail(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    with pytest.raises(ValueError):
+        float_model_cpp_gen({"name": "model"}, save_dir="invalid/dir")
 
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
+def test_float_model_cpp_gen_given_get_public_url_raises_key_error_when_default_params_then_fail(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    mock_get_public_url.side_effect = KeyError("Key not found")
+    with pytest.raises(KeyError):
+        float_model_cpp_gen({"name": "model"})
 
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, rr = float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-    assert save_path.startswith(save_dir)
-    assert save_name in save_path
-    assert "model" in rr
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_error():
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = "custom_dir"
-    with pytest.raises(AttributeError):
-        float_model_cpp_gen(parsed_model, save_name=save_name, save_dir=save_dir)
-
-def test_float_model_cpp_gen_given_valid_parsed_model_with_missing_all_and_save_name_and_save_dir_when_generate_then_success(tmp_path):
-    parsed_model = {}
-    save_name = "custom_name"
-    save_dir = str(tmp_path / "custom_dir")
-    save_path, r
+def test_float_model_cpp_gen_given_write_file_raises_io_error_when_default_params_then_fail(mock_dependencies):
+    mock_templates, mock_init_save_name, mock_init_save_dir, mock_write_file, mock_get_public_url = mock_dependencies
+    mock_write_file.side_effect = IOError("File write error")
+    with pytest.raises(IOError):
+        float_model_cpp_gen({"name": "model"})
