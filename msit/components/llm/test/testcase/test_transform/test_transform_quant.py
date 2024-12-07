@@ -1,9 +1,8 @@
 import os
 import sys
 
-from unittest.mock import patch, mock_open, MagicMock
 import pytest
-
+from unittest.mock import patch, mock_open, MagicMock
 from clang import cindex
 
 from msit_llm.common.log import logger

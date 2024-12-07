@@ -1,9 +1,8 @@
 import os
 import string
 
-from unittest.mock import patch, MagicMock
 import pytest
-
+from unittest.mock import patch, MagicMock
 
 from msit_llm.transform.float_atb_to_quant_atb.utils import (
     print_spelling,
