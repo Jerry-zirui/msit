@@ -8,6 +8,8 @@ from unittest.mock import MagicMock, patch, call
 
 from onnx import ModelProto, GraphProto
 
+from components.utils.log import logger
+
 # Mocking the required modules and classes
 sys.modules['onnx'] = MagicMock()
 sys.modules['google.protobuf.text_format'] = MagicMock()
