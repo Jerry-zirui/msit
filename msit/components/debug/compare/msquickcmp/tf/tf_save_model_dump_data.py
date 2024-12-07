@@ -23,7 +23,6 @@ import os
 import time
 
 import numpy as np
-import tensorflow as tf
 from msquickcmp.common import utils, tf_common
 from msquickcmp.common.dump_data import DumpData
 from components.utils.util import load_file_to_read_common_check
@@ -97,6 +96,8 @@ class TfSaveModelDumpData(DumpData):
 
     @staticmethod
     def _check_tf_version(expected_version):
+        import tensorflow as tf
+
         current_version = tf.__version__
         if current_version != expected_version:
             raise ImportError(
@@ -165,6 +166,8 @@ class TfSaveModelDumpData(DumpData):
         Generate tf2.6 save_model dump data
         :return tf2.6 save_model dump data directory
         """
+        import tensorflow as tf
+
         op_names = parse_ops_name_from_om_json(tf_json_path)
         sess = tf.compat.v1.keras.backend.get_session()
         tag_set = {tf.compat.v1.saved_model.tag_constants.SERVING} if self.tag_set == "" else self.tag_set
