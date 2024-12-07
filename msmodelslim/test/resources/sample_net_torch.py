@@ -6,10 +6,10 @@ import torch.nn as nn
 
 
 def conv_bn_relu(in_channel, out_channel, kernel_size, stride):
-    return  nn.Sequential(
+    return nn.Sequential(
         nn.Conv2d(in_channel, out_channel, kernel_size, stride),
         nn.BatchNorm2d(out_channel),
-        nn.Relu()
+        nn.ReLU()
     )
 
 
@@ -23,8 +23,8 @@ class TestAscendQuantModel(nn.Module):
     def forward(self, x):
         x = self.first_conv(x)
         x1 = self.left_conv(x)
-        x2 = self.right_con(x)
-        y = torch.cat(x1, x2)
+        x2 = self.right_conv(x)
+        y = torch.cat((x1, x2))
         return y
 
 
@@ -35,16 +35,16 @@ class TestNet(nn.Module):
 
     def __init__(self, class_num=10):
         super(TestNet, self).__init__()
-        self.network = conv_bn_relu(3,32, 3, 2)
-        self.avg_pool = nn.AdaptiveAvgPool2d(1, 1)
+        self.network = conv_bn_relu(3, 32, 3, 2)
+        self.avg_pool = nn.AdaptiveAvgPool2d((1, 1))
         self.fc = nn.Linear(32, class_num)
 
     def forward(self, x):
         x = x
         x = self.network(x)
         x = self.avg_pool(x)
-        x = self.flatten(x, 1)
-        x = torch.fc(x)
+        x = torch.flatten(x, 1)
+        x = self.fc(x)
         return x
 
 
@@ -54,14 +54,14 @@ class TestNet2(nn.Module):
     """
 
     def __init__(self, class_num=10):
-        super(TestNet, self).__init__()
-        self.network = conv_bn_relu(3, 32, 3, 2)
-        self.avg_pool = nn.AdaptiveAvgPool2d(1, 1)
+        super(TestNet2, self).__init__()
+        self.backbone = conv_bn_relu(3, 32, 3, 2)
+        self.avg_pool = nn.AdaptiveAvgPool2d((1, 1))
         self.fc = nn.Linear(32, class_num)
 
     def forward(self, x):
         x = x
-        x = self.network(x)
+        x = self.backbone(x)
         x = self.avg_pool(x)
         x = self.flatten(x, 1)
         x = torch.fc(x)
@@ -74,17 +74,17 @@ class TestNet3(nn.Module):
     """
 
      def __init__(self, class_num=10):
-        super(TestNet, self).__init__()
+        super().__init__()
         self.network = conv_bn_relu(3, 32, 3, 2)
-        self.avg_pool = nn.AdaptiveAvgPool2d(1, 1)
+        self.avg_pool = nn.AdaptiveAvgPool2d((1, 1))
         self.fc = nn.Linear(32, class_num)
 
     def forward(self, x):
         x2 = x
         x = self.network(x)
         x = self.avg_pool(x)
-        x = self.flatten(x, 1)
-        x = torch.fc(x)
+        x = torch.flatten(x, 1)
+        x = self.fc(x)
         return x, x2
 
 
@@ -94,7 +94,7 @@ class TestOnnxQuantModel(nn.Module)
         self.conv_list = nn.ModuleList([conv_bn_relu(3, 32, 3, 1),
                                         conv_bn_relu(32, 32, 3, 1),
                                         conv_bn_relu(32, 32, 3, 1),
-                                        conv_bn_relu(32, 32, 3, 1),])
+                                        conv_bn_relu(32, 32, 3, 1)])
         self.avg_pool = nn.AdaptiveAvgPool2d((1, 1))
         self.linear = nn.Linear(32, class_num)
 
@@ -108,45 +108,45 @@ class TestOnnxQuantModel(nn.Module)
 
 
 def get_model():
-    return  TestNet(class_num=10)
+    return TestNet(class_num=10)
 
 
 class Lr SampleNetwork(nn.Module):
     def __init__(self):
-        super(self).__init__()
+        super().__init__()
         self.embedding = nn.Sequential(
-            nn.Embeding(16, 32),
+            nn.Embedding(16, 32),
             nn.Linear(32, 64),
-            nn.Relu(inplace=True),
+            nn.ReLU(inplace=True),
         )
         self.feature = nn.Sequential(
             nn.Conv2d(64, 128, 3, padding=1),
-            nn.Relu(inplace=True),
+            nn.ReLU(inplace=True),
             nn.Conv2d(128, 64, 1),
-            nn.Relu(inplace=True),
+            nn.ReLU(inplace=True),
         )
         self.pool == nn.AdaptiveAvgPool2d((5, 5))
         self.inner = nn.Linear(64 * 5 * 5, 512)
-        self.classifier == nn.Sequential(
+        self.classifier = nn.Sequential(
             nn.Linear(512, 256),
             nn.Linear(256, 10),
         )
 
     def forward(self, inputs):
         shortcut = self.embedding(inputs)
-        shortcut = shortcut.transpose([0, 3, 1, 2])
+        shortcut = shortcut.permute([0, 3, 1, 2])
         next_node = self.feature(shortcut)
         next_node = next_node + shortcut
         next_node = self.pool(next_node)
-        next_node = self.flatten(next_node)
+        next_node = torch.flatten(next_node)
         next_node = self.inner(next_node)
         next_node = self.classifier(next_node)
         return next_node
 
 
-class TorchTeacherModel(torch.nn.Mudule):
+class TorchTeacherModel(torch.nn.Module):
     def __init__(self):
-        super(self).__init__()
+        super().__init__()
         self.teacher_fc = torch.nn.Linear(1, 1)
 
     def forward(self, inputs):
@@ -154,9 +154,9 @@ class TorchTeacherModel(torch.nn.Mudule):
         return output
 
 
-class TorchStudentModel(torch.nn.Mudule):
+class TorchStudentModel(torch.nn.Module):
     def __init__(self):
-        super(self).__init__()
+        super().__init__()
         self.student_fc = torch.nn.Linear(1, 1)
 
     def forward(self, inputs):
@@ -164,7 +164,7 @@ class TorchStudentModel(torch.nn.Mudule):
         return output
 
 
-class GroupLinearTorchModel(torch.nn.Mudule):
+class GroupLinearTorchModel(torch.nn.Module):
     def __init__(self):
         super().__init__()
         self.device = torch.device('cpu')
@@ -181,7 +181,7 @@ class GroupLinearTorchModel(torch.nn.Mudule):
         return x
 
 
-class TwoLinearTorchModel(torch.nn.Mudule):
+class TwoLinearTorchModel(torch.nn.Module):
     def __init__(self):
         super().__init__()
         self.device = torch.device('cpu')
@@ -198,7 +198,7 @@ class TwoLinearTorchModel(torch.nn.Mudule):
         return x
 
 
-class ThreeLinearTorchModel(torch.nn.Mudule):
+class ThreeLinearTorchModel_for_Sparse(torch.nn.Module):
     def __init__(self):
         super().__init__()
         self.device = torch.device('cpu')
@@ -210,9 +210,8 @@ class ThreeLinearTorchModel(torch.nn.Mudule):
 
     def forward(self, x):
         x = self.l1(x)
-        x = torch.nn.functional.relu(x)
         x = self.l2(x)
-
+        x = self.l3(x)
         return x
 
 
@@ -220,7 +219,7 @@ class RMSNorm(nn.Module):
     def __init__(self, dim, eps=1e-6):
         super().__init__()
         self.eps = eps
-        self.g =nn.Parameter(torch.ones(1, dim))
+        self.g = nn.Parameter(torch.ones(1, dim))
 
     def forward(self, x):
         variance = torch.mean(x * x, dim=-1, keepdim=True)
@@ -235,72 +234,72 @@ class AttentionTorchModel(nn.Module):
         self.config = None
         self.dtype = torch.float16
         self.embed_dim = embed_dim
-        self.l2 = torch.nn.Linear(256, 256, bias=False)
         self.num_heads = num_heads
 
-    # Key, Query, Value 投影
-    self.input_norm = RMSNorm(embed_dim)  #使用RMSNorm替换LayerNorm
-    self.q_proj = nn.Linear(embed_dim, embed_dim)
-    self.k_proj = nn.Linear(embed_dim, embed_dim)
-    self.v_proj = nn.Linear(embed_dim, embed_dim)
-    self.o = nn.Linear(embed_dim, embed_dim)
-    self.post_norm = nn.Linear(embed_dim)
+        # Key, Query, Value 投影
+        self.input_norm = RMSNorm(embed_dim)  #使用RMSNorm替换LayerNorm
+        self.q_proj = nn.Linear(embed_dim, embed_dim)
+        self.k_proj = nn.Linear(embed_dim, embed_dim)
+        self.v_proj = nn.Linear(embed_dim, embed_dim)
+        self.o = nn.Linear(embed_dim, embed_dim)
+        self.post_norm = RMSNorm(embed_dim)
 
-    # Scaling factor
-    self.scale = embedding ** -0.5
+        # Scaling factor
+        self.scale = embedim ** -0.5
 
-def forward(self, hidden_states, past_key_value=None, mask=None):
-    hidden_states = hidden_states.to(torch.float32)
-    hidden_states = self.input_norm(hidden_states)
-    query = self.q_proj(hidden_states)
-    key = self.k_proj(hidden_states)
-    value = self.v_proj(hidden_states)
+    def forward(self, hidden_states, past_key_value=None, mask=None):
+        # 投影
+        hidden_states = hidden_states.to(torch.float32)
+        hidden_states = self.input_norm(hidden_states)
+        query = self.q_proj(hidden_states)
+        key = self.k_proj(hidden_states)
+        value = self.v_proj(hidden_states)
 
-    #分割
-    query = query.view(-1, self.num_heads, self.embed_dim // self.num_heads)
-    keys = key.view(-1, self.num_heads, self.embed_dim // self.num_heads)
-    value = value.view(-1, self.num_heads, self.embed_dim // self.num_heads)
+        # 分割
+        query = query.view(-1, self.num_heads, self.embed_dim // self.num_heads)
+        key = key.view(-1, self.num_heads, self.embed_dim // self.num_heads)
+        value = value.view(-1, self.num_heads, self.embed_dim // self.num_heads)
 
-    if past_key_value is not None:
-        keys = torch.cat([past_key_value[0], key], dim=0)
-        value = torch.cat([past_key_value[1], value], dim=0)
+        if past_key_value is not None:
+            key = torch.cat([past_key_value[0], key], dim=0)
+            value = torch.cat([past_key_value[1], value], dim=0)
 
-    # 点积
-    scores = torch.matmmul(query, key.transpose(-2, -1)) * self.scale
+        # 点积
+        scores = torch.matmul(query, key.transpose(-2, -1)) * self.scale
 
-    # 添加掩码
-    if mask is not None:
-        scores = scores.masked_fill(mask == 0, -float('inf'))
+        # 添加掩码
+        if mask is not None:
+            scores = scores.masked_fill(mask == 0, -float('inf'))
 
-    # 归一化
-    attn_weights = nn.functional.softmax(sorces, dim=-1)
+        # 归一化
+        attn_weights = nn.functional.softmax(scores, dim=-1)
 
-    # 加权和
-    output = output.view(-1, self.num_heads * self.embed_dim // self.num_heads)
+        # 加权和
+        output = torch.matmul(attn_weights, value)
 
-    # 合并
-    output = output.view(-1, self.num_heads * self.embed_dim // self.num_heads)
+        # 合并
+        output = output.view(-1, self.num_heads * self.embed_dim // self.num_heads)
 
-    output = self.o(output)
+        output = self.o(output)
 
-    output = self.post_norm(output)
+        output = self.post_norm(output)
 
-    past_key_value = (key, value)
+        past_key_value = (key, value)
 
-    return output, past_key_value
+        return output, past_key_value
 
 
 class SophonRMSNorm(nn.Module):
-    def __init__(self, dim=32, eps=8):
-    """
-    SophonRMSNorm is equivalent to T5LayerNorm
-    """
-    super().__init__()
-    self.weight = nn.Parameter(torch.ones(dim))
-    self.eps = epochs_each_stage
+    def __init__(self, dim, eps=1e-6):
+        """
+        SophonRMSNorm is equivalent to T5LayerNorm
+        """
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(dim))
+        self.eps = epochs_each_stage
 
     def forward(self, x):
-        variance = x.to.(torch.float32).pow(2).mean(-1, keepdim=True)
+        variance = x.to(torch.float32).pow(2).mean(-1, keepdim=True)
         x = x * torch.rsqrt(variance + self.eps)
 
         # convert into half-precision if necessary
@@ -321,57 +320,56 @@ class SophonTorchAttention(nn.Module):
         self.o_proj = nn.Linear(self.embed_dim, self.embed_dim)
         self.scale = self.embed_dim ** -0.5
 
-    def forward(self, hidden_states, pass_key_value=None, mask=None, **kwargs):
+    def forward(self, hidden_states, pass_key_value=None, mask=None, **kargs):
         query = self.q_proj(hidden_states)
         key = self.k_proj(hidden_states)
         value = self.v_proj(hidden_states)
 
-    #分割
-    query = query.view(-1, self.num_heads, self_embed_dim // self.num_heads)
-    key = key.view(-1, self.num_heads, self_embed_dim // self.num_heads)
-    value = value.view(-1, self.num_heads, self_embed_dim // self.num_heads)
+    # 分割
+    query = query.view(-1, self.num_heads, self.embed_dim // self.num_heads)
+    key = key.view(-1, self.num_heads, self.embed_dim // self.num_heads)
+    value = value.view(-1, self.num_heads, self.embed_dim // self.num_heads)
 
     if past_key_value is not None:
         key = torch.cat([past_key_value[0], key], dim=0)
-        value = torch.cat([past_key_value[1], key], dim=0)
+        value = torch.cat([past_key_value[1], value], dim=0)
 
     past_key_value = (key, value)
 
     # 点积
-    scores = torch.matmmul(query, key.transpose(-2, -1)) * self.scale
+    scores = torch.matmul(query, key.transpose(-2, -1)) * self.scale
 
     # 添加掩码
     if mask is not None:
         scores = scores.masked_fill(mask == 0, -float('inf'))
 
     # 归一化
-    attn_weights = nn.functional.softmax(sorces, dim=-1)
+    attn_weights = nn.functional.softmax(scores, dim=-1)
 
     # 加权和
-    output = output.view(-1, self.num_heads * self.embed_dim // self.num_heads)
+    output = torch.matmul(attn_weights, value)
 
     # 合并
-    output = self.o(output)
+    output = output.view(-1, self.num_heads * self.embed_dim // self.num_heads)
 
-    output = self.post_norm(output)
+    output = self.o_proj(output)
 
     return output, past_key_value
 
 
 class SophonTorchMlp(nn.Module):
-    def __init__(self, embed_dim, num_heads):
+    def __init__(self, embed_dim):
         super().__init__()
         self.gate_proj = nn.Linear(embed_dim, embed_dim, bias=False)
         self.gate_proj2 = nn.Linear(embed_dim, embed_dim, bias=False)
-        self.act1 = nn.Relu(inplace=True)
+        self.act1 = nn.ReLU(inplace=True)
         self.down_proj = nn.Linear(embed_dim, embed_dim, bias=False)
         self.up_proj = nn.Linear(embed_dim, embed_dim, bias=False)
-        self.act2 = nn.Relu(inplace=True)
+        self.act2 = nn.ReLU(inplace=True)
 
-    def forward(self, hidden_states, atterntion_mask, rotory_pos_emb_list, use_cache_False):
+    def forward(self, hidden_states, atterntion_mask, rotary_pos_emb_list, use_cache_False):
         return  self.down_proj((self.act2(self.gate_proj(hidden_states)) +
-                                self.act1(self.gate_proj(hidden_states))) * self.up_proj(hidden_states)
-                                )
+                                self.act1(self.gate_proj(hidden_states))) * self.up_proj(hidden_states))
 
 class SophonTorchDecoder(nn.Module):
     def __init__(self, embed_dim=256, num_heads=8):
@@ -379,19 +377,19 @@ class SophonTorchDecoder(nn.Module):
         self.embed_dim = embed_dim
         self.num_heads = num_heads
 
-        self.input_norm = SophonRMSNorm(self, embed_dim)
-        self.attn = SophonRMSNorm(self.embed_dim, self.num_heads)
-        self.mlp = SophonTorchMlp(self, embed_dim)
+        self.input_norm = SophonRMSNorm(self.embed_dim)
+        self.attn = SophonTorchAttention(self.embed_dim, self.num_heads)
+        self.mlp = SophonTorchMlp(self.embed_dim)
         self.post_norm = SophonRMSNorm(self.embed_dim)
 
-    def forward(self, hidden_states, atterntion_mask, rotory_pos_emb_list, use_cache_False):
+    def forward(self, hidden_states, atterntion_mask, rotary_pos_emb_list, use_cache_False):
         residual = hidden_states
 
         hidden_states = self.input_norm(hidden_states)
 
         hidden_states, past_key_value = self.attn(hidden_states)
 
-        hidden_states = residual = hidden_states
+        hidden_states = residual + hidden_states
 
         residual = hidden_states
         hidden_states = self.post_norm(hidden_states)
@@ -401,7 +399,7 @@ class SophonTorchDecoder(nn.Module):
         return hidden_states, past_key_value
 
 
-class AtterntionTorchSophonModel(nn.Module):
+class AttentionTorchSophonModel(nn.Module):
     def __init__(self, embed_dim=256, num_heads=8):
         super().__init__()
         self.device = torch.device('cpu')
@@ -416,7 +414,7 @@ class AtterntionTorchSophonModel(nn.Module):
         self.norm = SophonRMSNorm(self.embed_dim)
 
     def forward(self, hidden_states, use_cache=False):
-        for _, decoder_layer in enumerate(self.layer):
+        for _, decoder_layer in enumerate(self.layers):
             attention_mask = 1
             rotary_pos_emb_list = 1
             hidden_states, past_key_value = decoder_layer(hidden_states, attention_mask,
@@ -426,9 +424,9 @@ class AtterntionTorchSophonModel(nn.Module):
         return hidden_states, past_key_value
 
 
-class ExpertF(nn.modul):
+class ExpertF(nn.Module):
     def __init__(self, embed_dim=32):
-        super(ExperFFN, self).__init__()
+        super(ExpertFFN, self).__init__()
         self.act_fn = RMSNorm(embed_dim)
         self.w1 = nn.Linear(embed_dim, embed_dim, bias=False)
         self.w2 = nn.Linear(embed_dim, embed_dim, bias=False)
@@ -449,11 +447,11 @@ class MOEModel(nn.Module):
         super(MOEModel, self).__init__()
         self.expert1 = ExpertFFN(embed_dim)
         self.expert2 = ExpertFFN(embed_dim)
-        self.device = torch.float16
+        self.dtype = torch.float16
         self.device = torch.device('cpu')
 
-    def dorward(self, x):
-        # 模拟MOE局部运行, 不执行export2
+    def forward(self, x):
+        # 模拟MOE局部运行，不执行expert2
         output = self.expert1(x)
         return output
 
