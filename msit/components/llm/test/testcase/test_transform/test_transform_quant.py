@@ -1,9 +1,15 @@
 import os
-import pytest
-from clang import cindex
+import sys
+
 from unittest.mock import patch, mock_open, MagicMock
-from msit_llm.transform.float_atb_to_quant_atb.transform_quant import TransformQuant, transform_quant
+import pytest
+
+from clang import cindex
+
 from msit_llm.common.log import logger
+
+from msit_llm.transform.float_atb_to_quant_atb.transform_quant import TransformQuant, transform_quant
+
 
 # Mocking the necessary modules and functions
 @pytest.fixture
