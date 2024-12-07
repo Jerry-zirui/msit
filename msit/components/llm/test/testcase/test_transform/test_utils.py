@@ -1,14 +1,14 @@
+from __future__ import print_function
+
 import os
 import string
 
 import pytest
+
 from unittest.mock import patch, MagicMock
 
 from msit_llm.transform.float_atb_to_quant_atb.utils import (
-    print_spelling,
-    print_update_info,
     check_libclang_so,
-    get_args_and_options,
     filter_chinese_char,
     update_contents,
     CODE_CHAR,
