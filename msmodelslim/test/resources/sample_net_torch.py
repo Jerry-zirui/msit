@@ -454,10 +454,3 @@ class MOEModel(nn.Module):
         # 模拟MOE局部运行，不执行expert2
         output = self.expert1(x)
         return output
-
-
-
-
-
-
-
