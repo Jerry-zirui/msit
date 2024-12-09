@@ -41,6 +41,10 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import (
     smooth_ln_fcs,
     os_ln_fcs,
     weight_aware,
+    QuantV2QwenBlock,
+    QuantVisualAttentionBlock,
+    LlavaQuantDecoder,
+    LlavaClipVision
 )
 
 try:
@@ -513,6 +517,15 @@ class AntiOutlier(object):
         return calib_data
 
     def _process(self):
+        if self.cfg.anti_method == 'm7':
+            self.antiForMultiModel(self.cfg, self.model)
+            for data in tqdm(self.calib_data):
+                if isinstance(data, tuple) or isinstance(data, list):
+                    self.model(*data)
+                elif isinstance(data, dict):
+                    self.model(**data)
+            return
+
         act_stats = self.os_stats()
         if self.cfg.anti_method == 'm4':
             num_attention_heads = self.get_num_attention_heads()
@@ -569,3 +582,42 @@ class AntiOutlier(object):
                         )
                     if attach_op is not None and Multiplier is not None and isinstance(norm_module, Multiplier):
                         attach_op(self.model, norm_module, linear_modules, linear_names)
+    
+    def antiForMultiModel(self, cfg, model):
+        def _set_module(ori_mod, submodule_key, module):
+            tokens = submodule_key.split('.')
+            sub_tokens = tokens[:-1]
+            cur_mod = ori_mod
+            for s in sub_tokens:
+                cur_mod = getattr(cur_mod, s)
+            setattr(cur_mod, tokens[-1], module)
+        
+        for name, mod in model,named_modules():
+            if mod.__class__.__name__ == 'QWenBlock':
+                quant_mod = QuantV2QwenBlock(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                del mod
+            elif mod.__class__.__name__ == 'VisualAttentionBlock':
+                quant_mod = QuantVisualAttentionBlock(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                del mod
+            elif mod.__class__.__name__ == 'LlamaDecoderLayer':
+                quant_mod = LlavaQuantDecoder(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                del mod
+            elif mod.__class__.__name__ == 'CLIPEncoderLayer':
+                quant_mod = LlavaClipVision(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                del mod
