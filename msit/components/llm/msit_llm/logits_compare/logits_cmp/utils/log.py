@@ -1,3 +1,4 @@
+# coding=utf-8
 # Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-class LogitsComparison:
-    def __init__(self):
-        pass
-    
+from components.utils.log import logger
+
+logger.name = 'msit_logitsCmp_logger'

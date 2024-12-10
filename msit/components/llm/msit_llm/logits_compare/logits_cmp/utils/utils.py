@@ -1,4 +1,4 @@
-# Copyright (c) 2023-2023 Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,9 +14,12 @@
 
 import os
 import argparse
+import subprocess
 
 from random import Random
 from datetime import datetime, timedelta, timezone
+
+from utils.log import logger
 
 MSIT_BAD_CASE_FOLDER_NAME = 'msit_bad_case'
 
@@ -32,6 +35,36 @@ def check_int_args_max_limit(args):
 def check_valid_args(args):
 
     return True
+
+def check_npu() -> bool:
+    try:
+        ret = subprocess.run(['npu-smi'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if ret.returncode == 0:
+            return True
+        else:
+            logger.error("NPU is not available, please check")
+            raise RuntimeError
+    except FileNotFoundError:
+        return False
+
+def check_gpu() -> bool:
+    try:
+        ret = subprocess.run(['nvidia-smi'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if ret.returncode == 0:
+            return True
+        else:
+            logger.error("GPU is not available, please check")
+            raise RuntimeError
+    except FileNotFoundError:
+        return False
+
+def execute_command(cmd, info_need=True):
+    if info_need:
+        logger.info('Execute command:%s' % " ".join(cmd))
+    process = subprocess.Popen(cmd, shell=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if process.returncode != 0:
+        logger.error('Failed to execute command:%s' % " ".join(cmd))
+        raise RuntimeError
 
 def get_args():
     parser = argparse.ArgumentParser()
@@ -56,12 +89,6 @@ def get_args():
         "-np",
         type=str,
         help="The path of the results of NPU inference"
-    )
-    parser.add_argument(
-        "--environment",
-        "-en",
-        choices=["npu", "gpu", "NPU", "GPU"],
-        help="The environment for dump logits"
     )
     parser.add_argument(
         "--gpu_run_script",

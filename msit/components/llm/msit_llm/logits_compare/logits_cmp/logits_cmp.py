@@ -22,15 +22,8 @@ from utils.utils import check_valid_args
 
 def logits_evaluation(args:LogitsComparisonArgsAdapter):
     if (args.run_mode == "dump"):
-        if (args.bad_case_list != None):
             logits_dump = LogitsDump(args.bad_case_list, args.gpu_run_script, args.npu_run_script,
-                                     args.token_length, args.environment)
-            logits_dump.dump_logits()
-        else:
-            check_valid_args()
-            bad_case_list = Analyzer.from_csv(args.gpu_result_path, args.npu_result_path)
-            logits_dump = LogitsDump(bad_case_list, args.gpu_run_script, args.npu_run_script,
-                                     args.token_length, args.environment)
+                                     args.token_length, args.gpu_result_path, args.npu_result_path)
             logits_dump.dump_logits()
     elif (args.run_mode == "compare"):
         check_valid_args()

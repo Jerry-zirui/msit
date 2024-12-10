@@ -13,14 +13,13 @@
 # limitations under the License.
 
 class LogitsComparisonArgsAdapter():
-    def __init__(self, run_mode, gpu_result_path, npu_result_path, environment,
-                 dataset, gpu_run_script, npu_run_script, output, token_length, 
+    def __init__(self, run_mode, gpu_result_path, npu_result_path, dataset, 
+                 gpu_run_script, npu_run_script, output, token_length, 
                  bad_case_list, gpu_logits_path, npu_logits_path, cosine_similarity, 
                  KL_divergence, L1_Norm):
         self.run_mode = run_mode
         self.gpu_result_path = gpu_result_path
         self.npu_result_path = npu_result_path
-        self.environment = environment
         self.gpu_run_script = gpu_run_script
         self.npu_run_script = npu_run_script
         self.dataset = dataset
@@ -38,7 +37,6 @@ class LogitsComparisonArgsAdapter():
         args_dict.update({'--run_mode':self.run_mode})
         args_dict.update({'--gpu_result_path':self.gpu_result_path})
         args_dict.update({'--npu_result_path':self.npu_result_path})
-        args_dict.update({'--environment':self.environment})
         args_dict.update({'--gpu_run_script':self.gpu_run_script})
         args_dict.update({'--npu_run_script':self.npu_run_script})
         args_dict.update({'--dataset':self.dataset})

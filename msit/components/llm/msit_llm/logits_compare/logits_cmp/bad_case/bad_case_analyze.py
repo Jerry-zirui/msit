@@ -139,7 +139,7 @@ class Analyzer(object):
             raise KeyError
     
     @classmethod
-    def _compare_golden_with_test(cls, golden_df, test_df) -> None:
+    def _compare_golden_with_test(cls, golden_df, test_df) -> pd.DataFrame:
         logger.info("Analyzing...")
         merged_df = golden_df.merge(test_df, on='queries', how='left', suffixes=('_golden', '_test'), indicator=True)
 
