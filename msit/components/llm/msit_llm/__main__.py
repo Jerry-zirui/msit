@@ -510,17 +510,9 @@ class Transform(BaseCommand):
 
             transform(source_path=args.source, to_quant=args.to_quant, quant_disable_names=quant_disable_names)
         elif scenario == SCENARIOS.float_atb_to_quant_atb:
-            from msit_llm.transform.float_atb_to_quant_atb import transform_quant
-
-            transform_quant.transform_quant(source_path=args.source, enable_sparse=args.enable_sparse)
+            logger.error("Current do not support float ATB model transform to quant ATB model.")
         elif scenario == SCENARIOS.torch_to_float_atb:
-            from msit_llm.transform.torch_to_float_atb import transform_float
-
-            if args.analyze:
-                transform_float.transform_report(source_path=args.source)
-            else:
-                transform_float.transform_float(source_path=args.source, atb_model_path=args.atb_model_path)
-
+            logger.error("Current do not support Torch model transform to float ATB model.")
         else:
             message = f"Neither config.json + py or cpp found in {args.source}, not supported"
             logger.error(message)
