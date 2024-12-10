@@ -6,10 +6,10 @@ import gc
 import stat
 import copy
 import functools
-from typing import OrderedDict, Mapping
+from typing import OrderedDict, Mapping, Optional, Tuple, List
+from easydict import EasyDict
 import inspect
 from collections import OrderedDict as OrderedDict_CHECK
-
 from tqdm import tqdm
 from tqdm.contrib import tzip
 
@@ -40,9 +40,17 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import (
     iter_smooth,
     smooth_ln_fcs,
     os_ln_fcs,
-    weight_aware,
+    weight_aware
 )
 
+try:
+    from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import migration, migration_vit
+except ImportError:
+    migration, migration_vit = None, None
+    msmodelslim_logger.warning(
+        "The current CANN version does not support importing the migration and migration_vit packages."
+    )
+ 
 try:
     from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import attach_op, Multiplier
 except ImportError:
@@ -218,6 +226,11 @@ class AntiOutlier(object):
             norm_class_name=None,
     ):
         self.logger = msmodelslim_logger
+        if self.check_multimodel(model) and cfg.anti_method == 'm2':
+            self.cfg = cfg
+            self.model = model
+            self.calib_data = calib_data
+            return
 
         if norm_class_name is not None and not isinstance(norm_class_name, str):
             raise TypeError("norm_class_name must be str, please check it.")
@@ -512,7 +525,23 @@ class AntiOutlier(object):
 
         return calib_data
 
+    def check_multimodel(self, model):
+        if(model.config.architectures[0] == 'LlavaForConditionalGeneration' or 
+            (model.config.architectures[0]  == 'QWenLMHeadModel' and 
+            hasattr(model.config, 'visual'))  ):
+            return True
+        return False
+
     def _process(self):
+        if self.check_multimodel(self.model) and self.cfg.anti_method == 'm2':
+            self.antiForMultimodal(self.cfg, self.model)
+            for data in tqdm(self.calib_data):
+                if isinstance(data, tuple) or isinstance(data, list):
+                    self.model(*data)
+                elif isinstance(data, dict):
+                    self.model(**data)
+            return
+
         act_stats = self.os_stats()
         if self.cfg.anti_method == 'm4':
             num_attention_heads = self.get_num_attention_heads()
@@ -569,3 +598,625 @@ class AntiOutlier(object):
                         )
                     if attach_op is not None and Multiplier is not None and isinstance(norm_module, Multiplier):
                         attach_op(self.model, norm_module, linear_modules, linear_names)
+    def antiForMultimodal(self,cfg,model):
+        def _set_module(ori_mod, submodule_key, module):
+            tokens = submodule_key.split('.')
+            sub_tokens = tokens[:-1]
+            cur_mod = ori_mod
+            for s in sub_tokens:
+                cur_mod = getattr(cur_mod, s)
+            setattr(cur_mod, tokens[-1], module)
+
+        for name, mod in model.named_modules():             
+            if mod.__class__.__name__ == 'QWenBlock' or mod.__class__.__name__ == 'Qwen2DecoderLayer':
+                quant_mod = QuantV2QwenBlock(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                print('[replace] llm QuantV2QwenBlock cac_migrate')
+                del mod
+
+            elif mod.__class__.__name__ == 'VisualAttentionBlock' or mod.__class__.__name__ == 'SiglipAttention':
+                quant_mod = QuantVisualAttentionBlock(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                print('[replace] vit QuantVisualAttentionBlock cac_migrate')
+                del mod
+
+            elif mod.__class__.__name__ == 'LlamaDecoderLayer':
+                quant_mod = LlavaQuantDecoder(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                print('[replace] llava llm LlavaQuantDecoder cac_migrate')
+                del mod
+            elif mod.__class__.__name__ == 'CLIPEncoderLayer':
+                quant_mod = LlavaClipVision(mod, cfg, name)
+                if hasattr(mod, '_hf_hook'):
+                    add_hook_to_module(quant_mod, mod._hf_hook)
+                    remove_hook_from_module(mod)
+                _set_module(model, name, quant_mod)
+                print('[replace] llava vision LlavaClipVision cac_migrate')
+                del mod
+
+class QuantV2QwenBlock(nn.Module):
+    def __init__(self, org_layer, cfg, layername):
+        super().__init__()
+        self.self_attn = org_layer.attn
+        self.mlp = org_layer.mlp
+        self.input_layernorm = org_layer.ln_1
+        self.post_attention_layernorm = org_layer.ln_2
+        self.do_smooth_attn = False
+        self.do_smooth_ffn = False
+        self.cfg = cfg
+        self.layername = layername
+
+        self.cac_migrate_attn = True
+        self.cac_migrate_mlp = True
+
+    def forward(
+        self,
+        hidden_states: Optional[Tuple[torch.FloatTensor]],
+        rotary_pos_emb: Optional[List[List[torch.Tensor]]] = None,
+        registered_causal_mask: Optional[torch.Tensor] = None,
+        layer_past: Optional[Tuple[torch.Tensor]] = None,
+        attention_mask: Optional[torch.FloatTensor] = None,
+        head_mask: Optional[torch.FloatTensor] = None,
+        encoder_hidden_states: Optional[torch.Tensor] = None,
+        encoder_attention_mask: Optional[torch.FloatTensor] = None,
+        use_cache: Optional[bool] = False,
+        output_attentions: Optional[bool] = False,
+        observation_mask: Optional[bool] = None,
+    ):
+
+        org_hidden_states = copy.deepcopy(hidden_states)
+        # Self Attention
+        if self.do_smooth_attn:
+            hidden_states = self.input_layernorm(hidden_states)
+            attn_ln = self.input_layernorm
+            attn_ln_all = [self.self_attn.c_attn]
+            disable_fcs_quant_input(attn_ln_all)
+            smooth(hidden_states, attn_ln_all, attn_ln, self.cfg, search_smooth=self.cfg.search_smooth)
+            enable_fcs_quant_input(attn_ln_all)
+            self.do_smooth_attn = False
+        
+        layernorm_output = self.input_layernorm(org_hidden_states)
+
+        if self.cac_migrate_attn:
+            weight_all = self.self_attn.c_attn.weight
+            bias_list = None
+            if self.self_attn.c_attn.bias is not None:
+                bias_list = torch.cat([self.self_attn.c_attn.bias])
+
+            extra_dict = {
+                'split_size': self.self_attn.split_size,
+                'num_heads': self.self_attn.num_heads,
+                'head_dim': self.self_attn.head_dim,
+                'scale_attn_weights': self.self_attn.scale_attn_weights,
+                'head_mask': head_mask,
+                'observation_mask': observation_mask,
+                'attention_mask': attention_mask,
+            }
+            # update scale
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+            best_scale = \
+                migration(layernorm_output, weight_all, a_qconfig, w_qconfig, 'qkv', extra_dict, bias=bias_list)
+            layernorm_output /= best_scale
+            self.self_attn.c_attn.weight.data *= best_scale
+
+            self.input_layernorm.weight.data = self.input_layernorm.weight.data.to('npu')
+            self.input_layernorm.weight.data /= best_scale
+            self.cac_migrate_attn = False
+        # Self Attention
+        attn_outputs = self.self_attn(
+            hidden_states=layernorm_output,
+            rotary_pos_emb=rotary_pos_emb,
+            registered_causal_mask=registered_causal_mask,
+            layer_past=layer_past,
+            attention_mask=attention_mask,
+            head_mask=head_mask,
+            use_cache=use_cache,
+            output_attentions=output_attentions,
+        )
+        attn_output = attn_outputs[0]
+        outputs_tmp = attn_outputs[1:]
+        residual = hidden_states
+
+        layernorm_input = residual + attn_output
+        
+        if self.do_smooth_ffn:
+            hidden_states = self.post_attention_layernorm(org_hidden_states)
+            ffn_ln = self.post_attention_layernorm
+            ffn_ln_all = [self.mlp.w1, self.mlp.w2]
+            disable_fcs_quant_input(ffn_ln_all)
+            smooth(hidden_states, ffn_ln_all, ffn_ln, self.cfg, search_smooth=self.cfg.search_smooth)
+            enable_fcs_quant_input(ffn_ln_all)
+            self.do_smooth_ffn = False
+        
+        layernorm_output = self.post_attention_layernorm(layernorm_input)
+        residual = layernorm_input
+
+        if self.cac_migrate_mlp:            
+            weight_list = torch.cat([self.mlp.w2.weight,  # gate_proj
+                                     self.mlp.w1.weight]) # up_proj
+            extra_dict = {
+                'observation_mask': observation_mask, 
+            }
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+
+            best_scale = \
+                migration(layernorm_output, weight_list, a_qconfig, w_qconfig, 'up_and_gate', extra_dict)
+            # update scale
+            layernorm_output /= best_scale
+            self.mlp.w1.weight.data *= best_scale
+            self.mlp.w2.weight.data *= best_scale
+            self.post_attention_layernorm.weight.data /= best_scale
+            self.cac_migrate_mlp = False
+
+
+        mlp_output = self.mlp(layernorm_output)
+        
+
+        hidden_states = residual + mlp_output
+        
+        outputs = (hidden_states,)
+        
+        if use_cache:
+            outputs += outputs_tmp
+        else:
+            outputs += outputs_tmp[1:]
+
+        return outputs
+    
+class QuantVisualAttentionBlock(nn.Module):
+    def __init__(self, org_layer, cfg, layername):
+        super().__init__()
+        self.ln_1 = org_layer.ln_1
+        self.ln_2 = org_layer.ln_2
+        self.attn = org_layer.attn
+        self.mlp = org_layer.mlp
+        self.ln_1_kv = org_layer.ln_1_kv if hasattr(org_layer, 'ln_1_kv') else None
+
+        self.cfg = cfg
+        self.layername = layername
+
+        self.cac_migrate_attn = True
+        self.cac_migrate_mlp = True
+
+    def attention(
+            self,
+            q_x: torch.Tensor,
+            k_x: Optional[torch.Tensor] = None,
+            v_x: Optional[torch.Tensor] = None,
+            attn_mask: Optional[torch.Tensor] = None,
+    ):
+        k_x = k_x if k_x is not None else q_x
+        v_x = v_x if v_x is not None else q_x
+        
+        attn_mask = attn_mask.to(q_x.dtype) if attn_mask is not None else None
+        return self.attn(q_x, k_x, v_x, attn_mask=attn_mask)
+
+    def forward(
+            self,
+            q_x: torch.Tensor,
+            k_x: Optional[torch.Tensor] = None,
+            v_x: Optional[torch.Tensor] = None,
+            attn_mask: Optional[torch.Tensor] = None,
+            observation_mask: Optional[bool] = None,
+    ):
+        k_x = self.ln_1_kv(k_x) if hasattr(self, "ln_1_kv") and k_x is not None else None
+        v_x = self.ln_1_kv(v_x) if hasattr(self, "ln_1_kv") and v_x is not None else None
+        post_ln_1 = self.ln_1(q_x)
+        if self.cac_migrate_attn:
+            cmx = post_ln_1.max(0)[0].max(0)[0]
+            cmn = post_ln_1.min(0)[0].min(0)[0]
+            shift = (cmx + cmn) / 2
+            post_ln_1 -= shift
+            assert self.attn.in_proj.bias is not None
+            self.attn.in_proj.bias.data += shift @ self.attn.in_proj.weight.data.T
+
+            # calculate scale
+            weight_list = torch.cat([self.attn.in_proj.weight])
+            extra_dict = {
+                'hidden_size_per_partition': self.attn.hidden_size_per_partition,
+                'norm_factor': self.attn.norm_factor,
+                'hidden_size_per_attention_head': self.attn.hidden_size_per_attention_head,
+                'num_attention_heads_per_partition': self.attn.num_attention_heads_per_partition,
+                'attn_mask': attn_mask,
+                'bias': torch.cat([self.attn.in_proj.bias]),
+                'shift': shift,
+            }
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+
+            # update scale
+            best_scale = \
+                migration_vit(post_ln_1, weight_list, a_qconfig, w_qconfig, 'vit_qkv_function', extra_dict)
+            post_ln_1 /= best_scale
+            ## linear and ln
+            self.attn.in_proj.weight.data *= best_scale
+            self.ln_1.bias.data -= shift
+            self.ln_1.weight.data /= best_scale
+            self.ln_1.bias.data /= best_scale
+            self.cac_migrate_attn = False
+            
+
+        x = q_x + self.attention(q_x=post_ln_1, k_x=k_x, v_x=v_x, attn_mask=attn_mask)
+        
+        post_ln_2 = self.ln_2(x)
+        
+        if self.cac_migrate_mlp:
+            cmx = post_ln_2.max(0)[0].max(0)[0]
+            cmn = post_ln_2.min(0)[0].min(0)[0]
+            shift = (cmx + cmn) / 2
+            post_ln_2 -= shift
+            assert self.mlp.c_fc.bias is not None
+            self.mlp.c_fc.bias.data += shift @ self.mlp.c_fc.weight.data.T
+            # calculate scale
+            weight_list = torch.cat([self.mlp.c_fc.weight])
+            extra_dict = {
+                'bias': torch.cat([self.mlp.c_fc.bias]),
+                'shift': shift,
+                'observation_mask': None
+                }
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+
+            # update scale
+            best_scale = \
+                migration_vit(post_ln_2, weight_list, a_qconfig, w_qconfig, 'c_fc', extra_dict)
+            post_ln_2 /= best_scale
+            ## linear and ln
+            self.mlp.c_fc.weight.data *= best_scale
+            self.ln_2.bias.data -= shift
+            self.ln_2.weight.data /= best_scale
+            self.ln_2.bias.data /= best_scale
+            self.cac_migrate_mlp = False
+
+        x = x + self.mlp(post_ln_2)
+        return x
+    
+class LlavaQuantDecoder(nn.Module):
+    def __init__(self, org_layer, cfg, layername):
+        super().__init__()
+        self.self_attn = org_layer.self_attn 
+        self.mlp = org_layer.mlp
+        self.input_layernorm = org_layer.input_layernorm 
+        self.post_attention_layernorm = org_layer.post_attention_layernorm
+        self.act_fn = org_layer.mlp.act_fn
+
+        self.do_smooth_attn = False
+        self.do_smooth_ffn = False
+
+        self.cfg = cfg
+        self.layername = layername
+
+        self.cac_migrate_attn = True
+        self.cac_migrate_mlp = True
+
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        attention_mask: Optional[torch.Tensor] = None,
+        position_ids: Optional[torch.LongTensor] = None,
+        past_key_value: Optional[Tuple[torch.Tensor]] = None,
+        output_attentions: Optional[bool] = False,
+        use_cache: Optional[bool] = False,
+        observation_mask: Optional[bool] = None,
+        **kwargs,
+    ) -> Tuple[torch.FloatTensor, Optional[Tuple[torch.FloatTensor, torch.FloatTensor]]]:
+        residual = hidden_states
+        hidden_states = self.input_layernorm(hidden_states)
+        if self.cac_migrate_attn:
+            weight_list = torch.cat([self.self_attn.q_proj.weight,
+                                     self.self_attn.k_proj.weight,
+                                     self.self_attn.v_proj.weight])
+            bias_list = None
+
+            extra_dict = {
+                'num_heads': self.self_attn.num_heads,
+                'num_key_value_heads': self.self_attn.num_key_value_heads,
+                'num_key_value_groups': self.self_attn.num_key_value_groups,
+                'cos_cached': self.self_attn.rotary_emb.cos_cached,
+                'sin_cached': self.self_attn.rotary_emb.sin_cached,
+                'head_dim': self.self_attn.head_dim,
+                'position_ids': position_ids,
+                'attention_mask': attention_mask,
+                'observation_mask': observation_mask
+
+            }
+            # update scale
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+            best_scale = \
+                migration(hidden_states, weight_list, a_qconfig, w_qconfig, 'llama_qkv', extra_dict, bias=bias_list)
+            hidden_states /= best_scale
+            self.self_attn.q_proj.weight.data *= best_scale
+            self.self_attn.k_proj.weight.data *= best_scale
+            self.self_attn.v_proj.weight.data *= best_scale
+            self.input_layernorm.weight.data = self.input_layernorm.weight.data.to('npu')
+            self.input_layernorm.weight.data /= best_scale
+            self.cac_migrate_attn = False
+
+        # Self Attention
+        hidden_states, self_attn_weights, present_key_value = self.self_attn(
+            hidden_states=hidden_states,
+            attention_mask=attention_mask,
+            position_ids=position_ids,
+            past_key_value=past_key_value,
+            output_attentions=output_attentions,
+            use_cache=use_cache,
+            **kwargs,
+        )
+        hidden_states = residual + hidden_states
+
+        # Fully Connected
+        residual = hidden_states
+        hidden_states = self.post_attention_layernorm(hidden_states)
+        if self.cac_migrate_mlp:
+            weight_list = torch.cat([self.mlp.gate_proj.weight,
+                                     self.mlp.up_proj.weight])
+            
+            extra_dict = {
+                'observation_mask': observation_mask, 
+                'act_fn': self.act_fn
+            }
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+
+            best_scale = \
+                migration(hidden_states, weight_list, a_qconfig, w_qconfig, 'up_and_gate', extra_dict)
+            # update scale
+            hidden_states /= best_scale
+            self.mlp.gate_proj.weight.data *= best_scale
+            self.mlp.up_proj.weight.data *= best_scale
+            self.post_attention_layernorm.weight.data /= best_scale
+            self.cac_migrate_mlp = False
+
+        hidden_states = self.mlp(hidden_states)
+        hidden_states = residual + hidden_states
+
+        outputs = (hidden_states,)
+
+        if output_attentions:
+            outputs += (self_attn_weights,)
+
+        if use_cache:
+            outputs += (present_key_value,)
+     
+        return outputs
+
+class LlavaClipVision(nn.Module):
+    def __init__(self, org_layer, cfg, layername):
+        super().__init__()
+        self.layer_norm1 = org_layer.layer_norm1
+        self.layer_norm2 = org_layer.layer_norm2
+        self.self_attn = org_layer.self_attn
+        self.mlp = org_layer.mlp
+        self.act_fn = org_layer.mlp.activation_fn
+
+        self.cfg = cfg
+        self.layername = layername
+
+        self.cac_migrate_attn = True
+        self.cac_migrate_mlp = True
+
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        attention_mask: torch.Tensor,
+        causal_attention_mask: torch.Tensor,
+        output_attentions: Optional[bool] = False,
+    ) -> Tuple[torch.FloatTensor]:
+        """
+        Args:
+            hidden_states (`torch.FloatTensor`): input to the layer of shape `(batch, seq_len, embed_dim)`
+            attention_mask (`torch.FloatTensor`): attention mask of size
+                `(batch, 1, tgt_len, src_len)` where padding elements are indicated by very large negative values.
+                `(config.encoder_attention_heads,)`.
+            output_attentions (`bool`, *optional*):
+                Whether or not to return the attentions tensors of all attention layers. See `attentions` under
+                returned tensors for more detail.
+        """
+        residual = hidden_states
+        hidden_states = self.layer_norm1(hidden_states)
+        if self.cac_migrate_attn:
+            cmx = hidden_states.max(0)[0].max(0)[0]
+            cmn = hidden_states.min(0)[0].min(0)[0]
+            shift = (cmx + cmn) / 2
+            hidden_states -= shift
+
+            if hasattr(self.self_attn.q_proj, 'bias') and self.self_attn.q_proj.bias is not None:
+                self.self_attn.q_proj.bias.data += shift @ self.self_attn.q_proj.weight.data.T
+            if hasattr(self.self_attn.k_proj, 'bias') and self.self_attn.k_proj.bias is not None:
+                self.self_attn.k_proj.bias.data += shift @ self.self_attn.k_proj.weight.data.T
+            if hasattr(self.self_attn.v_proj, 'bias') and self.self_attn.v_proj.bias is not None:
+                self.self_attn.v_proj.bias.data += shift @ self.self_attn.v_proj.weight.data.T
+
+            # calculate scale
+            weight_list = torch.cat([self.self_attn.q_proj.weight, self.self_attn.k_proj.weight, self.self_attn.v_proj.weight])
+            bias_list = torch.cat([self.self_attn.q_proj.bias, self.self_attn.k_proj.bias, self.self_attn.v_proj.bias])
+            
+
+            extra_dict = {
+                'split_size': self.self_attn.embed_dim,
+                'num_heads': self.self_attn.num_heads,
+                'head_dim': self.self_attn.head_dim,
+                'causal_attention_mask': None,
+                'observation_mask': None,
+                'attention_mask': attention_mask,
+                'bias': bias_list,
+            }
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+            
+
+            # update scale
+            best_scale = \
+                migration(hidden_states, weight_list, a_qconfig, w_qconfig, 'llava_vit_qkv', extra_dict)
+            hidden_states /= best_scale
+            ## linear and ln
+            self.self_attn.q_proj.weight.data *= best_scale
+            self.self_attn.k_proj.weight.data *= best_scale
+            self.self_attn.v_proj.weight.data *= best_scale
+
+            self.layer_norm1.bias.data -= shift
+            self.layer_norm1.weight.data /= best_scale
+            self.layer_norm1.bias.data /= best_scale
+            self.cac_migrate_attn = False
+
+        hidden_states, attn_weights = self.self_attn(
+            hidden_states=hidden_states,
+            attention_mask=attention_mask,
+            causal_attention_mask=causal_attention_mask,
+            output_attentions=output_attentions,
+        )
+        hidden_states = residual + hidden_states
+
+        residual = hidden_states
+        hidden_states = self.layer_norm2(hidden_states)
+
+        if self.cac_migrate_mlp:
+            cmx = hidden_states.max(0)[0].max(0)[0]
+            cmn = hidden_states.min(0)[0].min(0)[0]
+            shift = (cmx + cmn) / 2
+            hidden_states -= shift
+            assert self.mlp.fc1.bias is not None
+            self.mlp.fc1.bias.data += shift @ self.mlp.fc1.weight.data.T
+
+            weight_list = torch.cat([self.mlp.fc1.weight])
+
+
+            extra_dict = {
+                'bias': torch.cat([self.mlp.fc1.bias]),
+                'act_fn': self.act_fn,
+                'observation_mask': None,
+            }
+            a_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': False,
+                'ch_axis': -1,
+
+            }
+            w_qconfig = {
+                'quantizer': 'FixedFakeQuantize',
+                'bit': 8,
+                'symmetric': True,
+                'ch_axis': 0,
+            }
+            a_qconfig, w_qconfig = EasyDict(a_qconfig), EasyDict(w_qconfig)
+
+
+            # update scale
+            best_scale = \
+                migration(hidden_states, weight_list, a_qconfig, w_qconfig, 'c_fc', extra_dict)
+
+            hidden_states /= best_scale
+            self.mlp.fc1.weight.data *= best_scale
+
+            self.layer_norm2.bias.data -= shift
+            self.layer_norm2.weight.data /= best_scale
+            self.layer_norm2.bias.data /= best_scale
+            
+            self.cac_migrate_mlp = False
+
+        hidden_states = self.mlp(hidden_states)
+        hidden_states = residual + hidden_states
+
+        outputs = (hidden_states,)
+
+        if output_attentions:
+            outputs += (attn_weights,)
+    
+        return outputs
