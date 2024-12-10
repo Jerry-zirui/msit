@@ -26,6 +26,7 @@ from msit_llm.common.utils import str2bool, check_positive_integer, check_device
     check_dump_time_integer, check_data_can_convert_to_int, load_file_to_read_common_check
 from msit_llm.bc_analyze import Synthesizer, Analyzer
 from msit_llm.common.log import logger, set_log_level, LOG_LEVELS
+from msit_llm.logits_compare.logits_cmp import logits_evaluation
 
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
@@ -589,6 +590,106 @@ class BCAnalyze(BaseCommand):
 
         Analyzer.from_csv(golden_csv_path=csv_path_lists[0], test_csv_path=csv_path_lists[1])
 
+class LogitsCmp(BaseCommand):
+    def add_arguments(self, parser, **kwargs) -> None:
+        parser.add_argument(
+            "--run_mode",
+            "-rm",
+            required=True,
+            choices=["dump", "compare"],
+            help="The mode contains: \
+                (1) bad case analyze and NPU dump or only dump with input bad case list\
+                (2) bad case analyze and GPU dump or only dump with input bad case list\
+                (3) compare logits with input NPU logits and GPU logits"
+        )
+        parser.add_argument(
+            "--gpu_result_path",
+            "-gp",
+            type=str,
+            help="The path of the results of GPU inference"
+        )
+        parser.add_argument(
+            "--npu_result_path",
+            "-np",
+            type=str,
+            help="The path of the results of NPU inference"
+        )
+        parser.add_argument(
+            "--gpu_run_script",
+            "-gs",
+            type=str,
+            default=None,
+            help="The path of the script for running GPU inference"
+        )
+        parser.add_argument(
+            "--npu_run_script",
+            "-ns",
+            type=str,
+            default=None,
+            help="The path of the script for running NPU inference"
+        )
+        parser.add_argument(
+            "--output",
+            "-o",
+            type=str,
+            default=None,
+            help="Inference data output path"
+        )
+        parser.add_argument(
+            "--bad_case_list",
+            "-bc",
+            type=str,
+            default=None,
+            help="The bad case list"
+        )
+        parser.add_argument(
+            "--token_length",
+            "-tl",
+            type=int,
+            default=5,
+            help="The number of tokens for dump"
+        )
+        parser.add_argument(
+            "--gpu_logits_path",
+            "-gl",
+            type=str,
+            default=None,
+            help="The path of the logits which dump from GPU"
+        )
+        parser.add_argument(
+            "--npu_logits_path",
+            "-nl",
+            type=str,
+            default=None,
+            help="The path of the logits which dump from NPU"
+        )
+        parser.add_argument(
+            "--cosine_similarity",
+            "-cs",
+            type=float,
+            default=0.999,
+            help="Metric value of cosine similarity"
+        )
+        parser.add_argument(
+            "--KL_divergence",
+            "-kl",
+            type=str,
+            default="FP16",
+            help="Metric value of KL divergence"
+        )
+        parser.add_argument(
+            "--L1_Norm",
+            "-l1",
+            type=float,
+            default=0.01,
+            help="Metric value of L1_Norm"
+        )
+
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+
+    def handle(self, args, **kwargs) -> None:
+        set_log_level(args.log_level)
+        logits_evaluation(args)
 
 def get_cmd_instance():
     llm_help_info = "Large Language Model(llm) Debugger Tools."
@@ -598,9 +699,10 @@ def get_cmd_instance():
     errcheck_cmd_instance = ErrCheck("errcheck", "Error check tool for large language model.", alias_name='ee')
     transform_cmd_instance = Transform("transform", "Transform tool for large language model.")
     bc_analyze_cmd_instance = BCAnalyze("analyze", "Bad Case analyze tool for large language model.")
+    logits_compare_cmd_instance = LogitsCmp("logitsCmp", "logits compare tool for large language model.")
 
     instances = [
         dump_cmd_instance, compare_cmd_instance, opcheck_cmd_instance, errcheck_cmd_instance, transform_cmd_instance,
-        bc_analyze_cmd_instance
+        bc_analyze_cmd_instance, logits_compare_cmd_instance
     ]
     return BaseCommand("llm", llm_help_info, instances)

@@ -13,17 +13,16 @@
 # limitations under the License.
 
 
-from args_adapter import LogitsComparisonArgsAdapter
-from bad_case.bad_case_analyze import Analyzer
 from dump.logits_dump import LogitsDump
 from compare.compare import LogitsComparison
 from utils.utils import check_valid_args
 
 
-def logits_evaluation(args:LogitsComparisonArgsAdapter):
+def logits_evaluation(args):
     if (args.run_mode == "dump"):
             logits_dump = LogitsDump(args.bad_case_list, args.gpu_run_script, args.npu_run_script,
-                                     args.token_length, args.gpu_result_path, args.npu_result_path)
+                                     args.token_length, args.gpu_result_path, args.npu_result_path,
+                                     args.output)
             logits_dump.dump_logits()
     elif (args.run_mode == "compare"):
         check_valid_args()

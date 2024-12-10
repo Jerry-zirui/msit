@@ -8,13 +8,14 @@ from utils.utils import execute_command, check_gpu, check_npu
 
 class LogitsDump:
     def __init__(self, bad_case_list, gpu_run_script, npu_run_script, token_length, 
-                 gpu_result_path, npu_result_path):
+                 gpu_result_path, npu_result_path, output):
         self.bad_case_list = bad_case_list
         self.gpu_run_script = gpu_run_script
         self.npu_run_script = npu_run_script
         self.token_length = token_length
         self.gpu_result_path = gpu_result_path
         self.npu_result_path = npu_result_path
+        self.output = output
 
     def is_file_path(self, path):
         return os.path.exists(path)
