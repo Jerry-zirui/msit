@@ -117,7 +117,8 @@ class Compressor:
             keys_list = []
             for key in self.weights.keys():
                 quant_type = self.quant_model_description.get(key)
-                if key.endswith('.weight') and 'norm' not in key and quant_type == 'W8A8S':
+                is_w8a8s = quant_type == 'W8A8S' or quant_type == 'W8A8_PER_TILING'
+                if key.endswith('.weight') and 'norm' not in key and is_w8a8s:
                     keys_list.append(key)
         else:
             keys_list = sorted(self.weights.keys())
