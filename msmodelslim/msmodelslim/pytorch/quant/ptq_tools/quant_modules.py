@@ -128,7 +128,7 @@ class Quantizer(nn.Module):
                     start = time.perf_counter()
                     self.int_weight_tensor, \
                     self.quant_weight_tensor, \
-                    self.weight_scale, \
+                    self.weight_scale,\
                     self.weight_offset = weight_quant_opt(
                         data,
                         self.bit,
@@ -162,6 +162,26 @@ class Quantizer(nn.Module):
         )
         return tensor
 
+    def _forward(self, data):
+        self.input_scale,\
+        self.input_offset = linear_quantization_params(
+            self.bit, self.x_min, self.x_max, q_signed=True, sym=self.is_sym
+        )
+        return self.new_quant_tensor(data)
+
+    def _update_input_observer(self, data):
+        if self.observer is not None:
+            self.observer.update(data)
+
+    def _observer_forward(self, data):
+        if self.observer is not None:
+            self.input_scale, self.input_offset = self.observer.get_scale_offset()
+        return self.new_quant_tensor(data)
+
+    def _weight_forward(self, data):
+        _, q_data = fake_quantize(data, self.weight_scale, self.weight_offset, self.bit, self.round_opt)
+        return q_data
+
     def tensor_forward(self, tensor):
         if not self.is_enable:
             return tensor
@@ -186,26 +206,7 @@ class Quantizer(nn.Module):
                 else:
                     return self._forward(tensor)
             else:
-                return self.quant_weight_tensor
-    
-    def stop_calibration(self):
-        self.observer = None
-        
-    def _forward(self, data):
-        self.input_scale, \
-        self.input_offset = linear_quantization_params(
-            self.bit, self.x_min, self.x_max, q_signed=True, sym=self.is_sym
-        )
-        return self.new_quant_tensor(data)
-
-    def _update_input_observer(self, data):
-        if self.observer is not None:
-            self.observer.update(data)
-
-    def _observer_forward(self, data):
-        if self.observer is not None:
-            self.input_scale, self.input_offset = self.observer.get_scale_offset()
-        return self.new_quant_tensor(data)
+                return self._weight_forward(tensor) if self.quant_weight_tensor is None else self.quant_weight_tensor
 
     def _init_weight_quant_normal(self,
                                   weight,
@@ -225,12 +226,15 @@ class Quantizer(nn.Module):
             integral_zero_point,
             admm=self.admm,
             round_opt=self.round_opt,
-            force_per_channel=True
+            force_per_channel=True,
+            low_mem=True,
         )
         elapsed = (time.perf_counter() - start)
         logger.info("Quantization time:%s ms", elapsed * 1000)
         self.has_init_quant_para = True
-
+    
+    def stop_calibration(self):
+        self.observer = None
 
 class TensorQuantizer(Quantizer):
     """
@@ -266,9 +270,9 @@ class LinearQuantizer(nn.Module):
     def set_param(self, linear):
         self.in_features = linear.in_features
         self.out_features = linear.out_features
-        self.weight = nn.Parameter(linear.weight.data.clone())
+        self.weight = linear.weight
         try:
-            self.bias = nn.Parameter(linear.bias.data.clone())
+            self.bias = linear.bias
         except AttributeError:
             self.bias = None
         finally:
@@ -327,9 +331,9 @@ class Conv2dQuantizer(nn.Module):
             self.transposed = None
             self.padding_mode = 'zeros'
             self.reversed_padding_repeated_twice = None
-        self.weight = nn.Parameter(conv.weight.data.clone())
+        self.weight = conv.weight
         try:
-            self.bias = nn.Parameter(conv.bias.data.clone())
+            self.bias = conv.bias
         except AttributeError:
             self.bias = None
         finally:
