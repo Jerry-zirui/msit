@@ -1,7 +1,10 @@
 import os
+import re
 import sys
+import shutil
 import subprocess
 
+from utils.log import logger
 from bad_case.bad_case_analyze import Analyzer
 from utils.utils import execute_command, check_gpu, check_npu
 
@@ -36,9 +39,43 @@ class LogitsDump:
         else:
             raise Exception("The running script is not fit '.sh' or '.py', please check")
         
-    def get_logits_layer():
-        layer = 31
-        return layer
+    def get_logits_layer() -> int:
+        current_directory = os.getcwd()
+        folders = [f for f in os.listdir(current_directory) if os.path.isdir(os.path.join(current_directory, f))]
+        for folder in folders:
+            if folder[0:10] != "msit_dump_":
+                folders.remove(folder)
+        if len(folders) != 1:
+            logger.error("Get biggest layer error: model dump layer error")
+            raise RuntimeError
+        msit_dump_path = current_directory + "/" + folders[0]
+        layer_path = msit_dump_path + "/" + "layer"
+        layer_folders = [f for f in os.listdir(layer_path) if os.path.isdir(os.path.join(layer_path, f))]
+        if len(layer_folders) != 1:
+            logger.error("Get biggest layer error: model dump layer error")
+            raise RuntimeError
+        pid_path = layer_path + "/" + layer_folders[0]
+        layer_names = [f for f in os.listdir(pid_path) if os.path.isfile(os.path.join(pid_path, f))]
+        layer_nums = []
+        for layer_name in layer_names:
+            layer_num = re.search(r"(\d+)\.json", layer_name)
+            try:
+                layer_num = int(layer_num)
+            except:
+                raise ValueError("Find layer number error")
+            layer_nums.append(layer_num)
+
+        try:
+            shutil.rmtree(msit_dump_path)
+        except FileNotFoundError as err:
+            logger.error(f"File not found, canot remove: {err}")
+            raise
+        except PermissionError as err:
+            logger.error(f"Permission not allow to remove file: {err}")
+            raise
+
+        logger.info(f"The number of the last layer of the model is: {max(layer_nums)}")
+        return max(layer_nums)
 
     def set_npu_run(self):
         # npu_logits_path = ""
@@ -48,7 +85,6 @@ class LogitsDump:
         # os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
         
         execute_cmd = self.get_execute_cmd(self.npu_run_script)
-
         cmd_dump_layer = [
             "msit",
             "llm",
@@ -57,8 +93,8 @@ class LogitsDump:
             "--type",
             "layer"
         ]
-
         execute_command(cmd_dump_layer)
+        
         layer_id = self.get_logits_layer()
 
         cmd_dump_logits = [
