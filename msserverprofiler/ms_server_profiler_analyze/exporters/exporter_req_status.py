@@ -15,10 +15,8 @@
 from enum import Enum   
 
 from pathlib import Path
-import pandas as pd
-from matplotlib import pyplot as plt
 
-from ms_server_profiler.parse import ExporterBase
+from ms_server_profiler.exporters.base import ExporterBase
         
 
 class ReqStatus(Enum):
@@ -31,6 +29,7 @@ class ReqStatus(Enum):
     END = 6
     STOP = 7
     PREFILL_HOLD = 8
+
 
 class ExporterReqStatus(ExporterBase):
     name = "req_status"
