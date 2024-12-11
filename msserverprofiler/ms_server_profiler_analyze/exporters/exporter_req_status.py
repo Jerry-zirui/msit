@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 from matplotlib import pyplot as plt
 
-from ms_server_profiler.parse import ExporterBase
+from ms_server_profiler.exporters.base import ExporterBase
         
 
 class ReqStatus(Enum):
@@ -41,7 +41,9 @@ class ExporterReqStatus(ExporterBase):
 
     @classmethod
     def export(cls, data) -> None:
-        df = data.get('tx_data_df')[['message', 'start_time', 'end_time', 'name']]
+        return 
+        metrics = data.get('metrics')
+        metrics = [[x.name for x in ReqStatus]]
         
         counters = []
         cur = [0 for _ in range(len(ReqStatus))]
@@ -52,7 +54,8 @@ class ExporterReqStatus(ExporterBase):
             name = message_dic.get('name', '')
             if name == 'httpReq':
                 cur[0] += 1
-            elif name =='ReqState':
+            elif name == 'ReqState':
+                print(message_dic)
                 ori_value = message_dic['ori_value']
                 new_value = message_dic['new_value']
                 cur[ori_value] -= 1

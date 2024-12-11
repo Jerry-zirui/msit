@@ -16,7 +16,7 @@
 import psutil
 
 from ms_server_profiler.constant import US_PER_SECOND
-from ms_server_profiler.parse import PluginBase
+from ms_server_profiler.plugins.base import PluginBase
 
 
 SYS_TS = psutil.boot_time()
@@ -36,8 +36,12 @@ class PluginTimeStamp(PluginBase):
         
         tx_data_df['start_time'] = convert_syscnt_to_ts(tx_data_df['start_time'], sys_start_cnt, cpu_frequency)
         tx_data_df['end_time'] = convert_syscnt_to_ts(tx_data_df['end_time'], sys_start_cnt, cpu_frequency)
+        tx_data_df['during_time'] = tx_data_df['end_time'] - tx_data_df['start_time']
+
         cpu_data_df['start_time'] = convert_syscnt_to_ts(cpu_data_df['start_time'], cpu_start_cnt, cpu_frequency)
         cpu_data_df['end_time'] = convert_syscnt_to_ts(cpu_data_df['end_time'], cpu_start_cnt, cpu_frequency)
+        cpu_data_df['during_time'] = cpu_data_df['end_time'] - cpu_data_df['start_time']
+
         data['cpu_data_df'] = cpu_data_df
         data['tx_data_df'] = tx_data_df
         return data

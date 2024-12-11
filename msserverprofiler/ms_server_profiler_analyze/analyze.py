@@ -14,30 +14,12 @@
 
 import os
 import argparse
+from pathlib import Path
+from datetime import datetime, timezone
 
-from ms_server_profiler.plugins.plugin_common import PluginCommon
-from ms_server_profiler.plugins.plugin_timestamp import PluginTimeStamp
-from ms_server_profiler.exporters.exporter_trace import ExporterTrace
-from ms_server_profiler_analyze.plugins.plugin_req_status import PluginReqStatus
-from ms_server_profiler_analyze.exporters.exporter_req_status import ExporterReqStatus
 from ms_server_profiler.parse import parse
-
-
-def init_exporters(exporter_classes, args):
-    exporter_class_map = {exporter_cls.name: exporter_cls for exporter_cls in exporter_classes}
-    selected_exporter = []
-    for name in args.exporter: 
-        exporter = exporter_class_map.get(name)
-        if exporter is None:
-            continue
-        exporter.initialize(args)
-        selected_exporter.append(exporter)
-
-    from pathlib import Path
-    Path(args.output_path).mkdir(parents=True, exist_ok=True)
-
-    return selected_exporter
-
+from ms_server_profiler_analyze.exporters.factory import ExporterFactory
+from ms_server_profiler_analyze.plugins import all_plugins
 
 
 def check_input_path_valid(path):
@@ -59,6 +41,12 @@ def check_output_path_valid(path):
     return path
 
 
+def add_output_datetime_str(args):
+    current_datetime = datetime.now(tz=timezone.utc)
+    datetime_str = current_datetime.strftime("%Y%m%d_%H%M%S")
+    args.output_path = os.path.join(args.output_path, datetime_str)
+
+
 def main():
     parser = argparse.ArgumentParser(description='MS Server Profiler')
     parser.add_argument(
@@ -78,11 +66,14 @@ def main():
         help='exporter to use')
 
     args = parser.parse_args()
-    plugins = [PluginCommon, PluginReqStatus, PluginTimeStamp]
-    exporter_classes = [ExporterTrace, ExporterReqStatus]
 
-    exporters = init_exporters(exporter_classes, args)
-    parse(args.input_path, plugins, exporters)
+    # 初始化Exporter
+    exporters = ExporterFactory.create_exporters(args)
+    
+    # 创建output目录
+    Path(args.output_path).mkdir(parents=True, exist_ok=True)
+
+    parse(args, all_plugins, exporters)
 
 
 if __name__ == '__main__':
