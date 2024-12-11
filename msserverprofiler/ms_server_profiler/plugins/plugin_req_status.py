@@ -41,9 +41,7 @@ class PluginReqStatus(PluginBase):
         
         tx_data_df['message'] = tx_data_df['message'].apply(parse_message_state_name)
 
-        new_columns = []
-        for metric in tx_data_df.columns:
-            metric = status_index_to_status_name(metric)
+        new_columns = [status_index_to_status_name(metric) for metric in tx_data_df.columns]
         tx_data_df.columns = new_columns
         data['tx_data_df'] = tx_data_df
         return data
@@ -76,6 +74,5 @@ def parse_message_state_name(message):
     
     new_message = {}
     for key, value in message.items():
-        new_key = status_index_to_status_name(key)
-        new_message[status_index_to_status_name(new_key)] = value
+        new_message[status_index_to_status_name(key)] = value
     return new_message
