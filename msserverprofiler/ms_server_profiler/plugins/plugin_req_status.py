@@ -60,13 +60,14 @@ def status_index_to_status_name(metric):
     try:
         index = int(metric[1:])
     except ValueError as ex:
-        raise ValueError(f"State name error, detail: {ex}")
+        raise ValueError(f"Invalid status index: {metric[1:]}") from ex
     
     # 确保索引在 ReqStatus 的范围内
     if index not in [status.value for status in ReqStatus]:
         raise ValueError(f"Invalid status index: {index}")
     
     return f"{metric[0]}{ReqStatus(index).name}"
+           
                     
 def parse_message_state_name(message):
     if not isinstance(message, dict):
