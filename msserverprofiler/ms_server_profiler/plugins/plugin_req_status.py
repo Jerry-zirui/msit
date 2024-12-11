@@ -43,10 +43,7 @@ class PluginReqStatus(PluginBase):
 
         new_columns = []
         for metric in tx_data_df.columns:
-            if is_req_status_metric(metric):
-                new_columns.append(status_index_to_status_name(metric))
-            else:
-                new_columns.append(metric)
+            metric = status_index_to_status_name(metric)
         tx_data_df.columns = new_columns
         data['tx_data_df'] = tx_data_df
         return data
@@ -56,16 +53,21 @@ def is_metric(name):
         return True
     return False
 
-def is_req_status_metric(name):
-    if is_metric(name) and name[1:] in map(str, range(len(ReqStatus))):
-        return True
-    return False
 
 def status_index_to_status_name(metric):
+    # 验证 metric 的格式
+    if not is_metric(metric) or not metric[1:].isdigit():
+        return metric
+    
     try:
         index = int(metric[1:])
-    except Exception as ex:
+    except ValueError as ex:
         raise ValueError(f"State name error, detail: {ex}")
+    
+    # 确保索引在 ReqStatus 的范围内
+    if index not in [status.value for status in ReqStatus]:
+        raise ValueError(f"Invalid status index: {index}")
+    
     return f"{metric[0]}{ReqStatus(index).name}"
                     
 def parse_message_state_name(message):
@@ -74,8 +76,6 @@ def parse_message_state_name(message):
     
     new_message = {}
     for key, value in message.items():
-        if is_req_status_metric(key):
-            new_message[status_index_to_status_name(key)] = value
-        else:
-            new_message[key] = value
+        new_key = status_index_to_status_name(key)
+        new_message[status_index_to_status_name(new_key)] = value
     return new_message
