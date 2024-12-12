@@ -42,10 +42,3 @@ class PluginMetric(PluginBase):
         return data
 
 
-def merge_metrics(row):
-    res = {}
-    for col in row.columns:
-        if row[col] is not None:
-            res[col] = row[col]
-    return res
-

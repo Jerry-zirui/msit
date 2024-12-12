@@ -41,10 +41,10 @@ def check_output_path_valid(path):
     return path
 
 
-def add_output_datetime_str(args):
+def get_chlid_output_dir(output_path):
     current_datetime = datetime.now(tz=timezone.utc)
     datetime_str = current_datetime.strftime("%Y%m%d_%H%M%S")
-    args.output_path = os.path.join(args.output_path, datetime_str)
+    return os.path.join(output_path, datetime_str)
 
 
 def main():
@@ -71,6 +71,7 @@ def main():
     exporters = ExporterFactory.create_exporters(args)
     
     # 创建output目录
+    args.output_path = get_chlid_output_dir(args.output_path)
     Path(args.output_path).mkdir(parents=True, exist_ok=True)
 
     parse(args, all_plugins, exporters)
