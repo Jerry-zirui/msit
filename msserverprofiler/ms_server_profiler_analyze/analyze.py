@@ -71,7 +71,6 @@ def main():
     exporters = ExporterFactory.create_exporters(args)
     
     # 创建output目录
-    args.output_path = get_chlid_output_dir(args.output_path)
     Path(args.output_path).mkdir(parents=True, exist_ok=True)
 
     parse(args, all_plugins, exporters)
