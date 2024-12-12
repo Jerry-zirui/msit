@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 
 from ms_server_profiler.parse import parse
 from ms_server_profiler_analyze.exporters.factory import ExporterFactory
-from ms_server_profiler_analyze.plugins import all_plugins
+from ms_server_profiler_analyze.plugins import custom_plugins
 
 
 def check_input_path_valid(path):
@@ -73,7 +73,8 @@ def main():
     # 创建output目录
     Path(args.output_path).mkdir(parents=True, exist_ok=True)
 
-    parse(args, all_plugins, exporters)
+    # 解析数据并导出
+    parse(args.input_path, custom_plugins, exporters)
 
 
 if __name__ == '__main__':

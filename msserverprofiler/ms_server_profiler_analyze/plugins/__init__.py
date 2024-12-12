@@ -12,9 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ms_server_profiler.plugins import buildin_plugins, sort_plugins
+from ms_server_profiler_analyze.plugins.plugin_req_status import PluginReqStatus
 
-extra_plugins = []
-extra_plugins = sort_plugins(extra_plugins)
-
-all_plugins = buildin_plugins + extra_plugins
+custom_plugins = [PluginReqStatus]

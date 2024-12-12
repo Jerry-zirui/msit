@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from enum import Enum   
+from enum import Enum
 
 from pathlib import Path
 
 from ms_server_profiler.exporters.base import ExporterBase
-        
+
 
 class ReqStatus(Enum):
     WAITING = 0
