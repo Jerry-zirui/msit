@@ -603,30 +603,23 @@ class LogitsCmp(BaseCommand):
                 (3) compare logits with input NPU logits and GPU logits"
         )
         parser.add_argument(
-            "--gpu_result_path",
+            "--gpu_acc_path",
             "-gp",
-            type=str,
+            type=safe_string,
             help="The path of the results of GPU inference"
         )
         parser.add_argument(
-            "--npu_result_path",
+            "--npu_acc_path",
             "-np",
-            type=str,
+            type=safe_string,
             help="The path of the results of NPU inference"
         )
         parser.add_argument(
-            "--gpu_run_script",
-            "-gs",
-            type=str,
+            "--model_infer_cmd",
+            "-ic",
+            type=safe_string,
             default=None,
-            help="The path of the script for running GPU inference"
-        )
-        parser.add_argument(
-            "--npu_run_script",
-            "-ns",
-            type=str,
-            default=None,
-            help="The path of the script for running NPU inference"
+            help="The command for running model inference in NPU/GPU"
         )
         parser.add_argument(
             "--output",
@@ -636,7 +629,7 @@ class LogitsCmp(BaseCommand):
             help="Inference data output path"
         )
         parser.add_argument(
-            "--bad_case_list",
+            "--bad_case_path",
             "-bc",
             type=str,
             default=None,
@@ -673,15 +666,15 @@ class LogitsCmp(BaseCommand):
         parser.add_argument(
             "--KL_divergence",
             "-kl",
-            type=str,
-            default="FP16",
+            type=float,
+            default=0.001,
             help="Metric value of KL divergence"
         )
         parser.add_argument(
             "--L1_Norm",
             "-l1",
             type=float,
-            default=0.01,
+            default=0.001,
             help="Metric value of L1_Norm"
         )
 

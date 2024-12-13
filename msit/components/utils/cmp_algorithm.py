@@ -78,6 +78,9 @@ def relative_euclidean_distance(golden_data: torch.Tensor, my_data: torch.Tensor
     result = ((my_data - golden_data) ** 2).sum() / ground_truth_square_num
     return torch.sqrt(result).item(), ''
 
+def l1_norm(golden_data: torch.Tensor, my_data: torch.Tensor):
+    result = golden_data.abs().sum() / my_data.abs().sum() - 1
+    return result, ''
 
 def register_custom_compare_algorithm(custom_compare_algorithm):
     import os

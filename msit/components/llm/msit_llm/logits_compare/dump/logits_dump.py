@@ -4,32 +4,29 @@ import sys
 import shutil
 import subprocess
 
+import pandas as pd
+
 from utils.log import logger
 from bad_case.bad_case_analyze import Analyzer
 from utils.utils import execute_command, check_gpu, check_npu
 
 
 class LogitsDump:
-    def __init__(self, bad_case_list, gpu_run_script, npu_run_script, token_length, 
-                 gpu_result_path, npu_result_path, output):
-        self.bad_case_list = bad_case_list
-        self.gpu_run_script = gpu_run_script
-        self.npu_run_script = npu_run_script
+    def __init__(self, bad_case_path, model_infer_cmd, token_length, 
+                 gpu_acc_path, npu_acc_path, output):
+        self.bad_case_path = bad_case_path
+        self.model_infer_cmd = model_infer_cmd
         self.token_length = token_length
-        self.gpu_result_path = gpu_result_path
-        self.npu_result_path = npu_result_path
+        self.gpu_acc_path = gpu_acc_path
+        self.npu_acc_path = npu_acc_path
         self.output = output
 
     def is_file_path(self, path):
         return os.path.exists(path)
     
-    def get_from_bad_case_list(self):
-        if (self.is_file_path(self.bad_case_list)):
-            with open(self.bad_case_list):
-                # todo
-                pass
-        else:
-            return self.bad_case_list
+    def get_from_bad_case_path(self):
+        if (self.is_file_path(self.bad_case_path)):
+            return pd.read_csv(self.bad_case_path)
     
     def get_execute_cmd(script_path):
         if script_path.endswith('.sh'):
@@ -77,31 +74,36 @@ class LogitsDump:
         logger.info(f"The number of the last layer of the model is: {max(layer_nums)}")
         return max(layer_nums)
 
-    def set_npu_run(self):
+    def set_npu_run(self, bad_case_list):
+        '''
+        Function:
+            Construct bad case dataset with bad case analyze result.
+            infer model
+        '''
         # npu_logits_path = ""
         # set bad case list and dump token length
         # os.environ['LOGITS_SAVE_PATH']
         # os.environ['BAD_CASE_LIST'] = self.bad_case_list
         # os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
-        
-        execute_cmd = self.get_execute_cmd(self.npu_run_script)
+
         cmd_dump_layer = [
             "msit",
             "llm",
             "dump",
-            "--exec {} {}".format(execute_cmd, self.npu_run_script),
+            "--exec {}".format(self.model_infer_cmd),
             "--type",
             "layer"
         ]
+
         execute_command(cmd_dump_layer)
-        
+
         layer_id = self.get_logits_layer()
 
         cmd_dump_logits = [
             "msit",
             "llm",
             "dump",
-            "--exec {} {}".format(execute_cmd, self.npu_run_script),
+            "--exec {}".format(self.model_infer_cmd),
             "--type",
             "model",
             "tensor",
@@ -116,31 +118,34 @@ class LogitsDump:
 
         execute_command(cmd_dump_logits)
     
-    def set_gpu_run(self):
+    def set_gpu_run(self, bad_case_list):
+        '''
+        Function:
+            Construct bad case dataset with bad case analyze result.
+            infer model
+        '''
         # gpu_logits_path = ""
         # set bad case list and dump token length
         # os.environ['LOGITS_SAVE_PATH']
         # os.environ['BAD_CASE_LIST'] = self.bad_case_list
         # os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
 
-        execute_cmd = self.get_execute_cmd(self.npu_run_script)
-        cmd_dump_logits = f"{execute_cmd} {self.gpu_run_script}"
-        execute_command(cmd_dump_logits)
+        execute_command(self.model_infer_cmd)
 
         # return gpu_logits
     
     def dump_logits(self):
-        if self.bad_case_list is not None:
-            self.bad_case_list = self.get_from_bad_case_list()
+        if self.bad_case_path is not None:
+            bad_case_list = self.get_from_bad_case_path()
         else:
-            if self.npu_result_path is None or self.gpu_result_path is None:
+            if self.npu_acc_path is None or self.gpu_acc_path is None:
                 raise RuntimeError("please input the accuracy evaluation results of the dataset for NPU and GPU.")
             else:
-                self.bad_case_list = Analyzer.from_csv(self.gpu_result_path, self.npu_result_path)
+                bad_case_list = Analyzer.from_csv(self.gpu_acc_path, self.npu_acc_path)
 
         if check_gpu():
-            self.set_gpu_run()
+            self.set_gpu_run(bad_case_list)
         elif check_npu():
-            self.set_npu_run()
+            self.set_npu_run(bad_case_list)
         
     
