@@ -615,6 +615,12 @@ class LogitsCmp(BaseCommand):
             help="The path of the results of NPU inference"
         )
         parser.add_argument(
+            "--dataset_path",
+            "-dp",
+            type=safe_string,
+            help="The path of dataset, for contructing bad case dataset"
+        )
+        parser.add_argument(
             "--model_infer_cmd",
             "-ic",
             type=safe_string,
@@ -667,14 +673,14 @@ class LogitsCmp(BaseCommand):
             "--KL_divergence",
             "-kl",
             type=float,
-            default=0.001,
-            help="Metric value of KL divergence"
+            default=0.0001,
+            help="Metric value of KL divergence, contains default two kinds of precisions: FP16 / BF16"
         )
         parser.add_argument(
             "--L1_Norm",
             "-l1",
             type=float,
-            default=0.001,
+            default=0.01,
             help="Metric value of L1_Norm"
         )
 

@@ -20,8 +20,8 @@ from utils.utils import check_valid_args
 
 def logits_evaluation(args):
     if (args.run_mode == "dump"):
-            logits_dump = LogitsDump(args.bad_case_path, args.model_infer_cmd, args.token_length, 
-                                     args.gpu_acc_path, args.npu_acc_path, args.output)
+            logits_dump = LogitsDump(args.bad_case_path, args.dataset_path, args.model_infer_cmd, 
+                                     args.token_length, args.gpu_acc_path, args.npu_acc_path, args.output)
             logits_dump.dump_logits()
     elif (args.run_mode == "compare"):
         check_valid_args()
