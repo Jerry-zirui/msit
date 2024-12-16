@@ -21,10 +21,10 @@ import subprocess
 
 import pandas as pd
 
-from utils.log import logger
-from bad_case.bad_case_analyze import Analyzer
-from utils.utils import execute_command, check_gpu, check_npu
-from msit.components.llm.msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
+from msit_llm.common.log import logger
+from msit_llm.logits_compare.bad_case.bad_case_analyze import Analyzer
+from msit_llm.logits_compare.utils import execute_command, check_gpu, check_npu
+from msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
 
 
 class LogitsDump:
@@ -149,7 +149,8 @@ class LogitsDump:
             bad_case_list = self.get_from_bad_case_path()
         else:
             if self.npu_acc_path is None or self.gpu_acc_path is None:
-                raise RuntimeError("Please input the accuracy evaluation results of the dataset for NPU and GPU.")
+                raise RuntimeError("Bad case analyzer: "\
+                                   "please input the accuracy evaluation results of the dataset for NPU and GPU.")
             else:
                 # bad_case会存放在当前文件夹./msit_bad_case/analyzer/msit_bad_case_result_{timestamp}.csv
                 bad_case_list = Analyzer.from_csv(self.gpu_acc_path, self.npu_acc_path)

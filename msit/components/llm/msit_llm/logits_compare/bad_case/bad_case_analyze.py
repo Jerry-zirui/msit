@@ -16,8 +16,8 @@ import os
 
 import pandas as pd
 
-from utils.log import logger
-from utils.utils import get_timestamp, MSIT_BAD_CASE_FOLDER_NAME
+from msit_llm.common.log import logger
+from msit_llm.logits_compare.utils import get_timestamp, MSIT_BAD_CASE_FOLDER_NAME
 
 
 class Analyzer(object):

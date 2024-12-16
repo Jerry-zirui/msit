@@ -13,9 +13,8 @@
 # limitations under the License.
 
 
-from dump.logits_dump import LogitsDump
-from compare.compare import LogitsComparison
-from utils.utils import check_valid_args
+from msit_llm.logits_compare.dump.logits_dump import LogitsDump
+from msit_llm.logits_compare.compare.compare import LogitsComparison
 
 
 def logits_evaluation(args):
@@ -24,7 +23,6 @@ def logits_evaluation(args):
                                      args.token_length, args.gpu_acc_path, args.npu_acc_path, args.output)
             logits_dump.dump_logits()
     elif (args.run_mode == "compare"):
-        check_valid_args()
         logits_comparison = LogitsComparison(args.gpu_logits_path, args.npu_logits_path, args.cosine_similarity,
                                              args.KL_divergence, args.L1_Norm)
         logits_comparison.logits_compare()

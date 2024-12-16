@@ -23,7 +23,8 @@ from msit_llm.opcheck.opchecker import OpChecker, NAMEDTUPLE_PRECISION_METRIC, N
 from msit_llm.errcheck.process import process_error_check
 from msit_llm.common.utils import str2bool, check_positive_integer, check_device_integer, safe_string, \
     check_ids_string, check_number_list, check_output_path_legality, check_input_path_legality, check_process_integer, \
-    check_dump_time_integer, check_data_can_convert_to_int, load_file_to_read_common_check
+    check_dump_time_integer, check_data_can_convert_to_int, load_file_to_read_common_check, check_nonnegative_integer, \
+    check_cosine_similarity, check_KL_divergence, check_L1_Norm
 from msit_llm.bc_analyze import Synthesizer, Analyzer
 from msit_llm.common.log import logger, set_log_level, LOG_LEVELS
 from msit_llm.logits_compare.logits_cmp import logits_evaluation
@@ -606,19 +607,19 @@ class LogitsCmp(BaseCommand):
             "--gpu_acc_path",
             "-gp",
             type=safe_string,
-            help="The path of the results of GPU inference"
+            help="The path of the accuracy evaluation results of GPU inference"
         )
         parser.add_argument(
             "--npu_acc_path",
             "-np",
             type=safe_string,
-            help="The path of the results of NPU inference"
+            help="The path of the accuracy evaluation results of NPU inference"
         )
         parser.add_argument(
             "--dataset_path",
             "-dp",
             type=safe_string,
-            help="The path of dataset, for contructing bad case dataset"
+            help="The path of dataset, for contructing bad case sub_dataset"
         )
         parser.add_argument(
             "--model_infer_cmd",
@@ -630,56 +631,58 @@ class LogitsCmp(BaseCommand):
         parser.add_argument(
             "--output",
             "-o",
-            type=str,
+            type=check_output_path_legality,
             default=None,
             help="Inference data output path"
         )
         parser.add_argument(
             "--bad_case_path",
             "-bc",
-            type=str,
+            type=safe_string,
             default=None,
-            help="The bad case list"
+            help="The bad case analyzer result"
         )
         parser.add_argument(
             "--token_length",
             "-tl",
-            type=int,
+            type=check_nonnegative_integer,
             default=5,
-            help="The number of tokens for dump"
+            help="The number of tokens for dump, default 5, means dump (0,5) range of tokens"
         )
         parser.add_argument(
             "--gpu_logits_path",
             "-gl",
-            type=str,
+            type=check_input_path_legality,
             default=None,
-            help="The path of the logits which dump from GPU"
+            help="The path of the logits which dump from GPU, for msit llm compare" \
+                "example: {DUMP_DIR}/msit_dump_{TIMESTAMP}/torch_tensors/{cuda|cpu|npu}{device_id}_{PID}/"
         )
         parser.add_argument(
             "--npu_logits_path",
             "-nl",
-            type=str,
+            type=check_input_path_legality,
             default=None,
-            help="The path of the logits which dump from NPU"
+            help="The path of the logits which dump from GPU, for msit llm compare" \
+                "example: msit_dump_{TIMESTAMP}/tensors/{device_id}_{PID}/"
         )
         parser.add_argument(
             "--cosine_similarity",
             "-cs",
-            type=float,
+            type=check_cosine_similarity,
             default=0.999,
             help="Metric value of cosine similarity"
         )
         parser.add_argument(
             "--KL_divergence",
             "-kl",
-            type=float,
-            default=0.0001,
+            type=check_KL_divergence,
+            default=None,
             help="Metric value of KL divergence, contains default two kinds of precisions: FP16 / BF16"
         )
         parser.add_argument(
             "--L1_Norm",
             "-l1",
-            type=float,
+            type=check_L1_Norm,
             default=0.01,
             help="Metric value of L1_Norm"
         )

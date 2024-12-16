@@ -39,6 +39,48 @@ def str2bool(v):
         raise argparse.ArgumentTypeError('Boolean value expected true, 1, false, 0 with case insensitive.')
 
 
+def check_nonnegative_integer(value):
+    try:
+        ivalue = int(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"Token length is invalid. Please check.") from err
+    if ivalue < 0:
+        raise argparse.ArgumentTypeError("Token length: %s is an invalid int value" % value)
+    return ivalue
+
+
+def check_cosine_similarity(value):
+    try:
+        ivalue = float(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"Cosine similarity is invalid. Please check.") from err
+    if ivalue < -1 or ivalue > 1:
+        raise argparse.ArgumentTypeError("Cosine similarity: %s is an invalid float value" % value)
+    return ivalue
+
+
+def check_KL_divergence(value):
+    if not value:
+        return value
+    try:
+        ivalue = float(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"KL_divergence is invalid. Please check.") from err
+    if ivalue < 0:
+        raise argparse.ArgumentTypeError("KL_divergence: %s is an invalid float value" % value)
+    return ivalue
+
+
+def check_L1_Norm(value):
+    try:
+        ivalue = float(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"L1_Norm is invalid. Please check.") from err
+    if ivalue < -1:
+        raise argparse.ArgumentTypeError("L1_Norm: %s is an invalid float value" % value)
+    return ivalue
+
+
 def check_positive_integer(value):
     ivalue = int(value)
     if ivalue < 0 or ivalue > 2:

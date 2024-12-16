@@ -20,7 +20,7 @@ import pandas as pd
 from random import Random
 from datetime import datetime, timedelta, timezone
 
-from utils.log import logger
+from msit_llm.common.log import logger
 
 MSIT_BAD_CASE_FOLDER_NAME = 'msit_bad_case'
 
@@ -28,14 +28,6 @@ def get_timestamp():
     cst_timezone = timezone(timedelta(hours=8))
     current_time = datetime.now(cst_timezone)
     return current_time.strftime("%Y%m%d%H%M%S")
-
-
-def check_int_args_max_limit(args):
-    pass
-
-def check_valid_args(args):
-
-    return True
 
 def check_npu() -> bool:
     try:
@@ -67,18 +59,3 @@ def execute_command(cmd, info_need=True):
         logger.error('Failed to execute command:%s' % " ".join(cmd))
         raise RuntimeError
 
-def save_compare_reault_to_csv(gathered_row_data, output_path=".", columns=CSV_GOLDEN_HEADER):
-    try:
-        os.makedirs(output_path, exist_ok=True)
-    except OSError:
-        logger.error("cannot create file directory under output path, please check it!")
-
-    cur_time = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')
-    csv_save_path = os.path.join(output_path, f"msit_cmp_report_{cur_time}.csv")
-
-    data_frame = pd.DataFrame(gathered_row_data, columns=columns)
-    data_frame.fillna(value="", inplace=True)
-    data_frame.dropna(axis=0, how="all", inplace=True)
-    data_frame.to_csv(csv_save_path, index=False)
-    logger.info(f"Saved comparing results: {csv_save_path}")
-    return csv_save_path

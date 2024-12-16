@@ -17,15 +17,14 @@ import os
 import torch
 import pandas as pd
 
-from utils.log import logger
-from utils.utils import execute_command
-from msit.components.utils.cmp_algorithm import cosine_similarity, kl_divergence, l1_norm
-from msit.components.llm.msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
+from msit_llm.common.log import logger
+from msit_llm.logits_compare.utils import execute_command
+from components.utils.cmp_algorithm import cosine_similarity, kl_divergence
+from msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
 
 CMP_LOGITS_ALG = {
     "cosine_similarity": cosine_similarity,
     "kl_divergence": kl_divergence,
-    "L1_Norm": l1_norm
 }
 
 class LogitsComparison:
@@ -74,6 +73,14 @@ class LogitsComparison:
         cmp_res_csv = pd.read_csv(msit_compare_result_csv)
         cmp_res_csv['passed'] = None
         for index, row in cmp_res_csv:
+            if self.KL_divergence is None:
+                if row['golden_dtype'] != row['my_dtype']:
+                    logger.info("Two type of data is not equal, KL_divergence default is 0.0001")
+                    self.KL_divergence = 0.0001
+                elif 'fp16' in row['golden_dtype']:
+                    self.KL_divergence = 0.0001
+                elif "bf16" in row['golden_dtype']:
+                    self.KL_divergence = 0.005
             passed = self.is_token_passed(row['cosine_similarity'], row['kl_divergence'], row['l1_norm'])
             cmp_res_csv[index, 'passed'] = passed
 
