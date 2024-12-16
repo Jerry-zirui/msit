@@ -3,8 +3,7 @@
 
 import pytest
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config_classes.config_utils import \
-    check_and_generate_config_param
+from ..check_old_quant_config import check_and_generate_config_param
 from ..old_quant_config import OldQuantConfig
 
 
