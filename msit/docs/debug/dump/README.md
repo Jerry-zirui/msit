@@ -40,8 +40,8 @@ dump功能可以直接通过msit命令行形式启动精度对比。启动方式
 │   │   │                   ├-- ...
 │   │   │                   └-- Transpose.4.1682148327390978
 │   │   ├-- {time_stamp}
-│   │   │   ├-- input_0_0.bin
-│   │   │   └-- input_0_0.npy
+│   │   │   ├-- output_0.bin
+│   │   │   └-- output_0.npy
 │   │   └-- {time_stamp}_summary.json
 │   └-- {onnx or tf or caffe} # 原模型 dump 数据存放路径，onnx / tf / caffe 分别对应 ONNX / Tensorflow / Caffe 模型
 │       ├-- Add_100.0.1682148256368588.npy
@@ -89,3 +89,7 @@ dump功能可以直接通过msit命令行形式启动精度对比。启动方式
 | [05_caffe_model](../../../examples/cli/debug/dump/05_caffe_model)                           | 模型为Caffe框架的dump           |
 | [06_saved_model](../../../examples/cli/debug/dump/06_saved_model)                           | 模型为tensorflow2.6框架下的 saved_model dump          |
 | [07_mindie_torch_dump](../../../examples/cli/debug/dump/07_mindie_torch_dump)          | MindIE-Torch场景-整网算子数据dump            |
+
+### 查看Dump数据
+
+读取、转换和保存 bin 数据的接口可以参考[API-读取和保存接口](./API-读取和保存接口.md)
