@@ -2,7 +2,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 from __future__ import absolute_import, division, print_function
 import time
-import subprocess
 
 import torch
 import torch.nn as nn
@@ -33,7 +32,7 @@ class Quantizer(nn.Module):
                  is_input=False,
                  cfg=None):
         super(Quantizer, self).__init__()
-        self.register_buffer('bit', torch.tensor(1))  # FIXME
+        self.register_buffer('bit', torch.tensor(1))
         self.bit = torch.tensor(bit).to(cfg.device)
         self.is_signed = is_signed
         self.is_enable = is_enable
@@ -197,6 +196,9 @@ class Quantizer(nn.Module):
                     return self._observer_forward(tensor)
                 return self._forward(tensor)
 
+    def stop_calibration(self):
+        self.observer = None
+
     def _forward(self, data):
         self.input_scale, \
         self.input_offset = linear_quantization_params(
@@ -238,8 +240,6 @@ class Quantizer(nn.Module):
         logger.info("Quantization time:%s ms", elapsed * 1000)
         self.has_init_quant_para = True
 
-    def stop_calibration(self):
-        self.observer = None
 
 class TensorQuantizer(Quantizer):
     """
@@ -379,39 +379,3 @@ class Conv2dQuantizer(nn.Module):
         return F.conv2d(
             input_quant, weight_quant, self.bias, self.stride, padding, self.dilation, self.groups
         )
-
-
-def get_memory_size_by_soc_type(device_id):
-    npu_id = -1
-    pre_cmd = "npu-smi info -m"
-    map_res = subprocess.run(pre_cmd.split(), shell=False, stdout=subprocess.PIPE)
-
-    i_arg = -1
-    c_arg = -1
-    for line in map_res.stdout.decode().split('\n'):
-        info = line.split()
-        if not info or len(info) < NPU_ID_INFO_LENGTH:
-            continue
-        npu_id, chip_id, logic_id = info[:NPU_ID_INFO_LENGTH]
-        if logic_id == str(device_id):
-            i_arg = int(npu_id)
-            c_arg = int(chip_id)
-            break
-
-    mem_usage_rate = -1
-    if i_arg >= 0 and c_arg >= 0:
-        mem_cmd = f"npu-smi info -i {i_arg} -c {c_arg} -t usages"
-        mem_res = subprocess.run(mem_cmd.split(), shell=False, stdout=subprocess.PIPE)
-
-        lines = mem_res.stdout.decode().split('\n')
-        for idx, line in enumerate(lines):
-            if "Usage Rate" in line:
-                mem_usage_rate = int(line.split()[-1])
-                break
-        if mem_usage_rate == -1:
-            logger.warning("npu-smi info -i x -t usages cannot be used")
-            mem_usage_rate = 100
-    else:
-        logger.warning(f"Cannot find NPU device {device_id}.")
-        mem_usage_rate = 100
-    return mem_usage_rate
