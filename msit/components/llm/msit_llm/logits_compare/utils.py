@@ -16,6 +16,7 @@ import os
 import argparse
 import subprocess
 
+import torch
 import pandas as pd
 from random import Random
 from datetime import datetime, timedelta, timezone
@@ -59,3 +60,14 @@ def execute_command(cmd, info_need=True):
         logger.error('Failed to execute command:%s' % " ".join(cmd))
         raise RuntimeError
 
+def l1_norm(golden_data: torch.Tensor, my_data: torch.Tensor):
+    '''
+    Function: compare algorithms
+    '''
+    if golden_data.abs().sum() == 0 and my_data.abs().sum() == 0:
+        return 0, ''
+    elif my_data.abs().sum() == 0:
+        return 1, ''
+    else:
+        result = golden_data.abs().sum() / my_data.abs().sum() - 1
+        return result, ''

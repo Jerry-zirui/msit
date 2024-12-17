@@ -17,10 +17,8 @@ import os
 import torch
 import pandas as pd
 
-from compare_alg import l1_norm
 from msit_llm.common.log import logger
-from msit_llm.logits_compare.utils import get_timestamp
-from msit_llm.logits_compare.utils import execute_command
+from msit_llm.logits_compare.utils import get_timestamp, l1_norm, execute_command
 from components.utils.cmp_algorithm import cosine_similarity, kl_divergence
 from msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
 
