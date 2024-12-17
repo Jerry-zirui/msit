@@ -1196,12 +1196,7 @@ class Calibrator(object):
 
 
 def check_auto_mix_cfg(auto_mix_cfg: Dict[str, Any]):
-    if 'mix_type' not in auto_mix_cfg:
-        raise ValueError(f'Please specific the mix type for auto mix')
-    elif auto_mix_cfg['mix_type'] == "W8LutW8Float":
-        pass
-    else:
-        raise ValueError(f"")
+    return
 
 
 def check_disable_level(disable_level):
