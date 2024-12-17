@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 # Copyright Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
-from ascend_utils.common.security import check_type, check_int, check_element_type, \
-    check_dict_character
+from ascend_utils.common.security import check_type, check_int, check_element_type
 
 # quant_mode
 # 0 : data-free
@@ -13,7 +12,6 @@ QUANT_MODE_LIST = [0, 1]
 # 1 : min-max
 # 2 : histogram
 ACT_METHOD_LIST = [0, 1, 2]
-DEVICE_LIST = ['cpu', 'npu']
 
 
 class QuantConfig:
@@ -35,7 +33,7 @@ class QuantConfig:
         amp_num=0,
         keep_acc=None,
         sigma=25,
-        device='cpu',
+        device=None,
     ):
         # Basic setting
         self.w_bit = w_bit
@@ -56,6 +54,7 @@ class QuantConfig:
         # number of layers for AMP fallback
         self.amp_num = amp_num
         self.device = device
+
         # Keep accuracy control, [bool, int] or bool
         # admm is for data-free/label-free, easy_quant is for data-free
         # round_opt is for label-free
@@ -82,37 +81,23 @@ class QuantConfig:
         if not isinstance(self.a_bit, int) or self.a_bit != 8:
             raise TypeError("a_bit must be 8, please check it.")
 
-        check_dict_character(dict_value=self.keep_acc, param_name="keep_acc")
         if 'admm' not in self.keep_acc:
             raise ValueError("admm should be in keep_accuracy")
-        else:
-            check_type(self.keep_acc['admm'], list, param_name="the value of key 'admm'")
-            check_type(self.keep_acc['admm'][0], bool, param_name="first element in the value of keyword 'admm'")
-            check_type(self.keep_acc['admm'][1], int, param_name="second element in the value of keyword 'admm'")
         if 'easy_quant' not in self.keep_acc:
             raise ValueError("easy_quant should be in keep_accuracy")
-        else:
-            check_type(self.keep_acc['easy_quant'], list, param_name="the value of key 'easy_quant'")
-            check_type(self.keep_acc['easy_quant'][0], bool, param_name="first element in the value of keyword 'easy_quant'")
-            check_type(self.keep_acc['easy_quant'][1], int, param_name="second element in the value of keyword 'easy_quant'")
         if 'round_opt' not in self.keep_acc:
             raise ValueError("round_opt should be in keep_accuracy")
-        else:
-            check_type(self.keep_acc['round_opt'], bool, param_name="the value of key 'round_opt'")
 
         check_int(self.amp_num, min_value=0, param_name='amp_num')
         check_int(self.sigma, min_value=0, max_value=100, param_name='sigma')
-
-        check_element_type(self.disable_names, element_type=str, value_type=list, param_name="disable_names")
 
         if not isinstance(self.disable_names, list):
             raise TypeError("disable_names must be list, please check it.")
 
         if not isinstance(self.input_shape, list):
             raise TypeError("input_shape must be list, please check it.")
-        if len(self.input_shape) not in [0, 3, 4, 5]:
-            raise ValueError("input_shape must be empty(has calib data), 3D (unbatched), 4D (batched) or 5D "
-            "(for video Diffusion Models inputs), please check it.")
+        if len(self.input_shape) != 3 and len(self.input_shape) != 4 and len(self.input_shape) != 5:
+            raise ValueError("input_shape must be 3D (unbatched), 4D (batched) or 5D (for video Diffusion Models inputs), please check it.")
         check_element_type(self.input_shape, element_type=int, value_type=list, param_name="input_shape")
 
         if not isinstance(self.act_quant, bool):
@@ -132,5 +117,3 @@ class QuantConfig:
         if self.quant_mode not in QUANT_MODE_LIST:
             raise ValueError("quant_mode is invalid, please check it.")
 
-        if self.device not in DEVICE_LIST:
-            raise ValueError("device is invalid, please check it.")
