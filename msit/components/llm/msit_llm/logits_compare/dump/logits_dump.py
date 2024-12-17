@@ -108,6 +108,8 @@ class LogitsDump:
 
         bad_case_list = bad_case_data['key'].tolist()
         os.environ['BAD_CASE_LIST'] = bad_case_list
+        os.environ['LOGITS_SAVE_PATH'] = self.output
+        os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
 
         # cmd_dump_layer = [
         #     "msit llm dump",
@@ -146,7 +148,9 @@ class LogitsDump:
 
         bad_case_list = bad_case_data['key'].tolist()
         os.environ['BAD_CASE_LIST'] = bad_case_list
-
+        os.environ['LOGITS_SAVE_PATH'] = self.output
+        os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
+        
         execute_command(self.model_infer_cmd)
 
         # return gpu_logits
