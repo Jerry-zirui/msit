@@ -780,9 +780,10 @@ class Calibrator(object):
                     self.quantized_module_param_dict[name + '.weight'].append(name + '.quant_bias')
                     self.quantized_module_param_dict[name + '.weight'].append(name + '.deq_scale')
 
-            self.quant_type_dict[name + '.weight'] = quant_type
-            self.logger.debug(f'[save][get_quant_params][quant_type] param {name + '.weight'} quant type {quant_type}')
-            for quant_param in self.quantized_module_param_dict[name + '.weight']:
+            weight_name = name + '.weight'
+            self.quant_type_dict[weight_name] = quant_type
+            self.logger.debug(f'[save][get_quant_params][quant_type] param {weight_name} quant type {quant_type}')
+            for quant_param in self.quantized_module_param_dict[weight_name]:
                 self.logger.debug(f'[save][get_quant_param] param {quant_param} quant type {quant_type}')
                 self.quant_type_dict[quant_param] = quant_type
 
