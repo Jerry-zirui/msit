@@ -400,8 +400,8 @@ class Calibrator(object):
 
                 _ = [self.logger.info(f'[layer-select][rollback_names_process][layer_param] {name}: {param} ') for
                      name, param in layer_params]
-                _ = [self.logger.info(f'[layer-select][rollback_names_process][cfg] {name}: {cfg} ') for name, cfg in
-                     self.layer_cfg.items()]
+                _ = [self.logger.info(f'[layer-select][rollback_names_process][cfg] {name}: {cfg.model_quant_type} ')
+                     for name, cfg in self.layer_cfg.items()]
                 auto_disable_names = [name for name, cfg in self.layer_cfg.items() if
                                       cfg.model_quant_type is QuantType.FLOAT]
             elif isinstance(self.disable_level, dict):
