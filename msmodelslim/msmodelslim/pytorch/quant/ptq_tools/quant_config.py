@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+# Copyright Huawei Technologies Co., Ltd. 2022-2024. All rights reserved.
 from ascend_utils.common.security import check_type, check_int, check_element_type, \
     check_dict_character
 
