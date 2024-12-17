@@ -393,8 +393,8 @@ class Calibrator(object):
                 layer_selector = LayerSelector(model, self.calib_data, self.rollback_names)
                 layer_selector.run_sample()
                 layer_params = layer_selector.layer_names
-                layer_config = self.layer_cfg
-                self.auto_mix_cfg['layer_config'] = layer_config
+                layer_configs = self.layer_cfg
+                self.auto_mix_cfg['layer_configs'] = layer_configs
                 self.auto_mix_cfg['layer_params'] = layer_params
                 select_layer_config(**self.auto_mix_cfg)
 
