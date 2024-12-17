@@ -36,7 +36,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
     set_kvcache_vari_func, new_forward
 )
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.utils.layer_selector import W8LutW8Float
+
 from msmodelslim.pytorch.llm_sparsequant.atomic_power_outlier import quant_one_weight_by_outliers
 from msmodelslim.pytorch.llm_sparsequant.sparsequant_modules import LinearSparseQuantizer
 from msmodelslim.pytorch.lowbit.atomic_power_outlier import \
@@ -67,6 +67,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.fa_quant import (
 from msmodelslim.pytorch.llm_ptq.anti_outlier.dag_utils.torch_dag_adapter import TorchDAGAdapter
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.simulate_tp import ParallelLinearCol
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save_utils import save_file_partial
+from msmodelslim.pytorch.llm_ptq.config_selector import select_layer_config
 
 try:
     from msmodelslim.pytorch.llm_ptq.kmeans.quant_modules import TileKMeansLinearQuantizer, LINEAR_PATTERN
@@ -392,14 +393,17 @@ class Calibrator(object):
                 layer_selector = LayerSelector(model, self.calib_data, self.rollback_names)
                 layer_selector.run_sample()
                 layer_params = layer_selector.layer_names
-                auto_quant_cfg = self.select_mix_layer_type(layer_params)
+                layer_config = self.layer_cfg
+                self.auto_mix_cfg['layer_config'] = layer_config
+                self.auto_mix_cfg['layer_params'] = layer_params
+                select_layer_config(**self.auto_mix_cfg)
+
                 _ = [self.logger.info(f'[layer-select][rollback_names_process][layer_param] {name}: {param} ') for
                      name, param in layer_params]
                 _ = [self.logger.info(f'[layer-select][rollback_names_process][cfg] {name}: {cfg} ') for name, cfg in
-                     auto_quant_cfg.items()]
-                auto_disable_names = [name for name, cfg in auto_quant_cfg.items() if
-                                      cfg['model_quant_type'] is QuantType.FLOAT]
-                self.update_layer_config(auto_quant_cfg)
+                     self.layer_cfg.items()]
+                auto_disable_names = [name for name, cfg in self.layer_cfg.items() if
+                                      cfg.model_quant_type is QuantType.FLOAT]
             elif isinstance(self.disable_level, dict):
                 layer_selector = LayerSelector(model, self.calib_data, self.rollback_names)
                 layer_selector.run_sample()
@@ -420,34 +424,6 @@ class Calibrator(object):
         self.logger.info('The subsequent layers will maintain the use of floating-point weights'
                          ' for forward computations.:\n\t'
                          + '\n\t'.join([str(name) for name in sorted(self.rollback_names)]))
-
-    def update_layer_config(self, quant_desc_dict):
-        for name, quant_desc in quant_desc_dict.items():
-            layer_quant_type: QuantType = quant_desc['model_quant_type']
-            self.logger.info(f'[layer-select][update_layer_config] layer {name} will use {layer_quant_type}')
-            layer_quant_cfg = self.layer_cfg[name]
-            layer_quant_cfg.model_quant_type = layer_quant_type
-
-            if layer_quant_type in QuantType.W8A8:
-                layer_quant_cfg.w_bits = 8
-                layer_quant_cfg.a_bits = 8
-                layer_quant_cfg.is_dynamic = False
-
-            if layer_quant_type is QuantType.W8A8S:
-                layer_quant_cfg.w_bits = 8
-                layer_quant_cfg.a_bits = 8
-                layer_quant_cfg.w_method = WeightQuantMethod.KMeans
-                layer_quant_cfg.is_dynamic = False
-
-    def select_mix_layer_type(self, layer_params) -> Dict[str, dict[str, Any]]:
-
-        if self.auto_mix_cfg['mix_type'] == 'W8LutW8Float':
-            threshold1 = self.auto_mix_cfg['threshold1']
-            threshold2 = self.auto_mix_cfg['threshold2']
-            selector = W8LutW8Float(layer_params, threshold1, threshold2)
-            return selector.select()
-
-        return {}
 
     def get_label_threshold_dict(self):
         label_threshold_dict = {}
