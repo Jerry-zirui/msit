@@ -2,6 +2,7 @@
 # Copyright Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 from __future__ import absolute_import, division, print_function
 import time
+import subprocess
 
 import torch
 import torch.nn as nn
@@ -20,6 +21,8 @@ from msmodelslim.pytorch.quant.ptq_tools.ptq_kia.quant_funcs import (
 from msmodelslim import logger
 
 
+NPU_ID_INFO_LENGTH = 3
+
 class Quantizer(nn.Module):
     """ Quantizer for quantize the tensor"""
 
@@ -30,7 +33,7 @@ class Quantizer(nn.Module):
                  is_input=False,
                  cfg=None):
         super(Quantizer, self).__init__()
-        self.register_buffer('bit', torch.tensor(1))
+        self.register_buffer('bit', torch.tensor(1))  # FIXME
         self.bit = torch.tensor(bit).to(cfg.device)
         self.is_signed = is_signed
         self.is_enable = is_enable
@@ -162,6 +165,10 @@ class Quantizer(nn.Module):
         )
         return tensor
 
+    def _weight_forward(self, data):
+        _, dequant_tensor = fake_quantize(data, self.weight_scale, self.weight_offset, self.bit, self.round_opt)
+        return dequant_tensor
+
     def tensor_forward(self, tensor):
         if not self.is_enable:
             return tensor
@@ -174,23 +181,22 @@ class Quantizer(nn.Module):
             self.disable_quantization(self.name)
             return tensor
         with torch.no_grad():
+            # for weight
             if not self.is_input:
                 if self.weight_dfree:
                     self._init_data_free_param(tensor)
                 else:
+                    # get the scale and offset
                     self._init_weight_quant_normal(tensor)
+                return self._weight_forward(tensor) if self.quant_weight_tensor is None else self.quant_weight_tensor
+            # for activation
             if self.is_input:
                 if not self.act_dfree:
+                    # update the scale and offset and return dequant_tensor
                     self._update_input_observer(tensor)
                     return self._observer_forward(tensor)
-                else:
-                    return self._forward(tensor)
-            else:
-                return self.quant_weight_tensor
-    
-    def stop_calibration(self):
-        self.observer = None
-        
+                return self._forward(tensor)
+
     def _forward(self, data):
         self.input_scale, \
         self.input_offset = linear_quantization_params(
@@ -225,12 +231,15 @@ class Quantizer(nn.Module):
             integral_zero_point,
             admm=self.admm,
             round_opt=self.round_opt,
-            force_per_channel=True
+            force_per_channel=True,
+            low_mem=True,
         )
         elapsed = (time.perf_counter() - start)
         logger.info("Quantization time:%s ms", elapsed * 1000)
         self.has_init_quant_para = True
 
+    def stop_calibration(self):
+        self.observer = None
 
 class TensorQuantizer(Quantizer):
     """
@@ -266,9 +275,9 @@ class LinearQuantizer(nn.Module):
     def set_param(self, linear):
         self.in_features = linear.in_features
         self.out_features = linear.out_features
-        self.weight = nn.Parameter(linear.weight.data.clone())
+        self.weight = linear.weight
         try:
-            self.bias = nn.Parameter(linear.bias.data.clone())
+            self.bias = linear.bias
         except AttributeError:
             self.bias = None
         finally:
@@ -327,9 +336,9 @@ class Conv2dQuantizer(nn.Module):
             self.transposed = None
             self.padding_mode = 'zeros'
             self.reversed_padding_repeated_twice = None
-        self.weight = nn.Parameter(conv.weight.data.clone())
+        self.weight = conv.weight
         try:
-            self.bias = nn.Parameter(conv.bias.data.clone())
+            self.bias = conv.bias
         except AttributeError:
             self.bias = None
         finally:
@@ -370,3 +379,39 @@ class Conv2dQuantizer(nn.Module):
         return F.conv2d(
             input_quant, weight_quant, self.bias, self.stride, padding, self.dilation, self.groups
         )
+
+
+def get_memory_size_by_soc_type(device_id):
+    npu_id = -1
+    pre_cmd = "npu-smi info -m"
+    map_res = subprocess.run(pre_cmd.split(), shell=False, stdout=subprocess.PIPE)
+
+    i_arg = -1
+    c_arg = -1
+    for line in map_res.stdout.decode().split('\n'):
+        info = line.split()
+        if not info or len(info) < NPU_ID_INFO_LENGTH:
+            continue
+        npu_id, chip_id, logic_id = info[:NPU_ID_INFO_LENGTH]
+        if logic_id == str(device_id):
+            i_arg = int(npu_id)
+            c_arg = int(chip_id)
+            break
+
+    mem_usage_rate = -1
+    if i_arg >= 0 and c_arg >= 0:
+        mem_cmd = f"npu-smi info -i {i_arg} -c {c_arg} -t usages"
+        mem_res = subprocess.run(mem_cmd.split(), shell=False, stdout=subprocess.PIPE)
+
+        lines = mem_res.stdout.decode().split('\n')
+        for idx, line in enumerate(lines):
+            if "Usage Rate" in line:
+                mem_usage_rate = int(line.split()[-1])
+                break
+        if mem_usage_rate == -1:
+            logger.warning("npu-smi info -i x -t usages cannot be used")
+            mem_usage_rate = 100
+    else:
+        logger.warning(f"Cannot find NPU device {device_id}.")
+        mem_usage_rate = 100
+    return mem_usage_rate
