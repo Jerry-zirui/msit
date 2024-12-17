@@ -1141,7 +1141,7 @@ class Calibrator(object):
                 pass
 
             def post_sync(self, module, args, kwargs, output, name):
-                with self.no_sync_hook:
+                with self.no_sync_hook():
                     msmodelslim_logger.debug(f'{name} calibration end')
                     if isinstance(module, quantizer_types):
                         module.disable_calib()
