@@ -3,10 +3,7 @@ from abc import ABC
 from collections import namedtuple
 from typing import Tuple, Dict, List
 
-from torch.ao.nn.quantized.functional import threshold
-
-from msit.components.llm.msit_llm.opcheck.check_case.linear_parallel import QuantType
-from msit.components.utils.security_check import check_element_type
+from ascend_utils.common.security import check_element_type
 from msmodelslim.pytorch.llm_ptq.config_selector.config_selector import LayerConfigDictSelector, \
     LayerConfigSelector
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import WeightQuantMethod
