@@ -115,7 +115,9 @@ class Analyzer(object):
         df.rename(columns={'pass': 'passed'}, inplace=True)
         df.dropna(inplace=True)
 
-        main_columns = ['queries', 'input_token_ids', 'output_token_ids', 'passed']
+        main_columns = ['key', 'queries', 'input_token_ids', 'output_token_ids', 'passed']
+        main_columns['passed'].str.lower()
+        main_columns['passed'] = main_columns['passed'].replace({'correct': 'true', 'wrong': 'false'})
         if any(column not in df.columns for column in main_columns):
             logger.error(
                 "Unmatched csv columns, expected to have 'queries', 'input_token_ids', 'output_token_ids', and 'passed'"
@@ -125,9 +127,10 @@ class Analyzer(object):
     @classmethod
     def _compare_golden_with_test(cls, golden_df, test_df) -> pd.DataFrame:
         logger.info("Analyzing...")
-        merged_df = golden_df.merge(test_df, on='queries', how='left', suffixes=('_golden', '_test'), indicator=True)
+        merged_df = golden_df.merge(test_df, on=['key', 'queries'], how='left', suffixes=('_golden', '_test'), indicator=True)
 
-        not_equal_mask = merged_df['passed_golden'] != merged_df['passed_test']
+        not_equal_mask = (merged_df['passed_golden'] != merged_df['passed_test']) & (merged_df['passed_golden'] == 'true') & \
+                        (merged_df['passed_test'] == 'false')
         bad_case_mask = not_equal_mask & (merged_df['_merge'] == 'both')
         filtered_df = merged_df[bad_case_mask]
 
