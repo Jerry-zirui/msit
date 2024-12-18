@@ -65,8 +65,8 @@ class MixLayerParamRangeSelector(LayerConfigDictSelector, ABC):
             msmodelslim_logger.debug(f'Not match because {e}')
             return False
 
-        if set(mix_types) != self.target_mix_type_set:
-            msmodelslim_logger.debug(f'Not match because {set(mix_types)} != {self.target_mix_type_set}')
+        if set(mix_types) != self.target_mix_type_set():
+            msmodelslim_logger.debug(f'Not match because {set(mix_types)} != {self.target_mix_type_set()}')
             return False
 
         msmodelslim_logger.info(f'Layer selector match {type(self)}')
