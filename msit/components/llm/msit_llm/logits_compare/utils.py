@@ -50,7 +50,7 @@ def check_gpu() -> bool:
 
 def execute_command(cmd, info_need=True):
     if info_need:
-        logger.info('Execute command:%s' % " ".join(cmd))
+        logger.info(f'Execute command: {cmd}')
     process = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if process.returncode != 0:
         logger.error('Failed to execute command:%s' % " ".join(cmd))
