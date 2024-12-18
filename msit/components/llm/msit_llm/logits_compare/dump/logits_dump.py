@@ -77,7 +77,7 @@ class LogitsDump:
         layer_names = [f for f in os.listdir(pid_path) if os.path.isfile(os.path.join(pid_path, f))]
         layer_nums = []
         for layer_name in layer_names:
-            layer_num = re.search(r"(\d+)\.json", layer_name)
+            layer_num = re.search(r'\d+', layer_name)
             try:
                 layer_num = int(layer_num.group())
             except:
@@ -85,7 +85,8 @@ class LogitsDump:
             layer_nums.append(layer_num)
 
         try:
-            shutil.rmtree(msit_dump_path) # 清理第一次dump下来的临时文件
+            logger.info(f"Remove temp first dump folder:{logits_dump_layer_path}")
+            shutil.rmtree(logits_dump_layer_path) # 清理第一次dump下来的临时文件
         except FileNotFoundError as err:
             logger.error(f"File not found, canot remove: {err}")
             raise
