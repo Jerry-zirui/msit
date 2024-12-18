@@ -2,7 +2,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2022-2024. All rights reserved.
 from __future__ import absolute_import, division, print_function
 import time
-import subprocess
 
 import torch
 import torch.nn as nn
