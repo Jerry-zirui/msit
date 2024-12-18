@@ -25,8 +25,8 @@ class MixLayerParamRangeSelector(LayerConfigDictSelector, ABC):
         self.config_selectors.append(RangeSelector(min_value=min_value, max_value=max_value, selector=selector))
 
     def select(self, *args, **kwargs):
-        layer_configs = kwargs.pop('layer_configs')
-        layer_params = kwargs.pop('layer_params')
+        layer_configs = kwargs['layer_configs']
+        layer_params = kwargs['layer_params']
         for layer_param, name in layer_params:
             if name not in layer_configs:
                 msmodelslim_logger.warning(f'skip {name} because it is not in layer config map')
