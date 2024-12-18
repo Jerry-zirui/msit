@@ -14,6 +14,7 @@ QUANT_MODE_LIST = [0, 1]
 # 2 : histogram
 ACT_METHOD_LIST = [0, 1, 2]
 DEVICE_LIST = ['cpu', 'npu']
+VALID_INPUT_SHAPE_LIST = [0, 3, 4, 5]
 
 
 class QuantConfig:
@@ -36,7 +37,6 @@ class QuantConfig:
         keep_acc=None,
         sigma=25,
         device='cpu',
-        low_memory=False,
     ):
         # Basic setting
         self.w_bit = w_bit
@@ -74,7 +74,6 @@ class QuantConfig:
         # 0 : data-free
         # 1 : min-max
         self.quant_mode = quant_mode
-        self.low_memory = low_memory
         self._check_params()
 
     def _check_params(self):
@@ -112,7 +111,7 @@ class QuantConfig:
 
         if not isinstance(self.input_shape, list):
             raise TypeError("input_shape must be list, please check it.")
-        if len(self.input_shape) not in [0, 3, 4, 5]:
+        if len(self.input_shape) not in VALID_INPUT_SHAPE_LIST:
             raise ValueError("input_shape must be empty(has calib data), 3D (unbatched), 4D (batched) or 5D "
             "(for video Diffusion Models inputs), please check it.")
         check_element_type(self.input_shape, element_type=int, value_type=list, param_name="input_shape")
@@ -127,8 +126,7 @@ class QuantConfig:
             raise ValueError("w_sym is invalid, please check it.")
         if not isinstance(self.a_sym, bool):
             raise ValueError("a_sym is invalid, please check it.")
-        if not isinstance(self.low_memory, bool):
-            raise ValueError("low_memory is invalid, please check it.")
+
         if self.act_method not in ACT_METHOD_LIST:
             raise ValueError("act_method is invalid, please check it.")
 
