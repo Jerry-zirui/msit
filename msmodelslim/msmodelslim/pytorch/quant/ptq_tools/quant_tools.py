@@ -322,24 +322,24 @@ class Calibrator(object):
             quant_name.append(name)
             fp_name = name.rsplit(".", 1)[0]
             if isinstance(module, TensorQuantizer) and module.input_scale is not None:
-                quant_param_dict[fp_name + '.input_scale'] = module.input_scale.to(original_type)
-                quant_param_dict[fp_name + '.input_offset'] = module.input_offset.to(original_type)
-                input_offset= module.input_offset
+                quant_param_dict[fp_name + '.input_scale'] = module.input_scale.to(original_type).cpu()
+                quant_param_dict[fp_name + '.input_offset'] = module.input_offset.to(original_type).cpu()
+                input_offset= module.input_offset.cpu()
         
             if isinstance(module, TensorQuantizer) and module.int_weight_tensor is not None:
-                quant_weight = module.int_weight_tensor
-                fp_weight_bias = self.ori_fp_weight.get(fp_name + '.bias')
+                quant_weight = module.int_weight_tensor.cpu()
+                fp_weight_bias = self.ori_fp_weight.get(fp_name + '.bias').cpu()
                 quant_param_dict[fp_name + '.weight'] = module.int_weight_tensor.round().to(torch.int8)
                 quant_param_dict[fp_name + '.bias'] = fp_weight_bias
                 quant_name_weight_list.append(fp_name + '.weight')
 
                 if fp_name + '.input_scale' in quant_param_dict:
-                    deq_scale = deqscale_process(quant_param_dict[fp_name + '.input_scale'], module.weight_scale)
-                    correction = quant_weight.to(torch.float32).sum(dim=1) * input_offset.to(torch.float32)
-                    quant_bias = torch.round(fp_weight_bias / deq_scale - correction).round().to(torch.int32)
-                    quant_param_dict[fp_name + '.quant_bias'] = quant_bias
+                    deq_scale = deqscale_process(quant_param_dict[fp_name + '.input_scale'], module.weight_scale).cpu()
+                    correction = quant_weight.to(torch.float32).sum(dim=1) * input_offset.to(torch.float32).cpu()
+                    quant_bias = torch.round(fp_weight_bias / deq_scale - correction).to(torch.int32)
+                    quant_param_dict[fp_name + '.quant_bias'] = quant_bias.cpu()
                     deq_scale = deqscale2int64_by_dtype(deq_scale, original_type == torch.bfloat16)
-                    quant_param_dict[fp_name + '.deq_scale'] = deq_scale
+                    quant_param_dict[fp_name + '.deq_scale'] = deq_scale.cpu()
 
         quant_model_description = {key: weight_type for key in quant_param_dict.keys()}
         quant_model_description["model_quant_type"] = weight_type
