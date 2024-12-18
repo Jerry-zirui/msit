@@ -19,10 +19,10 @@ from msit_llm.logits_compare.compare.compare import LogitsComparison
 
 def logits_evaluation(args):
     if (args.run_mode == "dump"):
-            logits_dump = LogitsDump(args.bad_case_path, args.dataset_path, args.model_infer_cmd, 
+            logits_dump = LogitsDump(args.bad_case_path, args.dataset_path, args.model_infer_cmd, args.max_layer_id, 
                                      args.token_length, args.gpu_acc_path, args.npu_acc_path, args.output)
             logits_dump.dump_logits()
     elif (args.run_mode == "compare"):
         logits_comparison = LogitsComparison(args.gpu_logits_path, args.npu_logits_path, args.cosine_similarity,
-                                             args.KL_divergence, args.L1_Norm)
+                                             args.KL_divergence, args.L1_Norm, args.output, args.bad_case_path)
         logits_comparison.logits_compare()

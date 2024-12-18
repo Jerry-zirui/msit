@@ -28,11 +28,12 @@ from msit_llm.common.utils import load_file_to_read_common_check, check_output_p
 
 
 class LogitsDump:
-    def __init__(self, bad_case_path, dataset_path, model_infer_cmd, token_length, 
+    def __init__(self, bad_case_path, dataset_path, model_infer_cmd, max_layer_id, token_length, 
                  gpu_acc_path, npu_acc_path, output):
         self.bad_case_path = bad_case_path
         self.dataset_path = dataset_path
         self.model_infer_cmd = model_infer_cmd
+        self.max_layer_id = max_layer_id
         self.token_length = token_length
         self.gpu_acc_path = gpu_acc_path
         self.npu_acc_path = npu_acc_path
@@ -42,60 +43,53 @@ class LogitsDump:
         self.bad_case_path = load_file_to_read_common_check(self.bad_case_path)
         return pd.read_csv(self.bad_case_path)
          
-    # def get_logits_layer() -> int:
-    #     '''
-    #     Function:
-    #         Obtain the number of the last layer of the network based on the network model from the first dump.
-    #     '''
-    #     current_directory = os.getcwd()
-    #     folders = [f for f in os.listdir(current_directory) if os.path.isdir(os.path.join(current_directory, f))]
-    #     for folder in folders:
-    #         if folder[0:10] != "msit_dump_":
-    #             folders.remove(folder)
-    #     if len(folders) != 1:
-    #         logger.error("Get biggest layer error: model dump layer error")
-    #         raise RuntimeError
-    #     # dump下来符合msit_dump_为前缀的应该只有一个，这个文件夹也应该作为临时文件，用于获得最大编号
-    #     msit_dump_path = current_directory + "/" + folders[0]
-    #     layer_path = msit_dump_path + "/" + "layer"
-    #     layer_folders = [f for f in os.listdir(layer_path) if os.path.isdir(os.path.join(layer_path, f))]
-    #     if len(layer_folders) != 1:
-    #         logger.error("Get biggest layer error: model dump layer error")
-    #         raise RuntimeError
-    #     pid_path = layer_path + "/" + layer_folders[0]
-    #     layer_names = [f for f in os.listdir(pid_path) if os.path.isfile(os.path.join(pid_path, f))]
-    #     layer_nums = []
-    #     for layer_name in layer_names:
-    #         layer_num = re.search(r"(\d+)\.json", layer_name)
-    #         try:
-    #             layer_num = int(layer_num)
-    #         except:
-    #             raise ValueError("Find layer number error")
-    #         layer_nums.append(layer_num)
-
-    #     try:
-    #         shutil.rmtree(msit_dump_path) # 清理第一次dump下来的临时文件
-    #     except FileNotFoundError as err:
-    #         logger.error(f"File not found, canot remove: {err}")
-    #         raise
-    #     except PermissionError as err:
-    #         logger.error(f"Permission not allow to remove file: {err}")
-    #         raise
-
-    #     logger.info(f"The number of the last layer of the model is: {max(layer_nums)}")
-    #     return max(layer_nums)
-
-    # def get_bad_case_dataset(self, bad_case_list):
-    #     '''
-    #     dataset: BoolQ, Ceval, MMLU, GSM8K, Humaneval-X, LongBench, 大海捞针
-    #     '''
-    #     self.dataset_path = load_file_to_read_common_check(self.dataset_path)
-    #     # todo 通过bad case获得DataFrame类型数据与原本数据集构建一个bad case的子数据集
-
-    def set_npu_run(self, bad_case_data):
+    def get_logits_layer() -> int:
         '''
         Function:
-            Construct bad case dataset with bad case analyze result.
+            Obtain the number of the last layer of the network based on the network model from the first dump.
+        '''
+        current_directory = os.getcwd()
+        folders = [f for f in os.listdir(current_directory) if os.path.isdir(os.path.join(current_directory, f))]
+        for folder in folders:
+            if folder[0:10] != "msit_dump_":
+                folders.remove(folder)
+        if len(folders) != 1:
+            logger.error("Get biggest layer error: model dump layer error")
+            raise RuntimeError
+        # dump下来符合msit_dump_为前缀的应该只有一个，这个文件夹也应该作为临时文件，用于获得最大编号
+        msit_dump_path = current_directory + "/" + folders[0]
+        layer_path = msit_dump_path + "/" + "layer"
+        layer_folders = [f for f in os.listdir(layer_path) if os.path.isdir(os.path.join(layer_path, f))]
+        if len(layer_folders) != 1:
+            logger.error("Get biggest layer error: model dump layer error")
+            raise RuntimeError
+        pid_path = layer_path + "/" + layer_folders[0]
+        layer_names = [f for f in os.listdir(pid_path) if os.path.isfile(os.path.join(pid_path, f))]
+        layer_nums = []
+        for layer_name in layer_names:
+            layer_num = re.search(r"(\d+)\.json", layer_name)
+            try:
+                layer_num = int(layer_num)
+            except:
+                raise ValueError("Find layer number error")
+            layer_nums.append(layer_num)
+
+        try:
+            shutil.rmtree(msit_dump_path) # 清理第一次dump下来的临时文件
+        except FileNotFoundError as err:
+            logger.error(f"File not found, canot remove: {err}")
+            raise
+        except PermissionError as err:
+            logger.error(f"Permission not allow to remove file: {err}")
+            raise
+
+        logger.info(f"The number of the last layer of the model is: {max(layer_nums)}")
+        return max(layer_nums)
+
+
+    def set_npu_run(self):
+        '''
+        Function:
             infer model
         '''
         # npu_logits_path = ""
@@ -106,39 +100,45 @@ class LogitsDump:
         if self.output is not None:
             self.output = check_output_path_legality(self.output)
 
-        bad_case_list = bad_case_data['key'].tolist()
-        os.environ['BAD_CASE_LIST'] = bad_case_list
-        os.environ['LOGITS_SAVE_PATH'] = self.output
-        os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
+        # bad_case_list = bad_case_data['key'].tolist()
+        if self.max_layer_id is None:
+            cmd_dump_layer = [
+                "msit llm dump",
+                "--exec \"{}\"".format(self.model_infer_cmd),
+                "--type layer"
+            ]
+            execute_command(cmd_dump_layer)
+            logger.info("Dump command for layer id success.")
 
-        # cmd_dump_layer = [
-        #     "msit llm dump",
-        #     "--exec \"{}\"".format(self.model_infer_cmd),
-        #     "--type layer"
-        # ]
-        # execute_command(cmd_dump_layer)
+            layer_id = self.get_logits_layer()
+        else:
+            layer_id = self.max_layer_id
 
-        # layer_id = self.get_logits_layer()
-        # cmd_dump_logits = [
-        #     "msit llm dump",
-        #     "--exec \"{}\"".format(self.model_infer_cmd),
-        #     "--type model tensor",
-        #     "-ids {}".format(layer_id),
-        #     "-er 0,{}".format(self.token_length),
-        #     "-child Flase",
-        #     "-stp 1",
-        #     "-o {}".format(self.output)
-        # ]
+        cmd_dump_logits = [
+            "msit llm dump",
+            "--exec \"{}\"".format(self.model_infer_cmd),
+            "--type model tensor",
+            "-ids {}".format(layer_id),
+            "-er 0,{}".format(self.token_length),
+            "-child Flase",
+            "-stp 1",
+            "-o {}".format(self.output)
+        ]
 
-        execute_command(self.model_infer_cmd)
+        # execute_command(self.model_infer_cmd)
+        execute_command(cmd_dump_logits)
+        logger.info("Dump command for logits result success.")
     
-    def set_gpu_run(self, bad_case_data):
+    def set_gpu_run(self):
         '''
-        Type:
-        bad_case_list: pd.DataFrame
         Function:
-            Construct bad case dataset with bad case analyze result.
-            infer model
+            infer model. Before infer model, need to insert this code to model run script:
+            from msit_llm import DumpConfig, register_hook #在模型py文件中文件开头导入DumpConfig和register_hook
+
+            # dump_last_logits=True 参数表示要 dump 输出 logits
+            # dump_path="./torch_dump" 参数指定 dump 保存路径
+            dump_config = DumpConfig(dump_last_logits=True, token_range=list(range(1000)), dump_path="./torch_dump")
+            register_hook(model, dump_config)  # model是要dump中间tensor的模型实例，在模型初始化后添加代码
         '''
         # gpu_logits_path = ""
         # set bad case list and dump token length
@@ -146,12 +146,10 @@ class LogitsDump:
         # os.environ['BAD_CASE_LIST'] = self.bad_case_list
         # os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
 
-        bad_case_list = bad_case_data['key'].tolist()
-        os.environ['BAD_CASE_LIST'] = bad_case_list
-        os.environ['LOGITS_SAVE_PATH'] = self.output
-        os.environ['ASVE_TOKEN_LENGTH'] = self.token_length
-        
+        # bad_case_list = bad_case_data['key'].tolist()
+
         execute_command(self.model_infer_cmd)
+        logger.info("Dump command for logits result success.")
 
         # return gpu_logits
     
@@ -167,8 +165,8 @@ class LogitsDump:
                 bad_case_data = Analyzer.from_csv(self.gpu_acc_path, self.npu_acc_path)
 
         if check_gpu():
-            self.set_gpu_run(bad_case_data)
+            self.set_gpu_run()
         elif check_npu():
-            self.set_npu_run(bad_case_data)
+            self.set_npu_run()
         
     

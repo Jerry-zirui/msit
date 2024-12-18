@@ -629,11 +629,19 @@ class LogitsCmp(BaseCommand):
             help="The command for running model inference in NPU/GPU"
         )
         parser.add_argument(
+            "--max_layer_id",
+            "-ml",
+            type=check_ids_string,
+            default=None,
+            help="The id is used when dumping logits. If this parameter is not set, " \
+                "the tool will infer the model twice, the first time is used to obtain the maximum layer number."
+        )
+        parser.add_argument(
             "--output",
             "-o",
             type=check_output_path_legality,
             default=None,
-            help="Inference data output path"
+            help="The result data output path"
         )
         parser.add_argument(
             "--bad_case_path",
