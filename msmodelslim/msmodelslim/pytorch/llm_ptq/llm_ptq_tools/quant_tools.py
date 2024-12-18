@@ -763,7 +763,8 @@ class Calibrator(object):
                     self.quantized_module_param_dict[name + '.weight'].append(name + '.weight_scale')
                     self.quantized_module_param_dict[name + '.weight'].append(name + '.weight_offset')
                 # W8A8/W8A8S/W8A8_PDMIX 需要提供 deq_scale、quant_bias、input_scale、input_offset
-                if layer_cfg.model_quant_type in [QuantType.W8A8, QuantType.W8A8S, QuantType.W8A8_PDMIX]:
+                if layer_cfg.model_quant_type in [QuantType.W4A8, QuantType.W8A8, QuantType.W8A8S,
+                                                  QuantType.W8A8_PDMIX]:
                     input_scale = module.quant_input.input_scale.cpu()
                     input_offset = module.quant_input.input_offset.cpu()
                     self.quant_param_dict[name + '.input_scale'] = input_scale
