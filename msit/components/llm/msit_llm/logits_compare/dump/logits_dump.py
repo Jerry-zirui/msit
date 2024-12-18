@@ -43,7 +43,7 @@ class LogitsDump:
         self.bad_case_path = load_file_to_read_common_check(self.bad_case_path)
         return pd.read_csv(self.bad_case_path)
          
-    def get_logits_layer() -> int:
+    def get_logits_layer(self) -> int:
         '''
         Function:
             Obtain the number of the last layer of the network based on the network model from the first dump.
