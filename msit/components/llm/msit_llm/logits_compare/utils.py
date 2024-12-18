@@ -36,10 +36,7 @@ def check_npu() -> bool:
         ret = subprocess.run('npu-smi info', shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if ret.returncode == 0:
             return True
-        else:
-            logger.error("NPU is not available, please check")
-            raise RuntimeError
-    except FileNotFoundError:
+    except:
         return False
 
 def check_gpu() -> bool:
@@ -48,10 +45,7 @@ def check_gpu() -> bool:
         ret = subprocess.run('nvidia-smi', shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if ret.returncode == 0:
             return True
-        else:
-            logger.error("GPU is not available, please check")
-            raise RuntimeError
-    except FileNotFoundError:
+    except:
         return False
 
 def execute_command(cmd, info_need=True):
