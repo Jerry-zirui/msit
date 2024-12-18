@@ -122,7 +122,7 @@ class LogitsDump:
         else:
             layer_id = self.max_layer_id
 
-        cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child Flase -stp 1 -o {}"\
+        cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child 0 -stp 1 -o {}"\
                             .format(self.model_infer_cmd, layer_id, self.token_length, self.output)
 
         # execute_command(self.model_infer_cmd)
