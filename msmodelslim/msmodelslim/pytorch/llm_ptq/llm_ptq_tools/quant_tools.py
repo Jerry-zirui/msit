@@ -1026,11 +1026,13 @@ class Calibrator(object):
                     quant_mod = TileKMeansLinearQuantizer(cfg=layer_cfg, logger=self.logger, name=name)
                 elif layer_cfg.is_lowbit:
                     quant_mod = LowBitLinearQuantizer(cfg=layer_cfg, logger=self.logger, name=name)
-                elif layer_cfg.model_quant_type is  not QuantType.W8A8S:
+                elif layer_cfg.model_quant_type is not QuantType.W8A8S:
                     quant_mod = LinearQuantizer(cfg=layer_cfg, logger=self.logger)
                 else:
                     quant_mod = LinearSparseQuantizer(cfg=layer_cfg, logger=self.logger)
                 quant_mod.set_param(mod)
+
+                self.logger.info(f'replace {name} with {type(quant_mod)}')
 
                 # 拷贝accelerate定义的hook
                 if hasattr(mod, HF_HOOK):
