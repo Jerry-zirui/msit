@@ -122,7 +122,7 @@ class LogitsDump:
         else:
             layer_id = self.max_layer_id
 
-        cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child Flase, -stp 1 -o {}"\
+        cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child Flase -stp 1 -o {}"\
                             .format(self.model_infer_cmd, layer_id, self.token_length, self.output)
 
         # execute_command(self.model_infer_cmd)
@@ -138,7 +138,7 @@ class LogitsDump:
             # dump_last_logits=True 参数表示要 dump 输出 logits
             # dump_path="./torch_dump" 参数指定 dump 保存路径
             dump_config = DumpConfig(dump_last_logits=True, token_range=list(range(1000)), dump_path="./torch_dump")
-            register_hook(model, dump_config)  # model是要dump中间tensor的模型实例，在模型初始化后添加代码
+            register_hook(model, dump_config)  # model是要dump中间tensor的模型实例,在模型初始化后添加代码
         '''
         # gpu_logits_path = ""
         # set bad case list and dump token length
