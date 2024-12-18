@@ -104,8 +104,8 @@ class Calibrator(object):
             raise ImportError("CANN Toolkit version not match msmodelslim version, per tiling quantization not usable.")
 
         self.cfg = cfg
-        self.layer_cfg = {name: copy.deepcopy(cfg) for name, module in model.named_modules() if
-                          isinstance(module, nn.Linear)}
+        self.layer_cfgs = {name: copy.deepcopy(cfg) for name, module in model.named_modules() if
+                           isinstance(module, nn.Linear)}
         self.logger = msmodelslim_logger
         self.calib_data = self.get_calib_data([]) if calib_data is None else self.get_calib_data(calib_data)
         self.use_kvcache_quant = cfg.use_kvcache_quant
@@ -393,7 +393,7 @@ class Calibrator(object):
                 layer_selector = LayerSelector(model, self.calib_data, self.rollback_names)
                 layer_selector.run_sample()
                 layer_params = layer_selector.layer_names
-                layer_configs = self.layer_cfg
+                layer_configs = self.layer_cfgs
                 self.auto_mix_cfg['layer_configs'] = layer_configs
                 self.auto_mix_cfg['layer_params'] = layer_params
                 select_layer_config(**self.auto_mix_cfg)
@@ -401,8 +401,8 @@ class Calibrator(object):
                 _ = [self.logger.info(f'[layer-select][rollback_names_process][layer_param] {name}: {param} ') for
                      name, param in layer_params]
                 _ = [self.logger.info(f'[layer-select][rollback_names_process][cfg] {name}: {cfg.model_quant_type} ')
-                     for name, cfg in self.layer_cfg.items()]
-                auto_disable_names = [name for name, cfg in self.layer_cfg.items() if
+                     for name, cfg in self.layer_cfgs.items()]
+                auto_disable_names = [name for name, cfg in self.layer_cfgs.items() if
                                       cfg.model_quant_type is QuantType.FLOAT]
             elif isinstance(self.disable_level, dict):
                 layer_selector = LayerSelector(model, self.calib_data, self.rollback_names)
@@ -677,10 +677,10 @@ class Calibrator(object):
         self.model.eval()
         for name, module in self.model.named_modules():
 
-            layer_cfg = self.layer_cfg[name] if name in self.layer_cfg else self.cfg
+            layer_cfg = self.layer_cfgs[name] if name in self.layer_cfgs else self.cfg
             quant_type = layer_cfg.model_quant_type
 
-            if name in layer_cfg:
+            if name in self.layer_cfgs:
                 self.logger.debug(
                     f'[save][get_quant_params][layer_cfg] name {name} module {type(module)} quant type {quant_type}')
 
@@ -1021,7 +1021,7 @@ class Calibrator(object):
                 continue
             if isinstance(mod, nn.Linear) or isinstance(mod, nn.modules.linear.NonDynamicallyQuantizableLinear):
 
-                layer_cfg = self.layer_cfg[name]
+                layer_cfg = self.layer_cfgs[name]
 
                 if layer_cfg.model_quant_type == QuantType.W8A8_PER_TILING or layer_cfg.w_method == WeightQuantMethod.KMeans:
                     quant_mod = TileKMeansLinearQuantizer(cfg=layer_cfg, logger=self.logger, name=name)
@@ -1053,7 +1053,7 @@ class Calibrator(object):
 
         for name, mod in model.named_modules():
             if name in simulate_linear:
-                layer_cfg = self.layer_cfg[name]
+                layer_cfg = self.layer_cfgs[name]
                 tp_mod = ParallelLinearCol()
                 tp_mod.set_param(mod, name, cfg=layer_cfg)
                 if name in self.rollback_names:
