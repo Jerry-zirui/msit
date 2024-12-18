@@ -66,6 +66,9 @@ class MixLayerParamRangeSelector(LayerConfigDictSelector, ABC):
         layer_configs = kwargs.pop('layer_configs')
         layer_params = kwargs.pop('layer_params')
         for layer_param, name in layer_params:
+            if name not in layer_configs:
+                msmodelslim_logger.warning(f'skip {name} because it is not in layer config map')
+                continue
             layer_config = layer_configs[name]
             for range_selector in self.config_selectors:
                 if range_selector.min_value <= layer_param <= range_selector.max_value:
