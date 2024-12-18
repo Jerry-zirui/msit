@@ -112,4 +112,6 @@ class W4A8W8A8Float(MixLayerParamRangeSelector):
             msmodelslim_logger.debug(f'Not match because {set(mix_types)} != {target_mix_type_set}')
             return False
 
+        msmodelslim_logger.info(f'Layer selector match {type(self)}')
+
         return True
