@@ -1025,9 +1025,11 @@ class Calibrator(object):
 
                 layer_cfg = self.layer_cfg[name]
 
-                if layer_cfg.is_lowbit:
+                if layer_cfg.model_quant_type == QuantType.W8A8_PER_TILING or layer_cfg.w_method == WeightQuantMethod.KMeans:
+                    quant_mod = TileKMeansLinearQuantizer(cfg=layer_cfg, logger=self.logger, name=name)
+                elif layer_cfg.is_lowbit:
                     quant_mod = LowBitLinearQuantizer(cfg=layer_cfg, logger=self.logger, name=name)
-                elif layer_cfg.model_quant_type is not QuantType.W8A8S:
+                elif layer_cfg.model_quant_type is  not QuantType.W8A8S:
                     quant_mod = LinearQuantizer(cfg=layer_cfg, logger=self.logger)
                 else:
                     quant_mod = LinearSparseQuantizer(cfg=layer_cfg, logger=self.logger)
@@ -1166,10 +1168,8 @@ class Calibrator(object):
         self.logger.info("Calibration start!")
         self.model.eval()
         if self.calib_data:
-            if self.auto_mix_cfg is not None:
+            if self.auto_mix_cfg is not None or self.cfg.model_quant_type == QuantType.W8A8_PER_TILING or self.cfg.w_method == WeightQuantMethod.KMeans:
                 self.run_sync_mode()
-            elif self.cfg.model_quant_type == QuantType.W8A8_PER_TILING or self.cfg.w_method == WeightQuantMethod.KMeans:
-                self.run_kmeans_calib()
             elif self.cfg.calib_mode == 0:
                 with torch.no_grad():
                     self.run_calib_mode()
