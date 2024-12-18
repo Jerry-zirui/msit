@@ -36,7 +36,6 @@ class Quantizer(nn.Module):
         self.is_enable = is_enable
         self.is_enable_input = is_enable
         self.is_input = is_input
-        self.cfg = cfg
         self.is_sym = cfg.a_sym if is_input else cfg.w_sym
 
         # keep accuracy, [bool, int] or bool
@@ -182,7 +181,7 @@ class Quantizer(nn.Module):
                 else:
                     # get the scale and offset
                     self._init_weight_quant_normal(tensor)
-                return self._weight_forward(tensor) if self.quant_weight_tensor is None else self.quant_weight_tensor
+                return self._weight_forward(tensor)
             # for activation
             else:
                 if not self.act_dfree:
@@ -217,8 +216,8 @@ class Quantizer(nn.Module):
             return
 
         start = time.perf_counter()
-        self.int_weight_tensor, \
-        self.quant_weight_tensor, \
+        _, \
+        _, \
         self.weight_scale, \
         self.weight_offset = init_weight_quant_normal(
             weight,
@@ -229,7 +228,7 @@ class Quantizer(nn.Module):
             admm=self.admm,
             round_opt=self.round_opt,
             force_per_channel=True,
-            low_mem=self.cfg.low_memory,
+            low_mem=True,
         )
         elapsed = (time.perf_counter() - start)
         logger.info("Quantization time:%s ms", elapsed * 1000)
