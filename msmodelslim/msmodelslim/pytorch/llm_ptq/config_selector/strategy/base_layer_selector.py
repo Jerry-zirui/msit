@@ -10,7 +10,7 @@ class W8A8SStaticKMeansSelector(LayerConfigSelector, ABC):
 
     @staticmethod
     def mix_type() -> str:
-        return 'w8a8_static_kmeans'
+        return 'w8a8s_static_kmeans'
 
     def select(self, *args, **kwargs):
         layer_name = kwargs.pop('layer_name')
