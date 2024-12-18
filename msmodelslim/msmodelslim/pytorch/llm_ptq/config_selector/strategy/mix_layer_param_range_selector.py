@@ -1,3 +1,4 @@
+import abc
 from abc import ABC
 from collections import namedtuple
 from typing import List, Tuple, Dict
@@ -22,9 +23,9 @@ class MixLayerParamRangeSelector(LayerConfigDictSelector, ABC):
         super().__init__()
         self.config_selectors: List[RangeSelector] = []
 
-    @property
-    def target_mix_type_set(self):
-        return {config_selector.selector.mix_type() for config_selector in self.config_selectors}
+    @abc.abstractmethod
+    def target_mix_type_set(self) -> set:
+        pass
 
     def add_range_selector(self, min_value, max_value, selector):
         self.config_selectors.append(RangeSelector(min_value=min_value, max_value=max_value, selector=selector))

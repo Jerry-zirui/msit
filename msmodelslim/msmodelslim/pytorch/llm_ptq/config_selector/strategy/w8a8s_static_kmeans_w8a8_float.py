@@ -9,6 +9,9 @@ class W8A8SStaticKMeansW8A8Float(MixLayerParamRangeSelector):
     W8A8S-Static-KMeans/W8A8/Float三类型层间混精选择。
     """
 
+    def target_mix_type_set(self) -> set:
+        return {W8A8SStaticKMeansSelector.mix_type(), W8A8Selector.mix_type(), FloatSelector.mix_type()}
+
     def setup(self, *args, **kwargs):
         """
         通过两个阈值进行W8-Lut/W8/Float三种类型的层间混精选择。
