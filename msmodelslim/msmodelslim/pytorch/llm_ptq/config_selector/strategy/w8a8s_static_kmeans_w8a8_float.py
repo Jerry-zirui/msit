@@ -74,6 +74,7 @@ class MixLayerParamRangeSelector(LayerConfigDictSelector, ABC):
             layer_config = layer_configs[name]
             for range_selector in self.config_selectors:
                 if range_selector.min_value <= layer_param <= range_selector.max_value:
+                    msmodelslim_logger.debug(f'{name} will use selector {type(range_selector.selector)}')
                     range_selector.selector.select(layer_config=layer_config)
 
 
