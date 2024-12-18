@@ -60,9 +60,9 @@ class LogitsDump:
         msit_dump_path = current_directory + "/" + folders[0]
         layer_path = msit_dump_path + "/" + "layer"
         layer_folders = [f for f in os.listdir(layer_path) if os.path.isdir(os.path.join(layer_path, f))]
-        if len(layer_folders) != 1:
-            logger.error("Get biggest layer error: model dump layer error")
-            raise RuntimeError
+        # if len(layer_folders) != 1:
+        #     logger.error("Get biggest layer error: model dump layer error")
+        #     raise RuntimeError
         pid_path = layer_path + "/" + layer_folders[0]
         layer_names = [f for f in os.listdir(pid_path) if os.path.isfile(os.path.join(pid_path, f))]
         layer_nums = []
