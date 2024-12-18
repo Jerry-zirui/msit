@@ -58,7 +58,7 @@ def register_selector(selector):
 def select_layer_config(*args, **kwargs):
     global global_selectors
     for selector in global_selectors:
+        selector.setup(*args, **kwargs)
         if selector.match(*args, **kwargs):
-            selector.setup(*args, **kwargs)
             selector.select(*args, **kwargs)
             break
