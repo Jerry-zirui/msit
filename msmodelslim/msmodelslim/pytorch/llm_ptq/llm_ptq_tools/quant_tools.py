@@ -786,11 +786,15 @@ class Calibrator(object):
                 self.quant_type_dict[weight_name] = quant_type
                 self.logger.debug(f'[save][get_quant_params][quant_type] param {weight_name} quant type {quant_type}')
                 for quant_param in self.quantized_module_param_dict[weight_name]:
-                    self.logger.debug(f'[save][get_quant_param][quant_type] param {quant_param} quant type {quant_type}')
+                    self.logger.debug(
+                        f'[save][get_quant_param][quant_type] param {quant_param} quant type {quant_type}')
                     self.quant_type_dict[quant_param] = quant_type
 
         if hasattr(self.cfg, 'tp_size'):
             self.concat_simulate_linear()
+
+        for name, tensor in self.quant_param_dict.items():
+            self.logger.debug(f'{name}: shape {tensor.shape} dtype {tensor.dtype}')
 
     def concat_simulate_linear(self):
         for name, module in self.model.named_modules():
