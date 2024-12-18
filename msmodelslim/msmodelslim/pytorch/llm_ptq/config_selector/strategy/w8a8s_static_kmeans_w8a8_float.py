@@ -1,9 +1,7 @@
-from ascend_utils.common.security import check_element_type
 from msmodelslim.pytorch.llm_ptq.config_selector.strategy.base_layer_selector import W8A8SStaticKMeansSelector, \
     W8A8Selector, FloatSelector
 from msmodelslim.pytorch.llm_ptq.config_selector.strategy.mix_layer_param_range_selector import \
     MixLayerParamRangeSelector
-from msmodelslim import logger as msmodelslim_logger
 
 
 class W8A8SStaticKMeansW8A8Float(MixLayerParamRangeSelector):

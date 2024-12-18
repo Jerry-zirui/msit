@@ -1,5 +1,3 @@
-from ascend_utils.common.security import check_element_type
-from msmodelslim import logger as msmodelslim_logger
 from msmodelslim.pytorch.llm_ptq.config_selector.strategy.base_layer_selector import W4A8Selector, W8A8Selector, \
     FloatSelector
 from msmodelslim.pytorch.llm_ptq.config_selector.strategy.mix_layer_param_range_selector import \
