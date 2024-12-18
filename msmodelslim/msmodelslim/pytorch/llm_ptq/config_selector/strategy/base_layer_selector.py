@@ -9,44 +9,44 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config_classes
 class W8A8SStaticKMeansSelector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
-        config = kwargs.pop('layer_config')
+        layer_name = kwargs.pop('layer_name')
+        config = kwargs['layer_configs'][layer_name]
         config.w_bit = 8
         config.a_bit = 8
-        config.w_method = WeightQuantMethod.KMeans
         config.is_dynamic = False
         config.lut_len = 22 if 'lut_len' not in kwargs else kwargs['lut_len']
-        check_and_generate_config_param(config)
-        assert config.model_quant_type == QuantType.W8A8S and config.w_method == WeightQuantMethod.KMeans
+        config.model_quant_type = QuantType.W8A8S
+        config.w_method = WeightQuantMethod.KMeans
 
 
 class W8A8Selector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
-        config = kwargs.pop('layer_config')
+        layer_name = kwargs.pop('layer_name')
+        config = kwargs['layer_configs'][layer_name]
         config.w_bit = 8
         config.a_bit = 8
-        config.w_method = config.w_method if config.w_method != WeightQuantMethod.KMeans else WeightQuantMethod.MinMax
         config.is_dynamic = False
-        check_and_generate_config_param(config)
-        assert config.model_quant_type == QuantType.W8A8
+        config.model_quant_type = QuantType.W8A8
+        config.w_method = config.w_method if config.w_method != WeightQuantMethod.KMeans else WeightQuantMethod.MinMax
 
 
 class FloatSelector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
-        config = kwargs.pop('layer_config')
+        layer_name = kwargs.pop('layer_name')
+        config = kwargs['layer_configs'][layer_name]
         config.w_bit = 16
         config.a_bit = 16
-        check_and_generate_config_param(config)
-        assert config.model_quant_type == QuantType.FLOAT
+        config.model_quant_type = QuantType.FLOAT
 
 
 class W4A8Selector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
-        config = kwargs.pop('layer_config')
+        layer_name = kwargs.pop('layer_name')
+        config = kwargs['layer_configs'][layer_name]
         config.w_bit = 4
         config.a_bit = 8
         config.is_dynamic = False
-        check_and_generate_config_param(config)
-        assert config.model_quant_type == QuantType.W4A8
+        config.model_quant_type = QuantType.W4A8
