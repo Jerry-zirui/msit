@@ -79,7 +79,7 @@ class LogitsDump:
         for layer_name in layer_names:
             layer_num = re.search(r"(\d+)\.json", layer_name)
             try:
-                layer_num = int(layer_num)
+                layer_num = int(layer_num.group())
             except:
                 raise ValueError("Find layer number error")
             layer_nums.append(layer_num)
