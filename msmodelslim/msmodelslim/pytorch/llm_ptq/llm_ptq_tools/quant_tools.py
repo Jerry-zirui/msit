@@ -991,9 +991,6 @@ class Calibrator(object):
                 mod.disable_calib()
 
     def quantize_model(self, model):
-        if self.cfg.model_quant_type == QuantType.W8A8_PER_TILING or self.cfg.w_method == WeightQuantMethod.KMeans:
-            return model
-
         if self.cfg.do_smooth:
             list_infos = self.dag.get_llm_network_pattern_auto()
             attn_list, mhsa_ln_list, ffn_list, ffn_ln_list = list_infos[0], list_infos[2], list_infos[3], list_infos[4]
