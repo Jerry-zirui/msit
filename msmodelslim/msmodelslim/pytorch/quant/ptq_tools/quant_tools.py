@@ -16,7 +16,7 @@ from ascend_utils.common.security import check_type, get_valid_write_path, SafeW
 from msmodelslim.pytorch.quant.ptq_tools.quant_modules import Quantizer, Conv2dQuantizer, LinearQuantizer
 from msmodelslim.pytorch.quant.ptq_tools.quant_deploy import quantize_model_deploy, convert_linear_params
 from msmodelslim.pytorch.quant.ptq_tools.quant_deploy import ConvertLinearParams, ModelDeployQuantParams
-from msmodelslim.pytorch.quant.ptq_tools.ptq_kia.quant_funcs import amp_decision  # squant algorithm api
+from msmodelslim.pytorch.quant.ptq_tools.ptq_kia.quant_funcs import amp_decision, fake_quantize  # squant algorithm api
 from ascend_utils.common.security.pytorch import check_torch_module
 from msmodelslim import logger
 from msmodelslim.pytorch.quant.ptq_tools import QuantConfig
@@ -186,7 +186,7 @@ class Calibrator(object):
                 input_offset[name] = module.quant_input.input_offset
                 weight_scale[name] = module.quant_weight.weight_scale
                 weight_offset[name] = module.quant_weight.weight_offset
-                quant_weight[name] = module.quant_weight.int_weight_tensor
+                _, quant_weight[name] = fake_quantize()
 
         return input_scale, input_offset, \
                weight_scale, weight_offset, quant_weight
@@ -350,7 +350,7 @@ class Calibrator(object):
                 quant_model_description[ori_model_state_dict_name] = float_type
         return quant_param_dict, quant_model_description
 
-
+ 
     def export_quant_safetensor(self, output_path, safetensors_name=None, json_name=None):
         """
         基于浮点、量化两份独立权重，存储完整的量化、浮点混合权重，用户仅需加载一个混合权重即可
@@ -383,6 +383,14 @@ class Calibrator(object):
             save_file(safetensor_weight, quant_model_weight_path)
             json_safe_dump(quant_model_description, quant_model_description_path, indent=2)
     
+    def _calculate_quant_weight(self):
+        for name, module in self.model.named_modules():
+            fp_name = name.rsplit(".", 1)[0]
+            if isinstance(module, TensorQuantizer) and module.weight_scale is not None and module.weight_offset is not None:
+                module.int_weight_tensor, _ = fake_quantize(self.ori_fp_weight.get(fp_name + '.weight'),
+                                                            module.weight_scale, 
+                                                            module.weight_offset, 
+                                                            module.bit)
 
     def _run(self, calib_amp=10):
         logger.info("Calibration start!")
@@ -404,11 +412,15 @@ class Calibrator(object):
                 else:
                     self.model(*data)
         logger.info("Calibration end!")
+        
+        # calculate quant weight before saving
+        self._calculate_quant_weight()
 
         if self.cfg.amp_num > 0:
             logger.info("AMP start!")
             self.amp(calib_amp)
             logger.info("AMP end!")
+
 
 
 def quantize_model(model, cfg=None):
