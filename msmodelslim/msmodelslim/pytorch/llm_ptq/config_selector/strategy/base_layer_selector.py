@@ -17,7 +17,7 @@ class W8A8SStaticKMeansSelector(LayerConfigSelector, ABC):
         config.w_bit = 8
         config.a_bit = 8
         config.is_dynamic = False
-        config.lut_len = 22 if 'lut_len' not in kwargs else kwargs['lut_len']
+        config.lut_len = config.lut_len if 'lut_len' not in kwargs else kwargs['lut_len']
         config.model_quant_type = QuantType.W8A8S
         config.w_method = WeightQuantMethod.KMeans
 
