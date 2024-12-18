@@ -48,34 +48,26 @@ class LogitsDump:
         Function:
             Obtain the number of the last layer of the network based on the network model from the first dump.
         '''
+        logger.info("Obtain the number of the last layer of the network based on the network model from the first dump")
         current_directory = os.getcwd()
         folders = [f for f in os.listdir(current_directory) if os.path.isdir(os.path.join(current_directory, f))]
         for folder in folders:
-            if folder[0:23] != "msit_logits_dump_layer_":
+            if folder[0:23] != "msit_logits_first_dump_":
                 folders.remove(folder)
         if len(folders) != 1:
-            for foler in folders:
-                try:
-                    shutil.rmtree(current_directory + "/" + foler) # 清理
-                except FileNotFoundError as err:
-                    logger.error(f"File not found, canot remove: {err}")
-                    raise
-            logger.error("Get biggest layer error: msit_logits_dump_layer_ folder must exists one")
+            logger.error("Get biggest layer error: The folder with the prefix \"msit_logits_first_dump_\" must have only one instance." \
+                          "Please manually delete the other folders.")
             raise RuntimeError
         logits_dump_layer_path = current_directory + "/" + folders[0]
         layer_dump_folders = [f for f in os.listdir(logits_dump_layer_path) \
                               if os.path.isdir(os.path.join(logits_dump_layer_path, f))]
         for folder in layer_dump_folders:
             if folder[0:10] != "msit_dump_":
-                folders.remove(folder)
+                layer_dump_folders.remove(folder)
         # dump下来符合msit_dump_为前缀的应该只有一个，这个文件夹也应该作为临时文件，用于获得最大编号
         if len(layer_dump_folders) != 1:
-            try:
-                shutil.rmtree(logits_dump_layer_path) # 清理
-            except FileNotFoundError as err:
-                logger.error(f"File not found, canot remove: {err}")
-                raise
-            logger.error("Get biggest layer error: msit_dump_ folder must exists one")
+            logger.error("Get biggest layer error: The folder with the prefix \"msit_dump_\" must have only one instance." \
+                          "Please manually delete the other folders.")
             raise RuntimeError
         
         msit_dump_path = logits_dump_layer_path + "/" + layer_dump_folders[0]
@@ -120,8 +112,7 @@ class LogitsDump:
 
         # bad_case_list = bad_case_data['key'].tolist()
         if self.max_layer_id is None:
-            layer_dump_path = "msit_logits_dump_layer_" + get_timestamp()
-            layer_dump_path = check_output_path_legality(layer_dump_path)
+            layer_dump_path = "msit_logits_first_dump_" + get_timestamp()
             cmd_dump_layer = "msit llm dump --exec \"{}\" --type layer -o {}".format(self.model_infer_cmd, layer_dump_path)
             execute_command(cmd_dump_layer)
             logger.info("Dump command for layer id success.")
