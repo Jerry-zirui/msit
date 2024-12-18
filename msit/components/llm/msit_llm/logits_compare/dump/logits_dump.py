@@ -23,7 +23,7 @@ import pandas as pd
 
 from msit_llm.common.log import logger
 from msit_llm.logits_compare.bad_case.bad_case_analyze import Analyzer
-from msit_llm.logits_compare.utils import execute_command, check_gpu, check_npu
+from msit_llm.logits_compare.utils import execute_command, check_gpu, check_npu, get_timestamp
 from msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
 
 
@@ -51,18 +51,36 @@ class LogitsDump:
         current_directory = os.getcwd()
         folders = [f for f in os.listdir(current_directory) if os.path.isdir(os.path.join(current_directory, f))]
         for folder in folders:
-            if folder[0:10] != "msit_dump_":
+            if folder[0:23] != "msit_logits_dump_layer_":
                 folders.remove(folder)
         if len(folders) != 1:
-            logger.error("Get biggest layer error: model dump layer error")
+            for foler in folders:
+                try:
+                    shutil.rmtree(current_directory + "/" + foler) # 清理
+                except FileNotFoundError as err:
+                    logger.error(f"File not found, canot remove: {err}")
+                    raise
+            logger.error("Get biggest layer error: msit_logits_dump_layer_ folder must exists one")
             raise RuntimeError
+        logits_dump_layer_path = current_directory + "/" + folders[0]
+        layer_dump_folders = [f for f in os.listdir(logits_dump_layer_path) \
+                              if os.path.isdir(os.path.join(logits_dump_layer_path, f))]
+        for folder in layer_dump_folders:
+            if folder[0:10] != "msit_dump_":
+                folders.remove(folder)
         # dump下来符合msit_dump_为前缀的应该只有一个，这个文件夹也应该作为临时文件，用于获得最大编号
-        msit_dump_path = current_directory + "/" + folders[0]
+        if len(layer_dump_folders) != 1:
+            try:
+                shutil.rmtree(logits_dump_layer_path) # 清理
+            except FileNotFoundError as err:
+                logger.error(f"File not found, canot remove: {err}")
+                raise
+            logger.error("Get biggest layer error: msit_dump_ folder must exists one")
+            raise RuntimeError
+        
+        msit_dump_path = logits_dump_layer_path + "/" + layer_dump_folders[0]
         layer_path = msit_dump_path + "/" + "layer"
         layer_folders = [f for f in os.listdir(layer_path) if os.path.isdir(os.path.join(layer_path, f))]
-        # if len(layer_folders) != 1:
-        #     logger.error("Get biggest layer error: model dump layer error")
-        #     raise RuntimeError
         pid_path = layer_path + "/" + layer_folders[0]
         layer_names = [f for f in os.listdir(pid_path) if os.path.isfile(os.path.join(pid_path, f))]
         layer_nums = []
@@ -84,8 +102,7 @@ class LogitsDump:
             raise
 
         logger.info(f"The number of the last layer of the model is: {max(layer_nums)}")
-        layer_half_num = (max(layer_nums) - 1) / 2 
-        return f"{layer_half_num}, {max(layer_nums)}"
+        return max(layer_nums)
 
 
     def set_npu_run(self):
@@ -103,7 +120,9 @@ class LogitsDump:
 
         # bad_case_list = bad_case_data['key'].tolist()
         if self.max_layer_id is None:
-            cmd_dump_layer = "msit llm dump --exec \"{}\" --type layer".format(self.model_infer_cmd)
+            layer_dump_path = "msit_logits_dump_layer_" + get_timestamp()
+            layer_dump_path = check_output_path_legality(layer_dump_path)
+            cmd_dump_layer = "msit llm dump --exec \"{}\" --type layer -o {}".format(self.model_infer_cmd, layer_dump_path)
             execute_command(cmd_dump_layer)
             logger.info("Dump command for layer id success.")
 
