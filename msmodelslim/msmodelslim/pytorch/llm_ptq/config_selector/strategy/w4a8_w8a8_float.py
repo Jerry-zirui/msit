@@ -1,19 +1,9 @@
-from abc import ABC
-from collections import namedtuple
-from typing import Tuple, Dict, List
-
 from ascend_utils.common.security import check_element_type
-from msmodelslim.pytorch.llm_ptq.config_selector.config_selector import LayerConfigDictSelector, \
-    LayerConfigSelector
+from msmodelslim import logger as msmodelslim_logger
 from msmodelslim.pytorch.llm_ptq.config_selector.strategy.base_layer_selector import W4A8Selector, W8A8Selector, \
     FloatSelector
 from msmodelslim.pytorch.llm_ptq.config_selector.strategy.mix_layer_param_range_selector import \
     MixLayerParamRangeSelector
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import WeightQuantMethod
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config import QuantConfig
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config_classes.config_utils import \
-    check_and_generate_config_param
-from msmodelslim import logger as msmodelslim_logger
 
 
 class W4A8W8A8Float(MixLayerParamRangeSelector):

@@ -10,8 +10,8 @@ class W8A8SStaticKMeansSelector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
         config = kwargs.pop('layer_config')
-        config.w_bits = 8
-        config.a_bits = 8
+        config.w_bit = 8
+        config.a_bit = 8
         config.w_method = WeightQuantMethod.KMeans
         config.is_dynamic = False
         config.lut_len = 22 if 'lut_len' not in kwargs else kwargs['lut_len']
@@ -23,8 +23,8 @@ class W8A8Selector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
         config = kwargs.pop('layer_config')
-        config.w_bits = 8
-        config.a_bits = 8
+        config.w_bit = 8
+        config.a_bit = 8
         config.w_method = config.w_method if config.w_method != WeightQuantMethod.KMeans else WeightQuantMethod.MinMax
         config.is_dynamic = False
         check_and_generate_config_param(config)
@@ -35,8 +35,8 @@ class FloatSelector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
         config = kwargs.pop('layer_config')
-        config.w_bits = 16
-        config.a_bits = 16
+        config.w_bit = 16
+        config.a_bit = 16
         check_and_generate_config_param(config)
         assert config.model_quant_type == QuantType.FLOAT
 
@@ -45,8 +45,8 @@ class W4A8Selector(LayerConfigSelector, ABC):
 
     def select(self, *args, **kwargs):
         config = kwargs.pop('layer_config')
-        config.w_bits = 4
-        config.a_bits = 8
+        config.w_bit = 4
+        config.a_bit = 8
         config.is_dynamic = False
         check_and_generate_config_param(config)
         assert config.model_quant_type == QuantType.W4A8
