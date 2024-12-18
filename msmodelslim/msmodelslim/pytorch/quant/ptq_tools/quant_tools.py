@@ -186,7 +186,7 @@ class Calibrator(object):
                 input_offset[name] = module.quant_input.input_offset
                 weight_scale[name] = module.quant_weight.weight_scale
                 weight_offset[name] = module.quant_weight.weight_offset
-                _, quant_weight[name] = fake_quantize()
+                quant_weight[name] = module.quant_weight.int_weight_tensor
 
         return input_scale, input_offset, \
                weight_scale, weight_offset, quant_weight
