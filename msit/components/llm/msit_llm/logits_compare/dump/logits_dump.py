@@ -84,13 +84,14 @@ class LogitsDump:
             raise
 
         logger.info(f"The number of the last layer of the model is: {max(layer_nums)}")
-        return max(layer_nums)
+        layer_half_num = (max(layer_nums) - 1) / 2 
+        return f"{layer_half_num}, {max(layer_nums)}"
 
 
     def set_npu_run(self):
         '''
         Function:
-            infer model
+            infer model in npu
         '''
         # npu_logits_path = ""
         # set bad case list and dump token length
@@ -102,11 +103,7 @@ class LogitsDump:
 
         # bad_case_list = bad_case_data['key'].tolist()
         if self.max_layer_id is None:
-            cmd_dump_layer = [
-                "msit llm dump",
-                "--exec \"{}\"".format(self.model_infer_cmd),
-                "--type layer"
-            ]
+            cmd_dump_layer = "msit llm dump --exec \"{}\" --type layer".format(self.model_infer_cmd)
             execute_command(cmd_dump_layer)
             logger.info("Dump command for layer id success.")
 
@@ -114,16 +111,8 @@ class LogitsDump:
         else:
             layer_id = self.max_layer_id
 
-        cmd_dump_logits = [
-            "msit llm dump",
-            "--exec \"{}\"".format(self.model_infer_cmd),
-            "--type model tensor",
-            "-ids {}".format(layer_id),
-            "-er 0,{}".format(self.token_length),
-            "-child Flase",
-            "-stp 1",
-            "-o {}".format(self.output)
-        ]
+        cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child Flase, -stp 1 -o {}"\
+                            .format(self.model_infer_cmd, layer_id, self.token_length, self.output)
 
         # execute_command(self.model_infer_cmd)
         execute_command(cmd_dump_logits)
@@ -165,8 +154,10 @@ class LogitsDump:
                 bad_case_data = Analyzer.from_csv(self.gpu_acc_path, self.npu_acc_path)
 
         if check_gpu():
+            logger.info("The current process is running in an GPU environment and will execute the GPU dump")
             self.set_gpu_run()
         elif check_npu():
+            logger.info("The current process is running in an NPU environment and will execute the NPU dump")
             self.set_npu_run()
         
     

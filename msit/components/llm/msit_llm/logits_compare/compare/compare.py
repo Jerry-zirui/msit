@@ -39,14 +39,9 @@ class LogitsComparison:
         self.bad_case_path = bad_case_path
 
     def run_compare_cmd(self):
-        cmd_compare_logits = [
-            "msit llm compare",
-            "-gp {}".format(self.gpu_logits_path),
-            "-mp {}".format(self.npu_logits_path),
-            "-cl token",
-            "-alg compare_alg.py:l1_norm"
-            "-o {}".format(self.output)
-        ]
+
+        cmd_compare_logits = "msit llm compare -gp {} -mp {} -cl token alg compare_alg.py:l1_norm -o {}" \
+                                .format(self.gpu_logits_path, self.npu_logits_path, self.output)
         execute_command(cmd_compare_logits)
         logger.info("Compare command executed successfully.")
 

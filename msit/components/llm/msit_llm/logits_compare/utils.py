@@ -31,8 +31,9 @@ def get_timestamp():
     return current_time.strftime("%Y%m%d%H%M%S")
 
 def check_npu() -> bool:
+    logger.debug("Check NPU environment")
     try:
-        ret = subprocess.run(['npu-smi'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        ret = subprocess.run('npu-smi info', shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if ret.returncode == 0:
             return True
         else:
@@ -42,8 +43,9 @@ def check_npu() -> bool:
         return False
 
 def check_gpu() -> bool:
+    logger.debug("Check GPU environment")
     try:
-        ret = subprocess.run(['nvidia-smi'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        ret = subprocess.run('nvidia-smi', shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if ret.returncode == 0:
             return True
         else:
@@ -55,7 +57,7 @@ def check_gpu() -> bool:
 def execute_command(cmd, info_need=True):
     if info_need:
         logger.info('Execute command:%s' % " ".join(cmd))
-    process = subprocess.Popen(cmd, shell=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    process = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if process.returncode != 0:
         logger.error('Failed to execute command:%s' % " ".join(cmd))
         raise RuntimeError
