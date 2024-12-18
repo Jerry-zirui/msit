@@ -88,11 +88,11 @@ class Calibrator(object):
                  calib_data=None,
                  disable_level='L0',
                  all_tensors=None,
-                 auto_mix_cfg: Dict[str, Any] = None):
+                 mix_cfg: Dict[str, Any] = None):
         check_type(model, nn.Module, param_name="model")
         check_type(cfg, QuantConfig, param_name="cfg")
         check_disable_level(disable_level)
-        check_auto_mix_cfg(auto_mix_cfg)
+        check_auto_mix_cfg(mix_cfg)
         if all_tensors:
             check_element_type(all_tensors, torch.Tensor, dict, param_name="all_tensors")
         is_model_anti_method_m6 = hasattr(model, "anti_method") and model.anti_method == "m6"
@@ -150,7 +150,7 @@ class Calibrator(object):
                                                                       self.cfg.use_fa_quant)
 
         self.disable_level = disable_level
-        self.auto_mix_cfg = auto_mix_cfg
+        self.auto_mix_cfg = mix_cfg
 
         model = self.init_model_device(model)
         self.last_layer_name = None

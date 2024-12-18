@@ -8,6 +8,9 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config_classes
 
 class W8A8SStaticKMeansSelector(LayerConfigSelector, ABC):
 
+    def mix_type(self) -> str:
+        return 'w8a8_static_kmeans'
+
     def select(self, *args, **kwargs):
         layer_name = kwargs.pop('layer_name')
         config = kwargs['layer_configs'][layer_name]
@@ -21,6 +24,9 @@ class W8A8SStaticKMeansSelector(LayerConfigSelector, ABC):
 
 class W8A8Selector(LayerConfigSelector, ABC):
 
+    def mix_type(self) -> str:
+        return 'w8a8'
+
     def select(self, *args, **kwargs):
         layer_name = kwargs.pop('layer_name')
         config = kwargs['layer_configs'][layer_name]
@@ -33,6 +39,9 @@ class W8A8Selector(LayerConfigSelector, ABC):
 
 class FloatSelector(LayerConfigSelector, ABC):
 
+    def mix_type(self) -> str:
+        return 'float'
+
     def select(self, *args, **kwargs):
         layer_name = kwargs.pop('layer_name')
         config = kwargs['layer_configs'][layer_name]
@@ -42,6 +51,9 @@ class FloatSelector(LayerConfigSelector, ABC):
 
 
 class W4A8Selector(LayerConfigSelector, ABC):
+
+    def mix_type(self) -> str:
+        return 'w4a8'
 
     def select(self, *args, **kwargs):
         layer_name = kwargs.pop('layer_name')

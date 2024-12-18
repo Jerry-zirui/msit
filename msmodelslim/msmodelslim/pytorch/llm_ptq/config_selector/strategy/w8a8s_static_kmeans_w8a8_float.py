@@ -26,26 +26,3 @@ class W8A8SStaticKMeansW8A8Float(MixLayerParamRangeSelector):
         self.add_range_selector(min_value=float('-inf'), max_value=threshold1, selector=W8A8SStaticKMeansSelector())
         self.add_range_selector(min_value=threshold1, max_value=threshold2, selector=W8A8Selector())
         self.add_range_selector(min_value=threshold2, max_value=float('inf'), selector=FloatSelector())
-
-    def match(self, *args, **kwargs) -> bool:
-        if 'mix_types' not in kwargs:
-            msmodelslim_logger.debug(f'Not match because mix_types is not specified')
-            return False
-
-        mix_types = kwargs.pop('mix_types')
-
-        try:
-            check_element_type(mix_types, str, list)
-        except (ValueError, TypeError) as e:
-            msmodelslim_logger.debug(f'Not match because {e}')
-            return False
-
-        target_mix_type_set = {'w8a8s_static_kmeans', 'w8a8', 'float'}
-
-        if set(mix_types) != target_mix_type_set:
-            msmodelslim_logger.debug(f'Not match because {set(mix_types)} != {target_mix_type_set}')
-            return False
-
-        msmodelslim_logger.info(f'Layer selector match {type(self)}')
-
-        return True

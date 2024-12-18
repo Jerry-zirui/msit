@@ -38,6 +38,10 @@ class LayerConfigDictSelector(abc.ABC):
 class LayerConfigSelector:
 
     @abc.abstractmethod
+    def mix_type(self) -> str:
+        pass
+
+    @abc.abstractmethod
     def select(self, *args, **kwargs):
         pass
 
