@@ -24,7 +24,7 @@ class MixLayerParamRangeSelector(LayerConfigDictSelector, ABC):
 
     @property
     def target_mix_type_set(self):
-        return {config_selector.selector.mix_type for config_selector in self.config_selectors}
+        return {config_selector.selector.mix_type() for config_selector in self.config_selectors}
 
     def add_range_selector(self, min_value, max_value, selector):
         self.config_selectors.append(RangeSelector(min_value=min_value, max_value=max_value, selector=selector))
