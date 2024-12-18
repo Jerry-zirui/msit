@@ -680,8 +680,9 @@ class Calibrator(object):
             layer_cfg = self.layer_cfg[name] if name in self.layer_cfg else self.cfg
             quant_type = layer_cfg.model_quant_type
 
-            self.logger.debug(
-                f'[save][get_quant_params][layer_cfg] name {name} module {type(module)} quant type {quant_type}')
+            if name in layer_cfg:
+                self.logger.debug(
+                    f'[save][get_quant_params][layer_cfg] name {name} module {type(module)} quant type {quant_type}')
 
             if layer_cfg.use_fa_quant and is_attn_module_and_then_check_quantizer(module, name):
                 quant_param_scale, quant_param_offset, attach_map = export_fa_quant_params(module, name)
