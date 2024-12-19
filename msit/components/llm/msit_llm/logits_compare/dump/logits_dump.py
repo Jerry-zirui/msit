@@ -54,6 +54,7 @@ class LogitsDump:
             if folder[0:23] != "msit_logits_first_dump_":
                 folders.remove(folder)
         if len(folders) != 1:
+            logger.debug(f"Prefix \"msit_logits_first_dump_\" folders length: {len(folders)}")
             logger.error("Get biggest layer error: The folder with the prefix \"msit_logits_first_dump_\" must have only one instance." \
                           "Please manually delete the other folders.")
             raise RuntimeError
