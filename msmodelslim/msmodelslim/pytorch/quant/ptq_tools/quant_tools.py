@@ -334,7 +334,7 @@ class Calibrator(object):
                 quant_name_weight_list.append(fp_name + '.weight')
 
                 if fp_name + '.input_scale' in quant_param_dict:
-                    deq_scale = deqscale_process(quant_param_dict[fp_name + '.input_scale'], module.weight_scale).cpu()
+                    deq_scale = deqscale_process(quant_param_dict[fp_name + '.input_scale'].cpu(), module.weight_scale.cpu()).cpu()
                     correction = quant_weight.to(torch.float32).sum(dim=1) * input_offset.to(torch.float32).cpu()
                     quant_bias = torch.round(fp_weight_bias / deq_scale - correction).to(torch.int32)
                     quant_param_dict[fp_name + '.quant_bias'] = quant_bias.cpu()
