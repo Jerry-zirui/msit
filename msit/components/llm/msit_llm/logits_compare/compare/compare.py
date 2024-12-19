@@ -51,10 +51,6 @@ class LogitsComparison:
         else:
             return "FALSE"
 
-    def get_bad_case_compare_result():
-        # todo： 利用bad case结果筛选logits比对的结果
-        pass
-
     def logits_compare(self):
         if self.output is not None:
             self.output = check_output_path_legality(self.output)
@@ -88,4 +84,3 @@ class LogitsComparison:
 
         msit_compare_result_csv = check_output_path_legality(msit_compare_result_csv)
         cmp_res_csv.to_csv(msit_compare_result_csv, index=False)
-        self.get_bad_case_compare_result()

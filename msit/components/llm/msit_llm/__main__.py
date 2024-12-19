@@ -616,12 +616,6 @@ class LogitsCmp(BaseCommand):
             help="The path of the accuracy evaluation results of NPU inference"
         )
         parser.add_argument(
-            "--dataset_path",
-            "-dp",
-            type=safe_string,
-            help="The path of dataset, for contructing bad case sub_dataset"
-        )
-        parser.add_argument(
             "--model_infer_cmd",
             "-ic",
             type=safe_string,
