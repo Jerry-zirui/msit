@@ -51,9 +51,10 @@ class LogitsDump:
         current_directory = os.getcwd()
         folders = [f for f in os.listdir(current_directory) if os.path.isdir(os.path.join(current_directory, f))]
         for folder in folders:
+            logger.debug(f"all folder: {folder}")
             if folder[0:23] != "msit_logits_first_dump_":
                 folders.remove(folder)
-        for folder in folder:
+        for folder in folders:
             logger.debug(f"Prefix \"msit_logits_first_dump_\" folder: {folder}")
         if len(folders) != 1:
             logger.debug(f"Prefix \"msit_logits_first_dump_\" folders length: {len(folders)}")
