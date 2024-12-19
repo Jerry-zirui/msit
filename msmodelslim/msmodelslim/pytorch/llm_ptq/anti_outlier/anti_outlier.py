@@ -221,7 +221,7 @@ class AntiOutlier(object):
         else:
             same_device = self.cfg.device == model.device
 
-        if not same_device:
+        if not same_device and not judge_model_with_accelerate(model):
             self.logger.warning("Model is not on the deivce indicated in `AntiOutlierConfig`, "
                                 "Model is on the device `{}` while `AntiOutlierConfig` "
                                 "indicates `{}`".format(model.device, self.cfg.device))
