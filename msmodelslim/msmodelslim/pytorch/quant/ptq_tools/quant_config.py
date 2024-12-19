@@ -36,7 +36,7 @@ class QuantConfig:
         amp_num=0,
         keep_acc=None,
         sigma=25,
-        device='npu',
+        device='cpu',
     ):
         # Basic setting
         self.w_bit = w_bit
