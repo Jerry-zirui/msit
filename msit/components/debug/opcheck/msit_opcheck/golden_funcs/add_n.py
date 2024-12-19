@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -10,33 +10,20 @@
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
-
 # limitations under the License.
 
-import numpy
+import numpy as np 
 
-from msit_opcheck.graph_parser import OpInfo
+from msit_opcheck.operation_test import OperationTest
+from msit_opcheck.conversion.dtype_convert import DATA_TYPE_MAP
 
 
-def _add_n(context: OpInfo):
-    inputs = context.param.get("input_arrays")
-    if context.param.get("output_dtypes")[0] == "bfloat16":
-        import tensorflow as tf
-        out = inputs[0].astype("float32")
-        for inp in inputs[1:]:
-            out = numpy.add(out, inp.astype("float32"))
-        out = tf.cast(out, tf.bfloat16)
-        with tf.compat.v1.Session() as sess:
-            result = sess.run(out)
-    else:
-        result = inputs[0]
-        need_conv = inputs[0].dtype == "float16"
-        if need_conv:
-            result = inputs[0].astype("float32")
-        for inp in inputs[1:]:
-            if need_conv:
-                inp = inp.astype("float32")
-            result = numpy.add(result, inp, dtype=result.dtype)
-        if need_conv:
-            result = result.astype("float16")
-    return result
+class AddOperation(OperationTest):
+    def golden_calc(self, in_tensors):
+        res = in_tensors[0]
+        for i in range(1, len(in_tensors)):
+            res = np.add(res, in_tensors[i])
+        return res.astype(DATA_TYPE_MAP[self.op_param['output_desc'][0]['dtype']])
+    
+    def test_add(self):
+        self.execute()
