@@ -1127,16 +1127,6 @@ class Calibrator(object):
                 setattr(mod, 'original_forward', mod.forward)
                 setattr(mod, 'forward', new_forward.__get__(mod, mod.__class__))
 
-    def _get_module_quant_input(self, module):
-        fp_weight = module.weight.cpu()
-        weight_scale, weight_offset = module.quant_weight.weight_scale, module.quant_weight.weight_offset
-        device = weight_scale.device if weight_scale is not None else None
-        scale = weight_scale.cpu() if weight_scale is not None else None
-        offset = weight_offset.cpu() if weight_offset is not None else None
-        round_opt = False if isinstance(module, LowBitLinearQuantizer) else module.quant_weight.round_opt
-        ret = fp_weight, device, scale, offset, round_opt
-        return ret
-
     def run_sync_mode(self):
         from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.utils.sync_runner import SyncRunner
 
@@ -1162,6 +1152,16 @@ class Calibrator(object):
         sync_runner.setup()
         sync_runner.run(self.calib_data)
         sync_runner.clear()
+
+    def _get_module_quant_input(self, module):
+        fp_weight = module.weight.cpu()
+        weight_scale, weight_offset = module.quant_weight.weight_scale, module.quant_weight.weight_offset
+        device = weight_scale.device if weight_scale is not None else None
+        scale = weight_scale.cpu() if weight_scale is not None else None
+        offset = weight_offset.cpu() if weight_offset is not None else None
+        round_opt = False if isinstance(module, LowBitLinearQuantizer) else module.quant_weight.round_opt
+        ret = fp_weight, device, scale, offset, round_opt
+        return ret
 
     def _run(self, calib_amp=5, int_infer=False):
         if not isinstance(calib_amp, int) or calib_amp < 1:
