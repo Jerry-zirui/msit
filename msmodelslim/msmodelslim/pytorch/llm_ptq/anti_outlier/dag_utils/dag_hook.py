@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from typing import Union, Optional, Callable, Any, List, Tuple, Dict, Iterable, NoReturn, Set
 
 import torch
+import accelerate
 
 from ascend_utils.common.hook import FunctionReplace
 from ascend_utils.common.utils import (
@@ -16,7 +17,6 @@ from ascend_utils.core.dag.dag_node import DagNode
 from ascend_utils.core.dag.dag_node_io import DagNodeIO
 from msmodelslim import logger
 
-import accelerate
 
 
 class DagHook(DirectedAcyclicGraph, ABC):
@@ -453,7 +453,4 @@ class DagHook(DirectedAcyclicGraph, ABC):
 
         self._structure_tree: Dict[int, Dict] = {}
         self._parse_network_structure_tree(self.network, "", None, "")
-        if enabled_adapter():
-            self._parse_network_with_hook(self._inputs, parsed_nodes)
-        else:
-            self._parse_network(self._inputs, parsed_nodes)
+        self._parse_network_with_hook(self._inputs, parsed_nodes)
