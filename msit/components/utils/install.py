@@ -76,11 +76,6 @@ INSTALL_INFO_MAP = [
         "pkg-path": "analyze",
     },
     {
-        "arg-name": "transplt",
-        "pkg-name": "msit-transplt",
-        "pkg-path": "transplt", 
-        "support_windows": True},
-    {
         "arg-name": "convert",
         "pkg-name": "msit-convert",
         "pkg-path": "convert",
@@ -105,16 +100,6 @@ INSTALL_INFO_MAP = [
         "pkg-name": "msit-compare",
         "pkg-path": os.path.join("debug", "compare"),
         "depends": ["msit-benchmark", "msit-surgeon"],
-    },
-    {
-        "arg-name": "opcheck",
-        "pkg-name": "msit-opcheck",
-        "pkg-path": os.path.join("debug", "opcheck"),
-    },
-    {
-        "arg-name": "graph",
-        "pkg-name": "msit-graph",
-        "pkg-path": "graph",
     },
 ]
 
@@ -345,7 +330,7 @@ def download_comp(tool_info, dest):
     if not pkg_installer:
         pkg_installer = AitInstaller()
     pkg_installer.download_extra(dest)
- 
+
 
 def get_public_url(url_name):
     if not isinstance(url_name, str):
