@@ -259,9 +259,6 @@ class LogitsDump:
         if self.output is not None:
             self.output = check_output_path_legality(self.output)
         # self.save_bad_case_as_txt(bad_case_data)
-        if bad_case_data is None:
-            logger.error("Bad case data is None, please check")
-            raise RuntimeError
 
         bad_case_id_list = bad_case_data['key'].tolist()
         
@@ -321,6 +318,10 @@ class LogitsDump:
                 # bad_case会存放在当前文件夹./msit_bad_case/analyzer/msit_bad_case_result_{timestamp}.csv
                 bad_case_data = Analyzer.from_csv(self.gpu_acc_path, self.npu_acc_path)
 
+        if bad_case_data is None:
+            logger.error("Bad case data is None, please check")
+            raise RuntimeError
+        
         if check_gpu():
             logger.info("The current process is running in an GPU environment and will execute the GPU dump")
             self.set_gpu_run(bad_case_data)

@@ -29,7 +29,7 @@ class Analyzer(object):
     BAD_CASE_CSV_PREFIX = 'msit_bad_case_result_'
 
     @classmethod
-    def from_csv(cls, golden_csv_path: str, test_csv_path: str) -> None:
+    def from_csv(cls, golden_csv_path: str, test_csv_path: str) -> pd.DataFrame:
         """Analyze the bad case by comparing `golden_csv_path` with `test_csv_path`, the analysis will be stored 
         as a csv file. If there is no difference between these two, then no report will be saved.
         
