@@ -116,7 +116,7 @@ class Analyzer(object):
         df.dropna(inplace=True)
 
         main_columns = ['key', 'queries', 'input_token_ids', 'output_token_ids', 'passed']
-        df['passed'] = df['passed'].str.lower().replace({'correct': 'true', 'wrong': 'false'})
+        df['passed'] = df['passed'].astype(str).str.lower().replace({'correct': 'true', 'wrong': 'false'})
         if any(column not in df.columns for column in main_columns):
             logger.error(
                 "Unmatched csv columns, expected to have 'key', 'queries', 'input_token_ids', 'output_token_ids', and 'passed'"
