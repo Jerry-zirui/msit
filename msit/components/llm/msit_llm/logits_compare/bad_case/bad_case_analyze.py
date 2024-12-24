@@ -29,7 +29,7 @@ class Analyzer(object):
     BAD_CASE_CSV_PREFIX = 'msit_bad_case_result_'
 
     @classmethod
-    def from_csv(cls, golden_csv_path: str, test_csv_path: str) -> pd.DataFrame:
+    def from_csv(cls, golden_csv_path: str, test_csv_path: str):
         """Analyze the bad case by comparing `golden_csv_path` with `test_csv_path`, the analysis will be stored 
         as a csv file. If there is no difference between these two, then no report will be saved.
         
@@ -85,7 +85,7 @@ class Analyzer(object):
         cls._compare_golden_with_test(golden_df, test_df)
     
     @classmethod
-    def _validate_csv_path(cls, csv_path: str) -> pd.DataFrame:
+    def _validate_csv_path(cls, csv_path: str):
         logger.info("Checking if path '%s' is valid...", csv_path)
 
         if not isinstance(csv_path, str) or not csv_path.endswith('.csv'):
@@ -110,7 +110,7 @@ class Analyzer(object):
         return pd.read_csv(csv_path, encoding='utf-8')
 
     @classmethod
-    def _validate_df(cls, df: pd.DataFrame) -> None:
+    def _validate_df(cls, df: pd.DataFrame):
         logger.info("Checking if the header of csv is valid...")
         df.rename(columns={'pass': 'passed'}, inplace=True)
         df.dropna(inplace=True)
@@ -124,7 +124,7 @@ class Analyzer(object):
             raise KeyError
     
     @classmethod
-    def _compare_golden_with_test(cls, golden_df, test_df) -> pd.DataFrame:
+    def _compare_golden_with_test(cls, golden_df, test_df):
         logger.info("Analyzing...")
         merged_df = golden_df.merge(test_df, on=['key', 'queries'], how='left', suffixes=('_golden', '_test'), indicator=True)
 
@@ -153,7 +153,7 @@ class Analyzer(object):
         return filtered_df[desired_columns]
         
     @classmethod
-    def _save_result(cls, df_to_save: pd.DataFrame, suffix='.csv') -> None:
+    def _save_result(cls, df_to_save: pd.DataFrame, suffix='.csv'):
         if df_to_save.empty:
             logger.warning(
                 "'Analyzer' detected that there is no difference between the given golden result and test result. "
