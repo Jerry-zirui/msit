@@ -136,7 +136,7 @@ def dataset_recover(dataset, dataset_path):
             os.remove(dataset_json_path)
             shutil.rmtree(dataset_val_path)
             shutil.copy(dataset_json_path_bak, dataset_folder)
-            shutil.copytree(dataset_val_path_bak, dataset_folder)
+            shutil.copytree(dataset_val_path_bak, dataset_val_path)
             shutil.rmtree(backup_folder)
         except:
             logger.error("Dataset recovery faild")
@@ -147,12 +147,13 @@ def dataset_filter(dataset, bad_case_id_list, dataset_path):
     dataset = dataset.lower()
     dataset_folder = os.path.join(dataset_path, dataset)
     backup_folder = os.path.join(dataset_path, "dataset_backup")
+    backup_dataset_folder = os.path.join(backup_folder, dataset)
     if os.path.exists(backup_folder):
         logger.error("Backup folder already exists, please manually remove the folders.")
         raise RuntimeError
     
     try:
-        shutil.copytree(dataset_folder, backup_folder)
+        shutil.copytree(dataset_folder, backup_dataset_folder)
     except:
         logger.error("Backup dataset error")
         raise RuntimeError
