@@ -259,6 +259,9 @@ class LogitsDump:
         if self.output is not None:
             self.output = check_output_path_legality(self.output)
         # self.save_bad_case_as_txt(bad_case_data)
+        if bad_case_data is None:
+            logger.error("Bad case data is None, please check")
+            raise RuntimeError
 
         bad_case_id_list = bad_case_data['key'].tolist()
         
