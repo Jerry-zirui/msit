@@ -26,7 +26,7 @@ from msit_llm.common.log import logger
 from msit_llm.logits_compare.bad_case.bad_case_analyze import Analyzer
 from msit_llm.logits_compare.utils import execute_command, check_gpu, check_npu, get_timestamp
 from msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
-from components.utils.file_open_check import ms_open, sanitize_csv_value
+from components.utils.file_open_check import ms_open, sanitize_csv_value, MAX_SIZE_LIMITE_NORMAL_FILE
 
 
 def get_logits_layer() -> int:
@@ -89,8 +89,8 @@ def get_logits_layer() -> int:
 
 
 def generate_new_jsonl(input_file, output_file, rows_to_keep):
-    with ms_open(input_file, 'r') as f:
-        with ms_open(output_file, 'w') as out_f:
+    with ms_open(input_file, 'r', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
+        with ms_open(output_file, 'w', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as out_f:
             for idx, line in enumerate(f):
                 if idx in rows_to_keep:
                     out_f.write(line)
@@ -212,7 +212,7 @@ def dataset_filter(dataset, bad_case_id_list, dataset_path):
         
         dataset_json_path = os.path.join(dataset_folder, "subject_mapping.json")
         dataset_json_path_bak = backup_folder + "/" + dataset + "/" + "subject_mapping.json"
-        with ms_open(dataset_json_path_bak, 'r') as f:
+        with ms_open(dataset_json_path_bak, 'r', max_size=MAX_SIZE_LIMITE_NORMAL_FILE) as f:
             data = json.load(f)
 
         filtered_map = {key: data[key] for key in wrong_dict}
