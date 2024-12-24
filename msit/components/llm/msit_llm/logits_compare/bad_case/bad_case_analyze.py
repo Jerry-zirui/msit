@@ -82,7 +82,7 @@ class Analyzer(object):
         cls._validate_df(golden_df)
         cls._validate_df(test_df)
 
-        cls._compare_golden_with_test(golden_df, test_df)
+        return cls._compare_golden_with_test(golden_df, test_df)
     
     @classmethod
     def _validate_csv_path(cls, csv_path: str):
