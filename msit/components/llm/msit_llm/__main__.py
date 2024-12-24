@@ -623,6 +623,20 @@ class LogitsCmp(BaseCommand):
             help="The command for running model inference in NPU/GPU"
         )
         parser.add_argument(
+            "--dataset_type",
+            "-dt",
+            type=safe_string,
+            default=None,
+            help="The dataset which supported by logits compare tool, include (BoolQ、CEval、HumanEval)"
+        )
+        parser.add_argument(
+            "--dataset_path",
+            "-dp",
+            type=check_input_path_legality,
+            default=None,
+            help="The dataset path for modeltest to infer model"
+        )
+        parser.add_argument(
             "--max_layer_id",
             "-ml",
             type=check_ids_string,

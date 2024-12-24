@@ -19,30 +19,17 @@ import sys
 import shutil
 import subprocess
 
+import json
 import pandas as pd
 
 from msit_llm.common.log import logger
 from msit_llm.logits_compare.bad_case.bad_case_analyze import Analyzer
 from msit_llm.logits_compare.utils import execute_command, check_gpu, check_npu, get_timestamp
 from msit_llm.common.utils import load_file_to_read_common_check, check_output_path_legality
+from components.utils.file_open_check import ms_open, sanitize_csv_value
 
 
-class LogitsDump:
-    def __init__(self, bad_case_path, model_infer_cmd, max_layer_id, token_length, 
-                 gpu_acc_path, npu_acc_path, output):
-        self.bad_case_path = bad_case_path
-        self.model_infer_cmd = model_infer_cmd
-        self.max_layer_id = max_layer_id
-        self.token_length = token_length
-        self.gpu_acc_path = gpu_acc_path
-        self.npu_acc_path = npu_acc_path
-        self.output = output
-    
-    def get_from_bad_case_path(self):
-        self.bad_case_path = load_file_to_read_common_check(self.bad_case_path)
-        return pd.read_csv(self.bad_case_path)
-         
-    def get_logits_layer(self) -> int:
+def get_logits_layer() -> int:
         '''
         Function:
             Obtain the number of the last layer of the network based on the network model from the first dump.
@@ -101,13 +88,184 @@ class LogitsDump:
         return max(layer_nums)
 
 
-    def set_npu_run(self):
+def generate_new_jsonl(input_file, output_file, rows_to_keep):
+    with ms_open(input_file, 'r') as f:
+        with ms_open(output_file, 'w') as out_f:
+            for idx, line in enumerate(f):
+                if idx in rows_to_keep:
+                    out_f.write(line)
+
+
+def dataset_recover(dataset, dataset_path):
+    dataset = dataset.lower()
+    dataset_folder = os.path.join(dataset_path, dataset)
+    backup_folder = os.path.join(dataset_path, "dataset_backup")
+
+    if not os.path.exists(backup_folder):
+        logger.error("Backup folder not exists, please check the folders.")
+        raise RuntimeError
+
+    if dataset == "boolq":        
+        dataset_json_path = os.path.join(dataset_folder, "dev.jsonl")
+        dataset_json_path_bak = backup_folder + "/" + dataset + "/" + "dev.jsonl"
+        try:
+            os.remove(dataset_json_path)
+            shutil.copy(dataset_json_path_bak, dataset_folder)
+            shutil.rmtree(backup_folder)
+        except:
+            logger.error("Dataset recovery faild")
+            raise RuntimeError
+        logger.info("Dataset recovery success")
+    elif dataset == "humaneval":
+        dataset_json_path = os.path.join(dataset_folder, "human-eval.jsonl")
+        dataset_json_path_bak = backup_folder + "/" + dataset + "/" + "human-eval.jsonl"
+        try:
+            os.remove(dataset_json_path)
+            shutil.copy(dataset_json_path_bak, dataset_folder)
+            shutil.rmtree(backup_folder)
+        except:
+            logger.error("Dataset recovery faild")
+            raise RuntimeError
+        logger.info("Dataset recovery success")
+    elif dataset == "ceval":
+        dataset_val_path = os.path.join(dataset_folder, "val")
+        dataset_val_path_bak = backup_folder + "/" + dataset + "/val"
+        dataset_json_path = os.path.join(dataset_folder, "human-eval.jsonl")
+        dataset_json_path_bak = backup_folder + "/" + dataset + "/" + "human-eval.jsonl"
+        try:
+            os.remove(dataset_json_path)
+            shutil.rmtree(dataset_val_path)
+            shutil.copy(dataset_json_path_bak, dataset_folder)
+            shutil.copytree(dataset_val_path_bak, dataset_folder)
+            shutil.rmtree(backup_folder)
+        except:
+            logger.error("Dataset recovery faild")
+            raise RuntimeError
+        logger.info("Dataset recovery success")
+
+def dataset_filter(dataset, bad_case_id_list, dataset_path):
+    dataset = dataset.lower()
+    dataset_folder = os.path.join(dataset_path, dataset)
+    backup_folder = os.path.join(dataset_path, "dataset_backup")
+    if os.path.exists(backup_folder):
+        logger.error("Backup folder already exists, please manually remove the folders.")
+        raise RuntimeError
+    
+    try:
+        shutil.copytree(dataset_folder, backup_folder)
+    except:
+        logger.error("Backup dataset error")
+        raise RuntimeError
+    logger.debug("Dataset folder backup")
+
+    if dataset == "boolq":
+        dataset_json_path = os.path.join(dataset_folder, "dev.jsonl")
+        dataset_json_path_bak = backup_folder + "/" + dataset + "/" + "dev.jsonl"
+        try:
+            os.remove(dataset_json_path)
+        except:
+            logger.error("Remove dataset json path error")
+            raise RuntimeError
+        generate_new_jsonl(dataset_json_path_bak, dataset_json_path, bad_case_id_list)
+        logger.info("Filter dataset boolq json file success")
+    elif dataset == "humaneval":
+        dataset_json_path = os.path.join(dataset_folder, "human-eval.jsonl")
+        dataset_json_path_bak = backup_folder + "/" + dataset + "/" + "human-eval.jsonl"
+        try:
+            os.remove(dataset_json_path)
+        except:
+            logger.error("Remove dataset json path error")
+            raise RuntimeError
+        generate_new_jsonl(dataset_json_path_bak, dataset_json_path, bad_case_id_list)
+        logger.info("Filter dataset humaneval json file success")
+    elif dataset == "ceval":
+        wrong_dict = {}
+        for item in bad_case_id_list:
+            key, value = item.rsplit('_', 1)
+            if key in wrong_dict:
+                wrong_dict[key].append(int(value))
+            else:
+                wrong_dict[key] = [int(value)]
+        
+        for i, wrong_case in enumerate(wrong_dict):
+            dataset_val_path = os.path.join(dataset_folder, "val")
+            try:
+                shutil.rmtree(dataset_val_path)
+                os.makedirs(dataset_val_path, mode=0o700, exist_ok=False)
+            except:
+                logger.error("Remove or create ceval dataset val folder error")
+                raise RuntimeError
+
+            dataset_val_csv = os.path.join(dataset_val_path, f'{wrong_case}_val.csv')
+            dataset_val_csv_bak = backup_folder + "/" + dataset + "/val" + "/" + f'{wrong_case}_val.csv'
+
+            df = pd.read_csv(dataset_val_csv_bak)
+            selected_ids = wrong_dict[wrong_case]
+            filtered_df = df[df['id'].isin(selected_ids)]
+            rows = [row for row in filtered_df]
+            for line in rows:
+                for ele in line:
+                    sanitize_csv_value(ele)
+            filtered_df.to_csv(dataset_val_csv, index=False)
+        logger.info("Filter dataset ceval val folder success")
+        
+        dataset_json_path = os.path.join(dataset_folder, "subject_mapping.json")
+        dataset_json_path_bak = backup_folder + "/" + dataset + "/" + "subject_mapping.json"
+        with ms_open(dataset_json_path_bak, 'r') as f:
+            data = json.load(f)
+
+        filtered_map = {key: data[key] for key in wrong_dict}
+        with ms_open('/path/to/new/subject_mapping.json', 'w') as file:
+            json.dump(filtered_map, file, ensure_ascii=False, indent=4)
+        logger.info("Filter dataset ceval json file success")
+
+class LogitsDump:
+    def __init__(self, bad_case_path, model_infer_cmd, max_layer_id, dataset_type, dataset_path, token_length, 
+                 gpu_acc_path, npu_acc_path, output):
+        self.bad_case_path = bad_case_path
+        self.model_infer_cmd = model_infer_cmd
+        self.max_layer_id = max_layer_id
+        self.dataset_type = dataset_type
+        self.dataset_path = dataset_path
+        self.token_length = token_length
+        self.gpu_acc_path = gpu_acc_path
+        self.npu_acc_path = npu_acc_path
+        self.output = output
+    
+    def get_from_bad_case_path(self):
+        self.bad_case_path = load_file_to_read_common_check(self.bad_case_path)
+        return pd.read_csv(self.bad_case_path)
+         
+
+    def save_bad_case_as_txt(self, bad_case_data):
+        if self.output is not None:
+            self.output = check_output_path_legality(self.output)
+        else:
+            self.output = os.path.dirname(os.path.abspath(__file__))
+        queries = [f'"{str(item).replace("\"", "\\\"")}"' for item in bad_case_data['queries']]
+
+        bad_case_txt_path = os.path.join(self.output, "bad_case_data.txt")
+
+        with ms_open(bad_case_txt_path, mode='w') as f:
+            f.write(f'[{",".join(queries)}]')
+        logger.info("Save bad case data to bad_case_data.txt successfully")
+        
+
+    def set_npu_run(self, bad_case_data):
         '''
         Function:
             infer model in npu
         '''
         if self.output is not None:
             self.output = check_output_path_legality(self.output)
+        self.save_bad_case_as_txt(bad_case_data)
+
+        bad_case_id_list = bad_case_data['key'].tolist()
+        
+        if self.dataset_path is None:
+            logger.error("The dataset path for modeltest inference is None, please set the dataset path")
+            raise RuntimeError
+        dataset_filter(self.dataset_type, bad_case_id_list, self.dataset_path)
 
         if self.max_layer_id is None:
             layer_dump_path = "msit_logits_first_dump_" + get_timestamp()
@@ -115,15 +273,24 @@ class LogitsDump:
             execute_command(cmd_dump_layer)
             logger.info("Dump command for layer id success.")
 
-            layer_id = self.get_logits_layer()
+            layer_id = get_logits_layer()
         else:
             layer_id = self.max_layer_id
+
+        # run_bash_path = "usr/local/Ascend/llm_model/tests/modeltest/run.sh"
+        # input_path = os.path.join(self.output, "bad_case_data.txt")
+        # model_name = "llama"
+        # model_weight = "/usr/local/Ascend/llama3-8b/"
+        # device_num = 8
+        # modeltest_infer_cmd = "bash {} pa_fp16 precision_single [[512,512]] {} 1 {} {} {}".format(run_bash_path, input_path, \
+        #                                                                                       model_name, model_weight, device_num)
 
         cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child 0 -stp 1 -o {}"\
                             .format(self.model_infer_cmd, layer_id, self.token_length, self.output)
 
         execute_command(cmd_dump_logits)
         logger.info("Dump command for logits result success.")
+        dataset_recover(self.dataset_type, self.dataset_path)
     
     def set_gpu_run(self):
         '''
@@ -145,16 +312,17 @@ class LogitsDump:
             bad_case_data = self.get_from_bad_case_path()
         else:
             if self.npu_acc_path is None or self.gpu_acc_path is None:
-                pass
+                logger.error("Please input bad case path or accuracy evaluation results in two environments")
+                raise RuntimeError
             else:
                 # bad_case会存放在当前文件夹./msit_bad_case/analyzer/msit_bad_case_result_{timestamp}.csv
                 bad_case_data = Analyzer.from_csv(self.gpu_acc_path, self.npu_acc_path)
 
         if check_gpu():
             logger.info("The current process is running in an GPU environment and will execute the GPU dump")
-            self.set_gpu_run()
+            self.set_gpu_run(bad_case_data)
         elif check_npu():
             logger.info("The current process is running in an NPU environment and will execute the NPU dump")
-            self.set_npu_run()
+            self.set_npu_run(bad_case_data)
         
     
