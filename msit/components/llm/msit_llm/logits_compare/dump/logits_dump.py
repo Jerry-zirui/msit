@@ -293,7 +293,7 @@ class LogitsDump:
         logger.info("Dump command for logits result success.")
         dataset_recover(self.dataset_type, self.dataset_path)
     
-    def set_gpu_run(self):
+    def set_gpu_run(self, bad_case_data):
         '''
         Function:
             infer model. Before infer model, need to insert this code to model run script:
@@ -305,8 +305,17 @@ class LogitsDump:
             register_hook(model, dump_config)  # model是要dump中间tensor的模型实例,在模型初始化后添加代码
         '''
 
+        bad_case_id_list = bad_case_data['key'].tolist()
+
+        if self.dataset_path is None:
+            logger.error("The dataset path for modeltest inference is None, please set the dataset path")
+            raise RuntimeError
+        
+        dataset_filter(self.dataset_type, bad_case_id_list, self.dataset_path)
+
         execute_command(self.model_infer_cmd)
         logger.info("Dump command for logits result success.")
+        dataset_recover(self.dataset_type, self.dataset_path)
     
     def dump_logits(self):
         if self.bad_case_path is not None:
