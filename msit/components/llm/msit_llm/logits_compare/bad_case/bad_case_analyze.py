@@ -133,7 +133,7 @@ class Analyzer(object):
         bad_case_mask = not_equal_mask & (merged_df['_merge'] == 'both')
         filtered_df = merged_df[bad_case_mask]
 
-        desired_columns = ['queries']
+        desired_columns = ['key', 'queries']
         for column in ['input_token_ids', 'output_token_ids', 'passed']:
             desired_columns.append(f'{column}_golden')
             desired_columns.append(f'{column}_test')
