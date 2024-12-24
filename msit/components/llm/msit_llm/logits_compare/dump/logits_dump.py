@@ -237,18 +237,18 @@ class LogitsDump:
         return pd.read_csv(self.bad_case_path)
          
 
-    def save_bad_case_as_txt(self, bad_case_data):
-        if self.output is not None:
-            self.output = check_output_path_legality(self.output)
-        else:
-            self.output = os.path.dirname(os.path.abspath(__file__))
-        queries = [f'"{str(item).replace("\"", "\\\"")}"' for item in bad_case_data['queries']]
+    # def save_bad_case_as_txt(self, bad_case_data):
+    #     if self.output is not None:
+    #         self.output = check_output_path_legality(self.output)
+    #     else:
+    #         self.output = os.path.dirname(os.path.abspath(__file__))
+    #     queries = [f'"{str(item).replace("\"", "\\\"")}"' for item in bad_case_data['queries']]
 
-        bad_case_txt_path = os.path.join(self.output, "bad_case_data.txt")
+    #     bad_case_txt_path = os.path.join(self.output, "bad_case_data.txt")
 
-        with ms_open(bad_case_txt_path, mode='w') as f:
-            f.write(f'[{",".join(queries)}]')
-        logger.info("Save bad case data to bad_case_data.txt successfully")
+    #     with ms_open(bad_case_txt_path, mode='w') as f:
+    #         f.write(f'[{",".join(queries)}]')
+    #     logger.info("Save bad case data to bad_case_data.txt successfully")
         
 
     def set_npu_run(self, bad_case_data):
@@ -258,7 +258,7 @@ class LogitsDump:
         '''
         if self.output is not None:
             self.output = check_output_path_legality(self.output)
-        self.save_bad_case_as_txt(bad_case_data)
+        # self.save_bad_case_as_txt(bad_case_data)
 
         bad_case_id_list = bad_case_data['key'].tolist()
         
