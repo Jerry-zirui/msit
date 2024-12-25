@@ -171,3 +171,37 @@
     ```
     "quantize": "w8a8s"
     ```
+  
+#### Llama3.1-70B w8a8c8 pertensor 仅回退DOWN层 量化权重请使用以下指令生成 (此量化权重只能在800IA2机器上生成)
+  - 环境准备
+  ```
+    pip install ckmeans_1d_dp
+  ```
+  
+  - 执行量化脚本
+    ```
+    # 指定当前机器上可用的逻辑NPU核心
+    export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+    cd ${modelslim_path}
+    python example/Llama/convert_llama3.1_70b_pertensor_revert_down_only.py \
+    --model_path {浮点权重路径} \
+    --save_path {W8A8量化权重路径}
+    ```
+    - 注意：`model_path`和`save_path`请勿使用同一个文件夹，避免浮点权重和量化权重混淆
+
+- 从浮点权重路径下复制一下文件到量化权重路径
+    - config.json
+    - gitattributes
+    - special_tokens_map.json
+    - tokenizer.json
+    - tokenizer.model
+    - tokenizer_config.json
+
+
+- 修改量化权重的 config.json 文件 加入quantize
+    ```
+    "quantize": "w8a8",
+    "quantization_config":{
+      "kv_quant_type":"C8"
+    }
+    ```

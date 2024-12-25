@@ -15,9 +15,11 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Create quant weights.")
     parser.add_argument("--model_path", type=str, help="The path of float model")
     parser.add_argument("--save_path", type=str, help="The path of quant model to save")
-    parser.add_argument("--anti_prompt", type=str, default="./calib_data/anti_prompt_revert_down_only.json",
+    parser.add_argument("--anti_prompt", type=str,
+                        default="example/Llama/calib_data/anti_prompt_revert_down_only.json",
                         help="The prompts for anti outlier")
-    parser.add_argument("--calib_prompt", type=str, default="./calib_data/calib_prompt_revert_down_only.json",
+    parser.add_argument("--calib_prompt", type=str,
+                        default="example/Llama/calib_data/calib_prompt_revert_down_only.json",
                         help="The prompts for anti outlier")
     parser.add_argument("--best_alpha", type=float, default=0.75, help="The best alpha of flex smooth")
     parser.add_argument("--best_beta", type=float, default=0.1, help="The best beta of flex smooth")
@@ -93,12 +95,22 @@ if __name__ == "__main__":
         calib_dataset += (tmp)
 
     disable_names = []
+    # 关闭O层补偿
+    keys = ['.o_proj']
+    for name, mod in model.named_modules():
+        if isinstance(mod, torch.nn.Linear):
+            for key in keys:
+                if key in name:
+                    disable_names.append(name)
     anti_config = AntiOutlierConfig(anti_method='m6', dev_type='npu', dev_id=model.device.index,
                                     disable_anti_names=disable_names,
                                     flex_config={'alpha': args.best_alpha, 'beta': args.best_beta,
                                                  'use_flex': args.use_flex})
     anti_outlier = AntiOutlier(model, calib_data=anti_dataset, cfg=anti_config)
     anti_outlier.process()
+
+    # 不走PDMIX
+    model.anti_method = 'm1'
 
     disable_names = [
         'model.layers.3.mlp.down_proj',
