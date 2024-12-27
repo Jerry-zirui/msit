@@ -113,7 +113,7 @@ class Listener(torch.nn.Module):
         return self.module(*args, **kwargs)
 
 pipe = StableDiffusion3Pipeline.from_pretrained("path_to_stable-diffusion-3-medium-diffusers", torch_dtype=torch.float16)
-pipe.to("npu")  # 使用gpu时则为pipe.to("cuda")
+pipe.to("npu")
 
 pipe.transformer = Listener(pipe.transformer)
 
