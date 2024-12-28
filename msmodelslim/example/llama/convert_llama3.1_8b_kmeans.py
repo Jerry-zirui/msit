@@ -4,11 +4,13 @@ import operator
 import json
 import logging
 import argparse
+import os
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig
+from safetensors.torch import load_file, save_file
 
 from tools.copy_config_files import copy_config_files, modify_config_json
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlierConfig, AntiOutlier
@@ -58,7 +60,6 @@ if __name__ == "__main__":
     IN_MODEL_PATH = args.model_path
     OUT_MODEL_PATH = args.save_path
     config = AutoConfig.from_pretrained(args.model_path, trust_remote_code=True)
-    config.torch_dtype = torch.float16
     tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=IN_MODEL_PATH, trust_remote_code=True)
     model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path=IN_MODEL_PATH,
                                                  config=config,
@@ -164,7 +165,6 @@ if __name__ == "__main__":
     # 当disable_level是dict类型时，启动层间混精，支持使用threshold设置阈值，或者使用disable_number直接设置按照从大到小选层数量
     calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
     calibrator.run()
-    calibrator.save(OUT_MODEL_PATH, save_type=["safe_tensor"])
 
     # 伪量化对话
     SEQ_LEN_OUT = 100
@@ -180,6 +180,21 @@ if __name__ == "__main__":
     logging.info(res)
     for result in res:
         logging.info(result)
+
+    calibrator.save(OUT_MODEL_PATH, save_type=["safe_tensor"])
+
+    safetensor_path = os.path.join(OUT_MODEL_PATH, 'quant_model_weight_w8a8s.safetensors')
+    weight_1 = load_file(safetensor_path)
+
+    for key, item in weight_1.items():
+        if 'deq_scale' in key:
+            weight_1[key] = deqscale2int64(item)
+
+        if key.split(".")[-1] in ["weight_scale"]:
+            zeros = torch.zeros_like(item)
+            weight_1[key] = torch.stack((item, zeros), dim=1).reshape(-1, 1)
+
+    save_file(weight_1, safetensor_path)
 
     custom_hook = lambda model_config: operator.setitem(model_config, 'torch_dtype', 'float16')
     custom_hooks = {
