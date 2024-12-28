@@ -537,13 +537,16 @@ class Calibrator(object):
             for attention_module_name in self.fa_module_param_dict:
                 self.set_fa_quant_safetensor(attention_module_name, safetensor_weight)
 
-        if hasattr(self.model, "anti_method") and self.model.anti_method in ['m4', 'm5']:
-            keys_to_delete = [key for key in safetensor_weight.keys() if 'module.weight' in key]
+        if hasattr(self.model, "anti_method") and self.model.anti_method in ['m4', 'm5', 'm6']:
+
+            keys_to_delete = [key for key in safetensor_weight.keys() if 'module.weight' in key or 'inv_freq' in key]
+
             for key in keys_to_delete:
                 del safetensor_weight[key]
 
             keys_to_delete = [key for key in self.quant_model_json_description.quant_model_description.keys() if
-                              'module.weight' in key]
+                              'module.weight' in key or 'inv_freq' in key]
+
             for key in keys_to_delete:
                 del self.quant_model_json_description.quant_model_description[key]
 
