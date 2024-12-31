@@ -1,6 +1,7 @@
 #  Copyright (c) Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
 from __future__ import absolute_import, division, print_function
 
+import inspect
 import os
 import gc
 import stat
@@ -17,7 +18,6 @@ from accelerate.hooks import add_hook_to_module, remove_hook_from_module
 
 from ascend_utils.common.security import get_valid_write_path, check_type
 from msmodelslim import logger as msmodelslim_logger
-from msmodelslim.pytorch.llm_ptq.anti_outlier.kvcache_utils import use_kvcache, catch_key_cache_max, smooth_kv_cache
 
 try:
     import torch_npu
@@ -30,7 +30,6 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import (
     PatternProcess,
     NormBias,
     input_to_cpu,
-    class_detect,
 )
 from msmodelslim.pytorch.llm_ptq.anti_outlier.config import AntiOutlierConfig
 from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import (
@@ -94,7 +93,7 @@ def model_to_org_device_with_buffer(model, device_org='cpu'):
         if not hasattr(mod, '_buffers'):
             continue
         if name in device_map:
-            device = device_map[name]
+            device = f"npu:{device_map[name]}" if "npu" in model.device.type else device_map[name]
         elif hasattr(mod, 'device'):
             device = mod.device
         else:
@@ -102,29 +101,6 @@ def model_to_org_device_with_buffer(model, device_org='cpu'):
         for buffer_name, buffer in mod._buffers.items():
             if buffer is not None:
                 mod.register_buffer(buffer_name, buffer.to(device))
-
-
-def deepcopymodel(model: nn.Module):
-    device_org = next(model.parameters()).device
-    model_to_cpu(model)
-
-    new_model = copy.deepcopy(model)
-
-    remove_hook_from_module(new_model, True)
-
-    model_to_org_device_with_buffer(model, device_org)
-
-    return new_model
-
-
-def model_to_org_device(model, device_org='cpu'):
-    # 将原模型的权重恢复到NPU、CUDA（或meta）上
-    if judge_model_with_accelerate(model):
-        for mod in model.modules():
-            if hasattr(mod, "_hf_hook"):
-                mod._hf_hook.init_hook(mod)
-    else:
-        model.to(device_org)
 
 
 def deepcopy_model(model,
@@ -148,14 +124,12 @@ def deepcopy_model(model,
     # 删除accelerate封装的forward函数，将备份的forward函数恢复
     new_model = remove_hook_from_module(new_model, True)
 
-    model_to_org_device(model, device_org)
+    model_to_org_device_with_buffer(model, device_org)
 
     return new_model
 
 
 def replace_rms_norm(model: nn.Module, norm_class_name: str):
-    if judge_model_with_accelerate(model):
-        model_to_cpu(model)
 
     for name, module in model.named_modules():
         if module.__class__.__name__.lower() == 'layernorm':
@@ -170,14 +144,6 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
                 new_module.to(module.weight.data.device)
 
             GraphOpt.set_module(model, name, new_module)
-
-    # 将原模型的权重恢复到GPU（或meta）上
-    if judge_model_with_accelerate(model):
-        model_to_org_device(model)
-        for _, module in model.named_modules():
-            if isinstance(module, NormBias) and hasattr(module, 'old_hook'):
-                add_hook_to_module(module, module.old_hook)
-                del module.old_hook
 
 
 class AntiOutlier(object):
@@ -226,7 +192,7 @@ class AntiOutlier(object):
         else:
             same_device = self.cfg.device == model.device
 
-        if not same_device and not judge_model_with_accelerate(model):
+        if not same_device:
             self.logger.warning("Model is not on the deivce indicated in `AntiOutlierConfig`, "
                                 "Model is on the device `{}` while `AntiOutlierConfig` "
                                 "indicates `{}`".format(model.device, self.cfg.device))
@@ -253,7 +219,10 @@ class AntiOutlier(object):
         else:
             self.device_org = None
 
-        self.model = self.org_model
+        self.model = deepcopy_model(model,
+                                    self.logger,
+                                    device_org=self.device_org,
+                                    model_with_accelerate=self.model_with_accelerate).float()
         self.norm_linear_subgraph = None
 
         if calib_data is None:
@@ -269,11 +238,8 @@ class AntiOutlier(object):
         # 保存anti_outlier处理前的原始权重，作为属性存入model中
         if self.cfg.anti_method not in ['m4', 'm5', 'm6']:
             setattr(self.model, 'ori_state_dict', states_dic)
-        else:
-            setattr(self.model, 'anti_method', self.cfg.anti_method)
-
-        if self.cfg.use_kvcache_quant:
-            self.attention_class = class_detect(self.model, 'attention')
+        
+        setattr(self.model, 'anti_method', self.cfg.anti_method)
 
     def init_dag(self):
         dummy_input = input_to_cpu(self.calib_data[0][0])
@@ -409,17 +375,6 @@ class AntiOutlier(object):
                     m.register_forward_hook(
                         functools.partial(stat_input_hook, name=name))
                 )
-            # kv cache smooth: shift k's outliers to q
-            # first step: catch per-channel max of key_cache
-            if self.cfg.use_kvcache_quant and self.attention_class and isinstance(m, self.attention_class):
-                hooks.append(
-                    m.register_forward_pre_hook(use_kvcache, prepend=True, with_kwargs=True)
-                )
-                hooks.append(
-                    m.register_forward_hook(
-                        functools.partial(catch_key_cache_max, name=name, act_stats=act_stats)
-                    )
-                )
 
         for i in tqdm(range(len(self.calib_data))):
             inputs = self.calib_data[i]
@@ -511,9 +466,7 @@ class AntiOutlier(object):
             elif self.cfg.anti_method == 'm6':
                 disable_anti_set = set(self.cfg.disable_anti_names)
                 if all(linear_name not in disable_anti_set for linear_name in linear_names):
-                    flex_smooth(self.cfg, norm_module, linear_modules, stats, num_attention_heads, **self.cfg.flex_config)
-
-        # kv cache smooth: shift k's outliers to q
-        # second step: handle k's and q's weights and bias
-        if self.cfg.use_kvcache_quant:
-            smooth_kv_cache(self.cfg, self.model, act_stats, self.attention_class)
+                    flex_kwargs = {key: value for key, value in self.cfg.flex_config.items() if
+                                   key in inspect.signature(flex_smooth).parameters}
+                    self.logger.debug("flex smooth kwargs: %s", flex_kwargs)
+                    flex_smooth(self.cfg, norm_module, linear_modules, stats, **flex_kwargs)
