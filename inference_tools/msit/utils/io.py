@@ -23,12 +23,16 @@ import pandas as pd
 from onnx import load_model, save_model
 from onnxruntime import SessionOptions, GraphOptimizationLevel, InferenceSession
 
+from msit.common.dirs import DirPool
+from msit.common.dependencies import dependent
 from msit.common.exceptions import MsitException
-from msit.common.dependencies import import_tensorflow
 from msit.common.constants import PathConst, MsgConst, DumpConst
 from msit.utils.path import MsitPath, change_permission
 
-tf = import_tensorflow()
+pons = dependent.get_tensorflow()
+if pons is not None:
+    tf, RewriterConfig = pons
+npu_device = dependent.get_npu_device()
 
 
 class SafelyOpen:
@@ -142,6 +146,13 @@ def load_npy(npy_path):
     return np.load(npy_path, allow_pickle=False)
 
 
+def load_npy_from_buffer(raw_data, dtype, shape):
+    try:
+        return np.frombuffer(raw_data, dtype=dtype).reshape(shape)
+    except Exception as e:
+        raise MsitException(MsgConst.IO_FAILURE, "Failed to load npy data from buffer.") from e
+
+
 @_save_file("w", None, PathConst.SUFFIX_NPY, use_safely_open=False)
 def save_npy(npy_data, save_path):
     np.save(save_path, npy_data)
@@ -161,8 +172,29 @@ def load_bin_to_ndarray(bin_path, dtype=np.float16, shape=None):
 
 
 @_load_dir(PathConst.SIZE_50G)
-def load_saved_model():
-    pass
+def load_saved_model_for_npu(model_path, args):
+    npu_device.compat.enable_v1()
+    os.environ[DumpConst.ENVVAR_DUMP_GE_GRAPH] = args.dump_ge_graph
+    os.environ[DumpConst.ENVVAR_DUMP_GRAPH_LEVEL] = args.dump_graph_level
+    os.environ[DumpConst.ENVVAR_DUMP_GRAPH_PATH] = DirPool.get_new_model_dir()
+    config_proto = tf.compat.v1.ConfigProto()
+    custom_op = config_proto.graph_options.rewrite_options.custom_optimizers.add()
+    custom_op.name = DumpConst.TF_CUSOP
+    custom_op.parameter_map[DumpConst.GE_ARGU_DUMP_ON].b = True
+    custom_op.parameter_map[DumpConst.GE_ARGU_DUMP_PATH].s = tf.compat.as_bytes(DirPool.get_tensor_dir())
+    custom_op.parameter_map[DumpConst.GE_ARGU_DUMP_STEP].s = tf.compat.as_bytes("0")
+    custom_op.parameter_map[DumpConst.GE_ARGU_DUMP_MODE].s = tf.compat.as_bytes(args.dump_mode)
+    config_proto.graph_options.rewrite_options.remapping = RewriterConfig.OFF
+    sess = tf.compat.v1.Session(config=config_proto)
+    model = tf.compat.v1.saved_model.load(sess, set(args.saved_model_tag), model_path)
+    return sess, model
+
+
+@_load_dir(PathConst.SIZE_50G)
+def load_saved_model_for_cpu(model_path, tag):
+    sess = tf.compat.v1.keras.backend.get_session()
+    model = tf.compat.v1.saved_model.load(sess, set(tag), model_path)
+    return sess, model
 
 
 @_save_dir(PathConst.SIZE_50G)

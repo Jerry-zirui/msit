@@ -43,7 +43,7 @@ setup(
     }, 
     license="Apache-2.0", 
     keywords=["msit", "probe", "surgeon"], 
-    python_requires=">=3.8", 
+    python_requires=">=3.7", 
     install_requires=required, 
     entry_points={
         "console_scripts": ["msit=msit.__main__:main"], 

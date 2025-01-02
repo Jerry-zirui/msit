@@ -19,8 +19,9 @@ from argparse import Action
 from itertools import product
 
 from msit.utils.path import MsitPath
-from msit.common.constants import PathConst, MsgConst
+from msit.utils.toolkits import filter_cmd
 from msit.common.exceptions import MsitException
+from msit.common.constants import PathConst, MsgConst, CmdConst
 
 
 def check_int_border(*args):
@@ -46,23 +47,7 @@ def parse_tilde(element):
 
 class CheckExec(Action):
     def __call__(self, parser, namespace, values, option_string=None):
-        if len(values) > 2:
-            raise MsitException(MsgConst.INVALID_ARGU, \
-                                f"The length of the `--exec` argument cannot exceed 2.")
-        elif len(values) == 2:
-            interpreter, script = values
-            if not script.endswith(PathConst.SUFFIX_ONLINE_SCRIPT):
-                raise MsitException(MsgConst.INVALID_ARGU, \
-                                    f"The online script must be one of {PathConst.SUFFIX_ONLINE_SCRIPT}")
-            elif script.endswith(PathConst.SUFFIX_SH):
-                if not interpreter.startswith(PathConst.INTERPRETER_BASH):
-                    raise MsitException(MsgConst.INVALID_ARGU, \
-                                        f"The interpreter must start with bash when the script ends with .sh")
-            elif script.endswith(PathConst.SUFFIX_PY):
-                if not interpreter.startswith(PathConst.INTERPRETER_PYTHON):
-                    raise MsitException(MsgConst.INVALID_ARGU, \
-                                        f"The interpreter must start with python when the script ends with .py")
-        elif len(values) == 1:
+        if len(values) == 1:
             model_path = values[0]
             if os.path.isdir(model_path):
                 _ = MsitPath(model_path, PathConst.DIR, "r", PathConst.SIZE_50G).check()
@@ -75,6 +60,22 @@ class CheckExec(Action):
                 raise MsitException(MsgConst.INVALID_ARGU, \
                                     f"The offline model is neither a valid directory nor a valid file. "
                                     f"Please check if the path exists.")
+        elif len(values) > 1:
+            interpreter, script, *para = values
+            if not script.endswith(PathConst.SUFFIX_ONLINE_SCRIPT):
+                raise MsitException(MsgConst.INVALID_ARGU, \
+                                    f"The online script must be one of {PathConst.SUFFIX_ONLINE_SCRIPT}")
+            elif script.endswith(PathConst.SUFFIX_SH):
+                if not interpreter.startswith(PathConst.INTERPRETER_BASH):
+                    raise MsitException(MsgConst.INVALID_ARGU, \
+                                        f"The interpreter must start with bash when the script ends with .sh")
+            elif script.endswith(PathConst.SUFFIX_PY):
+                if not interpreter.startswith(PathConst.INTERPRETER_PYTHON):
+                    raise MsitException(MsgConst.INVALID_ARGU, \
+                                        f"The interpreter must start with python when the script ends with .py")
+            para = filter_cmd(para, CmdConst.INVALID_CHARS)
+            values = [interpreter, script]
+            values.extend(para)
         setattr(namespace, self.dest, values)
 
 

@@ -14,12 +14,16 @@
 
 import os
 from sys import stdout
-
 from time import strftime, localtime, time
 
 
 def get_pid():
     return os.getpid()
+
+
+def get_name_and_ext(model_path):
+    basename = os.path.basename(model_path)
+    return os.path.splitext(basename)
 
 
 def get_current_time(used_for_log=True, microsecond=False):
@@ -45,3 +49,10 @@ def convert_bytes(bytes_size):
         return f"{bytes_size / (1_048_576):.2f} MB"
     else:
         return f"{bytes_size / (1_073_741_824):.2f} GB"
+
+
+def filter_cmd(paras, invalid_chars):
+    for inv_char in invalid_chars:
+        if inv_char in paras:
+            paras.remove(inv_char)
+    return paras
