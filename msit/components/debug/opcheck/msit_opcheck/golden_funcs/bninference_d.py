@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+ #!/usr/bin/env python3
 # -*- coding: UTF-8 -*-
 # Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
 #
@@ -15,36 +15,9 @@
 # limitations under the License.
 
 import numpy as np
-import tensorflow as tf
 
 from msit_opcheck.utils import broadcast_to_maxshape
-from msit_opcheck.graph_parser import OpInfo
-
-
-def broadcast_inputs_shape(x, mean, context):
-    shape_x = x.shape
-    format_x = context.output_formats[0]
-
-    if format_x in ("ND", "NCHW"):
-        if len(shape_x) == 1:
-            index_c = 0
-        else:
-            index_c = 1
-    elif format_x == "NHWC":
-        if len(shape_x) == 1:
-            index_c = 0
-        else:
-            index_c = 3
-    else:
-        c1 = shape_x[1]
-        c0 = shape_x[4]
-    shape_mean = mean.shape
-    if format_x in ("ND", "NCHW", "NHWC"):
-        shape_mean = [1] * len(shape_x[:index_c]) + list(shape_mean) \
-            + [1] * len(shape_x[index_c + 1:])
-    else:
-        shape_mean = [1, c1, 1, 1, c0]
-    return shape_mean
+from msit_opcheck.operation_test import OperationTest
 
 
 def _fused_scale_bias_compute(x, mean, variance, scale, bias):
@@ -67,7 +40,7 @@ def _fused_scale_bias_compute(x, mean, variance, scale, bias):
 def _fused_scale_compute(x, mean, variance, scale):
     shape_x = x.shape
     shape_mean = mean.shape
-    shape_list = broadcast_to_maxshape([shape_x, shape_mean])
+    shape_list = broadcast_to_maxshape([shape_x,  shape_mean])
     x_broadcast = np.broadcast_to(x, shape_list[-1])
     mean_broadcast = np.broadcast_to(mean, shape_list[-1])
     var_broadcast = np.broadcast_to(variance, shape_list[-1])
@@ -79,7 +52,7 @@ def _fused_scale_compute(x, mean, variance, scale):
     return np.multiply(res_y, scale_broad)
 
 
-def __fused_compute(x, mean, variance):
+def _fused_compute(x, mean, variance):
     shape_x = x.shape
     shape_mean = mean.shape
     shape_list = broadcast_to_maxshape([shape_x, shape_mean])
@@ -90,26 +63,32 @@ def __fused_compute(x, mean, variance):
     return np.multiply(var_broadcast, mean_add)
 
 
-def _bninference_d(context: OpInfo):
-    x, mean, variance, scale, bias = context.param.get("input_arrays")
-    dtype = x.dtype
-    if str(dtype) == "bfloat16": #tf.bfloat16.as_numpy_dtype:
-        x = x.astype("float32")
-        mean = mean.astype("float32")
-        variance = variance.astype("float32")
-        if scale is not None:
-            scale = scale.astype("float32")
-            bias = bias.astype("float32")
-    mean.shape = broadcast_inputs_shape(x, mean, context)
-    variance.shape = mean.shape
-    if scale is not None and bias is not None:
-        scale.shape = mean.shape
-        bias.shape = mean.shape
-        res = _fused_scale_bias_compute(x, mean, variance, scale, bias)
-    elif scale is not None and bias is None:
-        scale.shape = mean.shape
-        res = _fused_scale_compute(x, mean, variance, scale)
-    else:
-        res = __fused_compute(x, mean, variance)
-    return res.astype(dtype, copy=False)
-    
+class BnInferenceOperation(OperationTest):
+    def golden_calc(self, in_tensors):
+        x, mean, variance = in_tensors[:3]
+        scale = in_tensors[3] if len(in_tensors) > 3 else None
+        bias = in_tensors[4] if len(in_tensors) > 4 else None
+        input_format = self.op_param['input_desc'][0]['layout']
+        dtype = x.dtype
+        if str(dtype) == "bfloat16":  # tf.bfloat16.as_numpy_dtype:
+            x = x.astype("float32")
+            mean = mean.astype("float32")
+            variance = variance.astype("float32")
+            if scale is not None:
+                scale = scale.astype("float32")
+            if bias is not None:
+                bias = bias.astype("float32")
+        variance.shape = mean.shape
+        if scale is not None and bias is not None:
+            scale.shape = mean.shape
+            bias.shape = mean.shape
+            res = _fused_scale_bias_compute(x, mean, variance, scale, bias)
+        elif scale is not None and bias is None:
+            scale.shape = mean.shape
+            res = _fused_scale_compute(x, mean, variance, scale)
+        else:
+            res = _fused_compute(x, mean, variance)
+        return [res.astype(dtype, copy=False)]
+
+    def test_bninference(self):
+        self.execute()
