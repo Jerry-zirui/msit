@@ -168,7 +168,7 @@ class Scheduler(object):
         if not cls._instance:
             cls._instance = super(Scheduler, cls).__new__(cls)
         return cls._instance
-    
+
     def __init__(self):
         if not hasattr(self, MsgConst.INITIALIZED):
             self.comp_ref = {}

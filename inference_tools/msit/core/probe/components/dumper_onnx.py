@@ -30,7 +30,6 @@ class OnnxReader(ProducerComp, OnnxDataDumper):
         if not self.is_loaded:
             inputs_tensor_info = self.get_input_tensor_info()
             input_map = self.get_inputs_data(inputs_tensor_info)
-            self.recapture_input_data()
             self.is_loaded = True
             return input_map
         else:
@@ -47,10 +46,10 @@ class OnnxActuator(ProducerComp, ConsumerComp, OnnxDataDumper):
     def load_data(self):
         pass
 
-    def consume(self, packargs):
+    def consume(self, packages):
         new_model_path = self.export_new_model()
-        dump_data = self.run_model(new_model_path, packargs[0][2])
-        self.publish(dump_data)
+        dump_data = self.run_model(new_model_path, packages[0][2])
+        self.publish((packages[0][2], dump_data))
 
 
 @Component.register(CompConst.ONNXWRITER)
@@ -59,5 +58,5 @@ class OnnxWriter(ConsumerComp, OnnxDataWriter):
         ConsumerComp.__init__(self)
         OnnxDataWriter.__init__(self, args)
 
-    def consume(self, packargs):
-        self.summ_output_data(packargs[0][2])
+    def consume(self, packages):
+        self.summ_dump_data(packages[0][2])

@@ -129,7 +129,7 @@ class MsitPath:
     def _check_soft_link(self):
         if os.path.islink(self.path):
             real_path = os.path.realpath(self.path)
-            logger.info(f"Found a symlink, path {self.path} points to {real_path}.")
+            logger.warning(f"Found a symlink, path {self.path} points to {real_path}.")
             return real_path
         return self.path
 

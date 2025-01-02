@@ -20,14 +20,19 @@ from msit.common.log import logger
 from msit.common.dirs import DirPool
 from msit.common.exceptions import MsitException
 from msit.common.constants import DumpConst, PathConst, MsgConst
+from msit.core.probe.base.dump_writer import DataWriter
 from msit.utils.io import save_npy, load_bin_to_ndarray, load_npy
 
 
 class DataDumper:
     def __init__(self, args):
         self.args = args
-        DirPool.make_dump_dir(args.dump_path)
-        self.input_map = {}
+
+
+class OfflineModelDataDumper(DataDumper):
+    def __init__(self, args):
+        super(OfflineModelDataDumper, self).__init__(args)
+        self.dump_json = DataWriter.init_dump_json(task=self.args.task, level=DumpConst.LEVEL_L2)
 
     @staticmethod
     def _is_dynamic_shape(tensor_shape):
@@ -60,11 +65,11 @@ class DataDumper:
     @staticmethod
     def _generate_random_input_data(save_dir, names, shapes, dtypes):
         input_map = {}
-        for index, (tensor_name, tensor_shape, tensor_dtype) in enumerate(zip(names, shapes, dtypes)):
+        for tensor_name, tensor_shape, tensor_dtype in zip(names, shapes, dtypes):
             input_data = np.random.random(tensor_shape).astype(tensor_dtype)
             input_map[tensor_name] = input_data
             shape_str = "_".join(list(map(str, tensor_shape)))
-            file_name = "_".join([PathConst.INDEX + str(index), DumpConst.SHAPE, shape_str, PathConst.SUFFIX_NPY])
+            file_name = "_".join([tensor_name, DumpConst.SHAPE, shape_str, PathConst.SUFFIX_NPY])
             save_npy(input_data, os.path.join(save_dir, file_name))
             logger.info(
                 f"Save input file path: {os.path.join(save_dir, file_name)}, "
@@ -106,30 +111,26 @@ class DataDumper:
             shapes.append(x[DumpConst.SHAPE])
             dtypes.append(self._tensor2numpy_for_type(x[DumpConst.TYPE]))
         if not self.args.input_path:
+            DirPool.make_input_dir()
             input_dir = DirPool.get_input_dir()
             self.input_map = self._generate_random_input_data(input_dir, names, shapes, dtypes)
         else:
             self.input_map = self._read_input_data(self.args.input_path, names, shapes, dtypes)
         return self.input_map
 
-    def _process_tensor_shape(self, tensor_name, tensor_type, tensor_shape):
+    def process_tensor_shape(self, tensor_name, tensor_type, tensor_shape):
         tensor_shape_info_list = []
         if self._is_dynamic_shape(tensor_shape):
             if not self.args.input_shape and not self.args.dym_shape_range:
                 raise MsitException(MsgConst.INVALID_ARGU,
                                     f"The dynamic shape {tensor_shape} are not supported. Please "
-                                    "set `-inshape`, `--input-shape` or `-dshape`, `--dym-shape-range` "
+                                    "set `--input-shape (-inshape)` or `--dym-shape-range (dshape)` "
                                     "to fix the dynamic shape.")
             if tensor_name not in self.args.input_shape and tensor_name not in self.args.dym_shape_range:
                 raise MsitException(MsgConst.INVALID_ARGU,
-                                    "`-inshape`, `--input-shape` or `-dshape`, `--dym-shape-range` does not "
+                                    "`--input-shape (-inshape)` or `--dym-shape-range (-dshape)` does not "
                                     f"provide the shape of {tensor_name}.")
-        if self.args.dym_shape_range:
-            input_shapes = self.args.dym_shape_range.get(tensor_name)
-            for input_shape in input_shapes:
-                tensor_shape_info = self._get_input_shape_info(tensor_name, tensor_shape, input_shape, tensor_type)
-                tensor_shape_info_list.append(tensor_shape_info)
-        elif self.args.input_shape:
+        if self.args.input_shape:
             input_shape = self.args.input_shape.get(tensor_name)
             tensor_shape_info = self._get_input_shape_info(tensor_name, tensor_shape, input_shape, tensor_type)
             tensor_shape_info_list.append(tensor_shape_info)
