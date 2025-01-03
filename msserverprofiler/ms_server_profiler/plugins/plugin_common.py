@@ -13,8 +13,9 @@
 # limitations under the License.
 
 import json
-from ms_server_profiler.parse import PluginBase
-
+import pandas as pd
+import numpy as np
+from ms_server_profiler.plugins.base import PluginBase
 
 
 class PluginCommon(PluginBase):
@@ -23,75 +24,68 @@ class PluginCommon(PluginBase):
 
     @classmethod
     def parse(cls, data):
-        all_data_df = data["tx_data_df"]
-        sys_start_cnt = data["sys_start_cnt"]
-        cpu_frequency = data["cpu_frequency"]
+        tx_data_df = data.get("tx_data_df")
+        if tx_data_df is None:
+            raise ValueError("tx_data_df is None")
 
-        all_data_df = data_convert(all_data_df, sys_start_cnt, cpu_frequency)
-        data["tx_data_df"] = all_data_df
+        tx_data_df = parse_message(tx_data_df)
+
+        data["tx_data_df"] = tx_data_df
         return data
-    
 
-def extract_ids_from_reslist(message, rid_map):
-    res_list = message.get('resList', None)
+def extract_ids_from_reslist(rid_from_message, rid_map):
+    res_list = rid_from_message
     rid = []
     token_id = []
     if res_list:
         for req in res_list:
             rid.append(rid_map.get(req.get('rid', None), req.get('rid', None)))
             token_id.append(req.get('iter', None))
-        if len(res_list) > 1:
-            return ','.join(rid), ','.join(token_id)
-        elif rid and token_id:
-            return str(rid[0]), str(token_id[0])
+        return rid, token_id
     return res_list, res_list
-
 
 def convert_message_to_json(message):
     if message.startswith('{') and message.endswith('}'):
         return json.loads(message)
     else:
         message = '{' + message[:-1] + '}'
-        return json.loads(message)
-    
+        return json.loads(message)   
 
-def find_during_time_by_span_id(all_data_df):
-    all_data_df['during_time'] = all_data_df['end_time'] - all_data_df['start_time']
-    return all_data_df
-
-
-def extract_batch_type(message, rid_map):
-    _, token_id = extract_ids_from_reslist(message, rid_map)
-    if token_id is None:
-        return token_id
-    token_list = token_id.split(',') if isinstance(token_id, str) else [token_id]
-    if all(token == '0' for token in token_list):
+def extract_batch_type(token_list):
+    if token_list is None:
+        return None
+    if all(token == 0 for token in token_list):
         return 'Prefill'
-    elif '0' in token_list and len(set(token_list)) > 1:
+    elif 0 in token_list and len(set(token_list)) > 1:
         return 'Prefill, Decode'
     else:
         return 'Decode'
-    
 
-def extract_rid(message, rid_map):
-    rid_from_message = message.get('rid', None)
+def extract_rid(rid_from_message, rid_map):
+    rid, rid_list, token_id_list, batch_size = None, None, None, None
     if rid_from_message is not None:
-        return str(rid_map.get(rid_from_message, rid_from_message))
+        if isinstance(rid_from_message, int):
+            rid = rid_from_message
+        elif isinstance(rid_from_message, str):
+            rid = str(rid_map.get(rid_from_message, rid_from_message))
+        elif isinstance(rid_from_message, list):
+            rid_list, token_id_list = extract_ids_from_reslist(rid_from_message, rid_map)
+            rid = ','.join([str(x) for x in rid_list])
+            batch_size = len(rid_list)
+    return rid, rid_list, token_id_list, batch_size
 
-    rid_from_reslist, _ = extract_ids_from_reslist(message, rid_map)
-    if rid_from_reslist is not None:
-        return rid_from_reslist
-    else:
-        return rid_from_message
-
-def data_convert(all_data_df, sys_start_cnt, cpu_frequency):
-    all_data_df['message'] = all_data_df['message'].apply(lambda x: convert_message_to_json(x))
-    all_data_df['type'] = all_data_df['message'].apply(lambda x: x.get("type"))
+def parse_rid(all_data_df):
     rid_link_map = {x.get("from"): x.get("to") for x in all_data_df[all_data_df["type"] == 3]["message"]}
-    all_data_df['rid'] = all_data_df['message'].apply(lambda x: extract_rid(x, rid_link_map))
-    all_data_df['batch_type'] = all_data_df['message'].apply(lambda x: extract_batch_type(x, rid_link_map))
-    all_data_df['name'] = all_data_df['message'].apply(lambda x: x.get('name', None))
-    all_data_df = find_during_time_by_span_id(all_data_df)
+    all_data_df[['rid', 'rid_list', 'token_id_list', 'batch_size']] = all_data_df['rid'].apply(
+        lambda x: extract_rid(x, rid_link_map)).apply(pd.Series)
+    all_data_df = all_data_df.replace(to_replace=np.nan, value=None)
+    all_data_df['batch_type'] = all_data_df['token_id_list'].apply(lambda x: extract_batch_type(x))
+    return all_data_df
+
+def parse_message(all_data_df):
+    all_data_df['message'] = all_data_df['message'].apply(lambda x: convert_message_to_json(x))
+    all_data_df = all_data_df.join(all_data_df['message'].apply(pd.Series))
+    all_data_df = parse_rid(all_data_df)
     return all_data_df
 
 

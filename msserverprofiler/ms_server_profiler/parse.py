@@ -12,44 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from abc import abstractmethod
 import os
 import json
-from typing import List, Dict
-from collections import defaultdict, deque
 import sqlite3
 
 import pandas as pd
 
 from ms_server_profiler.constant import US_PER_SECOND
-
-
-
-class PluginBase:
-    @abstractmethod
-    def name(self) -> str:
-        pass
-
-    @abstractmethod
-    def depends(self) -> List[str]:
-        pass
-
-    @abstractmethod
-    def parse(self, data: Dict) -> Dict:
-        pass
-
-class ExporterBase:
-    @abstractmethod
-    def __init__(self, args):
-        pass
-
-    @abstractmethod
-    def name(self) -> str:
-        pass
-
-    @abstractmethod
-    def export(self, data: Dict) -> None:
-        pass
+from ms_server_profiler.plugins import buildin_plugins
+from ms_server_profiler.plugins.sort_plugins import sort_plugins
 
 
 def find_config_files(folder_path):
@@ -195,63 +166,15 @@ def read_origin_db(db_path: str):
         )
 
 
-class DependencyNotFoundError(Exception):
-    def __init__(self, plugin_name, missing_dependency):
-        self.plugin_name = plugin_name
-        self.missing_dependency = missing_dependency
-        super().__init__(f"Dependency '{missing_dependency}' not found for plugin '{plugin_name}'")
-
-
-class DependencyCycleError(Exception):
-    def __init__(self):
-        super().__init__(f"A cycle was detected in the plugin dependencies.")
-
-
-def sort_plugins(plugins: List[PluginBase]) -> List[PluginBase]:
-    # Build the dependency graph
-    graph = defaultdict(list)
-    indegree = {plugin.name: 0 for plugin in plugins}
-
-    for plugin in plugins:
-        for dependency in plugin.depends:
-            if dependency not in indegree:
-                raise DependencyNotFoundError(plugin.name, dependency)
-            graph[dependency].append(plugin.name)
-            indegree[plugin.name] += 1
-
-    # Perform topological sorting
-    queue = deque([plugin.name for plugin in plugins if indegree[plugin.name] == 0])
-    sorted_plugins = []
-
-    while queue:
-        current = queue.popleft()
-        sorted_plugins.append(current)
-
-        for neighbor in graph[current]:
-            indegree[neighbor] -= 1
-            if indegree[neighbor] == 0:
-                queue.append(neighbor)
-
-    # Check if topological sorting was successful (i.e., no cycles)
-    if len(sorted_plugins) != len(indegree):
-        raise DependencyCycleError("A cycle was detected in the plugin dependencies.")
-
-    # Create a mapping to return the sorted plugins
-    sorted_plugin_objects = {plugin.name: plugin for plugin in plugins}
-    return [sorted_plugin_objects[name] for name in sorted_plugins]
-
-
-def parse(input_path, plugins: List[PluginBase], exporters: List[ExporterBase]):
-    buildin_plugins = []
-
-    all_plugins = []
-    all_plugins.extend(buildin_plugins)
-    all_plugins.extend(sort_plugins(plugins))
-
+def parse(input_path, custom_plugins, exporters):
+    # 解析数据
     data = read_origin_db(input_path)
 
+    all_plugins = sort_plugins(buildin_plugins + custom_plugins)
     for plugin in all_plugins:
         data = plugin.parse(data)
 
+    # 导出数据
     for exporter in exporters:
         exporter.export(data)
+
