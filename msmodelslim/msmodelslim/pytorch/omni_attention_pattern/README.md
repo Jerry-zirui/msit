@@ -10,10 +10,10 @@
 表1 已验证模型列表
 |模型名称|框架|
 |----|-----|
-|Qwen2.5-7B|PyTorch|
-|Llama3-8B|PyTorch|
-|Qwen2.5-72B|PyTorch|
-|Llama3-70B|PyTorch|
+|Qwen2.5-7B-Instruct|PyTorch/MindIE|
+|Llama3-8B-Instruct|PyTorch/MindIE|
+|Qwen2.5-72B-Instruct|PyTorch/MindIE|
+|Llama3.1-70B-Instruct|PyTorch/MindIE|
 
 
 
