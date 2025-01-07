@@ -2,7 +2,7 @@
 
 
 本工具用于搜索attention pattern用于后续的omni attention的插入，可以定制化地适配不同的sparsity(0~1)要求：sparsity为0.0的时候是模型原型不作任何改变，sparsity为1.0的时候是Omni attention的极致性能，但精度可能会随着sparsity的增加而下降。
-需要注意的是pattern的搜索很重要，一个好的pattern不仅能有效地降低推理成本，而且推理的精度也能得到保障，本方案实现的时候已为（Qwen2.5-7B、Qwen2.5-72B、Llama3-8B、Llama3-70B）搜索到合适的pattern，有需要的请联系对应人员。
+需要注意的是pattern的搜索很重要，一个好的pattern不仅能有效地降低推理成本，而且推理的精度也能得到保障，本方案实现的时候已为（Qwen2.5-7B-Instruct、Qwen2.5-72B-Instruct、Llama3-8B-Instruct、Llama3.1-70B-Instruct）搜索到合适的pattern，有需要的请联系对应人员。
 
 
 
@@ -27,7 +27,7 @@ pip3 install torch>=2.1.0
 pip3 install torch_npu>=2.1.0
 ```
 
-### 搜索步骤（以Qwen2.5-7B为例）
+### 搜索步骤（以Qwen2.5-7B-Instruct为例）
 
 #### 步骤1：用户准备原始模型。
 
