@@ -218,6 +218,13 @@ class CompareCommand(BaseCommand):
             type=check_output_path_legality,
             default='',
             help='Operation mapping file directory.E.g:--op-mapping-file /xx/xxxx/xx')
+        
+        parser.add_argument(
+            '--warm-up-dumped',
+            '-wd',
+            dest="warm_up_dumped",
+            action='store_true',
+            help='atb has warm up dump data')
 
         parser.add_argument(
             '--custom-algorithms',

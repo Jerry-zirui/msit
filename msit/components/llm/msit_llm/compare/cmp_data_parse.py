@@ -314,7 +314,7 @@ class CompareDataATB(CompareDataParse):
 
     def _has_warm_up(self):
         # 有 warm up 的话，0号文件夹中就是 warm up 的内容了。1号文件夹包含0,1个toekn
-        return len(self.topo_files) > 1
+        return self.args.warm_up_dumped
 
     def _has_prefill(self):
         # 有 prefill 的话，第一个文件夹包含0,1 两个toekn
