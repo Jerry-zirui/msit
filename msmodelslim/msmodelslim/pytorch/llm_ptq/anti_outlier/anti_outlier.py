@@ -596,10 +596,11 @@ class AntiOutlier(object):
         act_stats = self.os_stats()
         if self.cfg.anti_method == 'm4':
             num_attention_heads = self.get_num_attention_heads()
-        
+            fusion_kwargs = {}
+        scale_min = SCALE_MIN_LLM
         if self.is_context_embedder_model:
-            fusion_kwargs = _PREDEFINED_FUSION_KWARGS if self.is_context_embedder_model else {}
-            scale_min = SCALE_MIN_SD3 if self.is_context_embedder_model else SCALE_MIN_LLM
+            fusion_kwargs = _PREDEFINED_FUSION_KWARGS
+            scale_min = SCALE_MIN_SD3
 
         for norm_name_group in tqdm(self.norm_linear_subgraph.keys()):
             linear_names = self.norm_linear_subgraph[norm_name_group]
