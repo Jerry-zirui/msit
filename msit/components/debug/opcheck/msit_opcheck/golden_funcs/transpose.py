@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,12 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import numpy
+import numpy as np
 
-from msit_opcheck.graph_parser import OpInfo
+from msit_opcheck.operation_test import OperationTest
 
 
-def _transpose(context: OpInfo):
-    input_array0 = context.param.get("input_arrays")[0]
-    perm = context.param.get("perm")
-    return numpy.transpose(input_array0, perm)
+class TransposeOperation(OperationTest):
+    def golden_calc(self, in_tensors):
+        input_0, perm = in_tensors[:2]
+        res = np.transpose(input_0, perm)
+        return [res]
+
+    def test_transpose(self):
+        self.execute()
