@@ -16,6 +16,7 @@
 import os
 import argparse
 import re
+from collections import namedtuple
 
 from components.utils.constants import PATH_WHITE_LIST_REGEX
 from components.utils.util import check_file_size_based_on_ext, check_file_ext
@@ -27,6 +28,10 @@ from msit_llm.common.log import logger
 STR_WHITE_LIST_REGEX = re.compile(r"[^_A-Za-z0-9\"'><=\[\])(,}{: /.~-]")
 INVALID_CHARS = ['|', ';', '&', '&&', '||', '>', '>>', '<', '`', '\\', '!', '\n']
 
+NAMEDTUPLE_PRECISION_METRIC = namedtuple('precision_metric', ['abs', 'kl', 'cos_sim'])('abs', 'kl', 'cos_sim')
+NAMEDTUPLE_PRECISION_MODE = namedtuple(
+    'precision_mode', ["keep_origin_dtype", "force_fp16", "force_fp32"]
+)("keep_origin_dtype", "force_fp16", "force_fp32")
 
 def str2bool(v):
     if isinstance(v, bool):
@@ -37,6 +42,48 @@ def str2bool(v):
         return False
     else:
         raise argparse.ArgumentTypeError('Boolean value expected true, 1, false, 0 with case insensitive.')
+
+
+def check_nonnegative_integer(value):
+    try:
+        ivalue = int(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"Token length is invalid. Please check.") from err
+    if ivalue < 0:
+        raise argparse.ArgumentTypeError("Token length: %s is an invalid int value" % value)
+    return ivalue
+
+
+def check_cosine_similarity(value):
+    try:
+        ivalue = float(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"Cosine similarity is invalid. Please check.") from err
+    if ivalue < -1 or ivalue > 1:
+        raise argparse.ArgumentTypeError("Cosine similarity: %s is an invalid float value" % value)
+    return ivalue
+
+
+def check_KL_divergence(value):
+    if not value:
+        return value
+    try:
+        ivalue = float(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"KL_divergence is invalid. Please check.") from err
+    if ivalue < 0:
+        raise argparse.ArgumentTypeError("KL_divergence: %s is an invalid float value" % value)
+    return ivalue
+
+
+def check_L1_Norm(value):
+    try:
+        ivalue = float(value)
+    except Exception as err:
+        raise argparse.ArgumentTypeError(f"L1_Norm is invalid. Please check.") from err
+    if ivalue < -1:
+        raise argparse.ArgumentTypeError("L1_Norm: %s is an invalid float value" % value)
+    return ivalue
 
 
 def check_positive_integer(value):
