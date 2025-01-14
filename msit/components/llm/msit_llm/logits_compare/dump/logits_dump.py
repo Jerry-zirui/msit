@@ -261,35 +261,31 @@ class LogitsDump:
             self.output = check_output_path_legality(self.output)
         # self.save_bad_case_as_txt(bad_case_data)
 
-        bad_case_id_list = bad_case_data['key'].tolist()
+        # bad_case_id_list = bad_case_data['key'].tolist()
         
-        if self.dataset_path is None:
-            logger.error("The dataset path for modeltest inference is None, please set the dataset path")
-            raise RuntimeError
-        dataset_filter(self.dataset_type, bad_case_id_list, self.dataset_path)
+        # if self.dataset_path is None:
+        #     logger.error("The dataset path for modeltest inference is None, please set the dataset path")
+        #     raise RuntimeError
+        # dataset_filter(self.dataset_type, bad_case_id_list, self.dataset_path)
 
-        if self.max_layer_id is None:
-            layer_dump_path = "msit_logits_first_dump_" + get_timestamp()
-            cmd_dump_layer = "msit llm dump --exec \"{}\" --type layer -o {}".format(self.model_infer_cmd, layer_dump_path)
-            execute_command(cmd_dump_layer)
-            logger.info("Dump command for layer id success.")
+        # if self.max_layer_id is None:
+        #     layer_dump_path = "msit_logits_first_dump_" + get_timestamp()
+        #     cmd_dump_layer = "msit llm dump --exec \"{}\" --type layer -o {}".format(self.model_infer_cmd, layer_dump_path)
+        #     execute_command(cmd_dump_layer)
+        #     logger.info("Dump command for layer id success.")
 
-            layer_id = get_logits_layer()
-        else:
-            layer_id = self.max_layer_id
+        #     layer_id = get_logits_layer()
+        # else:
+        #     layer_id = self.max_layer_id
 
-        # run_bash_path = "usr/local/Ascend/llm_model/tests/modeltest/run.sh"
-        # input_path = os.path.join(self.output, "bad_case_data.txt")
-        # model_name = "llama"
-        # model_weight = "/usr/local/Ascend/llama3-8b/"
-        # device_num = 8
-        # modeltest_infer_cmd = "bash {} pa_fp16 precision_single [[512,512]] {} 1 {} {} {}".format(run_bash_path, input_path, \
-        #                                                                                       model_name, model_weight, device_num)
+        # cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child 0 -stp 1 -o {}"\
+        #                     .format(self.model_infer_cmd, layer_id, self.token_length, self.output)
 
-        cmd_dump_logits = "msit llm dump --exec \"{}\" --type model tensor -ids {} -er 0,{} -child 0 -stp 1 -o {}"\
-                            .format(self.model_infer_cmd, layer_id, self.token_length, self.output)
+        # execute_command(cmd_dump_logits)
+        # os.environ['ATB_LLM_LOGITS_SAVE_ENABLE'] = "1"
+        # os.environ['ATB_LLM_LOGITS_SAVE_FOLDER'] = f"./NPU/task_{}"
 
-        execute_command(cmd_dump_logits)
+        execute_command(self.model_infer_cmd)
         logger.info("Dump command for logits result success.")
         dataset_recover(self.dataset_type, self.dataset_path)
     
