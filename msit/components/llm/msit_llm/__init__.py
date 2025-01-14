@@ -18,3 +18,4 @@ from msit_llm.dump.torch_dump import DumpConfig
 from msit_llm.dump.torch_dump import register_hook
 from msit_llm.metrics.case_filter import CaseFilter
 from msit_llm.bc_analyze import Analyzer, Synthesizer
+from msit_llm.logits_compare.logits_cmp import logits_evaluation
