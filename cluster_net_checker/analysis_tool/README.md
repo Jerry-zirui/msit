@@ -37,3 +37,5 @@ transmit_time_sum:
 |index |序号 |
 |rankId  |rank编号 |
 |transmit_time  |通信时长 |
+
+## 快慢卡慢链路分析 -- 归类比对
