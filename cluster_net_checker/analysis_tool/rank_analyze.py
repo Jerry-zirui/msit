@@ -17,7 +17,7 @@ from tqdm import tqdm
 logging.basicConfig(level=logging.INFO)
 
 
-DB_PARTTERN = "ascend_pytorch_profiler_*.db"
+DB_PATTERN = "ascend_pytorch_profiler_*.db"
 
 QUERY_SQL = """
 SELECT
@@ -182,6 +182,8 @@ class DBProcessor:
                     related_ranks_arr[op_idx] = related_ranks_num
                     across_nodes_arr[op_idx] = across_nodes_flag
 
+        self.dfs.insert(self.dfs.shape[1], 'transmit_time', transmit_time_arr)
+
     def vote_result_to_df(self):
         res = pd.DataFrame(columns=["rankId", "perpetrator_times", "count_times"])
         for rank, vote_list in self.vote_result.items():
@@ -211,6 +213,11 @@ class DBProcessor:
             value.sort()
             res.loc[len(res.index)] = [key, str(value)]
         return res
+
+    def sum_time_per_rank(self):
+        transmit_time_sum = self.dfs.groupby('rankId')['transmit_time'].sum().reset_index()
+        return transmit_time_sum
+
 
     def parser_operator_classification_statistics(self):
         df = self.dfs
@@ -255,6 +262,8 @@ class DBProcessor:
         df_to_db(conn, group_rank_map, "group_rank_map")
         host_rank_map = self.parser_host_rank_map()
         df_to_db(conn, host_rank_map, "host_rank_map")
+        transmit_time_sum = self.sum_time_per_rank()
+        df_to_db(conn, transmit_time_sum, "transmit_time_sum")
         operator_classification_statistics = self.parser_operator_classification_statistics()
         df_to_db(conn, operator_classification_statistics, "operator_classification_statistics")
 
