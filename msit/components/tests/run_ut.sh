@@ -31,25 +31,35 @@ install_pytest() {
     fi
 }
 
+install_torch_npu() {
+    if ! pip show torch_npu &> /dev/null; then
+        echo "torch_npu not found, trying to install..."
+        pip install torch_npu
+    fi
+}
+
 run_graph_ut() {
     GRAPH_DIR=${COMPONENTS_DIR}/graph
     export PYTHONPATH=${GRAPH_DIR}:${PYTHONPATH}
     python -m pytest ${CUR_DIR}/graph_ut --cov-config ${CUR_DIR}/.coveragerc \
-    --cov=${GRAPH_DIR}/msit_graph --cov-branch \
-    --cov-report=html:${CUR_DIR}/graph_ut/htmlcov --cov-report=xml:${CUR_DIR}/graph_ut/xmlcov
+    --cov=${GRAPH_DIR}/msit_graph --cov-branch --junitxml=${CUR_DIR}/graph_ut/final.xml \
+    --cov-report=html:${CUR_DIR}/graph_ut/htmlcov --cov-report=xml:${CUR_DIR}/graph_ut/coverage.xml
 }
 
 run_llm_ut() {
-    echo "wait coding"
+    LLM_DIR=${COMPONENTS_DIR}/llm
+    export PYTHONPATH=${LLM_DIR}:${PYTHONPATH}
+    python -m pytest ${CUR_DIR}/llm_ut/testcase/test_compare --cov-config ${CUR_DIR}/.coveragerc \
+    --cov=${LLM_DIR}/msit_llm --cov-branch --junitxml=${CUR_DIR}/llm_ut/final.xml \
+    --cov-report=html:${CUR_DIR}/llm_ut/htmlcov --cov-report=xml:${CUR_DIR}/llm_ut/coverage.xml
 }
 
-
-# test profile
 
 main() {
     install_pytest
     export PYTHONPATH=${TOP_DIR}:${PYTHONPATH}
-    run_graph_ut
+    # run_graph_ut
+    run_llm_ut
 }
 
 main

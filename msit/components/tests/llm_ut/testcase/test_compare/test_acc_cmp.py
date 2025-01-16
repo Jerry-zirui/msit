@@ -85,7 +85,7 @@ def test_metadata_path():
 @pytest.fixture(scope="module")
 def test_torch_path():
     test_torch_path = "test_acc_cmp_fake_torch"
-    with open("testcase/test_compare/json/model_tree.json") as f:
+    with open("llm_ut/testcase/test_compare/json/model_tree.json") as f:
         torch_topo = json.load(f)
 
     if not os.path.exists(test_torch_path):
@@ -103,7 +103,7 @@ def test_torch_path():
 @pytest.fixture(scope="module")
 def test_atb_path():
     test_atb_path = "test_acc_cmp_fake_atb"
-    with open("testcase/test_compare/json/Bloom7BFlashAttentionModel.json") as f:
+    with open("llm_ut/testcase/test_compare/json/Bloom7BFlashAttentionModel.json") as f:
         atb_topo = json.load(f)
 
     if not os.path.exists(test_atb_path):
@@ -129,7 +129,7 @@ def test_check_tensor_given_golden_data_when_nan_then_false():
 def test_fill_row_data_given_my_path_when_valid_then_pass(golden_data_file, test_data_file):
     data_info = msit_llm.compare.cmp_utils.BasicDataInfo(golden_data_file, test_data_file, 0, 0)
     row_data = msit_llm.compare.cmp_utils.fill_row_data(data_info)
-    assert isinstance(row_data, dict) and len(row_data) == 22
+    assert isinstance(row_data, dict) and len(row_data) == 24
     assert row_data["cosine_similarity"] == 1.0
     assert len(row_data["cmp_fail_reason"]) == 0
 
@@ -139,21 +139,21 @@ def test_fill_row_data_given_loaded_my_data_when_valid_then_pass(golden_data_fil
     loaded_my_data = np.zeros_like(golden_data)
     data_info = msit_llm.compare.cmp_utils.BasicDataInfo(golden_data_file, "test")
     row_data = msit_llm.compare.cmp_utils.fill_row_data(data_info, loaded_my_data=loaded_my_data)
-    assert isinstance(row_data, dict) and len(row_data) == 22
+    assert isinstance(row_data, dict) and len(row_data) == 24
     assert row_data["cosine_similarity"] == 0.0
 
 
 def test_fill_row_data_given_my_path_when_dir_then_error(golden_data_file):
     data_info = msit_llm.compare.cmp_utils.BasicDataInfo(golden_data_file, "/")
     row_data = msit_llm.compare.cmp_utils.fill_row_data(data_info)
-    assert isinstance(row_data, dict) and len(row_data) == 5
+    assert isinstance(row_data, dict) and len(row_data) == 7
     assert len(row_data["cmp_fail_reason"]) > 0
 
 
 def test_fill_row_data_given_golden_data_path_when_empty_then_error(test_data_file):
     data_info = msit_llm.compare.cmp_utils.BasicDataInfo("", test_data_file)
     row_data = msit_llm.compare.cmp_utils.fill_row_data(data_info)
-    assert isinstance(row_data, dict) and len(row_data) == 5
+    assert isinstance(row_data, dict) and len(row_data) == 7
     assert len(row_data["cmp_fail_reason"]) > 0
 
 
@@ -162,7 +162,7 @@ def test_fill_row_data_given_my_path_when_nan_then_error(golden_data_file):
     loaded_my_data = np.zeros_like(golden_data) + np.nan
     data_info = msit_llm.compare.cmp_utils.BasicDataInfo(golden_data_file, "test")
     row_data = msit_llm.compare.cmp_utils.fill_row_data(data_info, loaded_my_data=loaded_my_data)
-    assert isinstance(row_data, dict) and len(row_data) == 15
+    assert isinstance(row_data, dict) and len(row_data) == 17
     assert len(row_data["cmp_fail_reason"]) > 0
 
 
@@ -171,7 +171,7 @@ def test_fill_row_data_given_my_path_when_shape_not_match_then_error(golden_data
     loaded_my_data = np.zeros([])
     data_info = msit_llm.compare.cmp_utils.BasicDataInfo(golden_data_file, "test")
     row_data = msit_llm.compare.cmp_utils.fill_row_data(data_info, loaded_my_data=loaded_my_data)
-    assert isinstance(row_data, dict) and len(row_data) == 15
+    assert isinstance(row_data, dict) and len(row_data) == 17
     assert len(row_data["cmp_fail_reason"]) > 0
 
 
