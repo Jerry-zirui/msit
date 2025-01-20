@@ -14,12 +14,47 @@
 
 import os
 from sys import stdout
+from functools import wraps
+from datetime import datetime
+from time import strftime, localtime, time, perf_counter_ns
 
-from time import strftime, localtime, time
+
+def is_file(path):
+    return os.path.isfile(path)
+
+
+def is_dir(path):
+    return os.path.isdir(path)
 
 
 def get_pid():
     return os.getpid()
+
+
+def join_path(*args):
+    def flatten(items):
+        for item in items:
+            if isinstance(item, (list, tuple)):
+                yield from flatten(item)
+            else:
+                yield str(item)
+    return os.path.join(*flatten(args))
+
+
+def get_name_and_ext(model_path):
+    basename = os.path.basename(model_path)
+    name_ext = os.path.splitext(basename)
+    if len(name_ext) == 2:
+        return name_ext
+    return None, None
+
+
+def is_saved_model_scene(model_path):
+    saved_model_pb = join_path(model_path, "saved_model.pb")
+    if not is_file(saved_model_pb):
+        return False
+    variables_dir = join_path(model_path, "variables")
+    return is_dir(variables_dir)
 
 
 def get_current_time(used_for_log=True, microsecond=False):
@@ -29,7 +64,9 @@ def get_current_time(used_for_log=True, microsecond=False):
         if microsecond:
             return round(time() * 1e6) % 10**10
         else:
-            return strftime("%Y%m%d_%H%M%S", localtime())
+            now = datetime.now()
+            nano_time = perf_counter_ns() % 1_000_000_000
+            return f"{now.strftime('%Y%m%d_%H%M%S')}_{nano_time:09d}"
 
 
 def stdout_flush():
@@ -45,3 +82,26 @@ def convert_bytes(bytes_size):
         return f"{bytes_size / (1_048_576):.2f} MB"
     else:
         return f"{bytes_size / (1_073_741_824):.2f} GB"
+
+
+def filter_cmd(paras, invalid_chars):
+    for inv_char in invalid_chars:
+        if inv_char in paras:
+            paras.remove(inv_char)
+    return paras
+
+
+def register(name, tmp_map):
+    @wraps(name)
+    def wrapper(comp_type):
+        tmp_map[name] = comp_type
+        return comp_type
+    return wrapper
+
+
+def get_valid_name(name: str):
+    if name and name[0] == "/":
+        name = name.lstrip("/")
+    return name.replace(".", "_").replace("/", "_")
+
+

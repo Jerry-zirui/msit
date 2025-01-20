@@ -14,9 +14,10 @@
 
 import os
 
-from msit.utils.path import make_dir, MsitPath
+from msit.utils.path import make_dir
+from msit.utils.toolkits import get_current_time, join_path
+from msit.common.dependencies import dependent
 from msit.common.exceptions import MsitException
-from msit.common.dependencies import get_rank_for_pytorch
 from msit.common.constants import DumpConst, PathConst, MsgConst
 
 
@@ -25,67 +26,67 @@ class DirPool:
 
     @classmethod
     def make_dump_dir(cls, path):
-        cls.dump_path = os.path.join(path, DumpConst.CURRENT_DUMP_FOLDER)
+        cls.dump_path = join_path(path, f"msit_dump_{get_current_time(used_for_log=False)}/")
         make_dir(cls.dump_path)
 
     @classmethod
-    def get_dump_path(cls):
-        return cls.dump_path
+    def get_dump_dir(cls):
+        if cls.dump_path:
+            return cls.dump_path
+        else:
+            raise MsitException(MsgConst.PATH_NOT_FOUND, "Dump dir has not been set.")
 
     @classmethod
     def make_input_dir(cls):
-        if cls.dump_path:
-            cls.input_dir = os.path.join(cls.dump_path, PathConst.SUBDIR_INPUT)
-        else:
-            raise MsitException(MsgConst.PATH_NOT_FOUND, "Dump dir has not been set.")
+        cls.input_dir = join_path(cls.get_dump_dir(), PathConst.SUBDIR_INPUT)
         make_dir(cls.input_dir)
 
     @classmethod
     def get_input_dir(cls):
-        if not cls.input_dir:
-            cls.make_input_dir()
-        return cls.input_dir
+        if cls.input_dir:
+            return cls.input_dir
+        else:
+            raise MsitException(MsgConst.PATH_NOT_FOUND, "Input dir has not been set.")
 
     @classmethod
-    def make_new_model_dir(cls):
-        if cls.dump_path:
-            cls.model_dir = os.path.join(cls.dump_path, PathConst.SUBDIR_MODEL)
-        else:
-            raise MsitException(MsgConst.PATH_NOT_FOUND, "Dump dir has not been set.")
+    def make_model_dir(cls):
+        cls.model_dir = join_path(cls.get_dump_dir(), PathConst.SUBDIR_MODEL)
         make_dir(cls.model_dir)
+
+    @classmethod
+    def get_model_dir(cls):
+        if cls.model_dir:
+            return cls.model_dir
+        else:
+            raise MsitException(MsgConst.PATH_NOT_FOUND, "Model dir has not been set.")
 
     @classmethod
     def get_new_model_path(cls, model_path):
         save_name = DumpConst.NEW_ + os.path.basename(model_path)
-        if not cls.model_dir:
-            cls.make_new_model_dir()
-        new_model_path = os.path.join(cls.model_dir, save_name)
+        new_model_path = join_path(cls.get_model_dir(), save_name)
         return new_model_path
 
     @classmethod
     def make_tensor_dir(cls):
-        if cls.dump_path:
-            cls.tensor_dir = os.path.join(cls.dump_path, PathConst.SUBDIR_TENSOR)
-        else:
-            raise MsitException(MsgConst.PATH_NOT_FOUND, "Dump dir has not been set.")
+        cls.tensor_dir = join_path(cls.get_dump_dir(), PathConst.SUBDIR_TENSOR)
         make_dir(cls.tensor_dir)
 
     @classmethod
     def get_tensor_dir(cls):
-        if not cls.tensor_dir:
-            cls.make_tensor_dir()
-        return cls.tensor_dir
+        if cls.tensor_dir:
+            return cls.tensor_dir
+        else:
+            raise MsitException(MsgConst.PATH_NOT_FOUND, "Tensor dir has not been set.")
 
     @classmethod
     def make_rank_dir(cls):
-        current_rank = get_rank_for_pytorch()
-        if not cls.tensor_dir:
-            cls.make_tensor_dir()
-        cls.rank_dir = os.path.join(cls.tensor_dir, f"{PathConst.SUBDIR_RANK}{current_rank}")
+        current_rank = dependent.get_rank()
+        cls.rank_dir = join_path(cls.tensor_dir, f"{PathConst.SUBDIR_RANK}{current_rank}")
         make_dir(cls.rank_dir)
 
     @classmethod
     def get_rank_dir(cls):
-        if not cls.rank_dir:
-            cls.make_rank_dir()
-        return cls.rank_dir
+        if cls.rank_dir:
+            return cls.rank_dir
+        else:
+            raise MsitException(MsgConst.PATH_NOT_FOUND, "Rank dir has not been set.")

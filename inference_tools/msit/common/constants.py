@@ -14,10 +14,7 @@
 
 import numpy as np
 
-from msit.utils.toolkits import get_current_time
-from msit.common.dependencies import import_tensorflow
-
-tf = import_tensorflow()
+from msit.common.dependencies import dependent
 
 
 class CmdConst:
@@ -30,9 +27,8 @@ class CmdConst:
     Providing one-site debugging and optimization toolkits for inference on Ascend devices.
     For any issue, refer FAQ first. Gitee repo: Ascend/msit, wiki.
     """
-    COMMAND = "command"
-    SUBCOMMAND = "subcommand"
-    RUN = "run"
+    L2COMMAND = "L2command"
+    L3COMMAND = "L3command"
 
     CMD_LEVEL_2 = 1
     CMD_LEVEL_3 = 2
@@ -60,6 +56,11 @@ class CmdConst:
     HELP_SURGEON_EXTRACT = "Cutting model subgraphs."
     HELP_SURGEON_CONCAT = "Connecting to the model."
 
+    INVALID_CHARS = ["|", ";", "$", "&", "&&", "||", ">", ">>", "<", "`", "\\", "!", "\n"]
+    SECOND_5 = 5
+    SECOND_300 = 300
+    SIZE_1KB = 1024
+
 
 class PathConst:
     """
@@ -74,13 +75,13 @@ class PathConst:
 
     MODE_READ = ["r", "rb"]
     MODE_WRITE = ["w", "wb", "a", "ab", "a+"]
-    MODE_EXEC = "exec"
-    MODE = MODE_READ + MODE_WRITE + [MODE_EXEC]
+    MODE_EXEC = ["e"]
+    MODE = MODE_READ + MODE_WRITE + MODE_EXEC
     BINARY_MODE = "b"
     SIZE_20M = 20_971_520  # 20 * 1024 * 1024
     SIZE_500M = 524_288_000  # 500 * 1024 * 1024
     SIZE_10G = 10_737_418_240  # 10 * 1024 * 1024 * 1024
-    SIZE_20G = 21_474_836_480  # 20 * 1024 * 1024 * 1024
+    SIZE_30G = 32_212_254_720  # 30 * 1024 * 1024 * 1024
     SIZE_50G = 53_687_091_200  # 50 * 1024 * 1024 * 1024
 
     INTERPRETER_PYTHON = "python"
@@ -93,6 +94,8 @@ class PathConst:
     SUFFIX_ONNX = ".onnx"
     SUFFIX_OM = ".om"
     SUFFIX_OFFLINE_MODEL = (SUFFIX_PB, SUFFIX_ONNX, SUFFIX_OM)
+    SUFFIX_TXT = ".txt"
+    SUFFIX_CONVERT_MODEL = (SUFFIX_OM, SUFFIX_TXT)
     SUFFIX_NPY = ".npy"
     SUFFIX_BIN = ".bin"
     SUFFIX_YAML = ".yaml"
@@ -145,6 +148,10 @@ class MsgConst:
     NO_PERMISSION = "[ERROR] No permission."
     IO_FAILURE = "[ERROR] I/O failure."
     PATH_NOT_FOUND = "[ERROR] Path not found."
+    PARSING_FAILED = "[ERROR] Parsing failed."
+    CANN_FAILED = "[ERROR] CANN enabling failed."
+    SUBPROCESS_FAILED = "[ERROR] Subprocess call failed."
+    ATTRIBUTE_ERROR = "[ERROR] Attribute not found."
     TILDE_NUM_PATTERN = r"^\d+(~\d+)*$"
     DSR_PATTERN = r"^[\d,~-]+$"
     DSR_ERROR = 'The format of the dynamic shape range is not "input1:1,3,200~224,224-230."'
@@ -160,22 +167,28 @@ class CompConst:
     """
     Class for component name const
     """
-    ONNXREADER = "OnnxReader"
-    ONNXACTUATOR = "OnnxActuator"
-    ONNXWRITER = "OnnxWriter"
+    OFFLINE_MODEL_LOADER = "OfflineModelLoader"
+    OFFLINE_MODEL_ACTUATOR = "OfflineModelActuator"
+    OFFLINE_MODEL_DUMPER = "OfflineModelDumper"
+    OFFLINE_MODEL_CONVERTOR = "OfflineModelConvertor"
+    OFFLINE_MODEL_WRITER = "OfflineModelWriter"
 
 
 class DumpConst:
     """
     Class for dump const
     """
-    CURRENT_DUMP_FOLDER = f"msit_dump_{get_current_time(used_for_log=False)}/"
+    DEVICE = "device"
     CPU = "cpu"
     NPU = "npu"
-    SAVED_MODEL_PB = "saved_model.pb"
-    VARIABLES = "variables"
+    ALL_DEVICE = [CPU, NPU]
 
-    TYPE2DTYPE_MAP = {
+    REPLACE = 0
+    PRE_HOOK = 1
+    POST_HOOK = 2
+    ALL_ACTION = [REPLACE, PRE_HOOK, POST_HOOK]
+
+    BASE_TYPE2DTYPE_MAP = {
         "tensor(int)": np.int32, 
         "tensor(int8)": np.int8, 
         "tensor(int16)": np.int16, 
@@ -190,15 +203,26 @@ class DumpConst:
         "tensor(double)": np.double, 
         "tensor(bool)": np.bool_, 
         "tensor(complex64)": np.complex64, 
-        "tensor(complex128)": np.complex_, 
-        tf.float16: np.float16, 
-        tf.float32: np.float32, 
-        tf.float64: np.float64, 
-        tf.int8: np.int8, 
-        tf.int16: np.int16, 
-        tf.int32: np.int32, 
-        tf.int64: np.int64,
+        "tensor(complex128)": np.complex_
     }
+
+    def get_tf_type2dtype_map():
+        pons = dependent.get_tensorflow()
+        if None not in pons:
+            tf, _ = pons
+            return {
+                tf.float16: np.float16, 
+                tf.float32: np.float32, 
+                tf.float64: np.float64, 
+                tf.int8: np.int8, 
+                tf.int16: np.int16, 
+                tf.int32: np.int32, 
+                tf.int64: np.int64,
+            }
+        else:
+            return {}
+
+    TYPE2DTYPE_MAP = {**BASE_TYPE2DTYPE_MAP, **get_tf_type2dtype_map()}
 
     NEW_ = "new_"
     MAX_PROTOBUF_2G = 2_147_483_648  # 2 * 1024 * 1024 * 1024
@@ -211,18 +235,66 @@ class DumpConst:
     MIN = "Min"
     MEAN = "Mean"
     NORM = "Norm"
+    MD5 = "md5"
 
     INPUT_ARGS = "input_args"
     OUTPUT_ARGS = "output_args"
-    _1KB = 1024
+    INPUT = "input"
+    OUTPUT = "output"
+    INPUT_ALL = [INPUT, "all"]
+    OUTPUT_ALL = [OUTPUT, "all"]
+    ALL_DUMP_MODE = [INPUT, OUTPUT, "all"]
+    SIZE_10K = 10240
 
     TASK = "task"
     STATISTICS = "statistics"
     TENSOR = "tensor"
     OVERFLOW_CHECK = "overflow_check"
-    SAVE_OPTION = [TENSOR, OVERFLOW_CHECK]
+    ALL_DUMP_TASK = [STATISTICS, TENSOR, OVERFLOW_CHECK]
+    ROUTE = "route"
+    ROUTE_ONNX = "onnx model dump"
+    RANK = "rank"
+    STEP = "step"
     LEVEL = "level"
-    OPERATOR = "operator"
+    LEVEL_L0 = "L0"
+    LEVEL_L1 = "L1"
+    LEVEL_L2 = "L2"
+    ALL_DUMP_LEVEL = [LEVEL_L0, LEVEL_L1, LEVEL_L2]
+    LOG_LEVEL = "log_level"
+    SEED = "seed"
+    EXEC = "exec"
+    DUMP_PATH = "dump_path"
+    LIST = "list"
+    DUMP_MODE = "dump_mode"
+    DUMP_EXTRA = "dump_extra"
+    ALL_DUMP_EXTRA = ["model", "layer", "desc", "tiling", "child_op", "cpu_profiling", "onnx"]
+    DUMP_TIME = "dump_time"
+    ALL_DUMP_TIME = ["0", "1", "2", "3"]
+    DUMP_LAST_LOGITS = "dump_last_logits"
+    DUMP_WEIGHT = "dump_weight"
+    INPUT_PATH = "input_path"
+    INPUT_SHAPE = "input_shape"
+    DYM_SHAPE_RANGE = "dym_shape_range"
+
+    CONFIG_JSON = "config.json"
     DUMP_DATA_DIR = "dump_data_dir"
     DATA = "data"
     DUMP_JSON = "dump.json"
+    SUPPORT_OPS = "support_ops.yaml"
+    ONNX_DTYPE = {1: np.float32, 2: np.float64}
+
+    ENVVAR_DUMP_GE_GRAPH = "DUMP_GE_GRAPH"
+    ENVVAR_DUMP_GRAPH_LEVEL = "DUMP_GRAPH_LEVEL"
+    ENVVAR_DUMP_GRAPH_PATH = "DUMP_GRAPH_PATH"
+    ENVVAR_ASCEND_TOOLKIT_HOME = "ASCEND_TOOLKIT_HOME"
+    ENVVAR_ATC_FILE_PATH = "compiler/bin/atc"
+    ENVVAR_OLD_ATC_FILE_PATH = "atc/bin/atc"
+
+    ATC_MODE_OM2JSON = "1"
+    ATC_MODE_GETXT2JSON = "5"
+
+    DEFAULT_ASCEND_TOOLKIT_HOME = "/usr/local/Ascend/ascend-toolkit/latest"
+
+    TF_CUSOP = "NpuOptimizer"
+    GE_ARGU_DUMP_ON = "enable_dump"
+    GE_ARGU_DUMP_STEP = "dump_step"

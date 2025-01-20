@@ -13,4 +13,4 @@
 # limitations under the License.
 
 from msit import core
-from msit.base import service
+from msit.base import Service

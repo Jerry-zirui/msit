@@ -12,3 +12,5 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from msit.core.probe.dump.onnx_model import OnnxModelLoader, OnnxModelActuator, OnnxModelDumper, OnnxModelConvertor, \
+    OnnxModelWriter
