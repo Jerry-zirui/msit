@@ -12,12 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from msit.common.log import logger
-from msit.common.cli import MsitCommand
+from msit.base import MsitCommand
+from msit.common.validation import *
 from msit.common.constants import CmdConst, DumpConst
-from msit.core.probe.service.dump import Service
-from msit.core.probe.cli.args_validation import CheckExec, CheckDumpPath, CheckRankorStep, CheckInputShape, \
-  CheckInputPath, CheckDymShapeRange
 
 
 class DumpCommand(MsitCommand):
@@ -28,8 +25,8 @@ class DumpCommand(MsitCommand):
     def add_required_arguments(parser):
         req = parser.add_argument_group("Required arguments")
         req.add_argument(
-            "-e", "--exec", dest="exec", nargs="+", action=CheckExec, required=True,
-            help="""<str> If `--exec xxx` ends with .sh or .py, execute an online dump. Default: None
+            "-e", "--exec", dest="exec", nargs="+", action=CheckExec, required=True, \
+            help="""<str> If `--exec (-e) xxx` ends with .sh or .py, execute an online dump. Default: None
         If it ends with .pb/saved_model (TensorFlow), .onnx (ONNX), or .om (Ascend model), execute an offline dump."""
         )
 
@@ -37,65 +34,60 @@ class DumpCommand(MsitCommand):
     def add_optional_arguments(parser):
         opt = parser.add_argument_group("Optional arguments")
         opt.add_argument(
-            "-path", "--dump-path", dest="dump_path", type=str, action=CheckDumpPath, default="./", \
+            "-o", "--dump-path", dest="dump_path", action=CheckDumpPath, default="./", \
             help=f'<str> Directory for data dump. Default: {"./"}'
         )
         opt.add_argument(
-            "-task", "--dump-task", dest="task", type=str, default=DumpConst.STATISTICS, 
-            choices=[DumpConst.STATISTICS, DumpConst.TENSOR, DumpConst.OVERFLOW_CHECK], \
+            "-task", "--dump-task", dest="task", action=CheckDumpTask, default=DumpConst.STATISTICS, \
             help=f"<str> Select a task to perform the dump. Default: {DumpConst.STATISTICS}"
         )
         opt.add_argument(
-            "-logl", "--log-level", dest="log_level", type=str, default="info", \
-            choices=["debug", "info", "warning", "error"], \
+            "-level", "--dump-level", dest="dump_level", action=CheckDumpLevel, nargs="+", default=["L1"], \
+            help="""<list> Dump level, include: L0 (module), L1 (api), L2 (kernel). Default: ["L1"]
+        Note: The offline model data dump only supports L2 level."""
+        )
+        opt.add_argument(
+            "-mode", "--dump-mode", dest="dump_mode", action=CheckDumpMode, default="all", \
+            help="""<str> The portion to dump tensors. Default: all
+        input: dump input tensor
+        output: dump output tensor
+        all: dump input tensor and output tensor"""
+        )
+        opt.add_argument(
+            "-logl", "--log-level", dest="log_level", default="info", action=CheckLogLevel, \
             help="<str> Set the logging level (e.g., debug, info, warning, error). Default: info"
         )
         opt.add_argument(
-            "-s", "--seed", dest="seed", type=int, help="<int> Random seed. Default: None"
+            "-s", "--seed", dest="seed", type=int, action=CheckSeed, help="<int> Random seed. Default: None"
         )
 
     @staticmethod
     def add_online_model_arguments(parser):
         onl_args = parser.add_argument_group("Supports only online model arguments")
         onl_args.add_argument(
-            "-rank", "--device-id", dest="rank", type=str, nargs="+", default=[], action=CheckRankorStep, \
+            "-rank", "--device-id", dest="rank", nargs="+", default=[], action=CheckRankorStep, \
             help="<list> Device ID for dumping data. Default: []"
         )
         onl_args.add_argument(
-            "-step", "--execute-round", dest="step", type=str, nargs="+", default=[], action=CheckRankorStep, \
+            "-step", "--execute-round", dest="step", nargs="+", default=[], action=CheckRankorStep, \
             help="<list> Execution rounds for dumping data. Default: []"
         )
         onl_args.add_argument(
-            "-mode", "--dump-mode", dest="dump_mode", type=str, default="all", \
-            choices=["input", "output", "all"], help="""<str> The portion to dump tensors. Default: all
-            input: dump input tensor
-            output: dump output tensor
-            all: dump input tensor and output tensor"""
-        )
-        onl_args.add_argument(
-            "-level", "--dump-level", dest="dump_level", type=str, nargs="+", default=["operator"], \
-            help="""<list> Dump level, include: model, module, layer, operator, kernel. Default: ["operator"]
-            Note that different frameworks support different levels:
-                - ATB: model, layer, operator, kernel;
-                - PyTorch: module, operator."""
-        )
-        onl_args.add_argument(
-            "-list", "--dump-list", dest="dump_list", type=str, nargs="+", default=[], \
-            help="<list> Dump only specific modules, layers, ops, kernels, or tokens. Default: []"
+            "-list", "--dump-list", dest="dump_list", nargs="+", default=[], \
+            help="<list> Dump only specific module, layer, api, kernel. Default: []"
         )
 
     @staticmethod
     def add_atb_model_arguments(parser):
         atb_args = parser.add_argument_group("Supports only Ascend Transformer Boost (ATB) arguments")
         atb_args.add_argument(
-            "-extra", "--dump-extra", dest="dump_extra", type=str, nargs="+", default=[], \
-            choices=["desc", "tiling", "child_op", "cpu_profiling", "onnx"], \
-            help="""<list> Whether dump tensor's description information, tiling data, child operators, 
+            "-extra", "--dump-extra", dest="dump_extra", nargs="+", default=[], action=CheckDumpExtra, \
+            help="""<list> Whether dump model, layer, tensor's description information, tiling data, child operators, 
         cpu_profiling and ONNX graph. Default: []"""
         )
         atb_args.add_argument(
-            "-time", "--dump-time", dest="dump_time", type=int, default=3, choices=[0, 1, 2, 3], \
-            help="""<int> Timing of tensor dumping. Default: 3
+            "-time", "--dump-time", dest="dump_time", default="3", action=CheckDumpTime, \
+            help="""<str> Timing of tensor dumping. Default: "3"
         0: dump tensors before execution
         1: dump tensors after execution
         2: dump tensors before and after execution
@@ -106,11 +98,11 @@ class DumpCommand(MsitCommand):
     def add_pytorch_arguments(parser):
         torch_args = parser.add_argument_group("Supports only PyTorch arguments")
         torch_args.add_argument(
-            "-llogits", "--dump-last-logits", dest="dump_last_logits", action="store_true", default=False, \
+            "-llogits", "--dump-last-logits", dest="dump_last_logits", default=False, action="store_true", \
             help="<bool> Whether dump last logits. Default: False"
         )
         torch_args.add_argument(
-            "-weight", "--dump-weight", dest="dump_weight", action="store_true", default=False, \
+            "-weight", "--dump-weight", dest="dump_weight", default=False, action="store_true", \
             help="<bool> Whether dump weight. Default: False"
         )
 
@@ -118,7 +110,7 @@ class DumpCommand(MsitCommand):
     def add_acl_dump_arguments(parser):
         torchair_args = parser.add_argument_group("Supports only Torch-air arguments")
         torchair_args.add_argument(
-            "-fsj", "--fusion-switch-json", dest="fusion_switch_json", type=str, \
+            "-fsj", "--fusion-switch-json", dest="fusion_switch_json", \
             help="<str> A JSON file Whether dump fusion data in GE mode. Default: None"
         )
 
@@ -126,18 +118,19 @@ class DumpCommand(MsitCommand):
     def add_offline_model_arguments(parser):
         offline_args = parser.add_argument_group("Supports only offline model arguments")
         offline_args.add_argument(
-            "-d", "--device", dest="device", type=str, default=DumpConst.CPU, choices=[DumpConst.CPU, DumpConst.NPU], \
-            help="""<str> Device type, supporting CPU and NPU; currently, 
-        only saved_model format is supported on NPU. Default: cpu"""
+            "-d", "--device", dest="device", action=CheckDevice, \
+            help="""<str> Device type, supporting cpu and npu. Default: None
+        Currently only saved_model and .om format are supported on npu. """
         )
         offline_args.add_argument(
             "-inpath", "--input-path", dest="input_path", nargs="+", default=[], action=CheckInputPath, \
-            help="""<list> Model input path supports .npy and .bin. Default: [] e.g., -i ./input_0.npy ./input_1.bin"""
+            help="""<list> Model input path supports .npy and .bin. Default: [] 
+        e.g., -inpath ./input_0.npy ./input_1.bin"""
         )
         offline_args.add_argument(
             "-inshape", "--input-shape", dest="input_shape", nargs="+", default={}, action=CheckInputShape, \
             help="""<dict> The shape of the model input file. Default: {}
-        e.g., -ins input_0:1,224,224,3 input_1:5,224,224,6 """
+        e.g., -inshape input_0:1,224,224,3 input_1:5,224,224,3 """
         )
         offline_args.add_argument(
             "-dshape", "--dym-shape-range", dest="dym_shape_range", nargs="+", default={}, action=CheckDymShapeRange, \
@@ -149,21 +142,36 @@ class DumpCommand(MsitCommand):
             help="<bool> ONNX Runtime operator fusion switch. Default: True"
         )
         offline_args.add_argument(
-            "-sign", "--saved-model-signature", dest="saved_model_signature", type=str, default="serving_default", \
+            "-tag", "--saved-model-tag", dest="saved_model_tag", nargs="+", default=["serve"], \
+            help='<list> In TensorFlow v2.6.5, tags used for loading a model. Default: ["serve"]'
+        )
+        offline_args.add_argument(
+            "-sign", "--saved-model-signature", dest="saved_model_signature", default="serving_default", \
             help="""<str> Required signature for loading a saved_model. Default: serving_default"""
         )
         offline_args.add_argument(
-            "-tfj", "--tensorflow-json", dest="tensorflow_json", type=str, \
+            "-graph", "--dump-ge-graph", dest="dump_ge_graph", default="2", \
+            choices=["1", "2", "3"], help="""<str> Control GE graph dump scope. Default: 2
+        1: Full dump with edges and data info;
+        2: Basic dump without weights or extra data;
+        3: Minimal dump showing only node relationships."""
+        )
+        offline_args.add_argument(
+            "-graphl", "--dump-graph-level", dest="dump_graph_level", default="3", \
+            choices=["1", "2", "3", "4"], help="""<str> Control GE graph dump count. Default: 3
+        1: Dump all graphs;
+        2: Dump all except subgraphs;
+        3: Dump the final generated graph after GE optimization and compilation;
+        4. Dump the earliest generated graph after operator parsing and mapping, before compilation and optimization."""
+        )
+        offline_args.add_argument(
+            "-tfjson", "--tensorflow-json", dest="tensorflow_json", \
             help="""<str> A JSON file for the operator set to dump saved_model data on CPU; 
         required for CPU dumps. Default: None"""
         )
 
-    @staticmethod 
-    def execute(args):
-        logger.set_level(args.log_level)
-        Service(args).run()
-
-    def add_arguments(self, parser):
+    def register(self, subparser):
+        parser = subparser.add_parser(self.prog_name, help=self.help_info, formatter_class=self.formatter_class)
         self.add_required_arguments(parser)
         self.add_optional_arguments(parser)
         self.add_online_model_arguments(parser)
@@ -171,4 +179,3 @@ class DumpCommand(MsitCommand):
         self.add_pytorch_arguments(parser)
         self.add_acl_dump_arguments(parser)
         self.add_offline_model_arguments(parser)
-        parser.set_defaults(run=DumpCommand.execute)

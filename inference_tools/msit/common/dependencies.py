@@ -14,49 +14,66 @@
 
 import os
 from functools import wraps
+from importlib import import_module
 
 from msit.common.exceptions import MsitException
 
 
-def temporary_tf_log_level(func):
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        original_log_level = os.environ.get("TF_CPP_MIN_LOG_LEVEL", "0")
-        os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # 在导入TF包前，修改TF日志等级，仅打印warning和error
-        res = func(*args, **kwargs)
-        os.environ["TF_CPP_MIN_LOG_LEVEL"] = original_log_level
-        return res 
-    return wrapper
+class DependencyManager:
+    def __init__(self):
+        self._dependencies = {}
+
+    def safely_import(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            try:
+                return func(*args, **kwargs)
+            except ImportError:
+                return None
+        return wrapper
+
+    def temporary_tf_log_level(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            original_log_level = os.environ.get("TF_CPP_MIN_LOG_LEVEL", "0")
+            os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # 只打印 warning、error
+            result = func(*args, **kwargs)
+            os.environ["TF_CPP_MIN_LOG_LEVEL"] = original_log_level
+            return result
+        return wrapper
+
+    @safely_import
+    def import_package(self, package_name):
+        if package_name in self._dependencies:
+            return self._dependencies[package_name]
+        if package_name == "tensorflow":
+            return self._import_tensorflow()
+        module = import_module(package_name)
+        self._dependencies[package_name] = module
+        return module
+
+    @temporary_tf_log_level
+    def _import_tensorflow(self):
+        module = import_module("tensorflow")
+        if module.__version__ != "2.6.5":
+            raise MsitException("[ERROR] Incompatible versions. Currently only supports TensorFlow v2.6.5.")
+        from tensorflow.core.protobuf.rewriter_config_pb2 import RewriterConfig
+        self._dependencies["tensorflow.RewriterConfig"] = RewriterConfig
+        self._dependencies["tensorflow"] = module
+        return module
+
+    def get(self, package_name):
+        return self._dependencies.get(package_name, self.import_package(package_name))
+
+    def get_tensorflow(self):
+        tf = self.get("tensorflow")
+        RewriterConfig = self.get("tensorflow.RewriterConfig")
+        return tf, RewriterConfig
+
+    def get_rank(self):
+        if (torch := self.get("torch")) and torch.distributed.is_initialized():
+            return torch.distributed.get_rank()
+        return ""
 
 
-@temporary_tf_log_level
-def import_tensorflow():
-    try:
-        import tensorflow as tf
-        if tf.__version__ != "2.6.5":
-            raise MsitException("[ERROR] Incompatible versions.", "Currently only supports TensorFlow v2.6.5.")
-        return tf
-    except ImportError:
-        return None
-
-
-def import_torch():
-    try:
-        import torch as tch
-        return tch
-    except ImportError:
-        return None
-
-
-def get_rank_for_pytorch():
-    if import_torch().distributed.is_initialized():
-        return import_torch().distributed.get_rank()
-    return ""
-
-
-def import_torch_npu():
-    try:
-        import torch_npu as tch_npu
-        return tch_npu
-    except ImportError:
-        return None
+dependent = DependencyManager()

@@ -1,22 +1,60 @@
 {
     "task": "statistics", 
-    "dump_path": "./", 
     "rank": [], 
     "step": [], 
-    "level": ["operator"], 
-    "dump_mode": "all", 
-    "dump_list": {
-        "model": [], 
-        "module": [], 
-        "layer": [], 
-        "operator": [], 
-        "kernel": []
+    "level": ["L1"], 
+    "log_level": "info", 
+    "seed": null, 
+
+    "statistics": {
+        "exec": [], 
+        "dump_path": "./", 
+        "list": {
+            "module": [], 
+            "layer": [], 
+            "api": [], 
+            "kernel": []
+        }, 
+        "dump_mode": "all", 
+        "dump_extra": [], 
+        "dump_time": "3", 
+        "dump_last_logits": false, 
+        "dump_weight": false, 
+        "fusion_switch_json": null, 
+
+        "device": "", 
+        "input_path": [], 
+        "input_shape": {}, 
+        "dym_shape_range": {}, 
+        "onnx_fusion_switch": true, 
+        "saved_model_tag": ["serve"], 
+        "saved_model_signature": "serving_default"
     }, 
-    "dump_extra": [], 
-    "dump_time": 3, 
-    "dump_last_logits": "false", 
-    "dump_weight": "false", 
-    "fusion_switch_json": "", 
-    "log_level": "info",
-    "seed": ""
+    "tensor": {
+        "exec": [], 
+        "dump_path": "./", 
+        "list": {
+            "module": [], 
+            "layer": [], 
+            "api": [], 
+            "kernel": []
+        }, 
+        "dump_mode": "all", 
+        "dump_extra": [], 
+        "dump_time": "3", 
+        "dump_last_logits": false, 
+        "dump_weight": false, 
+        "fusion_switch_json": null, 
+
+        "device": "", 
+        "input_path": [], 
+        "input_shape": {}, 
+        "dym_shape_range": {}, 
+        "onnx_fusion_switch": true, 
+        "saved_model_tag": ["serve"], 
+        "saved_model_signature": "serving_default"
+    }, 
+    "overflow_check": {
+
+    }
 }

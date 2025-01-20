@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from functools import wraps
 from abc import ABC, abstractmethod
 
+from msit.utils.toolkits import register
 from msit.common.constants import MsgConst
 from msit.common.exceptions import MsitException
 
@@ -140,9 +140,11 @@ class ConsumerComp(BaseComponent, ABC):
             return 
         packages = []
         for key in self.dependencies:
-            packages.append(self.dependencies[key])
+            if self.dependencies[key]:
+                packages.append(self.dependencies[key])
             self.dependencies[key] = None
-        self.consume(packages)
+        if packages:
+            self.consume(packages)
 
 
 class Component:
@@ -150,11 +152,7 @@ class Component:
 
     @classmethod
     def register(cls, name):
-        @wraps(name)
-        def wrapper(comp_type):
-            cls._component_type_map[name] = comp_type
-            return comp_type
-        return wrapper
+        return register(name, cls._component_type_map)
 
     @classmethod
     def get(cls, name):
@@ -168,7 +166,7 @@ class Scheduler(object):
         if not cls._instance:
             cls._instance = super(Scheduler, cls).__new__(cls)
         return cls._instance
-    
+
     def __init__(self):
         if not hasattr(self, MsgConst.INITIALIZED):
             self.comp_ref = {}
