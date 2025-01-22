@@ -6,6 +6,10 @@ from glob import glob
 import numpy as np
 import pandas as pd
 import sqlite3
+from multiprocessing import Pool, cpu_count
+from tqdm import tqdm 
+
+
 
 def process_element(element):
     parts = element.strip('"').split(';')
@@ -22,7 +26,6 @@ def run(db_path):
 
     cursor.execute('select name from sqlite_master where type="table"')
     table_names = cursor.fetchall()
-    print("table_names:", table_names)
 
     # 第一步：从 STRING_IDS 表格中获取 id 值
     op_picks = ['GroupedMatmul']
@@ -63,6 +66,26 @@ def run(db_path):
     conn.close()
     return total_duration_list, filtered_input_shapes
 
+def process_file(file):
+    # 提取 rank
+    numbers = re.findall(r'\d+', file.split('/')[-1])
+    rank = int(numbers[0] if numbers else 0)
+
+    # 处理文件
+    total_duration, input_shapes = run(file)
+    input_shapes_str = ', '.join(map(str, input_shapes))
+
+    # 返回结果
+    return [
+        str(rank),  # 将 rank 转换为字符串
+        file,  # 文件名已经是字符串
+        input_shapes_str,  # 将列表转换为字符串
+        str(sum(input_shapes)),
+        str(np.around(np.mean(total_duration))),  # 将平均值转换为字符串
+        str(max(total_duration)),  # 将最大值转换为字符串
+        str(sum(total_duration))
+    ]
+
 if __name__ == "__main__":
 
     collection_path = sys.argv[1]
@@ -71,22 +94,11 @@ if __name__ == "__main__":
     data = []
    
     # 遍历文件夹中的每个文件
-    for file in glob('{}/*/ASCEND_PROFILER_OUTPUT/ascend_pytorch_profiler_*.db'.format(collection_path), recursive=True):
-        print("Curret file:", file)
-        numbers = re.findall(r'\d+', file.split('/')[-1])
-        rank = int(numbers[0] if numbers else 0)
-        total_duration, input_shapes = run(file)
-        input_shapes_str = ', '.join(map(str, input_shapes))
-        data.append([
-            str(rank),  # 将 rank 转换为字符串
-            file,  # 文件名已经是字符串
-            input_shapes_str,  # 将列表转换为字符串
-            str(sum(input_shapes)),
-            str(np.around(np.mean(total_duration))),  # 将平均值转换为字符串
-            str(max(total_duration)),  # 将最大值转换为字符串
-            str(sum(total_duration))
-        ])
-        print('=' * 20)
+    files = glob('{}/*/ASCEND_PROFILER_OUTPUT/ascend_pytorch_profiler_*.db'.format(collection_path), recursive=True)
+
+    with Pool(processes=cpu_count()) as pool:
+        data = list(tqdm(pool.imap(process_file, files), total=len(files), desc="Processing files"))
+        
 
     with open(output_csv, mode='w', newline='') as file:
         writer = csv.writer(file)
