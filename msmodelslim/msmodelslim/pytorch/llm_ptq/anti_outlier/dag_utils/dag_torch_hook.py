@@ -181,7 +181,7 @@ class DagTorchHook(DagHook, ABC):
     def _get_module_children(self, module):
         return module.named_children()
 
-    def _get_module_cls(self):
+    def get_module_cls(self):
         return torch.nn.Module
 
     def _collecting_feature_map_info(self, output):
