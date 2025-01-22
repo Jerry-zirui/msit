@@ -13,12 +13,22 @@ from tqdm import tqdm
 
 def process_element(element):
     parts = element.strip('"').split(';')
-    if len(parts)==11:
-        dimensions = [tuple(map(int, part.split(','))) for part in parts if part]
-        sum_dimensions = dimensions[:4]  # 前4个
-        sum_val = sum(x[0] for x in sum_dimensions)  # 计算前4个的和
-        return sum_val
-    return None
+    
+    # 获取最后一位
+    try:
+        n = int(parts[-1])  # 最后一位是 N
+    except (ValueError, IndexError):
+        return None  # 如果最后一位不是数字，返回 None
+    
+    # 动态计算预期长度
+    expected_length = n + 7
+    if len(parts) != expected_length:
+        return None  # 如果长度不符合预期，返回 None
+    
+    dimensions = [tuple(map(int, part.split(','))) for part in parts if part]
+    sum_dimensions = dimensions[:n]  # 前n个
+    sum_val = sum(x[0] for x in sum_dimensions)  # 计算前n个的和
+    return sum_val
                 
 def run(db_path):
     conn = sqlite3.connect(db_path)
@@ -95,7 +105,6 @@ if __name__ == "__main__":
    
     # 遍历文件夹中的每个文件
     files = glob('{}/*/ASCEND_PROFILER_OUTPUT/ascend_pytorch_profiler_*.db'.format(collection_path), recursive=True)
-
     with Pool(processes=cpu_count()) as pool:
         data = list(tqdm(pool.imap(process_file, files), total=len(files), desc="Processing files"))
         
