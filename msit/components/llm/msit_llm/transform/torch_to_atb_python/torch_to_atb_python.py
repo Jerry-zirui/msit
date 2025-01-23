@@ -17,19 +17,24 @@ import re
 import sys
 
 import json
-import inspect
-import string
-import math
 from copy import deepcopy
 from collections import namedtuple
 from functools import reduce
 
 import torch
 import torch_npu
+from transformers import AutoConfig
 
-from msit_llm.transform.utils import load_atb_speed, NPUSocInfo
-from msit_llm.common.log import logger, set_log_level
+from components.utils.file_open_check import ms_open
 from msit_llm.transform.utils import write_file
+from msit_llm.common.log import logger
+from msit_llm.transform.torch_to_atb_python.utils import to_transformers_traced_module, get_valid_name, \
+    get_lambda_source_code, generate_infer_file, get_config_attr, build_transformers_model, \
+    find_mindie_supported_model, ATBModel, ATBModelConfig, Operation 
+from msit_llm.transform.torch_to_atb_python.env import NN_MODULE_STACK, SKIP_NODES, SKIP_MODULES, \
+    TORCH_MODULE_TO_ATB_MAP, FX_OP_TYPES, FIXED_INPUTS, KV_CACHE_SURFFIX, BASIC_INPUT_NAMES, \
+    RESHPAE_KIND, GATE_UP_WEIGHT, DOWN_WEIGHT
+
 
 atb_speed_path = os.getenv("ATB_SPEED_HOME_PATH", None)
 if not atb_speed_path:
@@ -50,374 +55,6 @@ if os.environ.get("ASDOPS_LOG_LEVEL") == "FATAL":
     os.environ["ASDOPS_LOG_LEVEL"] = "ERROR"
 os.environ["ASDOPS_LOG_TO_STDOUT"] = "1"
 
-CONFIG_ATTR_CANDIDATES = {
-    "num_hidden_layers": ["num_hidden_layers", "num_layers", "n_layers"],
-    "num_attention_heads": ["num_attention_heads"],
-    "num_key_value_heads": ["num_key_value_heads"],
-    "hidden_size": ["hidden_size"],
-    "rms_norm_eps": ["rms_norm_eps"],
-    "rope_theta": ["rope_theta"],
-    "vocab_size": ["vocab_size"],
-    "text_config": ["text_config", "llm_config"],
-}
-
-NN_MODULE_STACK = "nn_module_stack"
-SKIP_NODES = ["size", "getitem", "to", "float", "finfo", "dropout"]
-SKIP_MODULES = ["Dropout"]
-TORCH_MODULE_TO_ATB_MAP = {
-    "Embedding": dict(op_type="Gather", op_param={}, is_weights_first=True),
-    "Gather": dict(op_type="Gather", op_param={}),
-    ".*RMSNorm$": dict(op_type="RmsNorm", op_param={"layerType": "RMS_NORM_NORM", "epsilon": 1e-5}),
-    ".{0,100}LayerNorm$": dict(
-        op_type="LayerNorm",
-        op_param={"layerType": "LAYER_NORM_NORM", "normParam": {"beginParamsAxis": 1, "beginNormAxis": 1}},
-    ),
-    "Linear": dict(op_type="Linear", op_param={"hasBias": False, "enAccum": False}),
-    ".*Rotary.*": dict(op_type="Rope", op_param={"rotaryCoeff": 2}),
-    ".*Attention$": dict(
-        op_type="SelfAttention",
-        op_param={"headNum": 1, "kvHeadNum": 1, "calcType": "PA_ENCODER", "qkScale": 1, "maskType": "MASK_TYPE_NORM"},
-    ),
-    "SiLU.{0,100}": dict(op_type="Activation", op_param={"activationType": "ACTIVATION_SWISH"}),
-    "Gelu.{0,100}": dict(op_type="Activation", op_param={"activationType": "ACTIVATION_GELU"}),
-    ".{0,100}Gelu": dict(op_type="Activation", op_param={"activationType": "ACTIVATION_GELU"}),
-    "add": dict(op_type="Elewise", op_param={"elewiseType": "ELEWISE_ADD"}),
-    "mul": dict(op_type="Elewise", op_param={"elewiseType": "ELEWISE_MUL"}),
-}
-
-_FX_OP_TYPES = ["call_method", "call_module", "call_function", "placeholder", "output", "get_attr"]
-FX_OP_TYPES = namedtuple("FX_OP_TYPES", _FX_OP_TYPES)(*_FX_OP_TYPES)
-
-_FIXED_INPUTS = {
-    "input_ids",
-    "position_ids",
-    "inputs_embeds",
-    "cos_table",
-    "sin_table",
-    "slots_mapping",
-    "attention_mask",
-    "seq_len",
-}
-FIXED_INPUTS = namedtuple("FIXED_INPUTS", _FIXED_INPUTS)(*_FIXED_INPUTS)
-KV_CACHE_SURFFIX = namedtuple("FIXED_INPUTS", ["k_cache", "v_cache"])("k_cache", "v_cache")
-BASIC_INPUT_NAMES = (FIXED_INPUTS.input_ids,)
-
-_RESHPAE_KIND = ["reshape_qkv", "reshape_0_12"]
-RESHPAE_KIND = namedtuple("RESHPAE_KIND", _RESHPAE_KIND)(*_RESHPAE_KIND)
-
-VALID_NAME_CHARS = string.ascii_letters + string.digits + "_."
-FLOAT_DTYPES = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}
-
-
-def get_config_attr(config, attr, default=None):
-    if attr not in CONFIG_ATTR_CANDIDATES:
-        return getattr(config, attr, default)
-
-    for sub_attr in CONFIG_ATTR_CANDIDATES[attr]:
-        if hasattr(config, sub_attr):
-            return getattr(config, sub_attr)
-    return default
-
-
-def build_transformers_model(source_path):
-    try:
-        from transformers import AutoConfig, AutoModelForCausalLM
-    except ModuleNotFoundError as error:
-        raise ModuleNotFoundError("transformers package not found, try pip install transformers") from error
-
-    try:
-        config = AutoConfig.from_pretrained(source_path)
-        llm_model_config = get_config_attr(config, "text_config", default=config)
-        is_vl_model = llm_model_config is not config
-        model = AutoModelForCausalLM.from_config(llm_model_config)
-    except Exception as error:
-        raise ValueError(f"build model from {source_path} failed, make sure it works within transformers") from error
-    return model, llm_model_config, is_vl_model
-
-
-def to_transformers_traced_module(model, input_names=BASIC_INPUT_NAMES, disable_check=True):
-    from transformers.utils.fx import symbolic_trace
-
-    return symbolic_trace(model, input_names=input_names, disable_check=disable_check)
-
-
-def get_lambda_source_code(function):
-    source_code = inspect.getsource(function).split("function=")[-1].split(", inputs=")[0].strip()
-    return source_code[:-1] if source_code.endswith(",") else source_code
-
-
-def get_valid_name(name):
-    return "".join([ii for ii in name if ii in VALID_NAME_CHARS])
-
-
-class Operation:
-    def __init__(
-        self, op_type, op_param=None, inputs=None, outputs=None, op_name="", function=None, is_weights_first=False
-    ):
-        self.op_type, self.op_name, self.function, self.is_weights_first = op_type, op_name, function, is_weights_first
-        self.op_param, self.inputs, self.outputs = op_param or {}, inputs or [], outputs or []
-
-    def __repr__(self):
-        dd = self.to_json()
-        basic_info_keys = ["op_name", "op_type"]
-        info = f"op_name={self.op_name}, op_type={self.op_type}\n  "
-        info += "\n  ".join([f"{kk}={vv}" for kk, vv in dd.items() if kk not in basic_info_keys])
-        return info
-
-    def to_dict(self):
-        return dict(
-            op_type=self.op_type,
-            op_param=self.op_param,
-            inputs=self.inputs,
-            outputs=self.outputs,
-            op_name=self.op_name,
-            function=self.function,
-            is_weights_first=self.is_weights_first,
-        )
-
-    def to_json(self):
-        # Keep only valid attributes
-        dd = dict(op_type=self.op_type, inputs=self.inputs, outputs=self.outputs, op_name=self.op_name)
-        if self.function is not None:
-            dd["function"] = get_lambda_source_code(self.function)
-        else:
-            dd["op_param"] = json.dumps(self.op_param)
-        return dd
-
-    def copy(self):
-        return Operation(**deepcopy(self.to_dict()))
-
-
-class ATBModelConfig:
-    def __init__(
-        self,
-        vocab_size=1,
-        num_attention_heads=1,
-        num_key_value_heads=-1,
-        head_dim=1,
-        max_batch_size=1,
-        max_seq_len=1024,
-        rope_theta=1e4,
-        **kwargs,
-    ):
-        self.vocab_size, self.num_attention_heads, self.head_dim = vocab_size, num_attention_heads, head_dim
-        self.max_batch_size, self.max_seq_len, self.kwargs = max_batch_size, max_seq_len, kwargs
-        self.num_key_value_heads = num_key_value_heads if num_key_value_heads > 0 else num_attention_heads
-        self.rope_theta = rope_theta
-        for kk, vv in kwargs.items():
-            setattr(self, kk, vv)
-
-    def __repr__(self):
-        return json.dumps(self.to_dict())
-
-    def to_dict(self):
-        return dict(
-            vocab_size=self.vocab_size,
-            num_attention_heads=self.num_attention_heads,
-            num_key_value_heads=self.num_key_value_heads,
-            head_dim=self.head_dim,
-            rope_theta=self.rope_theta,
-            max_batch_size=self.max_batch_size,
-            max_seq_len=self.max_seq_len,
-            **self.kwargs,
-        )
-
-
-class ATBModel:
-    def __init__(self, atb_model, atb_model_config=None, output_shape=None, dtype="float16"):
-        load_atb_speed()
-        atb_model_config = atb_model_config or {}
-        if isinstance(atb_model_config, dict):
-            self.atb_model_config = ATBModelConfig(**atb_model_config)
-        elif not isinstance(atb_model_config, ATBModelConfig):
-            raise ValueError("atb_model_config is neither a dict or an instance of ATBModelConfig")
-        else:
-            self.atb_model_config = atb_model_config
-
-        self.atb_model = atb_model
-        self.inputs = self.input_names = set(atb_model.input_names)
-        self.outputs = self.output_names = atb_model.output_names
-        self.model_outputs, self.weights, self.inv_freq_weight, self.attention_mask = {}, {}, None, None
-
-        if output_shape is not None and not isinstance(output_shape, (dict, list, tuple)):
-            raise ValueError("output_shape should be None or type in one of (dict, list, tuple)")
-        elif isinstance(output_shape, dict):
-            required, provided = set(self.output_names), set(output_shape.keys())
-            if required != provided:
-                raise ValueError(f"output_shape is a dict with keys {provided}, while required are {required}")
-        elif isinstance(output_shape, (list, tuple)):
-            required, provided = len(self.output_names), len(output_shape)
-            if required != provided:
-                raise ValueError(f"output_shape len {provided} not equal to required len {required}")
-        self.output_shape = output_shape
-
-        if dtype not in FLOAT_DTYPES:
-            raise ValueError(f"dtype={dtype} not supported, valid ones are {list(FLOAT_DTYPES.keys())}")
-        self.dtype = FLOAT_DTYPES.get(dtype)
-
-        self.soc_info = NPUSocInfo()
-        self.block = 128
-        self.head_dim = getattr(atb_model, "head_dim", self.atb_model_config.head_dim)
-        self.num_attention_heads = getattr(atb_model, "num_attention_heads", self.atb_model_config.num_attention_heads)
-        self.num_key_value_heads = getattr(atb_model, "num_key_value_heads", self.atb_model_config.num_key_value_heads)
-        self.vocab_size = getattr(atb_model, "vocab_size", self.atb_model_config.vocab_size)
-        self.rope_theta = getattr(atb_model, "rope_theta", self.atb_model_config.rope_theta)
-        self.num_blocks = math.ceil((self.atb_model_config.max_seq_len + 20) / 128 * self.atb_model_config.max_batch_size)
-        if self.soc_info.need_nz:
-            self.cache_shape = [
-                self.num_blocks,
-                self.head_dim * self.num_key_value_heads // 16,
-                self.block,
-                16
-            ]
-        else:
-            self.cache_shape = [
-                self.atb_model_config.max_batch_size,
-                self.atb_model_config.max_seq_len,
-                self.num_key_value_heads,
-                self.head_dim,
-            ]
-        
-        self.transdata_operation = torch.classes.OperationTorch.OperationTorch("TransdataOperation")
-        self.transdata_param = json.dumps({})
-        self.transdata_operation.set_param(self.transdata_param)
-
-        self.kv_cache_names = [ii for ii in self.input_names if ii.split(".")[-1] in KV_CACHE_SURFFIX]
-        self.past_key_values = {}
-        self.atb_model_has_set_weights = hasattr(self.atb_model, "set_weights")  # Supported after RC3
-
-    def __call__(self, input_ids=None, position_ids=None, slots_mapping=None, **kwargs):
-        return self.forward(input_ids, position_ids, slots_mapping, **kwargs)
-
-    def init_kv_cache(self):
-        self.past_key_values = {ii: torch.zeros(self.cache_shape).to(self.dtype).npu() for ii in self.kv_cache_names}
-        if self.soc_info.need_nz:
-            for _, value in self.past_key_values.items():
-                value = torch_npu.npu_format_cast_(value, 29)
-        self.weights.update(self.past_key_values)
-        if self.atb_model_has_set_weights:
-            self.atb_model.set_weights(self.past_key_values)
-
-    def set_weights(self, weights):
-        source_weights = set(weights.keys())
-        valid_weights = source_weights & self.inputs
-        missing_weights = self.inputs - source_weights - set(FIXED_INPUTS)
-        unused_weights = source_weights - self.inputs
-
-        for kk in valid_weights:
-            cur_weight = weights[kk]
-            dtype_str = str(cur_weight.dtype).split(".")[-1]
-            if dtype_str in FLOAT_DTYPES and cur_weight.dtype != self.dtype:
-                cur_weight = cur_weight.to(self.dtype)
-            self.weights[kk] = cur_weight.npu()
-
-        for weight_name in unused_weights:
-            if "invfreq" in weight_name.split(".")[-1].replace("_", "").lower():
-                self.inv_freq_weight = weights[weight_name].squeeze().float().npu()
-                unused_weights.remove(weight_name)
-                break
-
-        need_cos_sin_table = FIXED_INPUTS.cos_table in self.inputs or FIXED_INPUTS.sin_table in self.inputs
-        if need_cos_sin_table and self.inv_freq_weight is None:
-            logger.info(f"Set inv_freq_weight by rope_theta={self.rope_theta}")
-            self.inv_freq_weight = self._calc_inv_freq_by_rope_theta()
-
-        if FIXED_INPUTS.attention_mask in self.inputs:
-            mask_tensor = torch.ones([self.atb_model_config.max_seq_len, self.atb_model_config.max_seq_len])
-            attention_mask = torch.where((1 - torch.tril(mask_tensor)).to(torch.bool), -torch.inf, 0)
-            self.attention_mask = attention_mask.to(self.dtype).npu()
-
-            if self.soc_info.need_nz and attention_mask is not None:
-                self.attention_mask = self.transdata_operation.execute([self.attention_mask])[0]
-
-        if self.atb_model_has_set_weights:
-            self.atb_model.set_weights(self.weights)  # ATB provided function, no need to pass weights again
-
-        if len(self.kv_cache_names) > 0:
-            self.init_kv_cache()
-            missing_weights -= set(self.kv_cache_names)
-
-        if len(unused_weights) > 0:
-            logger.warning(f"unused weights: {unused_weights}")
-        if len(missing_weights) > 0:
-            logger.warning(f"missing weights: {missing_weights}")
-
-    def forward(self, input_ids=None, position_ids=None, inputs_embeds=None, slots_mapping=None, **kwargs):
-        # Basic inputs
-        model_inputs, batch_size, cur_pos, input_len = {}, 1, 1, 1
-        if not self.atb_model_has_set_weights:
-            model_inputs.update(self.weights)
-        if input_ids is not None:
-            batch_size = input_ids.shape[0] if input_ids.dim() == 2 else 1
-            input_len = cur_pos = input_ids.shape[-1]
-            model_inputs[FIXED_INPUTS.input_ids] = input_ids.npu()
-            logger.debug(f"batch_size = {batch_size}, input_len = {input_len}")
-        if inputs_embeds is not None:  # For VL model
-            batch_size = inputs_embeds.shape[0] if inputs_embeds.dim() == 3 else 1
-            input_len = cur_pos = inputs_embeds.shape[-2]
-            model_inputs[FIXED_INPUTS.inputs_embeds] = inputs_embeds.npu()
-            logger.debug(f"batch_size = {batch_size}, input_len = {input_len}")
-        if position_ids is not None:
-            cur_pos = (position_ids[0, -1] if position_ids.dim() == 2 else position_ids[-1]).cpu() + 1
-            model_inputs[FIXED_INPUTS.position_ids] = position_ids.npu()
-            logger.debug(f"cur_pos = {cur_pos}")
-
-        # inputs interpreted from others, or with default values
-        if FIXED_INPUTS.slots_mapping in self.inputs:
-            if slots_mapping is None:
-                slots_mapping = torch.zeros([batch_size * input_len], dtype=torch.int)
-            model_inputs[FIXED_INPUTS.slots_mapping] = slots_mapping.npu()
-
-        # Check kwargs
-        model_inputs.update({kk: vv.npu() for kk, vv in kwargs.items()})
-        if FIXED_INPUTS.cos_table in self.inputs or FIXED_INPUTS.sin_table in self.inputs:
-            meets_cos_sin_table = FIXED_INPUTS.cos_table in model_inputs and FIXED_INPUTS.sin_table in model_inputs
-            if not meets_cos_sin_table and self.inv_freq_weight is not None and position_ids is not None:
-                # if either cos_table or sin_table is missing, the values of both will be calculated
-                cos_table, sin_table = self._calc_cos_sin_table_from_inv_freq(position_ids)
-                model_inputs[FIXED_INPUTS.cos_table], model_inputs[FIXED_INPUTS.sin_table] = cos_table, sin_table
-        if FIXED_INPUTS.attention_mask in self.inputs and FIXED_INPUTS.attention_mask not in model_inputs:
-            model_inputs[FIXED_INPUTS.attention_mask] = self.attention_mask
-        if FIXED_INPUTS.seq_len in self.inputs and FIXED_INPUTS.seq_len not in model_inputs:
-            seq_len = torch.ones([batch_size], dtype=torch.int) * cur_pos
-            model_inputs[FIXED_INPUTS.seq_len] = seq_len.npu()
-
-        # Show missing inputs, in some cases like testing scenario, this may not an error
-        missing_inputs = self.inputs - set(model_inputs.keys()) - set(self.weights.keys())
-        if len(missing_inputs) != 0:
-            logger.warning(
-                f"Missing inputs: {missing_inputs}\nProvided: {model_inputs.keys()}\nCall `set_weights` if not already"
-            )  # Not raising error, model may still can be executed
-
-        # Creats output. Here output_shape maybe None or a dict or list
-        if self.output_shape is None:
-            self.model_outputs = {ii: torch.ones([batch_size * input_len, self.vocab_size]).to(self.dtype).npu() \
-                                  for ii in self.outputs}
-        elif isinstance(self.output_shape, dict):
-            self.model_outputs = {kk: torch.ones(vv).to(self.dtype).npu() for kk, vv in self.output_shape.items()}
-        else:
-            self.model_outputs = {kk: torch.ones(vv).to(self.dtype).npu() \
-                                  for kk, vv in zip(self.outputs, self.output_shape)}
-
-        # Run forward
-        bind_map = {}
-        if FIXED_INPUTS.seq_len in self.inputs:
-            bind_map[FIXED_INPUTS.seq_len] = model_inputs[FIXED_INPUTS.seq_len].cpu()
-        return self.atb_model.forward(model_inputs, self.model_outputs, bind_map)
-
-    def _calc_inv_freq_by_rope_theta(self):
-        inv_freq_weight = 1.0 / (self.rope_theta ** (torch.arange(0, self.head_dim, 2) / self.head_dim))
-        return inv_freq_weight.float().npu()
-
-    def _calc_cos_sin_table_from_inv_freq(self, position_ids):
-        logger.debug(f"self.inv_freq_weight.shape = {self.inv_freq_weight.shape}")
-        logger.debug(f"position_ids.shape = {position_ids.shape}")
-        left = self.inv_freq_weight[None, :, None]
-        right = position_ids[:, None, :] if position_ids.dim() == 2 else position_ids[None, None, :]
-        freq = (left.to(right.device).float() @ right.float()).transpose(1, 2)
-        freq = torch.cat([freq, freq], dim=-1)[0].npu()  # has to be float npu values, and dim == 2
-        logger.debug(f"freq.shape = {freq.shape}")
-        return freq.cos().to(self.dtype), freq.sin().to(self.dtype)
 
 
 class ATBModelFromTorch(ATBModel):
@@ -501,6 +138,10 @@ class ATBModelFromTorch(ATBModel):
         self.num_key_value_heads = get_config_attr(self.config, "num_key_value_heads", default=self.num_attention_heads)
         self.rope_theta = get_config_attr(self.config, "rope_theta", default=1e4)
         self.rms_norm_eps = get_config_attr(self.config, "rms_norm_eps", default=1e-5)
+        self.topk = get_config_attr(self.config, "num_experts_per_tok", default=0)
+        self.num_experts = get_config_attr(self.config, "num_local_experts", default=8)
+        self.model_type = get_config_attr(self.config, "torch_dtype", default="bfloat16")
+        self.num_layers = get_config_attr(self.config, "num_hidden_layers", default=8)
 
         self.torch_module_to_atb_map = {}
         for kk, vv in TORCH_MODULE_TO_ATB_MAP.items():
@@ -518,6 +159,7 @@ class ATBModelFromTorch(ATBModel):
         # base graph is set execute_as_single=False, has to keep all operaions as property
         self.base_graph_operations, self.k_cache_names, self.v_cache_names = [], [], []
 
+        self.is_moe = self.find_moe()
         self.convert_fx_traced_module()
         if to_quant:
             logger.info(f"calling convert_to_quant, quant_disable_names = {self.quant_disable_names}")
@@ -599,6 +241,10 @@ class ATBModelFromTorch(ATBModel):
             f"{indent * 2}self.num_key_value_heads, self.vocab_size = {self.num_key_value_heads}, {self.vocab_size}",
             f"{indent * 2}self.rope_theta = {self.rope_theta}",
         ]
+        if "Mixtral" in base_model_name:
+            contents.append(f"{indent * 2}self.topk = {self.topk}")
+            contents.append(f"{indent * 2}self.num_layers = {self.num_layers}")
+            contents.append(f"{indent * 2}self.num_experts = {self.num_experts}")
 
         def _get_input_output_name(graph_name):
             return f"{graph_name}_inputs", f"{graph_name}_outputs"
@@ -672,9 +318,20 @@ class ATBModelFromTorch(ATBModel):
         write_file(output_file, contents_str)
         return output_file
 
+    def find_moe(self):  
+        for key in list(self.traced_module.state_dict().keys()):
+            if "moe.experts" in key:
+                return True
+        return False
+    
     def convert_fx_traced_module(self):
         previous_module_name, cur_module_name, previous_operation_out, base_module_name = None, None, None, None
         input_node_map, output_node_map, operation_outputs = {}, {}, {}
+
+        if self.is_moe:
+            for i in range(self.num_layers):
+                self.model_inputs += [GATE_UP_WEIGHT + str(i), DOWN_WEIGHT + str(i)]
+            self._op_process_rope()
 
         for node in self.traced_module.graph.nodes:
             logger.debug("=" * 30 + "\n")
@@ -697,6 +354,11 @@ class ATBModelFromTorch(ATBModel):
                 base_module_name = list(node.meta[NN_MODULE_STACK].keys())[0]
 
             cur_module_name = self._get_module_name_by_nn_module_stack(node)
+            #do rope in a unified manner 
+            if (cur_module_name.endswith("self_attn.rotary_emb") and 
+                previous_module_name.endswith("self_attn") and 
+                self.is_moe):
+                continue
             input_node_map.setdefault(cur_module_name, []).extend([ii.name for ii in node.all_input_nodes])
 
             logger.debug(f"cur_module_name = {cur_module_name}, previous_module_name = {previous_module_name}")
@@ -728,6 +390,23 @@ class ATBModelFromTorch(ATBModel):
             logger.debug(f"atb_operation = {atb_operation.to_json()}")
             if not self.is_apply_rope and atb_operation.op_type == "Rope":
                 self._op_process_rope(atb_operation=atb_operation, module_name=module_name)
+            elif atb_operation.op_type == "MixtralSparseMoeBlock":
+                self._op_process_moe_gate(atb_operation=atb_operation, module_name=module_name)
+                self._op_process_moe_router(atb_operation=atb_operation, module_name=module_name)
+                self._op_process_moe_norm(atb_operation=atb_operation, module_name=module_name)
+                layer_id = re.findall(r'\d+', module_name)[0]
+                self._op_process_moe_mlp_init_routing(atb_operation=atb_operation, module_name=module_name)
+                self._op_process_moe_mlp_cast(atb_operation=atb_operation, module_name=module_name)
+                self._op_process_moe_mlp_gate_up_gmm(atb_operation=atb_operation, 
+                                                    module_name=module_name, 
+                                                    layer_id=layer_id)
+                self._op_process_moe_mlp_activation_block(atb_operation=atb_operation, module_name=module_name)
+                self._op_process_moe_mlp_down_gmm(atb_operation=atb_operation, 
+                                                module_name=module_name, 
+                                                layer_id=layer_id)
+                self._op_process_moe_mlp_moe_token_unpermute(atb_operation=atb_operation, module_name=module_name)
+                cur_outputs = self.operations[-1].outputs
+                output_node_map[node.name] = previous_operation_out = operation_outputs[cur_module_name] = cur_outputs
             elif atb_operation.op_type == "SelfAttention":
                 self._op_process_attention(atb_operation=atb_operation, module_name=module_name)
                 cur_outputs = self.operations[-1].outputs
@@ -892,6 +571,156 @@ class ATBModelFromTorch(ATBModel):
 
         if FIXED_INPUTS.position_ids not in self.model_inputs:
             self.model_inputs += [FIXED_INPUTS.position_ids]
+
+    def _op_process_moe_gate(self, atb_operation=None, module_name=""):
+        self.operations += [
+            Operation(
+                op_type="Linear",
+                op_param={"hasBias": False, "enAccum": False},
+                inputs=[module_name.split("block_sparse_moe")[0] + "post_attention_layernorm.out", 
+                        module_name + ".gate.weight"],
+                outputs=[module_name + ".intermediate_router_logits"],
+                op_name=module_name + ".gate",
+            ),
+        ]
+    
+    def _op_process_moe_router(self, atb_operation=None, module_name=""):
+        self.operations += [
+            Operation(
+                op_type="Softmax",
+                op_param={"axes": [1]},
+                inputs=[module_name + ".intermediate_router_logits"],
+                outputs=[module_name + ".intermediate_router_weights"],
+                op_name=module_name + ".router_softmax",
+            ),
+            Operation(
+                op_type="Sort",
+                op_param={"num": [self.topk]},
+                inputs=[module_name + ".intermediate_router_weights"],
+                outputs=[module_name + ".intermediate_router_weights_topk", 
+                        module_name + ".intermediate_selected_experts"],
+                op_name=module_name + ".router_topk",
+            ),
+        ]
+    
+    def _op_process_moe_norm(self, atb_operation=None, module_name=""):
+        self.operations += [
+            Operation(
+                op_type="Reduce",
+                op_param={"reduceType":"REDUCE_SUM", "axis":[1]},
+                inputs=[module_name + ".intermediate_router_weights_topk"],
+                outputs=[module_name + ".intermediate_router_weights_topk_sumed0"],
+                op_name=module_name + ".norm_sum",
+            ),
+            Operation(
+                op_type="add_reshape",
+                function=lambda org_shape: [org_shape[0], 1],
+                inputs=[module_name + ".intermediate_router_weights_topk_sumed0"],
+                outputs=[module_name + ".intermediate_router_weights_topk_sumed1"],
+                op_name=module_name + ".norm_reshape",
+            ),
+            Operation(
+                op_type="Elewise",
+                op_param={"elewiseType": "ELEWISE_REALDIV"},
+                inputs=[module_name + ".intermediate_router_weights_topk", 
+                        module_name + ".intermediate_router_weights_topk_sumed1"],
+                outputs=[module_name + ".intermediate_router_weights_topk_reduced"],
+                op_name=module_name + ".norm_div",
+            ),
+        ]
+    
+    def _op_process_moe_mlp_init_routing(self, atb_operation=None, module_name=""):
+        self.operations += [
+            Operation(
+                op_type="MoeInitRouting",
+                op_param={"topkNum":self.topk, "expertNum":self.num_experts},
+                inputs=[module_name.split("block_sparse_moe")[0] + "post_attention_layernorm.out", 
+                        module_name + ".intermediate_selected_experts"],
+                outputs=[module_name + ".intermediate_sorted_hidden_states", 
+                        module_name + ".intermediate_idx",
+                        module_name + ".intermediate_group_list"],
+                op_name=module_name + ".moe_init_routing",
+            )
+        ]
+
+    def _op_process_moe_mlp_cast(self, atb_operation=None, module_name=""):
+        self.operations += [
+            Operation(
+                op_type="Elewise",
+                op_param={"elewiseType": "ELEWISE_CAST", 'outTensorType': 'ACL_INT64'},
+                inputs=[module_name + ".intermediate_group_list"],
+                outputs=[module_name + ".intermediate_group_list_int64"],
+                op_name=module_name + ".elewise_cast",
+            )
+        ]
+    
+    def _op_process_moe_mlp_gate_up_gmm(self, atb_operation=None, module_name="", layer_id=0):
+        self.operations += [
+            Operation(
+                op_type="GroupedMatmul",
+                op_param={"transposeB": False, 
+                        'outTensorType': 'ACL_BF16' if self.model_type == "bfloat16" else 'ACL_FLOAT16'},
+                inputs=[module_name + ".intermediate_sorted_hidden_states",
+                        GATE_UP_WEIGHT+layer_id,
+                        module_name + ".intermediate_group_list_int64"],
+                outputs=[module_name + ".intermediate_matmul_gate_up_out"],
+                op_name=module_name + ".integrated_gmm_gate_up",
+            )
+        ]
+    
+    def _op_process_moe_mlp_activation_block(self, atb_operation=None, module_name=""):
+        self.operations += [
+            Operation(
+                op_type="Split",
+                op_param={"splitDim": 1, "splitNum": 2},
+                op_name=module_name + ".activation_split",
+                inputs=[module_name + ".intermediate_matmul_gate_up_out"],
+                outputs=[module_name + ".intermediate_matmul_gate_out",
+                            module_name + ".intermediate_matmul_up_out",]
+            ),
+            Operation(
+                op_type="Activation",
+                op_param={'activationType': 'ACTIVATION_SWISH'},
+                op_name=module_name + ".activation",
+                inputs=[module_name + ".intermediate_matmul_gate_out"],
+                outputs=[module_name + ".intermediate_swish_out_internal"]
+            ),
+            Operation(
+                op_type="Elewise",
+                op_param={'elewiseType': 'ELEWISE_MUL'},
+                op_name=module_name + ".activation_elewise_mul",
+                inputs=[module_name + ".intermediate_swish_out_internal",
+                            module_name + ".intermediate_matmul_up_out"],
+                outputs=[module_name + ".intermediate_swish_out"]
+            )
+        ]
+    
+    def _op_process_moe_mlp_down_gmm(self, atb_operation=None, module_name="", layer_id=0):
+        self.operations += [
+            Operation(
+                op_type="GroupedMatmul",
+                op_param={"transposeB": False, 
+                        'outTensorType': 'ACL_BF16' if self.model_type == "bfloat16" else 'ACL_FLOAT16'},
+                inputs=[module_name + ".intermediate_swish_out",
+                        DOWN_WEIGHT+layer_id,
+                        module_name + ".intermediate_group_list_int64"],
+                outputs=[module_name + ".intermediate_mlp_out"],
+                op_name=module_name + ".integrated_gmm_down",
+            )
+        ]
+    
+    def _op_process_moe_mlp_moe_token_unpermute(self, atb_operation=None, module_name=""):
+        self.operations += [
+            Operation(
+                op_type="MoeTokenUnpermute",
+                op_param={},
+                op_name=module_name + ".moe_token_unpermute",
+                inputs=[module_name + ".intermediate_mlp_out",
+                            module_name + ".intermediate_idx",
+                            module_name + ".intermediate_router_weights_topk_reduced"],
+                outputs=[module_name + ".mlp_out"]
+            )
+        ]
 
     def _op_process_attention(self, atb_operation=None, module_name=""):
         atb_operation.inputs = [
@@ -1083,69 +912,70 @@ class ATBModelFromTorch(ATBModel):
         return stacked_operations, stacked_inputs, stacked_outputs
 
 
-def generate_infer_file(output_file, source_path, is_vl_model=False):
-    from pathlib import Path
-
-    file_name = "run_vl.py" if is_vl_model else "run.py"
-    infer_file = Path(output_file).with_name(file_name)
-    contents_str = Path(__file__).with_name(file_name).read_text()
-    contents_str = contents_str.replace("atb_model_placeholder", Path(output_file).stem)
-    contents_str = contents_str.replace("model_path_placeholder", os.path.abspath(source_path))
-    write_file(infer_file, contents_str)
-    return infer_file
-
-
 def transform(source_path, input_names=BASIC_INPUT_NAMES, output_file=None, to_quant=False, quant_disable_names=None):
     logger.info("Building model using transformers...")
-    model, config, is_vl_model = build_transformers_model(source_path)
+    config = AutoConfig.from_pretrained(source_path, trust_remote_code=True)
+    mindie_model_file = find_mindie_supported_model(config)
+    if mindie_model_file:
+        from pathlib import Path
 
-    if is_vl_model:
-        logger.info("Got VL model")
+        contents_str = Path(__file__).with_name("run.py").read_text()
+        run_pa_path = atb_speed_path + "/examples/models/{}/run_pa.sh".format(mindie_model_file)
+        contents_str = contents_str.replace('run_pa_path = "xxx"', f'run_pa_path = "{run_pa_path}"')
+        contents_str = contents_str.replace("mindie_supported = False", "mindie_supported = True")
+        contents_str = contents_str.replace('MODEL_PATH = "model_path_placeholder"', f'MODEL_PATH = "{source_path}"')
+        infer_file = "run.py"
+        write_file(infer_file, contents_str)
+    else:
+        model, config, is_vl_model = build_transformers_model(source_path)
 
-    logger.info("Transforming to atb")
-    atb_model = ATBModelFromTorch(
-        torch_model=model,
-        config=config,
-        input_names=input_names,
-        to_quant=to_quant,
-        quant_disable_names=quant_disable_names,
-        is_vl_model=is_vl_model,
-    )
-    output_file = atb_model.to_file(output_file=output_file)
+        if is_vl_model:
+            logger.info("Got VL model")
 
-    logger.info("=" * 30)
-    logger.info(f"Saved to: {output_file}\n")
-
-    logger.info("=" * 30)
-    logger.info(f"atb_model config:\n{atb_model.atb_model_config.to_dict()}\n")
-
-    model_name = os.path.splitext(os.path.basename(output_file))[0]
-    input_info = "input_ids=torch.arange(input_len)"
-    if FIXED_INPUTS.position_ids in atb_model.inputs:
-        input_info += ", position_ids=torch.arange(input_len)"
-    logger.info("=" * 30)
-    logger.info(
-        f"""Run simple inference like:
-
-    python3 -c "
-    import torch, torch_npu
-    import {model_name}
-    from msit_llm.transform.torch_to_atb_python import ATBModel
-
-    atb_model = ATBModel({model_name}.Model())
-    weights = torch.load(\'$WEIGHT_PATH\')  # Use actual WEIGHT_PATH
-    atb_model.set_weights(weights)
-
-    input_len = 32
-    out = atb_model.forward({input_info})
-    print(out)
-    "
-    """.replace(
-            " " * 4, ""
+        logger.info("Transforming to atb")
+        atb_model = ATBModelFromTorch(
+            torch_model=model,
+            config=config,
+            input_names=input_names,
+            to_quant=to_quant,
+            quant_disable_names=quant_disable_names,
+            is_vl_model=is_vl_model,
         )
-    )
+        output_file = atb_model.to_file(output_file=output_file)
 
-    infer_file = generate_infer_file(output_file, source_path, is_vl_model=is_vl_model)
-    logger.info("=" * 30)
+        logger.info("=" * 30)
+        logger.info(f"Saved to: {output_file}\n")
+
+        logger.info("=" * 30)
+        logger.info(f"atb_model config:\n{atb_model.atb_model_config.to_dict()}\n")
+
+        model_name = os.path.splitext(os.path.basename(output_file))[0]
+        input_info = "input_ids=torch.arange(input_len)"
+        if FIXED_INPUTS.position_ids in atb_model.inputs:
+            input_info += ", position_ids=torch.arange(input_len)"
+        logger.info("=" * 30)
+        logger.info(
+            f"""Run simple inference like:
+
+        python3 -c "
+        import torch, torch_npu
+        import {model_name}
+        from msit_llm.transform.torch_to_atb_python import ATBModel
+
+        atb_model = ATBModel({model_name}.Model())
+        weights = torch.load(\'$WEIGHT_PATH\')  # Use actual WEIGHT_PATH
+        atb_model.set_weights(weights)
+
+        input_len = 32
+        out = atb_model.forward({input_info})
+        print(out)
+        "
+        """.replace(
+                " " * 4, ""
+            )
+        )
+
+        infer_file = generate_infer_file(output_file, source_path, is_vl_model=is_vl_model)
+        logger.info("=" * 30)
     logger.info(f"End-to-end inference example saved to: {infer_file}")
     logger.info(f"Execute by: python {infer_file}\n")

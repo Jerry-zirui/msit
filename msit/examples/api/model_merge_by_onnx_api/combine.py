@@ -18,6 +18,7 @@ from typing import Dict, List, MutableMapping, Optional, Set, Tuple
 
 import onnx
 from onnx import GraphProto, ModelProto, TensorProto, checker, helper, utils
+from components.utils.check.rule import Rule
 
 
 def check_overlapping_names(
@@ -506,7 +507,7 @@ def add_prefix_graph(  # pylint: disable=too-many-branches
             g_node.name = _prefixed(prefix, g_node.name)
             for attribute in g_node.attribute:
                 if attribute.g:
-                    add_prefix_graph(
+                    _ = add_prefix_graph(
                         attribute.g, prefix, inplace=True, name_map=name_map
                     )
 
@@ -598,7 +599,7 @@ def add_prefix(
         m.CopyFrom(model)
         model = m
 
-    add_prefix_graph(
+    _ = add_prefix_graph(
         model.graph,
         prefix,
         rename_nodes=rename_nodes,
@@ -656,6 +657,8 @@ for previous_model_output, following_model_input in zip(previous_model_outputs, 
     connection_list.append(connection)
     logging.info("connect %s and %s ", previous_model_output, following_model_input)
 
+Rule.input_file().check(previous_model_path, will_raise=True)
+Rule.input_file().check(following_model_path, will_raise=True)
 previous_model = onnx.load(previous_model_path)
 following_model = onnx.load(following_model_path)
 

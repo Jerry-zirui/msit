@@ -5,7 +5,7 @@
 
 ### 函数原型
 ```python
-AntiOutlierConfig(w_bit=8, a_bit=8, anti_method="m2", dev_type="cpu"，dev_id=None, w_sym=True)
+AntiOutlierConfig(w_bit=8, a_bit=8, anti_method="m2", dev_type="cpu"，dev_id=None, w_sym=True, arch=None, low_memory={'offload_type':'memory'})
 ```
 
 ### 参数说明
@@ -13,10 +13,11 @@ AntiOutlierConfig(w_bit=8, a_bit=8, anti_method="m2", dev_type="cpu"，dev_id=No
 | ------ | ------ | ------ | ------ |
 | w_bit | 输入 | 权重量化bit。| 可选。<br>数据类型：int。<br>默认为8，不支持修改。 |
 | a_bit | 输入 | 激活层量化bit。| 可选。<br>数据类型：int。<br>默认为8。<br>anti_method为m3时，支持修改为16 |
-| anti_method | 输入 | 异常值抑制anti_outlier使用方法。| 可选。<br>数据类型：string。<br>默认为m2，可选值'm1'或'm2'或'm3'或'm4'或'm5'。<br>（1）'m1':异常值抑制方式1。<br>（2）'m2':异常值抑制方式2，推荐使用。<br>（3）'m3':AWQ算法。<br>（4）'m4':smooth优化算法 。<br>（5）'m5':CBQ量化算法。<br>说明：m4方式不支持telechat模型进行量化的场景。m3方式处理MOE模型时，不对专家结构做任何处理。m2方式不支持MOE模型w8a8-pertoken场景。 |
+| anti_method | 输入 | 异常值抑制anti_outlier使用方法。| 可选。<br>数据类型：string。<br>默认为m2，可选值'm1'或'm2'或'm3'或'm4'或'm5'。<br>（1）'m1':异常值抑制方式1。<br>（2）'m2':异常值抑制方式2，推荐使用。<br>（3）'m3':AWQ算法。<br>（4）'m4':smooth优化算法 。<br>（5）'m5':CBQ量化算法。<br>说明：m4方式不支持telechat模型进行量化的场景。m3方式处理MOE模型时，不对专家结构做任何处理。m2方式不支持MOE模型w8a8-pertoken场景，当前已适配qwen-vl和llava-v1.5-7b多模态模型。 |
 | dev_type | 输入 | device类型。| 可选。<br>数据类型：object。<br>可选值：['cpu', 'npu']，默认为'cpu'。 |
 | dev_id | 输入 | DEVICE ID。| 可选。<br>数据类型：int。<br>默认值为None。<br>仅在“dev_type”配置为“npu”时生效。“dev_id”指定的Device ID优先级高于环境变量配置的Device ID。 |
 | w_sym | 输入 | 权重是否对称量化。| 可选。<br>数据类型：bool。<br>默认为True。<br>anti_method设置为m3时，可以选择为False，需与QuantConfig中的w_sym参数设置一致。 |
+| low_memory | 输入 | 使用低显存量化方法。  | 必选  <br>数据类型：dict。<br>默认值为None。<br>当前仅支持"offload_type"关键字，且仅支持设置为"memory"。 |
 
 ### 调用示例
 根据实际需求，在QuantConfig初始化中完成所有参数的配置。

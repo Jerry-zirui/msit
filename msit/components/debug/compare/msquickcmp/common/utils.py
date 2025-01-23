@@ -31,9 +31,11 @@ import numpy as np
 import pandas as pd
 from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 
-from components.utils.security_check import get_valid_write_path
+from components.utils.security_check import get_valid_write_path, ms_makedirs
 from components.debug.common import logger
 from components.utils.util import load_file_to_read_common_check
+from components.utils.file_open_check import ms_open
+from components.utils.constants import TENSOR_MAX_SIZE
 
 ACCURACY_COMPARISON_INVALID_PARAM_ERROR = 1
 ACCURACY_COMPARISON_INVALID_DATA_ERROR = 2
@@ -343,7 +345,7 @@ def get_dump_data_path(dump_dir, is_net_output=False, model_name=None):
 
     dump_data_path_list = []
     for dir_path, _, files in os.walk(dump_data_dir):
-        if len(files) != 0:
+        if files and not any(file.startswith("aclnn") for file in files):
             dump_data_path_list.append(dir_path)
             file_is_exist = True
 
@@ -501,7 +503,7 @@ def parse_input_shape_to_list(input_shape):
                             "Attempting to input such a shape could potentially impact system performance.\n" \
                             "Please confirm your awareness of the risks associated with this action ([y]/n): " % tensor
                 if dim_int > DYM_SHAPE_END_MAX and not dym_shape_range_interaction(prompt):
-                     raise ValueError("The dim of --input-shape %r is too large." % (str(dim_int)))
+                    raise ValueError("The dim of --input-shape %r is too large." % (str(dim_int)))
                 
             input_shape_list.append(shape_list_int)
         else:
@@ -560,7 +562,8 @@ def parse_dym_shape_range(dym_shape_range):
                             "Attempting to input such a shape could potentially impact system performance.\n" \
                             "Please confirm your awareness of the risks associated with this action ([y]/n): " % content
                 if (end - start) / step > DYM_SHAPE_END_MAX and not dym_shape_range_interaction(prompt):
-                     raise ValueError("--dym-shape-range is too large, start: %r, end: %r, step: %r" % (str(start), str(end), str(step)))
+                    raise ValueError("--dym-shape-range is too large, start: %r, end: %r, step: %r" % (str(start), \
+                                        str(end), str(step)))
                 ranges = [str(i) for i in range(start, end + 1, step)]
             elif "-" in content:
                 ranges = content.split("-")
@@ -636,7 +639,7 @@ def create_directory(dir_path):
     """
     if not os.path.exists(dir_path):
         try:
-            os.makedirs(dir_path, mode=0o700)
+            ms_makedirs(dir_path, mode=0o700)
         except OSError as ex:
             logger.error(
                 'Failed to create {}.Please check the path permission or disk space .{}'.format(dir_path, str(ex))
@@ -649,7 +652,7 @@ def save_numpy_data(file_path, data):
     save_numpy_data
     """
     if not os.path.exists(os.path.dirname(file_path)):
-        os.makedirs(os.path.dirname(file_path))
+        ms_makedirs(os.path.dirname(file_path))
     np.save(file_path, data)
 
 
@@ -707,7 +710,7 @@ def safe_delete_path_if_exists(path, is_log=False):
 def parse_json_file(json_path):
     try:
         json_path = load_file_to_read_common_check(json_path)
-        with open(json_path, 'r', encoding='utf-8') as file:
+        with ms_open(json_path, 'r', max_size=TENSOR_MAX_SIZE, encoding='utf-8') as file:
             return json.load(file)
     except FileNotFoundError as e:
         raise FileNotFoundError(f"File '{json_path}' not found, Please check whether the json file path is "

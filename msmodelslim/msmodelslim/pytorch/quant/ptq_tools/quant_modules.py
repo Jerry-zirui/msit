@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-# Copyright Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+# Copyright Huawei Technologies Co., Ltd. 2022-2024. All rights reserved.
 from __future__ import absolute_import, division, print_function
 import time
+import inspect
 
 import torch
 import torch.nn as nn
@@ -31,7 +32,7 @@ class Quantizer(nn.Module):
                  cfg=None):
         super(Quantizer, self).__init__()
         self.register_buffer('bit', torch.tensor(1))
-        self.bit = torch.tensor(bit)
+        self.bit = torch.tensor(bit).to(cfg.device)
         self.is_signed = is_signed
         self.is_enable = is_enable
         self.is_enable_input = is_enable
@@ -82,7 +83,7 @@ class Quantizer(nn.Module):
         if cfg.act_method == 1:
             self.observer = \
                 StatMinMaxObserver(self.bit, self.is_signed,
-                                   self.is_sym)
+                                   self.is_sym, method="quantile")
         elif cfg.act_method == 2:
             self.observer = \
                 HistogramObserver(qscheme=torch.per_tensor_affine)
@@ -128,7 +129,7 @@ class Quantizer(nn.Module):
                     start = time.perf_counter()
                     self.int_weight_tensor, \
                     self.quant_weight_tensor, \
-                    self.weight_scale,\
+                    self.weight_scale, \
                     self.weight_offset = weight_quant_opt(
                         data,
                         self.bit,
@@ -174,31 +175,39 @@ class Quantizer(nn.Module):
             self.disable_quantization(self.name)
             return tensor
         with torch.no_grad():
-            if self.weight_dfree:
-                self._init_data_free_param(tensor)
+            # for weight
+            if not self.is_input:
+                if self.weight_dfree:
+                    self._init_data_free_param(tensor)
+                else:
+                    # get the scale and offset
+                    self._init_weight_quant_normal(tensor)
+                return self._weight_forward(tensor)
+            # for activation
             else:
-                self._init_weight_quant_normal(tensor)
-            if self.is_input:
                 if not self.act_dfree:
+                    # update the scale and offset and return dequant_tensor
                     self._update_input_observer(tensor)
                     return self._observer_forward(tensor)
-                else:
-                    return self._forward(tensor)
-            else:
-                return self.quant_weight_tensor
-            
+                return self._forward(tensor)
+
+    def stop_calibration(self):
+        self.observer = None
+
     def _forward(self, data):
-        self.input_scale,\
+        self.input_scale, \
         self.input_offset = linear_quantization_params(
             self.bit, self.x_min, self.x_max, q_signed=True, sym=self.is_sym
         )
         return self.new_quant_tensor(data)
 
     def _update_input_observer(self, data):
-        self.observer.update(data)
+        if self.observer is not None:
+            self.observer.update(data)
 
     def _observer_forward(self, data):
-        self.input_scale, self.input_offset = self.observer.get_scale_offset()
+        if self.observer is not None:
+            self.input_scale, self.input_offset = self.observer.get_scale_offset()
         return self.new_quant_tensor(data)
 
     def _init_weight_quant_normal(self,
@@ -208,21 +217,36 @@ class Quantizer(nn.Module):
             return
 
         start = time.perf_counter()
-        self.int_weight_tensor, \
-        self.quant_weight_tensor, \
-        self.weight_scale, \
-        self.weight_offset = init_weight_quant_normal(
-            weight,
-            self.bit,
-            self.is_sym,
-            self.is_signed,
-            integral_zero_point,
-            admm=self.admm,
-            round_opt=self.round_opt,
-        )
+        if 'low_mem' in inspect.signature(init_weight_quant_normal).parameters:
+            _, _, self.weight_scale, self.weight_offset = init_weight_quant_normal(
+                weight,
+                self.bit,
+                self.is_sym,
+                self.is_signed,
+                integral_zero_point,
+                admm=self.admm,
+                round_opt=self.round_opt,
+                force_per_channel=True,
+                low_mem=True,
+            )
+        else:
+            _, _, self.weight_scale, self.weight_offset = init_weight_quant_normal(
+                weight,
+                self.bit,
+                self.is_sym,
+                self.is_signed,
+                integral_zero_point,
+                admm=self.admm,
+                round_opt=self.round_opt,
+                force_per_channel=True,
+            )
         elapsed = (time.perf_counter() - start)
         logger.info("Quantization time:%s ms", elapsed * 1000)
         self.has_init_quant_para = True
+
+    def _weight_forward(self, data):
+        _, dequant_tensor = fake_quantize(data, self.weight_scale, self.weight_offset, self.bit, self.round_opt)
+        return dequant_tensor
 
 
 class TensorQuantizer(Quantizer):
@@ -259,9 +283,9 @@ class LinearQuantizer(nn.Module):
     def set_param(self, linear):
         self.in_features = linear.in_features
         self.out_features = linear.out_features
-        self.weight = nn.Parameter(linear.weight.data.clone())
+        self.weight = linear.weight
         try:
-            self.bias = nn.Parameter(linear.bias.data.clone())
+            self.bias = linear.bias
         except AttributeError:
             self.bias = None
         finally:
@@ -320,9 +344,9 @@ class Conv2dQuantizer(nn.Module):
             self.transposed = None
             self.padding_mode = 'zeros'
             self.reversed_padding_repeated_twice = None
-        self.weight = nn.Parameter(conv.weight.data.clone())
+        self.weight = conv.weight
         try:
-            self.bias = nn.Parameter(conv.bias.data.clone())
+            self.bias = conv.bias
         except AttributeError:
             self.bias = None
         finally:

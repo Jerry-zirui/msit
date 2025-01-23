@@ -1,4 +1,4 @@
-# Copyright (c) 2023-2024 Huawei Technologies Co., Ltd.
+# Copyright (c) 2023-2025 Huawei Technologies Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -15,6 +15,7 @@ from typing import Any
 
 from components.utils.check import NumberChecker, ObjectChecker, StringChecker, DictChecker, PathChecker, ListChecker
 from components.utils.check.checker import Checker
+from components.utils.constants import INPUT_FILE_MAX_SIZE
 
 
 class NumConverter:
@@ -73,6 +74,7 @@ class Rule:
             .is_file()
             .is_readable()
             .is_not_writable_to_others()
+            .is_safe_parent_dir()
             .max_size(10 * 1000 * 1000)
             .as_default()
         )
@@ -87,7 +89,8 @@ class Rule:
             .is_readable()
             .is_owner()
             .is_not_writable_to_others()
-            .max_size(2 * 1000 * 1000 * 1000)
+            .is_safe_parent_dir()
+            .max_size(INPUT_FILE_MAX_SIZE)
             .as_default()
         )
 
@@ -99,7 +102,7 @@ class Rule:
     def output_dir() -> PathChecker:
         return (
             Rule.path()
-            .any(Rule.anti(PathChecker().exists()), PathChecker().is_dir().is_writable().is_not_writable_to_others())
+            .any(Rule.anti(PathChecker().exists()), PathChecker().is_dir().is_writeable().is_not_writable_to_others())
             .as_default()
         )
 

@@ -3,21 +3,28 @@
 from __future__ import absolute_import, division, print_function
 import os
 import copy
-import logging
 
 import torch
 import torch.nn as nn
 import onnx
 import numpy as np
-from ascend_utils.common.security.pytorch import check_torch_module
-from ascend_utils.common.security import check_type, get_valid_write_path, get_valid_read_path, safe_delete_path_if_exists, SafeWriteUmask
+from tqdm import tqdm
+
 from ascend_utils.common import security
+from ascend_utils.common.security import check_type, get_valid_write_path, SafeWriteUmask, get_write_directory,  \
+    get_valid_read_path, safe_delete_path_if_exists, json_safe_dump
+from ascend_utils.common.security.pytorch import check_torch_module
 from msmodelslim.pytorch.quant.ptq_tools.quant_modules import Quantizer, Conv2dQuantizer, LinearQuantizer
 from msmodelslim.pytorch.quant.ptq_tools.quant_deploy import quantize_model_deploy, convert_linear_params
 from msmodelslim.pytorch.quant.ptq_tools.quant_deploy import ConvertLinearParams, ModelDeployQuantParams
-from msmodelslim.pytorch.quant.ptq_tools.ptq_kia.quant_funcs import amp_decision  # squant algorithm api
+from msmodelslim.pytorch.quant.ptq_tools.ptq_kia.quant_funcs import amp_decision, fake_quantize  # squant algorithm api
 from msmodelslim import logger
 from msmodelslim.pytorch.quant.ptq_tools import QuantConfig
+from msmodelslim.pytorch.quant.ptq_tools.quant_modules import TensorQuantizer
+
+WEIGHT_TYPE = "W8A8"
+FLOAT_TYPE = "FLOAT"
+CHECK_DTYPE = {'added_cond_kwargs': dict, 'return_dict': bool, 't_idx': int}
 
 
 class Calibrator(object):
@@ -39,6 +46,13 @@ class Calibrator(object):
             fuse_module(model)
 
         self.fp_model = copy.deepcopy(model)
+
+        self.ori_fp_weight = {}
+        for key, value in self.fp_model.state_dict().items():
+            if not isinstance(value, torch.Tensor):
+                continue
+            self.ori_fp_weight[key] = value
+
         self.model = self.quantize(model)
         self.set_quant()
 
@@ -88,11 +102,16 @@ class Calibrator(object):
 
     def check_calib_data(self, calib_data):
         for i, calib_data_item in enumerate(calib_data):
-            check_type(calib_data_item, (list, dict), param_name=f'calib_data[{i}]')
-            for _, item in enumerate(calib_data_item):
-                if not isinstance(item, torch.Tensor):
-                    raise ValueError("Not all elements in calib_data are torch.Tensor, "
-                                     "please make sure that the model can run with model(*(calib_data[0]))")
+            check_type(calib_data_item, (list, dict, tuple), param_name=f'calib_data[{i}]')
+            if isinstance(calib_data_item, dict):
+                for key, value in calib_data_item.items():
+                    check_type(value, CHECK_DTYPE.get(key, torch.Tensor))
+            else:
+                for _, item in enumerate(calib_data_item):
+                    if item is not None and not isinstance(item, (torch.Tensor, int)):
+                        raise ValueError("Not all elements in calib_data are torch.Tensor, "
+                                         "please make sure that the model can run with model(*(calib_data[0]))"
+                                         "or with model(**(calib_data[0]))")
 
     def amp(self, calib_amp=10):
         # for quantized model
@@ -274,7 +293,7 @@ class Calibrator(object):
                     logger.info("MatMul, item.name :%s, weight_name :%s ", item.name, weight_name)
 
         quantize_model_deploy_params = ModelDeployQuantParams(
-            quantized_weight_name=quantized_weight_namd, 
+            quantized_weight_name=quantized_weight_namd,
             quant_weight_dict=quant_weight,
             input_scale_dict=input_scale,
             input_offset_dict=input_offset,
@@ -294,18 +313,122 @@ class Calibrator(object):
             save_fp_path = os.path.join(save_path, "{}_fp.onnx".format(model_arch))
             safe_delete_path_if_exists(save_fp_path)
 
+    def get_quant_safetensor_params(self):
+        quant_param_dict = {}
+        quant_name_weight_list = []
+        quant_name = []
+        original_type = next(self.model.parameters()).dtype
+
+        for name, module in self.model.named_modules():
+            quant_name.append(name)
+            fp_name = name.rsplit(".", 1)[0]
+            if isinstance(module, TensorQuantizer) and module.input_scale is not None:
+                quant_param_dict[fp_name + '.input_scale'] = module.input_scale.to(original_type).cpu()
+                quant_param_dict[fp_name + '.input_offset'] = module.input_offset.to(original_type).cpu()
+                input_offset = module.input_offset.cpu()
+        
+            if isinstance(module, TensorQuantizer) and module.int_weight_tensor is not None:
+                quant_weight = module.int_weight_tensor.cpu()
+                fp_weight_bias = self.ori_fp_weight.get(fp_name + '.bias').cpu()
+                quant_param_dict[fp_name + '.weight'] = module.int_weight_tensor.round().to(torch.int8)
+                quant_param_dict[fp_name + '.bias'] = fp_weight_bias
+                quant_name_weight_list.append(fp_name + '.weight')
+
+                if fp_name + '.input_scale' in quant_param_dict:
+                    deq_scale = deqscale_process(
+                        quant_param_dict[fp_name + '.input_scale'].cpu(),
+                        module.weight_scale.cpu()
+                    ).cpu()
+                    correction = quant_weight.to(torch.float32).sum(dim=1) * input_offset.to(torch.float32).cpu()
+                    quant_bias = torch.round(fp_weight_bias / deq_scale - correction).to(torch.int32)
+                    quant_param_dict[fp_name + '.quant_bias'] = quant_bias.cpu()
+                    deq_scale = deqscale2int64_by_dtype(deq_scale, original_type == torch.bfloat16)
+                    quant_param_dict[fp_name + '.deq_scale'] = deq_scale.cpu()
+
+        quant_model_description = {key: WEIGHT_TYPE for key in quant_param_dict.keys()}
+        quant_model_description["model_quant_type"] = WEIGHT_TYPE
+
+        for ori_model_state_dict_name, ori_model_state_dict in self.ori_fp_weight.items():
+            if ori_model_state_dict_name not in quant_name_weight_list:
+                quant_param_dict[ori_model_state_dict_name] = ori_model_state_dict
+                quant_model_description[ori_model_state_dict_name] = FLOAT_TYPE
+        return quant_param_dict, quant_model_description
+
+ 
+    def export_quant_safetensor(self, output_path, safetensors_name=None, json_name=None):
+        """
+        基于浮点、量化两份独立权重，存储完整的量化、浮点混合权重，用户仅需加载一个混合权重即可
+        """
+        from safetensors.torch import save_file
+        check_type(output_path, str, param_name="output_path")
+        output_path = get_write_directory(output_path, write_mode=0o750)
+
+        if not isinstance(safetensors_name, str):
+            default_safetensors_name = f"quant_model_weight_{WEIGHT_TYPE.lower()}.safetensors"
+            logger.warning(f"invalid `safetensors_name`, defaulting to `{default_safetensors_name}`")
+            safetensors_name = default_safetensors_name
+        if not isinstance(json_name, str):
+            default_json_name = f"quant_model_description_{WEIGHT_TYPE.lower()}.json"
+            logger.warning(f"invalid `json_name`, defaulting to `{default_json_name}`")
+            json_name = default_json_name
+        
+        quant_model_weight_path = os.path.join(output_path, safetensors_name)
+        quant_model_description_path = os.path.join(output_path, json_name)
+        quant_model_weight_path = get_valid_write_path(quant_model_weight_path, extensions=[".safetensors"])
+        quant_model_description_path = get_valid_write_path(quant_model_description_path, extensions=[".json"])
+        
+        safetensor_weight, quant_model_description = self.get_quant_safetensor_params()
+
+        for key, item in safetensor_weight.items():
+            safetensor_weight[key] = item.cpu().contiguous()
+        logger.info("The directory path for the saved safetensors is %s", quant_model_weight_path)
+
+        with SafeWriteUmask(umask=0o377):
+            save_file(safetensor_weight, quant_model_weight_path)
+        json_safe_dump(quant_model_description, quant_model_description_path, indent=2)
+    
+    def _calculate_quant_weight(self):
+        for name, module in self.model.named_modules():
+            fp_name = name.rsplit(".", 1)[0]
+            if isinstance(module, TensorQuantizer) and \
+                    module.weight_scale is not None and \
+                    module.weight_offset is not None:
+                module.int_weight_tensor, _ = fake_quantize(self.ori_fp_weight.get(fp_name + '.weight'),
+                                                            module.weight_scale, 
+                                                            module.weight_offset, 
+                                                            module.bit)
+
     def _run(self, calib_amp=10):
         logger.info("Calibration start!")
         self.model.eval()
+        check_device = True
+        if isinstance(self.calib_data[0], dict):
+            model_device = self.model.device.type
+            data_deivce = next(iter(self.calib_data[0].values())).device.type
+            check_device = model_device == data_deivce
         with torch.no_grad():
-            for data in self.calib_data:
-                self.model(*data)
+            for data in tqdm(self.calib_data):
+                if isinstance(data, dict):
+                    if check_device:
+                        self.model(**data)
+                    else:
+                        item = {kk: vv.to(model_device) if isinstance(vv, torch.Tensor) else vv
+                                for kk, vv in data.items()}
+                        self.model(**item)
+                        item = {kk: vv.to(data_deivce) if isinstance(vv, torch.Tensor) else vv
+                                for kk, vv in data.items()}
+                else:
+                    self.model(*data)
         logger.info("Calibration end!")
+        
+        # calculate quant weight before saving
+        self._calculate_quant_weight()
 
         if self.cfg.amp_num > 0:
             logger.info("AMP start!")
             self.amp(calib_amp)
             logger.info("AMP end!")
+
 
 
 def quantize_model(model, cfg=None):
@@ -451,3 +574,25 @@ def fuse_module(model):
             child_conv2d_name = name
         else:
             fuse_module(child)
+
+
+def deqscale_process(input_scale, scale):
+    deq_scale = input_scale * scale
+    if deq_scale.ndim > 1:
+        deq_scale = deq_scale.squeeze(1)
+    deq_scale = deq_scale.cpu()
+    return deq_scale
+
+
+def deqscale2int64(scale):
+    scale = scale.numpy()
+    scale = np.frombuffer(scale.tobytes(), dtype=np.int32).astype(np.int64)
+    scale = torch.tensor(scale)
+    return scale
+
+
+def deqscale2int64_by_dtype(scale, is_bf16):
+    if is_bf16:
+        return scale
+    else:
+        return deqscale2int64(scale)

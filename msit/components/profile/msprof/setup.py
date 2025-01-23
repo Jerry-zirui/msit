@@ -13,7 +13,6 @@
 # limitations under the License.
 from setuptools import setup, find_packages  # type: ignore
 
-
 with open('requirements.txt', encoding='utf-8') as f:
     required = f.read().splitlines()
 
@@ -36,7 +35,7 @@ msit_sub_task_entry_points = [
 
 setup(
     name='msit-profile',
-    version='7.0.0c912',
+    version='7.0.0c1230',
     description='msprof tool',
     long_description=long_description,
     url='msit_msprof url',

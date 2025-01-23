@@ -6,9 +6,9 @@ from typing import List, Union, Tuple
 import torch
 from torch import Tensor
 from torch.nn import Module
-from msmodelslim import logger
 from ascend_utils.common.utils import CallParams
 from ascend_utils.pytorch.dag.dag_torch_hook import DagTorchHook
+from msmodelslim import logger
 
 
 class DepthScaleNetwork:
@@ -44,6 +44,27 @@ class DepthScaleNetwork:
         return self._repeat_operators
 
     @staticmethod
+    def disable_operator(operator: RepeatOperatorInfo):
+        setattr(operator.parent_module, operator.attr_name, JumpingOffOperator())
+        operator.enable = False
+
+    @staticmethod
+    def enable_operator(operator: RepeatOperatorInfo, param_copy_operator: RepeatOperatorInfo):
+        if operator is param_copy_operator:
+            return
+
+        setattr(operator.parent_module, operator.attr_name, operator.module)
+        operator.enable = True
+
+        src_param_info = {name: parameter for name, parameter in param_copy_operator.module.named_parameters()}
+        dest_param_info = {name: parameter for name, parameter in operator.module.named_parameters()}
+
+        for name, parameter in dest_param_info.items():
+            if name not in src_param_info:
+                raise ValueError(f"name [{name}] not in src param info ")
+            parameter.data = src_param_info[name].data.clone()
+            
+    @staticmethod
     def _is_repeat_opts_with_weight(last_module: Module, this_module: Module):
         if this_module is None:
             return False
@@ -73,28 +94,7 @@ class DepthScaleNetwork:
             enable_list.sort()
         unable_list = [None] * (all_count - len(enable_list))
         return enable_list + unable_list
-
-    @staticmethod
-    def disable_operator(operator: RepeatOperatorInfo):
-        setattr(operator.parent_module, operator.attr_name, JumpingOffOperator())
-        operator.enable = False
-
-    @staticmethod
-    def enable_operator(operator: RepeatOperatorInfo, param_copy_operator: RepeatOperatorInfo):
-        if operator is param_copy_operator:
-            return
-
-        setattr(operator.parent_module, operator.attr_name, operator.module)
-        operator.enable = True
-
-        src_param_info = {name: parameter for name, parameter in param_copy_operator.module.named_parameters()}
-        dest_param_info = {name: parameter for name, parameter in operator.module.named_parameters()}
-
-        for name, parameter in dest_param_info.items():
-            if name not in src_param_info:
-                raise ValueError(f"name [{name}] not in src param info ")
-            parameter.data = src_param_info[name].data.clone()
-
+    
     def scale(self, scale: float):
         if not isinstance(scale, (int, float)):
             raise TypeError(f"scale={scale} is required to be an int or float")
@@ -159,6 +159,7 @@ class DepthScaleNetwork:
         if module not in self.dag.structure_tree:
             return ""
         return self.dag.structure_tree[module].get("name_in_network", "")
+
 
 class JumpingOffOperator(Module):
     def forward(self, *args):

@@ -21,6 +21,8 @@ import torch
 from msit_llm.dump.torch_dump.dump_config import DumpConfig
 from msit_llm.dump.torch_dump import hook_ops
 from msit_llm.common.log import logger
+from components.utils.security_check import ms_makedirs
+from msit_llm.dump.torch_dump.dump_statistics import dump_statistics
 
 
 class DumpHookModule:
@@ -101,7 +103,7 @@ class DumpHookModule:
 
         dump_path = os.path.join(dump_config.dump_dir, "weights")
         if not os.path.exists(dump_path):
-            os.makedirs(dump_path)
+            ms_makedirs(dump_path)
 
         prefix = "root"
         for name, paramter in self.model.named_parameters():
@@ -138,7 +140,7 @@ def wrap_torch_func(func, module: torch.nn.Module):
 
         api_dump_path = os.path.join(dump_config.dump_dir, str(dump_config.token_id), dump_name)
         if not os.path.exists(api_dump_path):
-            os.makedirs(api_dump_path)
+            ms_makedirs(api_dump_path)
         params = DumpDataParams(
             inputs=args,
             outputs=output,
@@ -162,10 +164,13 @@ def dump_tensor(feat, feat_path, module_name, dump_type):
         for idx, tensor in enumerate(feat):
             dump_tensor(tensor, "{}_{}".format(feat_path, idx), module_name, dump_type)
     elif isinstance(feat, torch.Tensor):
-        if not feat_path.endswith(".pth"):
-            feat_path += ".pth"
-        torch.save(feat, feat_path)
-        if dump_config.analyze == True:
+        if dump_config.dump_statistics_mode != 0:
+            dump_statistics(feat, feat_path, module_name, dump_type)
+        if dump_config.dump_statistics_mode != 1:
+            if not feat_path.endswith(".pth"):
+                feat_path += ".pth"
+            torch.save(feat, feat_path)
+        if dump_config.analyze is True:
             from msit_llm.dump.torch_dump.dump_analyze import dump_analyze
             dump_analyze(feat, feat_path, module_name, dump_type, dump_config.dump_path)
     else:
@@ -201,7 +206,7 @@ def dump_module_data():
             from msit_llm.dump.torch_dump.topo import ModelTree
 
             if not os.path.exists(dump_config.dump_dir):
-                os.makedirs(dump_config.dump_dir, mode=0o750)
+                ms_makedirs(dump_config.dump_dir, mode=0o750)
             model_tree_path = os.path.join(dump_config.dump_dir, "model_tree.json")
             obj = ModelTree()
             obj.create_tree(module, dump_config.module_ids, model_tree_path)
@@ -220,7 +225,7 @@ def dump_module_data():
         dump_path = os.path.join(dump_config.dump_dir, str(dump_config.token_id), module_name)
         dump_type = module.type
         if not os.path.exists(dump_path):
-            os.makedirs(dump_path, mode=0o750)
+            ms_makedirs(dump_path, mode=0o750)
         # 使用时，创建一个DumpDataParams实例：
         params = DumpDataParams(
             inputs=inputs,
@@ -289,7 +294,7 @@ def dump_logits():
             dump_path = os.path.join(config.dump_dir, str(config.token_id), module_name)
 
             if not os.path.exists(dump_path):
-                os.makedirs(dump_path, mode=0o750)
+                ms_makedirs(dump_path, mode=0o750)
             dump_tensor(outputs, os.path.join(dump_path, "output"), module_name, dump_type)
 
     return hook_func

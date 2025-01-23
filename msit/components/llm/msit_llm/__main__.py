@@ -18,6 +18,8 @@ import subprocess
 
 from components.utils.parser import BaseCommand
 from components.utils.security_check import is_enough_disk_space_left
+from components.utils.file_open_check import ms_open
+from components.utils.constants import TENSOR_MAX_SIZE
 from msit_llm.dump.initial import init_dump_task, clear_dump_task
 from msit_llm.opcheck.opchecker import OpChecker, NAMEDTUPLE_PRECISION_METRIC, NAMEDTUPLE_PRECISION_MODE
 from msit_llm.errcheck.process import process_error_check
@@ -26,6 +28,7 @@ from msit_llm.common.utils import str2bool, check_positive_integer, check_device
     check_dump_time_integer, check_data_can_convert_to_int, load_file_to_read_common_check
 from msit_llm.bc_analyze import Synthesizer, Analyzer
 from msit_llm.common.log import logger, set_log_level, LOG_LEVELS
+from msit_llm.bcAnalyze.bad_case_analyze import bcAnalyzer
 
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
@@ -133,7 +136,7 @@ class DumpCommand(BaseCommand):
             required=False,
             nargs='+',
             default=['tensor', 'model'],
-            choices=['model', 'layer', 'op', 'kernel', 'tensor', 'cpu_profiling', 'onnx'],
+            choices=['model', 'layer', 'op', 'kernel', 'tensor', 'cpu_profiling', 'onnx', 'stats'],
             help='dump type.')
 
         parser.add_argument(
@@ -195,7 +198,7 @@ class CompareCommand(BaseCommand):
             '-cl',
             dest="cmp_level",
             required=False,
-            default="layer",
+            default=None,
             choices=["layer", "token"],
             help='Compare level. only enabled for atb.')
 
@@ -233,7 +236,12 @@ class CompareCommand(BaseCommand):
             '-w',
             action='store_true',
             help='Compare float weights and dequant weights, if True, do nothing if False')
-
+        
+        parser.add_argument(
+            '--stats',
+            '-st',
+            action='store_true',
+            help='Compare statistics, If set, will execute compare_statistics function')
 
     def handle(self, args, **kwargs):
 
@@ -503,7 +511,7 @@ class Transform(BaseCommand):
             quant_disable_names = ["lm_head"]
             if args.quant_disable_names is not None and os.path.isfile(args.quant_disable_names):
                 args.quant_disable_names = load_file_to_read_common_check(args.quant_disable_names)
-                with open(args.quant_disable_names) as ff:
+                with ms_open(args.quant_disable_names, max_size=TENSOR_MAX_SIZE) as ff:
                     quant_disable_names = [ii.strip() for ii in ff.readlines()]
             elif args.quant_disable_names is not None:
                 quant_disable_names = args.quant_disable_names.split(',')
@@ -589,6 +597,30 @@ class BCAnalyze(BaseCommand):
 
         Analyzer.from_csv(golden_csv_path=csv_path_lists[0], test_csv_path=csv_path_lists[1])
 
+class bcAnalyze(BaseCommand):
+    def add_arguments(self, parser, **kwargs) -> None:
+        parser.add_argument(
+            '--golden-path',
+            '-gp',
+            dest="golden_path",
+            required=True,
+            type=load_file_to_read_common_check, # 文件判断在里面
+            help="Golden result to compare with. It must be a valid csv path")
+
+        parser.add_argument(
+            '--my-path',
+            '-mp',
+            dest="my_path",
+            required=True,
+            type=load_file_to_read_common_check, # 文件判断在里面
+            help="My result to compare with the golden. It must be a valid csv path")
+
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+
+    def handle(self, args, **kwargs) -> None:
+        set_log_level(args.log_level)
+
+        bcAnalyzer.analyze(golden_csv_path=args.golden_path, test_csv_path=args.my_path) # 后缀名判断在这里
 
 def get_cmd_instance():
     llm_help_info = "Large Language Model(llm) Debugger Tools."
@@ -598,9 +630,10 @@ def get_cmd_instance():
     errcheck_cmd_instance = ErrCheck("errcheck", "Error check tool for large language model.", alias_name='ee')
     transform_cmd_instance = Transform("transform", "Transform tool for large language model.")
     bc_analyze_cmd_instance = BCAnalyze("analyze", "Bad Case analyze tool for large language model.")
+    bcAnalyze_cmd_instance = bcAnalyze('bcAnalyze', "Bad case analyze tool for large language model.")
 
     instances = [
         dump_cmd_instance, compare_cmd_instance, opcheck_cmd_instance, errcheck_cmd_instance, transform_cmd_instance,
-        bc_analyze_cmd_instance
+        bc_analyze_cmd_instance, bcAnalyze_cmd_instance
     ]
     return BaseCommand("llm", llm_help_info, instances)

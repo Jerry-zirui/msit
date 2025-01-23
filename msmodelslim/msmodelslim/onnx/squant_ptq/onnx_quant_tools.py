@@ -9,10 +9,10 @@ import numpy as np
 
 from ascend_utils.common.security import get_valid_read_path, get_valid_write_path, SafeWriteUmask, \
     safe_delete_path_if_exists, check_type
+from ascend_utils.common import acl_inference
 from msmodelslim.onnx.post_training_quant.util import check_input_data
 from msmodelslim.onnx.squant_ptq.quant_deploy import quantize_model_deploy, QuantParamsDict
 from msmodelslim.onnx.squant_ptq import QuantConfig
-from msmodelslim import logger
 from msmodelslim.onnx.squant_ptq.onnx_ptq_kia.quant_funcs_onnx import (
     merge_nodes,
     onnx_label_free_calib,
@@ -24,8 +24,8 @@ from msmodelslim.onnx.squant_ptq.onnx_ptq_kia.quant_funcs_onnx import (
     disable_first_layer,
     disable_last_layer,
 )
-from ascend_utils.common import acl_inference
 from msmodelslim.onnx.squant_ptq.aok.tool_main import aok_export
+from msmodelslim import logger
 
 
 class OnnxCalibrator(object):
@@ -37,10 +37,13 @@ class OnnxCalibrator(object):
         self.logger = logger
         self.input_path = get_valid_read_path(input_model, extensions=".onnx")
         self.device_id = cfg.device_id
-        acl_inference.init_acl(device_id=self.device_id)
-        self.aok_configuration(cfg)
         self.use_onnx = cfg.use_onnx
         self.num_input = cfg.num_input
+
+        if not self.use_onnx or cfg.graph_optimize_level > 0:
+            acl_inference.init_acl(device_id=self.device_id)
+
+        self.aok_configuration(cfg)
 
         if not self.use_onnx and self.num_input == 0:
             raise ValueError("Input number should not be zero")
@@ -79,7 +82,8 @@ class OnnxCalibrator(object):
 
 
     def __del__(self):
-        acl_inference.release_acl(self.device_id)
+        if not self.use_onnx or self.graph_optimize_level > 0:
+            acl_inference.release_acl(self.device_id)
 
 
     def aok_configuration(self, cfg):

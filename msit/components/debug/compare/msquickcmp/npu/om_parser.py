@@ -19,6 +19,7 @@ This class is used to om fusion parser.
 """
 import itertools
 import json
+from typing import Union, List
 
 import numpy as np
 
@@ -27,6 +28,9 @@ from msquickcmp.common.dynamic_argument_bean import DynamicArgumentEnum
 from msquickcmp.common.utils import AccuracyCompareException
 
 from components.utils.util import load_file_to_read_common_check
+from components.utils.file_open_check import ms_open
+from components.utils.constants import TENSOR_MAX_SIZE
+
 
 GRAPH_OBJECT = "graph"
 OP_OBJECT = "op"
@@ -99,7 +103,7 @@ class OmParser(object):
         """
         try:
             json_file_path = load_file_to_read_common_check(json_file_path)
-            with open(json_file_path, "r") as input_file:
+            with ms_open(json_file_path, "r", max_size=TENSOR_MAX_SIZE) as input_file:
                 try:
                     return json.load(input_file)
                 except Exception as exc:
@@ -218,13 +222,17 @@ class OmParser(object):
                 return True, dym_arg
         return False, None
 
-    def get_aipp_config_content(self):
+    def get_aipp_config_content(self) -> Union[str, List]:
+        aipp_configs = []
         for graph in self.json_object.get(GRAPH_OBJECT):
             for op in graph.get(OP_OBJECT):
                 for attr in op.get(ATTR_OBJECT):
                     if KEY_OBJECT in attr and attr.get(KEY_OBJECT) == AIPP_CONFIG_PATH:
-                        return attr.get(VALUE_OBJECT).get(S_OBJECT)
-        return ''
+                        aipp_configs.append(attr.get(VALUE_OBJECT).get(S_OBJECT))
+        if aipp_configs:
+            return aipp_configs
+        else:
+            return []
 
     def get_sub_graph_name(self):
         subgraph_name = []

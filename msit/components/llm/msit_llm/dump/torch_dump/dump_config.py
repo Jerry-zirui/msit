@@ -18,6 +18,7 @@ from functools import wraps
 from msit_llm.common import utils
 from msit_llm.common.log import logger
 from msit_llm.common.constant import get_ait_dump_path
+from components.utils.security_check import ms_makedirs
 
 
 def singleton(cls):
@@ -64,6 +65,7 @@ class DumpConfig:
             api_list=None,
             tensor_part=2,
             device_id=None,
+            dump_statistics_mode=0,
             dump_last_logits=False,
             mode=None,
             dump_weight=False,
@@ -87,6 +89,7 @@ class DumpConfig:
         self.module_ids = {}
         self.cur_module_id = 0
         self.dump_dir = ""
+        self.dump_statistics_mode = dump_statistics_mode
         self.dump_last_logits = dump_last_logits
         self.last_logits = None
         self.dump_weight = dump_weight
@@ -113,7 +116,7 @@ class DumpConfig:
         cur_dump_path = "{}_{}".format(device, os.getpid())
         self.dump_dir = os.path.join(self.dump_path, get_ait_dump_path(), "torch_tensors", cur_dump_path)
         if not os.path.exists(self.dump_dir):
-            os.makedirs(self.dump_dir, mode=0o750)
+            ms_makedirs(self.dump_dir, mode=0o750)
 
     def update_module_ids(self, module_name):
         self.cur_module_id += 1
@@ -158,5 +161,8 @@ class DumpConfig:
             return False
         if self.tensor_part not in [0, 1, 2]:
             logger.error("tensor_part must be 0 or 1 or 2.")
+            return False
+        if self.dump_statistics_mode not in [0, 1, 2]:
+            logger.error("dump_statistics_mode  must be 0 or 1 or 2.")
             return False
         return True

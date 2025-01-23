@@ -24,6 +24,7 @@ from safetensors.torch import safe_open
 import torch_npu
 
 from components.utils.util import safe_torch_load
+from components.utils.file_open_check import ms_open
 from msit_llm.common.log import logger
 from msit_llm.common.utils import load_file_to_read_common_check
 from msit_llm.common.constant import MAX_WEIGHT_DATA_SIZE
@@ -32,6 +33,8 @@ from components.utils.check.rule import Rule
 
 _SCENARIOS = ["torch_to_float_atb", "float_atb_to_quant_atb", "torch_to_float_python_atb"]
 SCENARIOS = namedtuple("SCENARIOS", _SCENARIOS)(*_SCENARIOS)
+SOC_VERSION = (100, 101, 102, 103, 104, 200, 201, 202, 203)
+
 
 @dataclass
 class NPUSocInfo:
@@ -40,7 +43,6 @@ class NPUSocInfo:
     need_nz: bool = False
 
     def __post_init__(self):
-        SOC_VERSION = (100, 101, 102, 103, 104, 200, 201, 202, 203)
         self.soc_version = torch_npu._C._npu_get_soc_version()
         if self.soc_version in SOC_VERSION:
             self.need_nz = True
@@ -82,7 +84,7 @@ def get_transform_scenario(source_path, to_python=False):
 def write_file(save_path, string):
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     modes = stat.S_IWUSR | stat.S_IRUSR
-    with os.fdopen(os.open(save_path, flags, modes), 'w') as ff:
+    with ms_open(save_path, 'w') as ff:
         ff.write(string)
 
 
