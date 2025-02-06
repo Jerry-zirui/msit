@@ -39,7 +39,8 @@ export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 #配置量化将会执行的设备序�
 大模型压缩技术主要针对常规大语言模型进行量化压缩，但在量化拥有特殊结构的模型时，msModelSlim工具可能存在以下限制：
 
 MOE模型支持W8A8_per-token量化场景、W8A16 per-channel量化场景和W8A16 per-group量化场景，不支持lowbit稀疏量化场景。
-多模态模型仅支持W8A16量化场景，不支持W8A8量化场景和lowbit算法稀疏量化场景。
+多模态模型仅支持W8A8/W8A16量化场景，不支持W4A16与lowbit算法稀疏量化场景。
+仅Atlas 训练系列产品和Atlas A2训练系列产品/Atlas 800I A2推理产品支持多模态模型量化功能，依赖4.37.2版本transformers。
 
 ### 功能实现流程
 图1 量化接口调用流程
