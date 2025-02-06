@@ -38,7 +38,9 @@
 | disable_names | 手动回退的量化层名称 | w8a8量化默认回退所有down_proj层 <br> Llama3 w8a16量化默认回退前5层 | 用户可根据精度要求手动设置，默认回退隐藏层的降维投影层。 |
 | disable_level | L自动回退等级 | L0 | 配置示例如下：<br>'L0'：默认值，不执行回退。<br>'L1'：回退1层。<br>'L2'：回退2层。<br>'L3'：回退3层。<br>'L4'：回退4层。<br>'L5'：回退5层。|
 | act_method | 激活值量化方法 | 1 |(1) 1代表Label-Free场景的min-max量化方式。 <br>(2) 2代表Label-Free场景的histogram量化方式。 <br>(3) 3代表Label-Free场景的自动混合量化方式，LLM大模型场景下推荐使用。|
-| anti_method | 离群值抑制参数 | 无默认值 |'m1': SmoothQuant算法。<br>'m2': SmoothQuant加强版算法，推荐使用。<br>'m3': AWQ算法。<br>'m4': smooth优化算法 。<br>'m5': CBQ量化算法。<br>默认为m2。|
+| anti_method | 离群值抑制参数 | 无默认值 |'m1': SmoothQuant算法。<br>'m2': SmoothQuant加强版算法，推荐使用。<br>'m3': AWQ算法。<br>'m4': smooth优化算法 。<br>'m5': CBQ量化算法。<br>'m6':Flex smooth量化算法。<br>默认为m2。|
+| disable_anti_names | 指定某些层不进行异常值抑制。|[] | 可选。<br>数据类型：list。<br>仅在anti_method设置为m6时生效，仅支持传入o层。 |
+| flex_config | 无默认值 |m6方式下的配置文件。| 可选。<br>数据类型：dict。<br>仅在 anti_method 设置为 m6 时生效。包含两个配置项：alpha 和 beta，均为 float 类型，取值范围为 [0, 1]，默认值为 None。用于控制算法的平滑程度。如果 alpha 和 beta 均指定为具体数值，则直接使用这些值；如果任一值未指定（为 None），算法将自动进行寻优以计算最优的 alpha 和 beta 值，用于异常值抑制。|
 | co_sparse	| 是否开启稀疏量化功能 | False | True: 使用稀疏量化功能；<br>False: 不使用稀疏量化功能。 |
 | fraction | 模型权重稀疏量化过程中被保护的异常值占比  |0.01| 取值范围[0.01,0.1]|
 | use_sigma | 是否启动sigma功能 | False|True: 开启sigma功能；<br>False: 不开启sigma功能。 |
