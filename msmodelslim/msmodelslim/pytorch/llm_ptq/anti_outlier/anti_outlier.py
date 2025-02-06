@@ -555,7 +555,16 @@ class AntiOutlier(object):
 
         return calib_data
 
-    def anti_for_multimodal(self, cfg, model):
+    def check_multimodel(self, model):
+        if(hasattr(model.config, 'architectures') == False):
+            return False
+        if(model.config.architectures[0] == 'LlavaForConditionalGeneration' or 
+            (model.config.architectures[0]  == 'QWenLMHeadModel' and 
+            hasattr(model.config, 'visual'))  ):
+            return True
+        return False
+
+    def anti_for_multimodel(self,cfg,model):
         def _set_module(ori_mod, submodule_key, module):
             tokens = submodule_key.split('.')
             sub_tokens = tokens[:-1]
