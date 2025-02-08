@@ -1,0 +1,20 @@
+class Mmlu_Processor(DatasetProcessor_Base):
+    def __init__(self, dataset_path, tokenizer=None, model=None):
+        super().__init__(dataset_path, tokenizer, model)
+        self.shot = 5
+        self.choices = ["A", "B", "C", "D"]
+
+        subject_mapping = self._get_subject_mapping()
+        self.ori_prompts = []
+        self.ori_answers = []
+        for task_name in tqdm(subject_mapping):
+            dev_df, val_df = self._load_csv_by_task_name(task_name, self.dataset_path)
+            task_len = val_df.shape[0]
+
+            for i in range(task_len):
+                self.ori_prompts.append(self._format_example(val_df, i, include_answer=False))
+                self.ori_answers.append(val_df.iloc[i, len(self.choices) + 1])
+                self.dataset_size += 1
+            train_prompts = [self._gen_prompt(dev_df, task_name, self.shot)] * len(self.ori_prompts)
+            self.ori_prompts = [t + p for t, p in zip(train_prompts, self.ori_prompts)]
+            self.ori_prompts = [prpt.encode().decode(encoding="utf8") for prpt in self.ori_prompts]
