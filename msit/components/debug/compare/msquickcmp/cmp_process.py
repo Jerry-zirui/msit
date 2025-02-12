@@ -45,6 +45,7 @@ from msquickcmp.net_compare.net_compare import NetCompare
 from msquickcmp.npu.npu_dump_data import NpuDumpData, DynamicInput
 from msquickcmp.npu.om_parser import OmParser
 from msquickcmp.single_op import single_op as sp
+from msquickcmp.common.highlight import process_all_csv_and_xlsx_files
 
 from components.utils.security_check import check_write_directory, ms_makedirs
 from components.utils.file_open_check import ms_open, sanitize_csv_value
@@ -197,9 +198,11 @@ def cmp_process(args: CmpArgsAdapter, use_cli: bool):
     """
     if check_dump_and_compare(args):
         dump_and_compare(args, use_cli)
+        process_all_csv_and_xlsx_files(args)
     else:
         args.cann_path = os.path.realpath(args.cann_path)
         compare_run(args)
+        process_all_csv_and_xlsx_files(args)
 
 
 def dump_and_compare(args, use_cli):
