@@ -433,11 +433,7 @@ class OpMatchMgr:
             self.selected_policies = [self.op_match_policies]
         else:
             self.cmp_all = True
-            self.selected_policies = [
-                self.op_match_policies_layer, 
-                self.op_match_policies_module, 
-                self.op_match_policies
-            ]
+            self.selected_policies = [self.op_match_policies_layer, self.op_match_policies_module, self.op_match_policies]
         
     def match(self, golden_data, my_data):
         match_map = OpMatchMap(golden_data=golden_data, my_data=my_data)
@@ -460,7 +456,6 @@ class OpMatchMgr:
 
         return [match_map.get_match_map() for match_map in match_maps]
     
-
 class OpMatchPolicyMapCount:
     # 原始 atb 和 torch 的比对逻辑。先找到 block，再取 block 内部类型和数量一致的算子作为匹配
     def __init__(self, args) -> None:
