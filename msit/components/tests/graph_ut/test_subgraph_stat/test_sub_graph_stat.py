@@ -54,7 +54,7 @@ def mock_load_graph_def():
 def test_simple_node_init_given_name_and_type_when_valid_then_attributes_set():
     node = SimpleNode("Node1", "OpType1")
     assert node.name == "Node1"
-    assert node.type == "OpType1"
+    assert node.typename == "OpType1"
     assert node.inputs == []
     assert node.outputs == []
 
