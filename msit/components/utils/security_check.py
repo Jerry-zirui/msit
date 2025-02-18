@@ -19,6 +19,7 @@ import re
 import shutil
 
 from components.utils.constants import PATH_WHITE_LIST_REGEX
+from components.utils.log import logger as msit_log
 
 
 STR_WHITE_LIST_REGEX = re.compile(r"[^_A-Za-z0-9\"'><=\[\])(,}{: /.~-]")
@@ -232,7 +233,7 @@ def _check_parent_dir_safe(dir_path):
 
     def get_root(dir_path, max_depth=200):
         if max_depth <= 0:
-            raise OSError(f"Output parent directory path {dir_path} is not safe.")
+            raise OSError(f"The depth of {dir_path} is too large, maximum depth is 200.")
         # 递归获取需要创建的最高级目录
         if dir_path.parent.exists():
             return dir_path
@@ -244,7 +245,8 @@ def _check_parent_dir_safe(dir_path):
     root_path = get_root(dir_path)
 
     if not PathChecker().is_safe_parent_dir().check(str(root_path)):
-        raise OSError(f"Output parent directory path {root_path} is not safe.")
+        msit_log.warning(f"The parent dir of {root_path} is not safe. "
+                       "The dir permission cannot be higher than 750.")
 
 
 def ms_makedirs(dir_path, **kwargs):

@@ -15,6 +15,8 @@
 import pkg_resources
 from components.utils.install import AitInstaller
 
+OPCHECK_README = "https://gitee.com/ascend/msit/blob/master/msit/docs/debug/opcheck/README.md"
+
 
 class OpCheckInstall(AitInstaller):
     @staticmethod
@@ -22,7 +24,7 @@ class OpCheckInstall(AitInstaller):
         check_res = []
         installed_pkg = [pkg.key for pkg in pkg_resources.working_set]
         if "tensorflow" not in installed_pkg:
-            check_res.append("[error] tensorflow not installed. Please read xxx readme to install tensorflow packages.")
+            check_res.append(f"[error] tensorflow not installed. Please refer to {OPCHECK_README}")
         
         if not check_res:
             return "OK"
