@@ -277,7 +277,7 @@ class AntiOutlier(object):
         if name not in act_stats:
             act_stats[name] = {}
             if self.cfg.anti_method != 'm6' or not self.is_flex_enabled(self.cfg.flex_config):
-                act_stats[name][TENSOR] = tensor
+                act_stats[name][TENSOR] = tensor.cpu()
 
         hidden_dim = tensor.shape[-1]
         tensor = tensor.reshape(-1, hidden_dim).detach()  # [N,C]
