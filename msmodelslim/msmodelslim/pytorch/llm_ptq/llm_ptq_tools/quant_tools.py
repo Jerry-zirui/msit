@@ -2,12 +2,13 @@
 
 from __future__ import absolute_import, division, print_function
 
+import copy
 import re
 import os
 import gc
 import functools
 from collections import defaultdict
-from typing import Mapping
+from typing import Mapping, Optional
 
 from tqdm import tqdm
 import torch
@@ -26,6 +27,7 @@ from msmodelslim.pytorch.llm_ptq.hooks.factory import is_deepseek_v2_chat, is_de
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter import enable_adapter, check_model_compatible, \
     get_offloaded_dataset, MemoryStateDictConfig, DiskStateDictConfig, copy_offloaded_state_dict
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.lazy_handler import LazyTensor, handle_lazy_tensor
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.layer_config_manager import LayerConfigManager
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config import QuantConfig
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import (
@@ -89,7 +91,8 @@ class Calibrator(object):
                  cfg: QuantConfig,
                  calib_data=None,
                  disable_level='L0',
-                 all_tensors=None):
+                 all_tensors=None,
+                 mix_cfg: Optional[dict] = None):
         check_type(model, nn.Module, param_name="model")
         check_type(cfg, QuantConfig, param_name="cfg")
         check_type(disable_level, str, param_name='disable_level')
@@ -101,6 +104,8 @@ class Calibrator(object):
         self.calib_data = self.get_calib_data([]) if calib_data is None else self.get_calib_data(calib_data)
         self.use_kvcache_quant = cfg.use_kvcache_quant
         self.norm_class_name = cfg.norm_class_name
+
+        self.logger.info(f"Calibrator init start")
 
         if not (hasattr(self.cfg, "is_adapter_enabled") and self.cfg.is_adapter_enabled) and enabled_adapter():
             raise ValueError("low memory mode is on, must keep on")
@@ -134,6 +139,8 @@ class Calibrator(object):
         # 记录浮点模型权重
         self.ori_fp_weight = self.get_ori_model_weight(model, self.cfg)
 
+        self.is_deepseek_v2 = False
+
         if self.cfg.do_smooth:
             replace_RMSNorm(model)
 
@@ -156,7 +163,17 @@ class Calibrator(object):
         self.quant_linear_names = None
         self.act_states = None
         self.rollback_names_process(model)
-        self.is_deepseek_v2 = is_deepseek_v2_chat(model) or is_deepseek_v2_lite(model)
+
+        self.cfg_store = LayerConfigManager.DEFAULT_CFG_STORE.copy()
+        self.cfg_store['default'] = copy.deepcopy(cfg)
+        if cfg.model_quant_type == QuantType.W8A8:
+            self.cfg_store['w8a8'] = LayerConfigManager.convert_to_w8a8(cfg)
+            self.cfg_store['w8a8_dynamic'] = LayerConfigManager.convert_to_w8a8_dynamic(cfg)
+            # self.cfg_store["w8a16"] = LayerConfigManager.convert_to_w816(cfg) ## 自己实现这个函数
+        self.layer_cfg_manager = LayerConfigManager(mix_cfg=mix_cfg, cfg_store=self.cfg_store,
+                                                    rollback_names=self.rollback_names)
+        self.layer_cfg_manager.build_config_map(model)
+
         if self.cfg.use_fa_quant:
             configure_fa(model, tp_size=self.cfg.fa_tp_size)
 
@@ -746,7 +763,7 @@ class Calibrator(object):
                     self.quant_param_dict[name + '.weight'] = save_quant_weight
 
                     # 所有专家层都使用动态量化
-                    model_quant_type = self.cfg.model_quant_type
+                    model_quant_type = self.layer_cfg_manager.get_layer_config(name).model_quant_type
                     if "mlp" in name and self.is_deepseek_v2 and model_quant_type is QuantType.W8A8:
                         model_quant_type = QuantType.W8A8_DYNAMIC
 
@@ -975,16 +992,14 @@ class Calibrator(object):
                 if name in self.rollback_names:
                     continue
                 if isinstance(mod, nn.Linear) or isinstance(mod, nn.modules.linear.NonDynamicallyQuantizableLinear):
-                    if self.cfg.is_lowbit:
-                        quant_mod = LowBitLinearQuantizer(cfg=self.cfg, logger=self.logger, name=name)
-                    elif self.cfg.w_method in QuantType.NF4:
-                        quant_mod = LinearNf4Quantizer(cfg=self.cfg, logger=self.logger)
-                    elif self.cfg.model_quant_type is not QuantType.W8A8S:
-                        is_dynamic = self.cfg.is_dynamic
-                        if "mlp" in name and self.is_deepseek_v2:
-                            if self.cfg.model_quant_type is QuantType.W8A8:
-                                is_dynamic = True
-                        quant_mod = LinearQuantizer(cfg=self.cfg, logger=self.logger, is_dynamic=is_dynamic)
+                    layer_cfg = self.layer_cfg_manager.get_layer_config(name)
+
+                    if layer_cfg.is_lowbit:
+                        quant_mod = LowBitLinearQuantizer(cfg=layer_cfg, logger=self.logger, name=name)
+                    elif layer_cfg.w_method in QuantType.NF4:
+                        quant_mod = LinearNf4Quantizer(cfg=layer_cfg, logger=self.logger)
+                    elif layer_cfg.model_quant_type is not QuantType.W8A8S:
+                        quant_mod = LinearQuantizer(cfg=layer_cfg, logger=self.logger)
                     else:
                         quant_mod = LinearSparseQuantizer(cfg=self.cfg, logger=self.logger)
                     quant_mod.set_param(mod)

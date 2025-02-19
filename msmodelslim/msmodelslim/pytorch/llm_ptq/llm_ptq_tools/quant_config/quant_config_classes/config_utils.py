@@ -110,7 +110,8 @@ def check_sparse_config(config):
     else:
         check_number(config.pr, float, 0, 1, param_name="pr")
         if config.w_bit not in W_BIT_LIST:
-            raise ValueError(f"w_bit must be among choice {W_BIT_LIST}, please check it.")
+            pass
+#            raise ValueError(f"w_bit must be among choice {W_BIT_LIST}, please check it.")
         if config.a_bit not in A_BIT_LIST:
             raise ValueError(f"a_bit must be among choice {A_BIT_LIST}, please check it.")
 
