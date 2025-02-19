@@ -25,6 +25,7 @@ from msmodelslim.pytorch.llm_ptq.accelerate_adapter import (PrepareWeight,
                                                             move_update_weight_hook_if_need,
                                                             replace_device_align_hook_if_needed)
 from ..accelerate_adapter.utils import judge_model_with_accelerate, judge_module_with_accelerate
+from ..hooks.once import register_bias
 
 try:
     import torch_npu
@@ -220,6 +221,8 @@ class AntiOutlier(object):
             self.init_dag()
         except Exception as e:
             raise Exception("Please check your config, model and input!", e) from e
+
+        register_bias(self.model)
 
         # 非m4,m5,m6场景下，保存anti_outlier处理前的原始权重，作为属性存入model中
         if self.cfg.anti_method in ['m4', 'm5', 'm6']:

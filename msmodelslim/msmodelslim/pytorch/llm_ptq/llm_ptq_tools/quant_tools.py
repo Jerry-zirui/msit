@@ -20,6 +20,7 @@ from ascend_utils.common.security import check_element_type, check_type, get_wri
 
 from msmodelslim import logger as msmodelslim_logger
 from msmodelslim.pytorch.llm_ptq.hooks.factory import is_deepseek_v2_chat, is_deepseek_v2_lite
+from msmodelslim.pytorch.llm_ptq.hooks.once import register_bias
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config import QuantConfig
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import class_detect
@@ -103,6 +104,8 @@ class Calibrator(object):
         self.model_with_accelerate = judge_model_with_accelerate(model)
 
         replace_device_align_hook_if_needed(model)
+
+        register_bias(model)
 
         # 初始化dag类
         self.dag = self.extract_dag(model)
@@ -471,7 +474,8 @@ class Calibrator(object):
             for name, module in model.named_modules():
                 # kv_cache量化特殊处理
                 if name in self.kv_cache_quant_params:
-                    yield from self.kv_cache_quant_params[name]
+                    for k, v in self.kv_cache_quant_params[name]:
+                        yield k, QuantType.KV8, v
 
                 with PrepareWeight(module):
                     yield from weight_of_module_generator(name, module)
