@@ -59,6 +59,11 @@ class LayerConfigManager:
 
     @staticmethod
     def resolve_cfg_reference(name, cfg_store):
+        if name not in cfg_store:
+            raise ValueError(
+                f"LayerConfigManager: config key '{name}' not found in cfg_store. "
+                "Please check your mix_cfg or rollback settings."
+            )
         return cfg_store[name]
 
     def build_layer_config(self, name) -> QuantConfig:
@@ -92,3 +97,4 @@ class LayerConfigManager:
     def build_config_map(self, model: torch.nn.Module):
         self.layer_cfg = {name: self.build_layer_config(name) for name, module in model.named_modules() if
                           isinstance(module, torch.nn.Linear)}
+        

@@ -169,12 +169,24 @@ class Calibrator(object):
         # for int8 quantization, we will convert the cfg to w8a8, w8a16, w8a8_dynamic if not in cfg_store
         if cfg.w_bit == 8:
             if 'w8a8' not in self.cfg_store:
-                self.cfg_store['w8a8'] = LayerConfigManager.convert_to_w8a8(cfg)
+                try:
+                    new_cfg = LayerConfigManager.convert_to_w8a8(cfg)
+                    self.cfg_store['w8a8'] = new_cfg
+                except Exception as e:
+                        self.logger.warning(f"Failed to build w8a8 config. reason: {e}")
             if 'w8a16' not in self.cfg_store:
-                self.cfg_store['w8a16'] = LayerConfigManager.convert_to_w816(cfg)
+                try:
+                    new_cfg = LayerConfigManager.convert_to_w816(cfg)
+                    self.cfg_store['w8a16'] = new_cfg
+                except Exception as e:
+                        self.logger.warning(f"Failed to build w8a16 config. reason: {e}")
             if 'w8a8_dynamic' not in self.cfg_store:
-                self.cfg_store['w8a8_dynamic'] = LayerConfigManager.convert_to_w8a8_dynamic(cfg)
-
+                try:
+                    new_cfg = LayerConfigManager.convert_to_w8a8_dynamic(cfg)
+                    self.cfg_store['w8a8_dynamic'] = new_cfg
+                except Exception as e:
+                        self.logger.warning(f"Failed to build w8a8_dynamic config. reason: {e}")
+ 
         self.layer_cfg_manager = LayerConfigManager(mix_cfg=mix_cfg, cfg_store=self.cfg_store,
                                                     rollback_names=self.rollback_names)
         self.layer_cfg_manager.build_config_map(model)
