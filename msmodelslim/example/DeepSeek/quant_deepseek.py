@@ -36,6 +36,7 @@ def get_disable_names(num_layers: int) -> list:
         disable_names.append(f"model.layers.{i}.self_attn.kv_b_proj")
     return disable_names
 
+
 def get_w4a16_disable_names(num_layers: int) -> list:
     disable_names = []
     # 遍历层数并添加对应的 disable_names
@@ -46,6 +47,7 @@ def get_w4a16_disable_names(num_layers: int) -> list:
         disable_names.append(f"model.layers.{i}.self_attn.kv_b_proj")
         disable_names.append(f"model.layers.{i}.self_attn.o_proj")
     return disable_names
+
 
 def parse_arguments():
     parser = ArgumentParser()
