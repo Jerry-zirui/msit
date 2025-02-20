@@ -5,29 +5,22 @@
 
 - [DeepSeek-V2](https://github.com/deepseek-ai/DeepSeek-V2)推出了MLA (Multi-head Latent Attention)，其利用低秩键值联合压缩来消除推理时键值缓存的瓶颈，从而支持高效推理；在FFN部分采用了DeepSeekMoE架构，能够以更低的成本训练更强的模型。
 
+- [DeepSeek-Coder](https://github.com/deepseek-ai/DeepSeek-Coder) 由一系列代码语言模型组成，均从头开始在含 87% 代码、 13% 英文和中文自然语言的 2T 标记上训练，各模型以 16K 窗口大小和额外填空任务在项目级代码语料库预训练以支持项目级代码补全和填充。
+
 #### DeepSeek模型当前已验证的量化方法
-- W8A8量化：DeepSeek-V2-Lite-Chat-16B, DeepSeek-V2-Chat-236B, DeepSeek-V3, DeepSeek-R1
-- W8A16量化：DeepSeek-V2-Lite-Chat-16B, DeepSeek-V2-Chat-236B
+- W8A8量化：DeepSeek-V2-Lite-Chat-16B, DeepSeek-V2-Chat-236B, DeepSeek-Coder-33B, DeepSeek-V3, DeepSeek-R1
+- W8A16量化：DeepSeek-V2-Lite-Chat-16B, DeepSeek-V2-Chat-236B, DeepSeek-Coder-33B
+- W8A8C8量化：DeepSeek-Coder-33B
  
 #### 此模型仓已适配的模型版本
 - [Deepseek-V2-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Chat)
+- [Deepseek-V2-Lite-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat)
+- [DeepSeek-Coder-33B](https://huggingface.co/deepseek-ai/deepseek-coder-33b-instruct)
 - [Deepseek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3)
 
 ## 环境配置
 
-- 有关DeepSeek的量化，需要下载安装最新版CANN包及msmodelslim（br_noncom_MindStudio_8.0.0_POC_20251231分支），环境配置以及量化工具安装请参考[使用说明](https://gitee.com/ascend/msit/blob/br_noncom_MindStudio_8.0.0_POC_20251231/msmodelslim/README.md)的方式二安装。
-- 如果使用mindie镜像的话，需要下载安装msmodelslim（br_noncom_MindStudio_8.0.0_POC_20251231分支），安装方式参考[使用说明](https://gitee.com/ascend/msit/blob/br_noncom_MindStudio_8.0.0_POC_20251231/msmodelslim/README.md)的方式二安装。
-
-## 运行前必检
-在运行脚本前，请根据以下必检项对相关内容进行更改。
-
-- 1、昇腾不支持flash_attn库，运行时需要注释掉权重文件夹中modeling_deepseek.py中的部分代码
-- ![img.png](img.png)
-- 2、需安装更新transformers版本（>=4.48.2）
-- 3、当前昇腾设备不支持FP8格式加载，需要将权重文件夹中config.json中的以下字段删除：
-- ![img_1.png](img_1.png)
-- 4、修改quant_deepseek_w8a8.py脚本，增加卡数，eg: max_memory={0: "50GiB", 1: "50GiB", "cpu": "1500GiB"}, 可以根据自己的卡数以及显存情况设置，以防OOM显存不够报错。
-- ![img_2.png](img_2.png)
+- 环境配置请参考[使用说明](https://gitee.com/ascend/msit/blob/master/msmodelslim/README.md)
 
 ## 量化权重生成
 
@@ -75,7 +68,7 @@
   export PYTORCH_NPU_ALLOC_CONF=expandable_segments:False
   ```
 
-#### DeepSeek-V2
+#### DeepSeek-V2模型量化
 ##### DeepSeek-V2 w8a16量化
 - 生成DeepSeek-V2模型w8a16量化权重，使用histogram量化方式，在CPU上进行运算
   ```shell
@@ -89,6 +82,18 @@
   ```
 
 #### DeepSeek-V3
+
+##### 运行前必检
+DeepSeek-V3模型较大，且存在若干个手动适配点，在运行脚本前，请根据以下必检项对相关内容进行更改。
+
+- 1、昇腾不支持flash_attn库，运行时需要注释掉权重文件夹中modeling_deepseek.py中的部分代码
+- ![img.png](img.png)
+- 2、需安装更新transformers版本（>=4.48.2）
+- 3、当前昇腾设备不支持FP8格式加载，需要将权重文件夹中config.json中的以下字段删除：
+- ![img_1.png](img_1.png)
+- 4、修改quant_deepseek_w8a8.py脚本，增加卡数，eg: max_memory={0: "50GiB", 1: "50GiB", "cpu": "1500GiB"}, 可以根据自己的卡数以及显存情况设置，以防OOM显存不够报错。
+- ![img_2.png](img_2.png)
+
 ##### DeepSeek-V3 w8a8 混合量化(MLA:w8a8量化，MOE:w8a8 dynamic量化)
 注：当前量化只支持输入bfloat16格式模型
 - 生成DeepSeek-V2/V3/R1模型 w8a8 混合量化权重
@@ -107,3 +112,22 @@
 - Q: 遇到OOM显存不够报错
 - A：修改quant_deepseek_w8a8.py脚本，增加卡数，eg: max_memory={0: "50GiB", 1: "50GiB", "cpu": "1500GiB"}, 可以根据自己的卡数以及显存情况设置。
 - ![img_2.png](img_2.png)
+
+#### DeepSeek-Coder-33B模型量化
+##### DeepSeek-Coder-33B w8a8量化
+- 生成DeepSeek-Coder-33B模型w8a8量化权重，使用自动混合min-max和histogram的激活值量化方式，SmoothQuant加强版算法，在NPU上进行运算
+  ```shell
+  python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8A8量化权重路径} --device_type npu --act_method 3 --anti_method m2 --w_bit 8 --a_bit 8 --model_name deepseek_coder
+  ```
+
+##### DeepSeek-Coder-33B w8a16量化
+- 生成DeepSeek-Coder-33B模型w8a16量化权重，使用AWQ算法，在NPU上进行运算
+  ```shell
+  python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8A16量化权重路径} --device_type npu --anti_method m3 --w_bit 8 --a_bit 16 --model_name deepseek_coder
+  ```
+
+##### DeepSeek-Coder-33B w8a8c8量化
+- 生成DeepSeek-Coder-33B模型w8a8c8量化权重，使用histogram激活值量化方式，SmoothQuant加强版算法，在NPU上进行运算
+  ```shell
+  python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8A8C8量化权重路径} --device_type npu --act_method 2 --anti_method m2 --w_bit 8 --a_bit 8 --use_kvcache_quant True --model_name deepseek_coder
+  ```

@@ -59,7 +59,7 @@ try:
 except ImportError:
     pass
 else:
-    _FLEX_SMOOTH_IMPORTED = True 
+    _FLEX_SMOOTH_IMPORTED = True
 
 try:
     from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import attach_op, Multiplier
@@ -114,9 +114,9 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
 def is_model_multimodal(model):
     if not hasattr(model.config, 'architectures'):
         return False
-    if (model.config.architectures[0] == 'LlavaForConditionalGeneration' or 
-        (model.config.architectures[0] == 'QWenLMHeadModel' and 
-        hasattr(model.config, 'visual'))):
+    if (model.config.architectures[0] == 'LlavaForConditionalGeneration' or
+            (model.config.architectures[0] == 'QWenLMHeadModel' and
+             hasattr(model.config, 'visual'))):
         return True
     return False
 
@@ -166,7 +166,7 @@ class AntiOutlier(object):
                     f"cfg param `disable_anti_names` has invalid name {name}, "
                     "please check your anti_outlier config."
                 )
-      
+
         self.with_accelerate = judge_model_with_accelerate(model)
 
         self.cfg = cfg
@@ -252,7 +252,7 @@ class AntiOutlier(object):
                 ProcessHook.GET_NORM_LINEAR_SUBGRAPH] is None:
                 # 不要保存为成员变量，内部会引用模型以及模型的子模块，导致这些模块的参数正常无法释放
                 dag = extract_dag(self.model, dummy_input,
-                                hook_nodes=norm_class, anti_method=self.cfg.anti_method)
+                                  hook_nodes=norm_class, anti_method=self.cfg.anti_method)
                 self.norm_linear_subgraph = dag.get_norm_linear_subgraph()
                 if self.cfg.anti_method in ['m4', 'm6']:
                     self.linear_linear_subgraph = dag.get_linear_linear_subgraph()
@@ -276,7 +276,7 @@ class AntiOutlier(object):
         # buffer the latest tensor
         if name not in act_stats:
             act_stats[name] = {}
-            if self.cfg.anti_method != 'm6' or not self.is_flex_enabled(self.cfg.flex_config):
+            if self.cfg.anti_method not in ['m4', 'm6'] or not self.is_flex_enabled(self.cfg.flex_config):
                 act_stats[name][TENSOR] = tensor.cpu()
 
         hidden_dim = tensor.shape[-1]
@@ -285,7 +285,7 @@ class AntiOutlier(object):
         coming_min = torch.min(tensor, dim=0)[0]  # [C]
 
         stat_dict = act_stats[name]
-    
+
         if self.cfg.anti_method == 'm6' and self.is_flex_enabled(self.cfg.flex_config):
             if TENSOR not in act_stats[name]:
                 act_stats[name][TENSOR] = [tensor.to("cpu").reshape(-1, tensor.shape[-1])]
@@ -465,13 +465,13 @@ class AntiOutlier(object):
             for s in sub_tokens:
                 cur_mod = getattr(cur_mod, s)
             setattr(cur_mod, tokens[-1], module)
-            
+
         block_dict = {
-            "QWenBlock" : QuantV2QwenBlock,
-            "VisualAttentionBlock" : QuantVisualAttentionBlock,
-            "LlamaDecoderLayer" : LlavaQuantDecoder,
-            "CLIPEncoderLayer" : LlavaClipVision,
-            }
+            "QWenBlock": QuantV2QwenBlock,
+            "VisualAttentionBlock": QuantVisualAttentionBlock,
+            "LlamaDecoderLayer": LlavaQuantDecoder,
+            "CLIPEncoderLayer": LlavaClipVision,
+        }
         self.model.config.device = self.device
         for name, mod in model.named_modules():
             mod_name = mod.__class__.__name__
@@ -504,11 +504,11 @@ class AntiOutlier(object):
             num_attention_heads = self.get_num_attention_heads()
             fusion_kwargs = {}
         scale_min = SCALE_MIN_LLM
-        
+
         if self.is_context_embedder_model:
             fusion_kwargs = _PREDEFINED_FUSION_KWARGS
             scale_min = SCALE_MIN_SD3
-        
+
         for norm_name_group in tqdm(self.norm_linear_subgraph.keys()):
             linear_names = self.norm_linear_subgraph[norm_name_group]
             if isinstance(norm_name_group, str):
@@ -540,9 +540,9 @@ class AntiOutlier(object):
             if ProcessHook.MODIFY_SMOOTH_ARGS in self.hooks and self.hooks[
                 ProcessHook.MODIFY_SMOOTH_ARGS] is not None:
                 args, fusion_kwargs = self.hooks[ProcessHook.MODIFY_SMOOTH_ARGS](
-                    self.cfg, 
-                    norm_name_group, 
-                    linear_names, args, 
+                    self.cfg,
+                    norm_name_group,
+                    linear_names, args,
                     fusion_kwargs
                 )
 
@@ -569,17 +569,17 @@ class AntiOutlier(object):
                     self.logger.debug(f"fusion_kwargs is {fusion_kwargs}")
                     iter_smooth(
                         self.cfg, norm_module, linear_modules, stats, num_attention_heads, **fusion_kwargs
-                        )
+                    )
                     if attach_op is not None and Multiplier is not None and isinstance(norm_module, Multiplier):
                         attach_op(self.model, norm_module, linear_modules, linear_names)
                 elif self.cfg.anti_method == 'm6':
                     disable_anti_set = set(self.cfg.disable_anti_names)
                     if all(linear_name not in disable_anti_set for linear_name in linear_names):
                         flex_smooth(
-                            self.cfg, 
+                            self.cfg,
                             norm_module,
-                            linear_modules, 
-                            stats, 
-                            num_attention_heads, 
+                            linear_modules,
+                            stats,
+                            num_attention_heads,
                             **self.cfg.flex_config
                         )

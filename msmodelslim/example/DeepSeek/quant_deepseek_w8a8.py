@@ -25,7 +25,7 @@ def parse_args():
                         help="The calib data for calibration")
     parser.add_argument('--batch_size', type=int, default=1, help="Batch size for anti and calibration")
     parser.add_argument('--max_seq_len', type=int, default=8192, help="The max seq len of dataset for anti and calib")
-    parser.add_argument('--multi_card', action="store_ture", help="If true, will use multi card.")
+    parser.add_argument('--multi_card', action="store_true", help="If true, will use multi card.")
     return parser.parse_args()
 
 
@@ -50,12 +50,7 @@ device_map = 'auto' if args.multi_card else {
     "lm_head": 0
 }
 
-max_seq_len = args.max_seq_len
-attn_weight_gb_size = args.batch_size * (max_seq_len ** 2) * config.torch_dtype.itemsize / (1024 ** 3)
-total_memory_gb_size = torch.npu.get_device_properties(0).total_memory / (1024 ** 3)
-reserved_memory_gb_size = 4
-max_gb_one_card = total_memory_gb_size - attn_weight_gb_size - reserved_memory_gb_size
-max_memory = {i: f"{max_gb_one_card:.2f}GiB" for i in range(torch.npu.device_count())}
+max_memory = {i: f"20GiB" for i in range(torch.npu.device_count())}
 max_memory.update({"cpu": "1500GiB"})
 
 logger.info(f"Using device map: {device_map}")
