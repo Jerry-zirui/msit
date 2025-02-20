@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import csv
 import json
 from functools import wraps
@@ -20,20 +19,18 @@ from functools import wraps
 import yaml
 import numpy as np
 import pandas as pd
-from onnx import load_model, save_model
-from onnxruntime import SessionOptions, GraphOptimizationLevel, InferenceSession
 
-from msit.common.exceptions import MsitException
-from msit.common.dependencies import import_tensorflow
-from msit.common.constants import PathConst, MsgConst, DumpConst
+from msit.utils.dependencies import dependent
+from msit.utils.toolkits import get_file_size
+from msit.utils.exceptions import MsitException
 from msit.utils.path import MsitPath, change_permission
-
-tf = import_tensorflow()
+from msit.utils.constants import PathConst, MsgConst, DumpConst
 
 
 class SafelyOpen:
-    def __init__(self, file_path, mode, file_size_limitation=None, suffix=None, encoding="utf-8"):
-        self.file_path = MsitPath(file_path, PathConst.FILE, mode, file_size_limitation, suffix).check()
+    def __init__(self, file_path, mode, file_size_limitation=None, suffix=None, path_exist=True, encoding="utf-8"):
+        self.file_path = MsitPath(file_path, PathConst.FILE, mode, file_size_limitation, suffix).check(
+            path_exist=path_exist)
         self.mode = mode
         self.encoding = encoding
         self._file = None
@@ -89,10 +86,10 @@ def _save_file(mode, file_size, file_suffix, use_safely_open: bool):
         def wrapper(data, path, *args, **kwargs):
             try:
                 if use_safely_open:
-                    with SafelyOpen(path, mode, file_size, file_suffix) as f:
+                    with SafelyOpen(path, mode, file_size, file_suffix, path_exist=False) as f:
                         func(data, f, *args, **kwargs)
                 else:
-                    path = MsitPath(path, PathConst.FILE, mode, file_size, file_suffix).check()
+                    path = MsitPath(path, PathConst.FILE, mode, file_size, file_suffix).check(path_exist=False)
                     func(data, path, *args, **kwargs)
             except Exception as e:
                 raise MsitException(MsgConst.IO_FAILURE, \
@@ -106,7 +103,7 @@ def _save_dir(dir_size):
     def decorator(func):
         @wraps(func)
         def wrapper(data, path, *args, **kwargs):
-            path = MsitPath(path, PathConst.DIR, "w", dir_size).check()
+            path = MsitPath(path, PathConst.DIR, "w", dir_size).check(path_exist=False)
             try:
                 func(data, path, *args, **kwargs)
             except Exception as e:
@@ -117,29 +114,44 @@ def _save_dir(dir_size):
     return decorator
 
 
-@_load_file("r", PathConst.SIZE_20G, PathConst.SUFFIX_ONNX, use_safely_open=False)
+@_load_file("r", PathConst.SIZE_30G, PathConst.SUFFIX_ONNX, use_safely_open=False)
 def load_onnx_model(model_path):
-    return load_model(model_path)
+    onnx = dependent.get("onnx")
+    return onnx.load_model(model_path)
 
 
-@_load_file("r", PathConst.SIZE_20G, PathConst.SUFFIX_ONNX, use_safely_open=False)
+@_load_file("r", PathConst.SIZE_30G, PathConst.SUFFIX_ONNX, use_safely_open=False)
 def load_onnx_session(model_path, onnx_fusion_switch=True, provider=PathConst.CPUEXECUTE):
-    options = SessionOptions()
+    ort = dependent.get("onnxruntime")
+    options = ort.SessionOptions()
     if not onnx_fusion_switch:
-        options.graph_optimization_level = GraphOptimizationLevel.ORT_DISABLE_ALL
-    return InferenceSession(model_path, sess_options=options, providers=[provider])
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    return ort.InferenceSession(model_path, sess_options=options, providers=[provider])
+
+
+@_load_file("r", PathConst.SIZE_30G, PathConst.SUFFIX_OM, use_safely_open=False)
+def load_om_model(model_path):
+    pass
 
 
 @_save_file("w", None, PathConst.SUFFIX_ONNX, use_safely_open=False)
 def save_onnx_model(onnx_model, save_path):
+    onnx = dependent.get("onnx")
     model_size = onnx_model.ByteSize()
     save_external_flag = model_size < 0 or model_size > DumpConst.MAX_PROTOBUF_2G
-    save_model(onnx_model, save_path, save_as_external_data=save_external_flag)
+    onnx.save_model(onnx_model, save_path, save_as_external_data=save_external_flag)
 
 
 @_load_file("r", PathConst.SIZE_10G, PathConst.SUFFIX_NPY, use_safely_open=False)
 def load_npy(npy_path):
     return np.load(npy_path, allow_pickle=False)
+
+
+def load_npy_from_buffer(raw_data, dtype, shape):
+    try:
+        return np.frombuffer(raw_data, dtype=dtype).reshape(shape)
+    except Exception as e:
+        raise MsitException(MsgConst.IO_FAILURE, "Failed to load npy data from buffer.") from e
 
 
 @_save_file("w", None, PathConst.SUFFIX_NPY, use_safely_open=False)
@@ -154,20 +166,26 @@ def save_bin_from_ndarray(numpy_data: np.ndarray, save_path):
 
 @_load_file("r", PathConst.SIZE_10G, PathConst.SUFFIX_BIN, use_safely_open=False)
 def load_bin_to_ndarray(bin_path, dtype=np.float16, shape=None):
-    if dtype == np.float32 and os.path.getsize(bin_path) == np.prod(shape) * 2:
+    if dtype == np.float32 and get_file_size(bin_path) == np.prod(shape) * 2:
         return np.fromfile(bin_path, dtype=np.float16).astype(np.float32)
     else:
         return np.fromfile(bin_path, dtype=dtype)
 
 
 @_load_dir(PathConst.SIZE_50G)
-def load_saved_model():
-    pass
+def load_saved_model_for_cpu(model_path, tag):
+    tf, _ = dependent.get_tensorflow()
+    sess = tf.compat.v1.keras.backend.get_session()
+    model = tf.compat.v1.saved_model.load(sess, set(tag), model_path)
+    return sess, model
 
 
-@_save_dir(PathConst.SIZE_50G)
-def save_saved_model():
-    pass
+@_load_dir(PathConst.SIZE_50G)
+def load_saved_model_for_npu(model_path, tag, config_proto):
+    tf, _ = dependent.get_tensorflow()
+    sess = tf.compat.v1.Session(config=config_proto)
+    model = tf.compat.v1.saved_model.load(sess, set(tag), model_path)
+    return sess, model
 
 
 @_load_file("r", PathConst.SIZE_500M, PathConst.SUFFIX_YAML, use_safely_open=True)
