@@ -85,11 +85,11 @@ python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8
   ```shell
   python3 quant_deepseek.py \
   --model_path {浮点权重路径} \
-  --save_path {W4A16量化权重路径} \
+  --save_directory {W4A16量化权重路径} \
   --w_bit 4 \
   --a_bit 16 \
   --group_size 64 \
-  --lowbit True \
+  --is_lowbit True \
   --open_outlier False \
   --calib_file ""
   ```
