@@ -72,6 +72,7 @@ from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_wit
 
 HF_HOOK = "_hf_hook"
 STATE_DICT_COPY_DIR = "copy"
+ALLOWED_MIX_TYPES = {"w8a8", "w8a6", "w8a8_dynamic", "float"}
 
 
 class Calibrator(object):
@@ -90,6 +91,16 @@ class Calibrator(object):
         if all_tensors:
             check_element_type(all_tensors, torch.Tensor, dict, param_name="all_tensors")
 
+        if mix_cfg:  # 当 mix_cfg 不为 None 且非空字典时才进行检查
+            if not isinstance(mix_cfg, dict):
+                raise ValueError("mix_cfg must be a dict if provided.")
+            for key, value in mix_cfg.items():
+                # key 不做校验, value必须属于指定范围
+                if value not in ALLOWED_MIX_TYPES:
+                    raise ValueError(
+                        f"mix_cfg中'{key}'指定的量化类型'{value}'不在允许列表{ALLOWED_MIX_TYPES}之内，"
+                        f"请检查配置或扩展ALLOWED_MIX_TYPES后再使用。")
+                
         self.cfg = cfg
         self.logger = msmodelslim_logger
         self.calib_data = self.get_calib_data([]) if calib_data is None else self.get_calib_data(calib_data)
