@@ -12,72 +12,73 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-
-from msit.common.log import logger
 from msit.common.dirs import DirPool
-from msit.common.constants import PathConst, DumpConst
-from msit.utils.io import save_json
+from msit.common.stat import DataStat
 from msit.utils.path import MsitPath
-from msit.utils.toolkits import get_current_time
+from msit.utils.log import get_current_time
+from msit.utils.io import save_json, save_npy
+from msit.utils.constants import PathConst, DumpConst
+from msit.utils.toolkits import join_path, get_valid_name
 
 
-class DataWriter:
-    cache_dump_json = {}
-    cache_dump_json_size = 0
-    max_cache_size = DumpConst._1KB
+class WriterDump:
+    def __init__(self):
+        self.cache_dump_json = {}
+        self.cache_dump_json_size = 0
+        self.max_cache_size = DumpConst.SIZE_1M
+        self.dump_json = self.init_dump_json()
+        self.input_shape = {}
+        self.output_tensor_path = ""
 
     @staticmethod
-    def _generate_tensor_path(tensor_dir, tensor_name):
-        tensor_path = MsitPath(os.path.join(tensor_dir, tensor_name), PathConst.FILE, "w", size_limitation=None, \
-                               suffix=PathConst.SUFFIX_NPY).check()
+    def generate_path(tensor_dir, tensor_name):
+        tensor_path = MsitPath(join_path(tensor_dir, tensor_name), PathConst.FILE, "w", size_limitation=None, \
+                               suffix=PathConst.SUFFIX_NPY).check(path_exist=False)
         return tensor_path
 
     @staticmethod
-    def _to_valid_name(name: str):
-        if name and name[0] == "/":
-            name = name.lstrip("/")
-        return name.replace(".", "_").replace("/", "_")
+    def generate_name(name, in_out, node_id):
+        name = ".".join([str(get_current_time(False, True)), get_valid_name(name), in_out, \
+                         str(node_id) + PathConst.SUFFIX_NPY])
+        return name
 
-    @staticmethod
-    def _to_valid_type(np_data):
-        try:
-            module_name = np_data.__class__.__module__
-            class_name = np_data.__class__.__name__
-            return f"{module_name}.{class_name}"
-        except Exception:
-            logger.warning(f"Unrecognized type pattern: {type(np_data)}")
-            return None
-
-    @classmethod
-    def init_dump_json(cls, **kwargs):
-        cls.cache_dump_json.update({
-            DumpConst.TASK: kwargs.get(DumpConst.TASK, None),
-            DumpConst.LEVEL: kwargs.get(DumpConst.LEVEL, None),
-            DumpConst.DUMP_DATA_DIR: kwargs.get(DumpConst.DUMP_DATA_DIR, None),
+    def init_dump_json(self, **kwargs):
+        self.cache_dump_json.update({
+            DumpConst.TASK: kwargs.get(DumpConst.TASK, None), 
+            DumpConst.LEVEL: kwargs.get(DumpConst.LEVEL, None), 
+            DumpConst.FRAMEWORK: kwargs.get(DumpConst.FRAMEWORK, None), 
+            DumpConst.DUMP_DATA_DIR: kwargs.get(DumpConst.DUMP_DATA_DIR, None), 
             DumpConst.DATA: {}
         })
-        return cls.cache_dump_json
+        return self.cache_dump_json
 
-    @classmethod
-    def update_dump_json(cls, dump_dic, parent_node, kwargs: dict, last_save=False):
-        if parent_node not in dump_dic:
-            dump_dic[parent_node] = {}
-        dump_dic[parent_node].update(kwargs)
-        cls.cache_dump_json_size += len(str(kwargs).encode("utf-8"))
-        if cls.cache_dump_json_size >= cls.max_cache_size:
-            cls._save_dump_json()
-            cls.cache_dump_json_size = 0
-        elif last_save:
-            cls._save_dump_json()
-        else:
-            pass
+    def save_stat(self, name=None, in_out=None, args_name=None, np_data=None):
+        self._update_dump_json(
+            self.cache_dump_json[DumpConst.DATA][get_valid_name(name)], in_out, \
+            {**{DumpConst.NAME: get_valid_name(args_name)}, **DataStat.collect_stats_for_numpy(np_data)}
+        )
 
-    @classmethod
-    def _save_dump_json(cls):
-        dump_json_path = os.path.join(DirPool.get_dump_path(), DumpConst.DUMP_JSON)
-        save_json(cls.cache_dump_json, dump_json_path, indent=4)
+    def flush_remaining_cache(self):
+        if self.cache_dump_json_size > 0:
+            self._save_dump_json()
+            self.cache_dump_json_size = 0
 
-    @classmethod
-    def _generate_tensor_name(cls, name, node_id):
-        return f"{get_current_time(False, True)}_{cls._to_valid_name(name)}_index{node_id}{PathConst.SUFFIX_NPY}"
+    def _update_dump_json(self, dump_dic, in_out, kwargs: dict):
+        if in_out not in dump_dic:
+            dump_dic[in_out] = []
+        dump_dic.get(in_out).append(kwargs)
+        self.cache_dump_json_size += len(str(kwargs).encode("utf-8"))
+        if self.cache_dump_json_size >= self.max_cache_size:
+            self._save_dump_json()
+            self.cache_dump_json_size = 0
+
+    def _save_dump_json(self):
+        dump_json_path = join_path(DirPool.get_rank_dir(), DumpConst.DUMP_JSON)
+        save_json(self.cache_dump_json, dump_json_path, indent=4)
+
+    def _save_tensor_data(self, name, in_out, ind, npy_data):
+        DirPool.make_tensor_dir()
+        self.cache_dump_json[DumpConst.DUMP_DATA_DIR] = DirPool.get_tensor_dir()
+        file_name = self.generate_name(name, in_out, ind)
+        self.output_tensor_path = self.generate_path(DirPool.get_tensor_dir(), file_name)
+        save_npy(npy_data, self.output_tensor_path)
