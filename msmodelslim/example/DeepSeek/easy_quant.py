@@ -7,6 +7,8 @@ from tqdm import tqdm
 from safetensors.torch import load_file, save_file
 from ascend_utils.common.security import get_valid_write_path, get_write_directory
 from ascend_utils.common.security import json_safe_dump
+import multiprocessing as mp
+from functools import partial
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
     init_weight_quant_normal,
@@ -171,23 +173,72 @@ class DataFreeConverter():
         json_name = f"quant_model_description_{self.cfg.model_quant_type.lower()}.json"
         return json_name
     
+    def process_single_file(self, file, save_path, disable_names):
+        """处理单个文件的函数"""
+        file_path = file["file_path"]
+        self.logger.info(f"Converting {file_path}")
+        self.convert_safetensor(file_path, disable_names)
+        part_file_name = self.build_safetensors_name(file["weight_idx"], file["total_weights"])
+        self.add_weight_file_map(self.param_dict, part_file_name)
+        self.logger.info(f"Saving {part_file_name}")
+        self.save_weight(save_path, part_file_name)
+        
+        return {
+            "metadata": {"total_size": get_total_size(self.param_dict)},
+            "weight_map": {k: part_file_name for k in self.param_dict.keys()}
+        }
+
+    def merge_results(self, results):
+        """合并多个进程的结果"""
+        total_size = 0
+        merged_weight_map = {}
+        
+        for result in results:
+            total_size += result["metadata"]["total_size"]
+            merged_weight_map.update(result["weight_map"])
+            
+        return {
+            "metadata": {"total_size": total_size},
+            "weight_map": merged_weight_map
+        }
+
     def convert(self, model_path, save_path):
         save_path = get_write_directory(save_path, write_mode=0o750)
         disable_names = self.cfg.disable_names
         weight_files = get_safetensors_name(model_path)
 
-        for file in tqdm(weight_files, desc="Converting safetensors"):
-            file_path = file["file_path"]
-            self.logger.info(f"Converting {file_path}")
-            self.convert_safetensor(file_path, disable_names)
-            part_file_name = self.build_safetensors_name(file["weight_idx"], file["total_weights"])
-            self.add_weight_file_map(self.param_dict, part_file_name)
-            self.logger.info(f"Saving {part_file_name}")
-            self.save_weight(save_path, part_file_name)
+        # 获取CPU核心数，但最多使用8个进程
+        num_processes = min(8, mp.cpu_count())
+        
+        # 创建进程池
+        pool = mp.Pool(processes=num_processes)
+        
+        # 使用partial固定一些参数
+        process_func = partial(self.process_single_file, 
+                             save_path=save_path,
+                             disable_names=disable_names)
 
+        # 使用tqdm显示进度
+        results = []
+        with tqdm(total=len(weight_files), desc="Converting safetensors") as pbar:
+            for result in pool.imap_unordered(process_func, weight_files):
+                results.append(result)
+                pbar.update()
+
+        # 关闭进程池
+        pool.close()
+        pool.join()
+
+        # 合并结果
+        merged_results = self.merge_results(results)
+        self.metadata = merged_results["metadata"]
+        self.weight_map = merged_results["weight_map"]
+
+        # 保存json描述文件
         json_name = self.build_json_name()
         self.save_json(save_path, json_name)
 
+        # 保存index文件
         index_name = self.build_safetensors_name() + ".index.json"
         self.save_index_map(save_path, index_name)
 
