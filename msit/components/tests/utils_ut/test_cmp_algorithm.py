@@ -207,12 +207,12 @@ def test_register_custom_compare_algorithm_given_return_type_mismatch_when_calle
 # Test case to cover the logger.info call
 @mock.patch('components.utils.cmp_algorithm.logger')
 def test_register_custom_compare_algorithm_given_all_correct_when_called_then_log_added(mock_logger):
-    with open("./resource/valid_module.py", 'w') as f:
+    with open("./valid_module.py", 'w') as f:
         f.write("""def valid_function(tensor1, tensor2):\n\treturn (0.0, '')""")
     try:
-        register_custom_compare_algorithm("./resource/valid_module.py:valid_function")
+        register_custom_compare_algorithm("./valid_module.py:valid_function")
     except Exception as e:
         pytest.fail(f"Unexpected exception: {e}")
     finally:
-        os.remove("./resource/valid_module.py")
+        os.remove("./valid_module.py")
     mock_logger.info.assert_called_once_with("Added custom comparing algorithm: valid_function")
