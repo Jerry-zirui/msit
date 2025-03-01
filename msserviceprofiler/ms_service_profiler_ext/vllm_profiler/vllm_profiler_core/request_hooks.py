@@ -11,13 +11,15 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import time
+
+from vllm.sequence import SequenceGroupMetadata
+from ms_service_profiler import Profiler, Level
 from .vllm_hooker_base import vLLMHookerBase
 from .profiling_csv_writer import profiling_csv_writer as pp
-import time
-from vllm.sequence import SequenceGroupMetadata
+
 
 # generate -> add_request -> schedule -> execute_model
-
 # 在请求进入引擎时记录时间戳，用于后续计算队列等待时间。
 class EngineRequestTrackerHook(vLLMHookerBase):
     vllm_version = ("0.6.3", "0.6.3")
