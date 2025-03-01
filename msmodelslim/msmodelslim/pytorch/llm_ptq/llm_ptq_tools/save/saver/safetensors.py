@@ -1,5 +1,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2025. All rights reserved.
 import os.path
+import torch
 from dataclasses import dataclass, field
 from logging import Logger
 from typing import Optional, Union
@@ -17,6 +18,7 @@ class SafetensorsSaverConfig:
 
     output_dir: str
     model_quant_type: str
+    model: torch.nn.Module
     use_kvcache_quant: bool = False
     use_fa_quant: bool = False
 
@@ -82,4 +84,7 @@ class SafetensorsSaver(BaseSaver):
         self.weight_writer.close()
         self.meta_writer.close()
 
+        self.model.config.quantization_config = (
+            self.meta_writer.quant_model_json_description.quant_model_description
+        )
         self.logger.info(f'Safetensors weight saved successfully')
