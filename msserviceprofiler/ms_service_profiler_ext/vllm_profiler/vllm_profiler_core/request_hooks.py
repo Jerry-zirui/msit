@@ -35,10 +35,7 @@ class EngineRequestTrackerHook(vLLMHookerBase):
                     'event_type': 'request_added',
                     'request_id': request_id,
                     'timestamp': time.time(),
-                    'data': {
-                        # 'prompt': prompt,
-                        # 'input_tokens': len(prompt.token_ids) if hasattr(prompt, 'token_ids') else 0
-                    }
+                    'data': {}
                 })
                 return ori_func(this, request_id, prompt, *args, **kwargs)
             return add_request
@@ -58,10 +55,6 @@ class SchedulerHook(vLLMHookerBase):
             def schedule(this, *args, **kwargs):
                 # 调用原始调度方法
                 result = ori_func(this, *args, **kwargs)
-                print(f">>>> schedule, {result[0][0].seq_data = }, {result[0][0].is_prompt}")
-                # >>>> schedule, result[0][0].seq_data = {0: SequenceData(prompt_token_ids=array('l', [128000, 791, 6864, 315, 9822, 374]),
-                # output_token_ids=(), cumulative_logprob=0.0, get_num_computed_tokens=0},
-                # True
 
                 # 提取 prefill/decode 请求
                 for seq_group in result[0]:
@@ -103,7 +96,6 @@ class WorkerExecuteHook(vLLMHookerBase):
 
         def execute_model_maker(ori_func):
             def execute_model(this, execute_model_req, *args, **kwargs):
-                print(f">>>> execute_model")
                 start_time = time.time()
                 # 判断阶段
                 seq_group_metadata_list = execute_model_req.seq_group_metadata_list
@@ -146,7 +138,6 @@ class ServerGenerateHook(vLLMHookerBase):
 
         def engine_generate_maker(ori_func):
             def generate(this, prompt, sampling_params, request_id, *args, **kwargs):
-                print(f">>>> generate")
                 try:
                     # 记录请求开始处理时间
                     pp.put_event({
@@ -195,7 +186,12 @@ class ServerGenerateHook(vLLMHookerBase):
                     if request_id is not None:
                         # 记录完成事件
                         pp.put_event(
-                            {"event_type": "request_completed", "request_id": request_id, "timestamp": time.time(), "data": {}}
+                            {
+                                "event_type": "request_completed",
+                                "request_id": request_id,
+                                "timestamp": time.time(),
+                                "data": {}，
+                            }
                         )
                         cache_gen_2_req_id.pop(id(iterator), None)
 
