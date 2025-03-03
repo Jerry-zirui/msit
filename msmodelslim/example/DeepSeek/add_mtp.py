@@ -13,46 +13,20 @@ from msmodelslim import logger as msmodelslim_logger
 from msmodelslim.tools.convert_fp8_to_bf16 import weight_dequant
 
 
-def find_json_files(target_dir):
-    """查找目录下的index和description json文件，不要求参数部分相同"""
-
-    index_pattern = os.path.join(target_dir, "quant_model_weight_*.index.json")
-    index_files = glob.glob(index_pattern)
-    if not index_files:
-        raise FileNotFoundError(f"can't find index.json")
-    if len(index_files) > 1:
-        raise ValueError(f"find mutiple index.json files")
-    index_path = index_files[0]
-    
-
-    desc_pattern = os.path.join(target_dir, "quant_model_description_*.json")
-    desc_files = glob.glob(desc_pattern)
-    if not desc_files:
-        raise FileNotFoundError(f"can't find description json file")
-    if len(desc_files) > 1:
-        raise ValueError(f"find mutiple description json files")
-    desc_path = desc_files[0]
-    
-    return index_path, desc_path
+def find_json_file(target_dir, pattern):
+    """查找目录下的json文件"""
+    pattern = os.path.join(target_dir, pattern)
+    files = glob.glob(pattern)
+    if not files:
+        raise FileNotFoundError(f"can't find {pattern} in {target_dir}")
+    if len(files) > 1:
+        raise ValueError(f"find mutiple json files")
+    return files[0]
 
 
 def calculate_tensor_size(tensor):
     # 计算单个张量的总字节数
     return tensor.numel() * tensor.element_size()
-
-
-def find_float_index(float_dir):
-    """查找float目录下的唯一index.json文件"""
-    # 查找所有.index.json文件
-    index_pattern = os.path.join(float_dir, "*.index.json")
-    index_files = glob.glob(index_pattern)
-    
-    if not index_files:
-        raise FileNotFoundError(f"can't find index.json")
-    if len(index_files) > 1:
-        raise ValueError(f"find mutiple index.json files")
-    
-    return index_files[0]
 
 
 def get_weight_map(float_index_path):
@@ -73,13 +47,16 @@ def get_prefix(name, last_index=-1):
     return ".".join(key_list)
 
 
-def add_safetensors(org_paths, target_dir, new_safetensors_name, key_pattern=None):
+def add_safetensors(org_paths, target_dir, safetensors_prefix, max_file_size_gb=5, key_pattern=None):
+    """将原始模型的tensor添加到量化模型中，支持分文件保存"""
     org_paths = get_valid_read_path(org_paths, is_dir=True, check_user_stat=False)
     target_dir = get_valid_read_path(target_dir, is_dir=True, check_user_stat=False)
-    index_path, desc_path = find_json_files(target_dir)
+    index_path = find_json_file(target_dir, "quant_model_weight_*.index.json")
+    desc_path = find_json_file(target_dir, "quant_model_description_*.json")
+
     msmodelslim_logger.info(f"find file in target_dir: \nindex: {index_path}\ndescription: {desc_path}")
 
-    float_index_path = find_float_index(org_paths)
+    float_index_path = find_json_file(org_paths, "*.index.json")
     msmodelslim_logger.info(f"find index file in org_path: \n{float_index_path}")
 
     weight_map = get_weight_map(float_index_path)
@@ -96,21 +73,45 @@ def add_safetensors(org_paths, target_dir, new_safetensors_name, key_pattern=Non
     if key_pattern:
         tensor_names = [name for name in tensor_names if key_regex.match(name)]
 
+    max_file_size = max_file_size_gb * (1024 ** 3) 
+    current_file_size = 0
     new_data = {}
+    file_count = 0
+
     for tensor_name in tqdm(tensor_names):
         if "weight_scale_inv" not in tensor_name:
             tensor = get_tensor(tensor_name, org_paths, weight_map)
-            current_total_size += calculate_tensor_size(tensor)
-            index_data["weight_map"][tensor_name] = new_safetensors_name
-            desc_data[tensor_name] = "FLOAT"  # 假设所有新张量都是FLOAT类型
+            tensor_size = calculate_tensor_size(tensor)
+            current_total_size += tensor_size
             
             mod_name = get_prefix(tensor_name)
             if mod_name + ".weight_scale_inv" in tensor_names:
                 weight_scale_inv = get_tensor(mod_name + ".weight_scale_inv", org_paths, weight_map)
                 tensor = weight_dequant(tensor, weight_scale_inv)
+
+            # 如果当前文件大小超过限制，保存当前文件并开始新文件
+            if (current_file_size + tensor_size )> max_file_size and new_data:
+                file_name = f"{safetensors_prefix}-{file_count+1}.safetensors"
+                save_file(new_data, os.path.join(target_dir, file_name))
+                # 更新索引
+                for name in new_data.keys():
+                    index_data["weight_map"][name] = file_name
+                    desc_data[name] = "FLOAT"
+                new_data = {}
+                current_file_size = 0
+                file_count += 1
+
             new_data[tensor_name] = tensor
-    
-    save_file(new_data, os.path.join(target_dir, new_safetensors_name))
+            current_file_size += tensor_size
+
+    # 保存最后一个文件
+    if new_data:
+        file_name = f"{safetensors_prefix}-{file_count+1}.safetensors"
+        save_file(new_data, os.path.join(target_dir, file_name))
+        for name in new_data.keys():
+            index_data["weight_map"][name] = file_name
+            desc_data[name] = "FLOAT"
+
     index_data["metadata"]["total_size"] = current_total_size
     json_safe_dump(index_data, index_path, indent=4)
     json_safe_dump(desc_data, desc_path, indent=4)
@@ -124,5 +125,5 @@ if __name__ == "__main__":
     
     args = parser.parse_args()
     
-    add_safetensors(args.float_dir, args.quant_dir, "mtp.safetensors", r'model\.layers\.61\..*')
+    add_safetensors(args.float_dir, args.quant_dir, "mtp", max_file_size_gb = 5, key_pattern = r'model\.layers\.61\..*')
     

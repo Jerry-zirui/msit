@@ -14,6 +14,7 @@ from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlierConfig, AntiOutl
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
 from msmodelslim.tools.logger import set_logger_level
 
+
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument('--model_path', type=str, help="model and tokenizer path"),
@@ -23,6 +24,7 @@ def parse_args():
     parser.add_argument('--calib_dataset', type=str, default="./calib_prompt.json")
     parser.add_argument('--fp8', action='store_true')
     parser.add_argument('--bf16', action='store_true')
+    parser.add_argument('--add_mtp', action='store_true')
     return parser.parse_args()
 
 def custom_hook(model_config):
@@ -131,3 +133,9 @@ custom_hooks = {
 }
 copy_config_files(input_path=args.model_path, output_path=args.save_path, quant_config=quant_config, custom_hooks=custom_hooks)
 pbar.update(1)
+
+if args.add_mtp:
+    from .add_mtp import add_safetensors
+    # 添加MTP结构到浮点模型上
+    add_safetensors(args.model_path, args.save_path, "mtp", max_file_size_gb = 5, key_pattern = r'model\.layers\.61\..*')
+
