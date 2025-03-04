@@ -529,7 +529,7 @@ class Calibrator(object):
             def forward(self, x):
                 return x
 
-        self.model.save_pretrained(output_path, state_dict=EmptyModule().state_dict())     
+        # 暂时注释vllm保存逻辑，以解决与MindIE保存逻辑的冲突 self.model.save_pretrained()
 
     def generate_weight_of_model(self, model, weight_of_module_generator):
         with tqdm(desc='Collect quant param', total=sum(1 for _, _ in self.model.named_modules())) as progress:
