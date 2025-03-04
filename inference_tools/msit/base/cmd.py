@@ -16,8 +16,8 @@ from sys import argv
 from abc import ABC, abstractmethod
 from argparse import RawTextHelpFormatter
 
-from msit.common.constants import MsgConst
-from msit.common.exceptions import MsitException
+from msit.utils.constants import MsgConst
+from msit.utils.exceptions import MsitException
 
 
 class MsitCommand(ABC):
@@ -25,7 +25,10 @@ class MsitCommand(ABC):
         self.prog_name = prog_name
         self.help_info = help_info
         self.add_subcommand_level = 0
-        self.subparsers = None
+        self.subparser = None
+        self.formatter_class = RawTextHelpFormatter
+        self.match_command_map = {}
+        self.name_command_help = []
 
     @property
     def input_keyword(self):
@@ -34,18 +37,12 @@ class MsitCommand(ABC):
         else:
             raise MsitException(MsgConst.INVALID_ARGU, "Subcommand level must be a positive integer.")
 
-    def add_subcommand(self, sub_command):
-        if not isinstance(sub_command, MsitCommand):
-            raise MsitException(MsgConst.INVALID_DATA_TYPE, "Sub-command must be an instance of MsitCommand.")
-        if not self.subparsers:
-            raise MsitException(MsgConst.INVALID_ARGU, "Subparsers not initialized. Call add_subparsers() first.")
-        parser = self.subparsers.add_parser(sub_command.prog_name, help=sub_command.help_info, \
-                                            formatter_class=RawTextHelpFormatter)
-        sub_command.add_arguments(parser)
-
-    @abstractmethod
-    def add_arguments(self, parser):
-        pass
+    def register(self):
+        if self.input_keyword in self.match_command_map:
+            self.match_command_map[self.input_keyword].register(self.subparser)
+        else:
+            for name, help in self.name_command_help:
+                self.subparser.add_parser(name, help=help)
 
     def execute(self, args):
         pass
