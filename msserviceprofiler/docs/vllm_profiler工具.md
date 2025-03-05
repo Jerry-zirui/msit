@@ -68,30 +68,30 @@ WAITING+、RUNNING+、FINIEHED+：请求状态名称，数字-1表示当前状�
 ```
 
 ### 3. kv cache数据
-① Allocate，表示请求分配kvcache block字段
+① Allocate，表示请求分配KVCache block字段
 ```
-domain：表示当前为kvcache相关信息
+domain：表示当前为KVCache相关信息
 rid: 请求ID
-block_num: 分配的block数量
+deviceBlock: 分配的block数量
 ```
 
 ② AppendSlots，表示请求过程中新增内存进行缓存的字段
 ```
-domain：表示当前为kvcache相关信息
+domain：表示当前为KVCache相关信息
 rid: 请求ID
-block_num: 追加的block数量
+deviceBlock: 追加的block数量
 ```
 
 ③ Free，请求过程中释放的缓存字段
 ```
-domain：表示当前为kvcache相关信息
+domain：表示当前为KVCache相关信息
 rid: 请求ID
-block_num: 释放的block数量
+deviceBlock: 释放的block数量
 ```
 
 ④ GetCacheHitRate，请求过程中缓存的命中率
 ```
-domain：表示当前为kvcache相关信息
+domain：表示当前为KVCache相关信息
 cpuHitCache: cpu缓存命中率
 gpuHitCache: gpu缓存命中率
 ```
