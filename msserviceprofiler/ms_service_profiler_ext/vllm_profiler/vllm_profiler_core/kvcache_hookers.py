@@ -84,5 +84,5 @@ class KVCacheManagerHook(VLLMHookerBase):
         self.do_hook([LLMEngine._get_stats], get_stats_maker)
         
         
-KVCache_hookers = [KVCacheManagerHook]
+kvcache_hookers = [KVCacheManagerHook]
         
