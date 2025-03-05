@@ -312,10 +312,6 @@ class CompareDataATB(CompareDataParse):
     def _get_token_path_name(self, token_id) -> str:
         return self.token_path_map.get(token_id)
 
-    def _has_warm_up(self):
-        # 有 warm up 的话，0号文件夹中就是 warm up 的内容了。1号文件夹包含0,1个toekn
-        return len(self.topo_files) > 1
-
     def _has_prefill(self):
         # 有 prefill 的话，第一个文件夹包含0,1 两个toekn
         return len(self.topo_files) > 1
@@ -323,17 +319,13 @@ class CompareDataATB(CompareDataParse):
     def _get_token_ids(self, tokens_path, token_id):
         token_path_ids = DataUtils.get_token_ids(tokens_path, token_id)
         logger.debug("%s", str(token_path_ids))
-        self.start_path_id = 1 if self._has_warm_up() else 0
-        warm_up_path_id = 0 if self._has_warm_up() else None
+        self.start_path_id = 0
 
         for tokenid in token_path_ids:
             if not tokenid.isdigit():
                 self.token_path_map[tokenid] = tokenid
                 continue
             token_index = int(tokenid)
-            if token_index == warm_up_path_id:
-                self.token_path_map["warmup"] = tokenid
-                continue
 
             if self._has_prefill():
                 if token_index == self.start_path_id:
