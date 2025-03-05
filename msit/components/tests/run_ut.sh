@@ -31,6 +31,16 @@ install_packages() {
         pip install pytest-cov
     fi
 
+    if ! pip show pandas &> /dev/null; then
+        echo "pandas not found, trying to install..."
+        pip install "pandas<2.0"
+    fi
+
+    if ! pip show tabulate &> /dev/null; then
+        echo "tabulate not found, trying to install..."
+        pip install tabulate
+    fi
+
     if [[ "$PYTHON3_VERSION" = "7" ]]; then
         pip install numpy==1.21.6
     elif [[ "$PYTHON3_VERSION" = "8" ]]; then
@@ -48,6 +58,7 @@ init_msit_env() {
     export PYTHONPATH=${COMPONENTS_DIR}/llm:${PYTHONPATH}
     export PYTHONPATH=${COMPONENTS_DIR}/profile/msprof:${PYTHONPATH}
     export PYTHONPATH=${COMPONENTS_DIR}/tensor_view:${PYTHONPATH}
+    export PYTHONPATH=${COMPONENTS_DIR}/debug/surgeon:${PYTHONPATH}
 }
 
 run_single_module_ut() {
