@@ -28,13 +28,13 @@ export SERVICE_PROF_CONFIG_PATH=ms_service_profiler_config.json
     "profiler_level": 100
 }
 ```
-4. 可选：指定卡运行命令，例如`export ASCEND_RT_VISIBIE_DEVICES=1`为指定1卡运行
+4. 可选：指定卡运行命令，例如`export ASCEND_RT_VISIBLE_DEVICES=1`为指定1卡运行
 5. 拉取vllm框架，发送请求，在步骤3中的ms_service_profiler_config.json设置的`${logs_prof}`路径下，会落盘profiling数据
 6. 调用`msprof --export=on --output=${logs_prof}/PROF_xxx_xxx_xxx`命令行处理`${logs_prof}`目录下所有的落盘数据，生成msproftx.db文件
 
 # 结果说明
 ### 1. 执行推理处理时间数据
-① ModelExec，表示模型执行时间
+① modelExec，表示模型执行时间
 ```
 rid: 请求ID
 batch_type: batch类型
@@ -82,7 +82,7 @@ rid: 请求ID
 block_num: 追加的block数量
 ```
 
-③ Rree，请求过程中释放的缓存字段
+③ Free，请求过程中释放的缓存字段
 ```
 domain：表示当前为kvcache相关信息
 rid: 请求ID
