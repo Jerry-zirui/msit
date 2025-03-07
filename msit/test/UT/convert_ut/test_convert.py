@@ -89,12 +89,12 @@ class TestConvert(unittest.TestCase):
         else:
             sys.argv.append("test")
         sys.argv.extend(
-            ["--model", TEST_ONNX_FILE, "--framework", "5", "--soc_version", "Ascend310P3", "--output", "test"]
+            ["--model", TEST_ONNX_FILE, "--framework", "5", "--soc_version", "Ascend310P3", "--output", "test_output"]
         )
         args = parser.parse_args()
         cmds = gen_convert_cmd(conf_args, args, backend="atc")
         real_model_path = os.path.abspath(TEST_ONNX_FILE)
-        real_output = os.path.abspath("test")
+        real_output = os.path.abspath("test_output")
         assert cmds == [
             "atc",
             "--model=" + real_model_path,
@@ -110,11 +110,11 @@ class TestConvert(unittest.TestCase):
             sys.argv = sys.argv[:1]
         else:
             sys.argv.append("test")
-        sys.argv.extend(["--model", TEST_ONNX_FILE, "--job_type", "1", "--framework", "5", "--output", "test"])
+        sys.argv.extend(["--model", TEST_ONNX_FILE, "--job_type", "1", "--framework", "5", "--output", "test_output"])
         args = parser.parse_args()
         cmds = gen_convert_cmd(conf_args, args, backend="aoe")
         real_model_path = os.path.abspath(TEST_ONNX_FILE)
-        real_output = os.path.abspath("test")
+        real_output = os.path.abspath("test_output")
         assert cmds == ["aoe", "--model=" + real_model_path, "--framework=5", "--job_type=1", "--output=" + real_output]
 
     def test_gen_convert_cmd_when_backend_invalid_backend(self):
