@@ -26,6 +26,8 @@ from msmodelslim.pytorch.llm_ptq.accelerate_adapter import (PrepareWeight,
                                                             replace_device_align_hook_if_needed)
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import (judge_model_with_accelerate,
                                                                   judge_module_with_accelerate)
+from .. import attention_mask_context
+from ..utils.padding_filter import padding_filter_context
 
 try:
     import torch_npu
@@ -118,9 +120,9 @@ def replace_rms_norm(model: nn.Module, norm_class_name: str):
 def is_model_multimodal(model):
     if not hasattr(model.config, 'architectures'):
         return False
-    if (model.config.architectures[0] == 'LlavaForConditionalGeneration' or 
-        (model.config.architectures[0] == 'QWenLMHeadModel' and 
-        hasattr(model.config, 'visual'))):
+    if (model.config.architectures[0] == 'LlavaForConditionalGeneration' or
+            (model.config.architectures[0] == 'QWenLMHeadModel' and
+             hasattr(model.config, 'visual'))):
         return True
     elif (model.config.architectures[0] == 'Qwen2VLForConditionalGeneration'):
         return True
@@ -174,7 +176,7 @@ class AntiOutlier(object):
                     f"cfg param `disable_anti_names` has invalid name {name}, "
                     "please check your anti_outlier config."
                 )
-      
+
         self.with_accelerate = judge_model_with_accelerate(model)
 
         self.cfg = cfg
@@ -258,7 +260,7 @@ class AntiOutlier(object):
                 ProcessHook.GET_NORM_LINEAR_SUBGRAPH] is None:
                 # 不要保存为成员变量，内部会引用模型以及模型的子模块，导致这些模块的参数正常无法释放
                 dag = extract_dag(self.model, dummy_input,
-                                hook_nodes=norm_class, anti_method=self.cfg.anti_method)
+                                  hook_nodes=norm_class, anti_method=self.cfg.anti_method)
                 self.norm_linear_subgraph = dag.get_norm_linear_subgraph()
                 if self.cfg.anti_method in ['m4', 'm6']:
                     self.linear_linear_subgraph = dag.get_linear_linear_subgraph()
@@ -291,7 +293,7 @@ class AntiOutlier(object):
         coming_min = torch.min(tensor, dim=0)[0]  # [C]
 
         stat_dict = act_stats[name]
-    
+
         if self.cfg.anti_method == 'm6' and self.is_flex_enabled(self.cfg.flex_config):
             if TENSOR not in act_stats[name]:
                 act_stats[name][TENSOR] = [tensor.to("cpu").reshape(-1, tensor.shape[-1])]
@@ -387,7 +389,8 @@ class AntiOutlier(object):
             inputs = self.calib_data[i]
             if not self.is_context_embedder_model:
                 input_dict = self.trans_to_dict(inputs)
-                self.model(**input_dict)
+                with attention_mask_context(input_dict.get("attention_mask", None)), padding_filter_context():
+                    self.model(**input_dict)
             else:
                 self.model(**inputs)
 
@@ -471,7 +474,7 @@ class AntiOutlier(object):
             for s in sub_tokens:
                 cur_mod = getattr(cur_mod, s)
             setattr(cur_mod, tokens[-1], module)
-            
+
         block_dict = {
             "QWenBlock": QuantV2QwenBlock,
             "VisualAttentionBlock": QuantVisualAttentionBlock,
@@ -513,11 +516,11 @@ class AntiOutlier(object):
             num_attention_heads = self.get_num_attention_heads()
             fusion_kwargs = {}
         scale_min = SCALE_MIN_LLM
-        
+
         if self.is_context_embedder_model:
             fusion_kwargs = _PREDEFINED_FUSION_KWARGS
             scale_min = SCALE_MIN_SD3
-        
+
         for norm_name_group in tqdm(self.norm_linear_subgraph.keys()):
             linear_names = self.norm_linear_subgraph[norm_name_group]
             if isinstance(norm_name_group, str):

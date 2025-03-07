@@ -21,6 +21,7 @@ from ascend_utils.common.security.type import check_mapping_element
 from ascend_utils.common.security import check_element_type, check_type, get_write_directory, check_int
 
 from msmodelslim import logger as msmodelslim_logger
+from msmodelslim.pytorch.llm_ptq import attention_mask_context
 from msmodelslim.pytorch.llm_ptq.hooks.factory import is_deepseek_v2_chat, is_deepseek_v2_lite, \
     cutting_method_registry
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.layer_config_manager import LayerConfigManager
@@ -38,6 +39,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.kv_cache_utils import (
     set_kvcache_vari_func, new_forward
 )
+from msmodelslim.pytorch.llm_ptq.utils.padding_filter import padding_filter_context
 from msmodelslim.pytorch.llm_sparsequant.sparsequant_modules import LinearSparseQuantizer
 from msmodelslim.pytorch.lowbit.atomic_power_outlier import \
     quant_one_weight_by_outliers as quant_one_weight_by_outliers_low_bit
@@ -273,7 +275,7 @@ class Calibrator(object):
                 key_min, value_min = torch.chunk(kv_min, 2, dim=0)
             else:
                 key_max, value_max, key_min, value_min = \
-                cutting_method_registry.default_cut(comming_max, comming_min, in_hidden_size)
+                    cutting_method_registry.default_cut(comming_max, comming_min, in_hidden_size)
 
             # 获取k_name和v_name
             k_name = 'k_proj'
@@ -506,7 +508,7 @@ class Calibrator(object):
                                  "please check it.")
             elif SAVE_TYPE_SAFE_TENSOR in save_type:
                 self.logger.error("W4A8_DYNAMIC quantization does not support saving to numpy format, "
-                                    "defaulting to `{SAVE_TYPE_SAFE_TENSOR}` type.")
+                                  "defaulting to `{SAVE_TYPE_SAFE_TENSOR}` type.")
                 save_type = [SAVE_TYPE_SAFE_TENSOR]
         if part_file_size is not None:
             check_int(part_file_size, min_value=1)
@@ -532,9 +534,11 @@ class Calibrator(object):
                 enable_fa_quantizer_record(self.model)
 
             if isinstance(data, tuple) or isinstance(data, list):
-                self.model(*data)
+                with attention_mask_context(data[1] if len(data) > 1 else None), padding_filter_context():
+                    self.model(*data)
             elif isinstance(data, dict):
-                self.model(**data)
+                with attention_mask_context(data.get("attention_mask", None)), padding_filter_context():
+                    self.model(**data)
 
             if not amp_done and self.cfg.use_amp:
                 self.run_amp()
@@ -562,7 +566,7 @@ class Calibrator(object):
                         module.fp_weight = module.weight.cpu().clone()
                         kwargs = {
                             'powerquant': self.cfg.nonuniform,
-                            'fraction': self.cfg.fraction, 
+                            'fraction': self.cfg.fraction,
                             'num_bits': self.cfg.w_bit,
                             'isolate_outlier_amax': False,
                             'per_channel': not self.cfg.mm_tensor,
@@ -593,9 +597,8 @@ class Calibrator(object):
                         module.has_init_quant_para = True
                         with torch.no_grad():
                             module.weight[:] = recovered_weight[:]
-                        
+
                         module.weight_quant_flag = True
-                        
 
     def run_amp(self):
         max_input_dict = {}
@@ -648,7 +651,7 @@ class Calibrator(object):
                         self.logger.info(f"Running in Data-Free mode, quantizing the layer: {name}")
                         kwargs = {
                             'powerquant': self.cfg.nonuniform,
-                            'fraction': self.cfg.fraction, 
+                            'fraction': self.cfg.fraction,
                             'num_bits': self.cfg.w_bit,
                             'isolate_outlier_amax': False,
                             'per_channel': not self.cfg.mm_tensor,
