@@ -202,14 +202,14 @@ class LayerSelector:
         '''
 
         self.logger = msmodelslim_logger
+        if not isinstance(model, nn.Module):
+            raise TypeError("model must be nn.Module, please check it.")
         self.model = model
         if layer_names is None:
             self.layer_names = get_all_linear_conv_module(model)
         else:
             self.layer_names = list(set(layer_names))
         check_type(range_method, str, param_name="range_method")
-        if not isinstance(model, nn.Module):
-            raise TypeError("model must be nn.Module, please check it.")
         check_layer_names(model, self.layer_names)
         self.range_method = RangeMethodFactory.create_method(range_method)
         self.layer_scores = None
