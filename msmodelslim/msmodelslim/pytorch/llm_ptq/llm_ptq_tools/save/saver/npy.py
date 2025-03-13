@@ -78,10 +78,14 @@ class NpySaver(BaseSaver):
             self.quant_bias_writer.write(name, data)
         elif name.endswith('.deq_scale'):
             self.deq_scale_writer.write(name, data)
-        elif name.endswith('.input_scale') or name.endswith('.weight_scale'):
+        elif name.endswith('.input_scale'):
             self.input_scale_writer.write(name, data)
-        elif name.endswith('.input_offset') or name.endswith('.weight_offset'):
+        elif name.endswith('.weight_scale'):
+            self.weight_scale_writer.write(name, data)
+        elif name.endswith('.input_offset'):
             self.input_offset_writer.write(name, data)
+        elif name.endswith('.weight_offset'):
+            self.weight_offset_writer.write(name, data)
         elif name.endswith('.kv_cache_scale'):
             self.kv_cache_scale_writer.write(name, data)
         elif name.endswith('.kv_cache_offset'):
