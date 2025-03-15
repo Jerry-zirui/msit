@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import csv
 import json
 from functools import wraps
@@ -20,26 +19,27 @@ from functools import wraps
 import yaml
 import numpy as np
 import pandas as pd
-from onnx import load_model, save_model
-from onnxruntime import SessionOptions, GraphOptimizationLevel, InferenceSession
 
-from msit.common.exceptions import MsitException
-from msit.common.dependencies import import_tensorflow
-from msit.common.constants import PathConst, MsgConst, DumpConst
-from msit.utils.path import MsitPath, change_permission
+from msit.utils.dependencies import dependent
+from msit.utils.toolkits import get_file_size
+from msit.utils.exceptions import MsitException
+from msit.utils.path import MsitPath, change_permission, AUTHORITY_FILE, AUTHORITY_DIR
+from msit.utils.constants import PathConst, MsgConst
 
-tf = import_tensorflow()
+_LOAD_ERROR = "Failed to load the path {} using <{}>."
+_SAVE_ERROR = "Failed to save {} to {} using <{}>. Please check permissions or disk space."
 
 
 class SafelyOpen:
-    def __init__(self, file_path, mode, file_size_limitation=None, suffix=None, encoding="utf-8"):
-        self.file_path = MsitPath(file_path, PathConst.FILE, mode, file_size_limitation, suffix).check()
+    def __init__(self, file_path, mode, file_size_limitation=None, suffix=None, path_exist=True, encoding="utf-8"):
+        self.file_path = MsitPath(file_path, PathConst.FILE, mode, file_size_limitation, suffix).check(
+            path_exist=path_exist)
         self.mode = mode
         self.encoding = encoding
         self._file = None
 
     def __enter__(self):
-        if PathConst.BINARY_MODE not in self.mode:
+        if "b" not in self.mode:
             self._file = open(self.file_path, self.mode, encoding=self.encoding)
         else:
             self._file = open(self.file_path, self.mode)
@@ -65,7 +65,7 @@ def _load_file(mode, file_size, file_suffix, use_safely_open: bool, encoding="ut
                     path = MsitPath(path, PathConst.FILE, mode, file_size, file_suffix).check()
                     return func(path, *args, **kwargs)
             except Exception as e:
-                raise MsitException(MsgConst.IO_FAILURE, MsgConst.LOAD_ERROR.format(path, func.__name__)) from e
+                raise MsitException(MsgConst.IO_FAILURE, _LOAD_ERROR.format(path, func.__name__)) from e
         return wrapper
     return decorator
 
@@ -78,7 +78,7 @@ def _load_dir(dir_size):
             try:
                 return func(path, *args, **kwargs)
             except Exception as e:
-                raise MsitException(MsgConst.IO_FAILURE, MsgConst.LOAD_ERROR.format(path, func.__name__)) from e
+                raise MsitException(MsgConst.IO_FAILURE, _LOAD_ERROR.format(path, func.__name__)) from e
         return wrapper
     return decorator
 
@@ -89,15 +89,15 @@ def _save_file(mode, file_size, file_suffix, use_safely_open: bool):
         def wrapper(data, path, *args, **kwargs):
             try:
                 if use_safely_open:
-                    with SafelyOpen(path, mode, file_size, file_suffix) as f:
+                    with SafelyOpen(path, mode, file_size, file_suffix, path_exist=False) as f:
                         func(data, f, *args, **kwargs)
                 else:
-                    path = MsitPath(path, PathConst.FILE, mode, file_size, file_suffix).check()
+                    path = MsitPath(path, PathConst.FILE, mode, file_size, file_suffix).check(path_exist=False)
                     func(data, path, *args, **kwargs)
             except Exception as e:
                 raise MsitException(MsgConst.IO_FAILURE, \
-                                    MsgConst.SAVE_ERROR.format(data.__class__.__name__, path, func.__name__)) from e
-            change_permission(path, PathConst.AUTHORITY_FILE)
+                                    _SAVE_ERROR.format(data.__class__.__name__, path, func.__name__)) from e
+            change_permission(path, AUTHORITY_FILE)
         return wrapper
     return decorator
 
@@ -106,40 +106,62 @@ def _save_dir(dir_size):
     def decorator(func):
         @wraps(func)
         def wrapper(data, path, *args, **kwargs):
-            path = MsitPath(path, PathConst.DIR, "w", dir_size).check()
+            path = MsitPath(path, PathConst.DIR, "w", dir_size).check(path_exist=False)
             try:
                 func(data, path, *args, **kwargs)
             except Exception as e:
                 raise MsitException(MsgConst.IO_FAILURE, \
-                                    MsgConst.SAVE_ERROR.format(data.__class__.__name__, path, func.__name__)) from e
-            change_permission(path, PathConst.AUTHORITY_DIR)
+                                    _SAVE_ERROR.format(data.__class__.__name__, path, func.__name__)) from e
+            change_permission(path, AUTHORITY_DIR)
         return wrapper
     return decorator
 
 
-@_load_file("r", PathConst.SIZE_20G, PathConst.SUFFIX_ONNX, use_safely_open=False)
+@_load_file("r", PathConst.SIZE_30G, PathConst.SUFFIX_ONNX, use_safely_open=False)
 def load_onnx_model(model_path):
-    return load_model(model_path)
+    onnx = dependent.get("onnx")
+    return onnx.load_model(model_path)
 
 
-@_load_file("r", PathConst.SIZE_20G, PathConst.SUFFIX_ONNX, use_safely_open=False)
-def load_onnx_session(model_path, onnx_fusion_switch=True, provider=PathConst.CPUEXECUTE):
-    options = SessionOptions()
+@_load_file("r", PathConst.SIZE_30G, PathConst.SUFFIX_ONNX, use_safely_open=False)
+def load_onnx_session(model_path, onnx_fusion_switch=True, provider="CPUExecutionProvider"):
+    ort = dependent.get("onnxruntime")
+    options = ort.SessionOptions()
     if not onnx_fusion_switch:
-        options.graph_optimization_level = GraphOptimizationLevel.ORT_DISABLE_ALL
-    return InferenceSession(model_path, sess_options=options, providers=[provider])
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    return ort.InferenceSession(model_path, sess_options=options, providers=[provider])
+
+
+@_load_file("r", PathConst.SIZE_30G, PathConst.SUFFIX_OM, use_safely_open=False)
+def load_om_model(model_path):
+    pass
 
 
 @_save_file("w", None, PathConst.SUFFIX_ONNX, use_safely_open=False)
 def save_onnx_model(onnx_model, save_path):
+    onnx = dependent.get("onnx")
     model_size = onnx_model.ByteSize()
-    save_external_flag = model_size < 0 or model_size > DumpConst.MAX_PROTOBUF_2G
-    save_model(onnx_model, save_path, save_as_external_data=save_external_flag)
+    save_external_flag = model_size > PathConst.SIZE_2G
+    onnx.save_model(onnx_model, save_path, save_as_external_data=save_external_flag)
+
+
+@_load_file("r", PathConst.SIZE_30G, PathConst.SUFFIX_PROTOTXT, use_safely_open=False)
+def load_caffe_model(model_path, weight_path):
+    caffe = dependent.get("caffe")
+    caffe.set_mode_cpu()
+    return caffe.Net(model_path, weight_path, caffe.TEST)
 
 
 @_load_file("r", PathConst.SIZE_10G, PathConst.SUFFIX_NPY, use_safely_open=False)
 def load_npy(npy_path):
     return np.load(npy_path, allow_pickle=False)
+
+
+def load_npy_from_buffer(raw_data, dtype, shape):
+    try:
+        return np.frombuffer(raw_data, dtype=dtype).reshape(shape)
+    except Exception as e:
+        raise MsitException(MsgConst.IO_FAILURE, "Failed to load npy data from buffer.") from e
 
 
 @_save_file("w", None, PathConst.SUFFIX_NPY, use_safely_open=False)
@@ -154,20 +176,23 @@ def save_bin_from_ndarray(numpy_data: np.ndarray, save_path):
 
 @_load_file("r", PathConst.SIZE_10G, PathConst.SUFFIX_BIN, use_safely_open=False)
 def load_bin_to_ndarray(bin_path, dtype=np.float16, shape=None):
-    if dtype == np.float32 and os.path.getsize(bin_path) == np.prod(shape) * 2:
+    if dtype == np.float32 and get_file_size(bin_path) == np.prod(shape) * 2:
         return np.fromfile(bin_path, dtype=np.float16).astype(np.float32)
     else:
         return np.fromfile(bin_path, dtype=dtype)
 
 
-@_load_dir(PathConst.SIZE_50G)
-def load_saved_model():
-    pass
-
-
-@_save_dir(PathConst.SIZE_50G)
-def save_saved_model():
-    pass
+@_load_file("rb", PathConst.SIZE_30G, PathConst.SUFFIX_PB, use_safely_open=False)
+def load_pb_frozen_graph_model(model_path):
+    pons = dependent.get_tensorflow()
+    if None not in pons:
+        tf, _, _ = pons
+        data = tf.compat.v1.gfile.GFile(model_path, "rb").read()
+        graph_def = tf.compat.v1.GraphDef()
+        graph_def.ParseFromString(data)
+        tf.compat.v1.import_graph_def(graph_def, name="")
+        return graph_def
+    return None
 
 
 @_load_file("r", PathConst.SIZE_500M, PathConst.SUFFIX_YAML, use_safely_open=True)
@@ -180,7 +205,7 @@ def save_yaml(yaml_data, f):
     yaml.dump(yaml_data, f)
 
 
-@_load_file("r", PathConst.SIZE_500M, PathConst.SUFFIX_JSON, use_safely_open=True)
+@_load_file("r", PathConst.SIZE_2G, PathConst.SUFFIX_JSON, use_safely_open=True)
 def load_json(f):
     return json.load(f)
 

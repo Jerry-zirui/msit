@@ -13,32 +13,37 @@
 # limitations under the License.
 
 import os
-from re import match
+import re
 from pathlib import Path
+from shutil import disk_usage
 from stat import S_IMODE, S_IRUSR, S_IWGRP, S_IWOTH, S_IWUSR, S_IXUSR
 
-from msit.common.log import logger
-from msit.common.exceptions import MsitException
-from msit.common.constants import PathConst, MsgConst
-from msit.utils.toolkits import convert_bytes
+from msit.utils.log import logger
+from msit.utils.exceptions import MsitException
+from msit.utils.constants import PathConst, MsgConst
+from msit.utils.toolkits import convert_bytes, is_file, is_dir, join_path
+
+_MAX_PATH_LENGTH = 4096
+_MAX_LAST_NAME_LENGTH = 255
+_VALID_PATH_PATTERN = r"^(?!.*\.\.)[a-zA-Z0-9_.:/-]+$"
+
+_MODE_READ = ["r", "rb"]
+_MODE_WRITE = ["w", "wb", "a", "ab", "a+"]
+_MODE_EXEC = ["e"]
+_MODE = _MODE_READ + _MODE_WRITE + _MODE_EXEC
+AUTHORITY_DIR = 0o750
+AUTHORITY_FILE = 0o640
 
 
 class MsitPath:
-    def __init__(self, path: str, path_type, mode, size_limitation=None, suffix=None, max_dir_depth=5):
+    def __init__(self, path: str, path_type: str, mode: str, size_limitation: int = None, suffix: str = None, 
+                 max_dir_depth=5):
         self.path = path
         self.path_type = self._check_path_type(path_type)
         self.mode = self._check_mode(mode)
         self.size_limitation = self._check_positive_int(size_limitation) if size_limitation else None
         self.suffix = suffix
         self.max_dir_depth = self._check_positive_int(max_dir_depth)
-
-    @property
-    def is_file(self):
-        return os.path.isfile(self.path)
-
-    @property
-    def is_dir(self):
-        return os.path.isdir(self.path)
 
     @staticmethod
     def _check_path_type(path_type):
@@ -50,8 +55,8 @@ class MsitPath:
 
     @staticmethod
     def _check_mode(mode):
-        if mode not in PathConst.MODE:
-            raise MsitException(MsgConst.INVALID_ARGU, f"Mode must be one of {PathConst.MODE}, currently: {mode}.")
+        if mode not in _MODE:
+            raise MsitException(MsgConst.INVALID_ARGU, f"Mode must be one of {_MODE}, currently: {mode}.")
         return mode
 
     @staticmethod
@@ -79,27 +84,31 @@ class MsitPath:
         owner_id = path_stat.st_uid
         group_owner_id = path_stat.st_gid
         if owner_id != os.geteuid() or group_owner_id not in os.getgroups():
-            raise MsitException(MsgConst.RISK_ALERT, f"The current user isn't the owner or group owner of {path}.")
+            if os.geteuid() == 0:
+                logger.warning(f"The current user isn't the owner or group owner of {path}, "
+                               "but continuing execution as root.")
+            else:
+                raise MsitException(MsgConst.RISK_ALERT, f"The current user isn't the owner or group owner of {path}.")
         permission = S_IMODE(path_stat.st_mode)
         cls._check_write_permission_for_group_others(path, permission)
-        if mode in PathConst.MODE_READ:
+        if mode in _MODE_READ:
             if not bool(permission & S_IRUSR):
                 raise MsitException(MsgConst.NO_PERMISSION, \
                                     f"The current user is not authorized to read the path: {path}.")
-        if mode in PathConst.MODE_WRITE:
+        if mode in _MODE_WRITE:
             if not bool(permission & S_IWUSR):
                 raise MsitException(MsgConst.NO_PERMISSION, \
                                     f"The current user is not authorized to write the path: {path}.")
-        if mode == PathConst.MODE_EXEC:
+        if mode in _MODE_EXEC:
             if not bool(permission & S_IXUSR):
                 raise MsitException(MsgConst.NO_PERMISSION, \
                                     f"The current user is not authorized to execute the path: {path}.")
 
-    def check(self):
+    def check(self, path_exist=True, skip_softlink=False):
         self.path = os.path.abspath(os.path.normpath(self.path))
 
-        if self.mode in PathConst.MODE_WRITE:
-            parent_dir = os.path.dirname(self.path)
+        if self.mode in _MODE_WRITE and not path_exist:
+            parent_dir = os.path.abspath(join_path(self.path, os.pardir))
             self._check_path_exist(parent_dir)
             if not os.path.isdir(parent_dir):
                 raise MsitException(MsgConst.INVALID_ARGU, f"The parent directory {parent_dir} is not valid.")
@@ -107,18 +116,18 @@ class MsitPath:
         else:
             self._check_path_exist(self.path)
             if self.path_type == PathConst.FILE:
-                if not self.is_file:
+                if not is_file(self.path):
                     raise MsitException(MsgConst.INVALID_ARGU, f"The path {self.path} is not a file.")
                 self._check_file_size()
             elif self.path_type == PathConst.DIR:
-                if not self.is_dir:
+                if not is_dir(self.path):
                     raise MsitException(MsgConst.INVALID_ARGU, f"The path {self.path} is not a directory.")
                 self._check_dir_size()
             self._check_permission(self.path, self.mode)
-
-        self.path = self._check_soft_link()
-        self._check_path_length()
+        if not skip_softlink:
+            self.path = self._check_soft_link()
         self._check_special_chars()
+        self._check_path_length()
 
         if self.path_type == PathConst.FILE:
             self._check_file_suffix()
@@ -129,28 +138,28 @@ class MsitPath:
     def _check_soft_link(self):
         if os.path.islink(self.path):
             real_path = os.path.realpath(self.path)
-            logger.info(f"Found a symlink, path {self.path} points to {real_path}.")
+            logger.warning(f"Found a symlink, path {self.path} points to {real_path}.")
             return real_path
         return self.path
 
     def _check_path_length(self):
-        if len(self.path) > PathConst.MAX_PATH_LENGTH:
+        if len(self.path) > _MAX_PATH_LENGTH:
             raise MsitException(MsgConst.RISK_ALERT, \
                                 f"Current path length ({len(self.path)}) exceeds "
-                                f"the limit ({PathConst.MAX_PATH_LENGTH}).")
+                                f"the limit ({_MAX_PATH_LENGTH}).")
         dir_depth = 0
         for dir_name in self.path.split("/"):
             dir_depth += 1
             if dir_depth > PathConst.MAX_DIR_DEPTH:
                 raise MsitException(MsgConst.RISK_ALERT, f"Exceeded max directory depth ({PathConst.MAX_DIR_DEPTH}).")
-            if len(dir_name) > PathConst.MAX_LAST_NAME_LENGTH:
+            if len(dir_name) > _MAX_LAST_NAME_LENGTH:
                 raise MsitException(MsgConst.RISK_ALERT, \
                                     f"Current {self.path_type} length ({len(dir_name)}) "
-                                    f"exceeds the limit ({PathConst.MAX_LAST_NAME_LENGTH}).")
+                                    f"exceeds the limit ({_MAX_LAST_NAME_LENGTH}).")
 
     def _check_special_chars(self):
-        if not match(PathConst.VALID_PATH_PATTERN, self.path):
-            raise MsitException(MsgConst.INVALID_ARGU, "Path contains special characters.")
+        if not re.match(_VALID_PATH_PATTERN, self.path):
+            raise MsitException(MsgConst.INVALID_ARGU, f"Path {self.path} contains special characters.")
 
     def _check_file_suffix(self):
         if self.suffix and not self.path.endswith(self.suffix):
@@ -167,25 +176,25 @@ class MsitPath:
                                 f"Directory size exceeds the limit ({convert_bytes(self.size_limitation)}).")
 
 
-def get_dir_size(dir_path, max_dir_depth=5):
+def get_dir_size(dir_path, max_dir_depth=PathConst.MAX_DIR_DEPTH):
     total_size = 0
     for root, _, files in os.walk(dir_path):
         current_depth = root[len(dir_path):].count(os.sep)
         if current_depth > max_dir_depth:
-            logger.warning(
+            raise MsitException(
+                MsgConst.RISK_ALERT, \
                 f"Calculated size of {dir_path}, but exceeded max depth ({max_dir_depth}). Current size: {total_size}."
             )
-            return total_size
         for file_name in files:
-            total_size += os.path.getsize(os.path.join(root, file_name))
+            total_size += os.path.getsize(join_path(root, file_name))
     return total_size
 
 
 def make_dir(dir_path):
-    dir_path = MsitPath(dir_path, PathConst.DIR, "w").check()
+    dir_path = MsitPath(dir_path, PathConst.DIR, "w").check(path_exist=False)
     new_dir = Path(dir_path)
     try:
-        new_dir.mkdir(mode=PathConst.AUTHORITY_DIR, exist_ok=True, parents=False)
+        new_dir.mkdir(mode=AUTHORITY_DIR, exist_ok=True, parents=False)
     except OSError as e:
         raise MsitException(MsgConst.IO_FAILURE, \
                             f"Failed to create {dir_path}, please Check if the parent directory of the current "
@@ -199,3 +208,7 @@ def change_permission(path, permission):
         os.chmod(path, permission)
     except PermissionError as e:
         raise MsitException(MsgConst.NO_PERMISSION, f"Failed to set permissions ({permission}) for {path}.") from e
+
+
+def is_enough_disk_space(path, required_space):
+    return disk_usage(path).free < required_space
