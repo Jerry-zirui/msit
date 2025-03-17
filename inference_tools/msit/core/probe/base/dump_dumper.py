@@ -12,3 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from abc import ABC, abstractmethod
+
+from msit.utils.hijack import release
+
+
+class BaseDumper(ABC):
+    def __init__(self):
+        self.handler = []
+
+    @abstractmethod
+    def register_hook(self):
+        pass
+
+    def release_hook(self):
+        for handler_hex in self.handler:
+            release(handler_hex)
