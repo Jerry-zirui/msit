@@ -163,7 +163,8 @@ class FileHanlder:
 
     @staticmethod
     def get_op_field(batch_stage: str, batch_size: int, max_seq_len: int = 0,
-                     prefill_op_data: Optional[Dict]=None, decode_op_data: Optional[Dict] = None) -> Tuple[ModelOpField]:
+                     prefill_op_data: Optional[Dict] = None, 
+                     decode_op_data: Optional[Dict] = None) -> Tuple[ModelOpField]:
         # 获取指定batch size的op 信息
         if batch_stage == "prefill":
             op_info = prefill_op_data
@@ -181,7 +182,7 @@ class FileHanlder:
                 tmp_list = list(op_info.keys())
                 _cur_batch = min(range(len(tmp_list)), key=lambda i: abs(tmp_list[i][0] - batch_size))
                 tmp_list = [k for k in op_info.keys() if tmp_list[_cur_batch][0] == k[0]]
-                _cur_max_seq_len= min(range(len(tmp_list)), key=lambda i: abs(tmp_list[i][1] - max_seq_len))
+                _cur_max_seq_len = min(range(len(tmp_list)), key=lambda i: abs(tmp_list[i][1] - max_seq_len))
                 return tuple(op_info[tmp_list[_cur_max_seq_len]])
         else:
             if batch_size in op_info:

@@ -212,7 +212,7 @@ class PreprocessTool:
         _sum = 0
         _op_count = {}
         _op_param_size = {}  # op_name: [[param1size, param2size,],[第二次调用param1size,第二次调用param2size]]
-        for i, _op_info in enumerate(input_data):
+        for _op_info in enumerate(input_data):
             _tmp_op_name = _op_info[input_index.index("op_name")]
             _tmp_op_count = int(_op_info[input_index.index("call_count")])
             if _tmp_op_name not in _op_count:
@@ -248,7 +248,7 @@ class PreprocessTool:
         _sum = 0
         _op_count = {}
         _op_delta = {}  # op_name: [[第一次执行时间，第二次执行时间]]
-        for i, _op_info in enumerate(input_data):
+        for _op_info in enumerate(input_data):
             _tmp_op_name = _op_info[input_index.index("op_name")]
             _tmp_op_count = int(_op_info[input_index.index("call_count")])
             if _tmp_op_name not in _op_count:
@@ -305,7 +305,7 @@ class PreprocessTool:
                     new_index.append(k)
                     new_row.append(v)
             else:
-                for k, v in _cur_op_default.items():
+                for k, _ in _cur_op_default.items():
                     new_index.append(k)
                     _op_index_on_origin_rows = _op_in_origin_row_index[_op]
                     if "op_name" in k:
