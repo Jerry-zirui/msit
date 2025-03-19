@@ -229,7 +229,10 @@ class ComplexQuantifier:
                 fp_weight, powerquant=self.cfg.nonuniform, fraction=self.cfg.fraction, num_bits=self.cfg.w_bit,
                 per_channel=not self.cfg.mm_tensor)
         if isinstance(module, LowBitLinearQuantizer):
-            fp_weight = module.fp_weight
+            # if module.cfg.model_quant_type == QuantType.W4A8_DYNAMIC:
+            #     pass
+            # else:
+            #     fp_weight = module.fp_weight
             if module.disable_input:
                 res = None, fp_weight, weight_scale, weight_offset
                 return res
@@ -246,10 +249,10 @@ class ComplexQuantifier:
                                                           round_opt=round_opt, device=module.weight.device)
                 quant_weight, _ = fake_quantize_save(first_quant_weight, weight_scale[1], weight_offset[1], bit=4,
                                                             round_opt=round_opt, device=module.weight.device,
-                                                            group_size=self.cfg.group_size)
+                                                            group_size=module.cfg.group_size)
             else:
                 quant_weight, _ = fake_quantize_save(fp_weight, weight_scale, weight_offset, bit=bit,
                                                  round_opt=round_opt, device=module.weight.device,
-                                                 group_size=self.cfg.group_size)
+                                                 group_size=module.cfg.group_size)
         res = quant_weight, fp_weight, weight_scale, weight_offset
         return res

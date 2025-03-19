@@ -74,7 +74,7 @@ from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_wit
 
 HF_HOOK = "_hf_hook"
 STATE_DICT_COPY_DIR = "copy"
-ALLOWED_MIX_TYPES = {"w8a8", "w8a16", "w8a8_dynamic", "float"}
+ALLOWED_MIX_TYPES = {"w8a8", "w8a16", "w8a8_dynamic", "float", "w4a8_dynamic"}
 
 
 class Calibrator(object):
@@ -86,7 +86,8 @@ class Calibrator(object):
                  calib_data=None,
                  disable_level='L0',
                  all_tensors=None,
-                 mix_cfg: Optional[dict] = None):
+                 mix_cfg: Optional[dict] = None,
+                 cfg_store: Optional[dict] = None):
         check_type(model, nn.Module, param_name="model")
         check_type(cfg, QuantConfig, param_name="cfg")
         check_type(disable_level, str, param_name='disable_level')
@@ -161,7 +162,8 @@ class Calibrator(object):
 
         # this initializes is kept for forward compatibility
         # in the future, this will receive a cfg_store object from outside, but now it is None
-        self.cfg_store = None
+        # self.cfg_store = None
+        self.cfg_store = cfg_store
 
         if self.cfg_store is None:
             self.cfg_store = {
@@ -565,21 +567,21 @@ class Calibrator(object):
                         self.logger.info(f"Running in Data-Free mode, quantizing the layer: {name}")
                         module.fp_weight = module.weight.cpu().clone()
                         kwargs = {
-                            'powerquant': self.cfg.nonuniform,
-                            'fraction': self.cfg.fraction, 
-                            'num_bits': self.cfg.w_bit,
+                            'powerquant': module.cfg.nonuniform,
+                            'fraction': module.cfg.fraction, 
+                            'num_bits': module.cfg.w_bit,
                             'isolate_outlier_amax': False,
-                            'per_channel': not self.cfg.mm_tensor,
-                            'use_cuda': True if self.cfg.dev_type == 'gpu' else False,
-                            'use_sigma': self.cfg.use_sigma,
-                            'sigma_factor': self.cfg.sigma_factor,
-                            'open_outlier': self.cfg.open_outlier,
-                            'group_size': self.cfg.group_size,
-                            'w_sym': self.cfg.w_sym,
-                            'use_hqq': self.cfg.hqq
+                            'per_channel': not module.cfg.mm_tensor,
+                            'use_cuda': True if module.cfg.dev_type == 'gpu' else False,
+                            'use_sigma': module.cfg.use_sigma,
+                            'sigma_factor': module.cfg.sigma_factor,
+                            'open_outlier': module.cfg.open_outlier,
+                            'group_size': module.cfg.group_size,
+                            'w_sym': module.cfg.w_sym,
+                            'use_hqq': module.cfg.hqq
                         }
                         if 'progressive' in inspect.signature(quant_one_weight_by_outliers_low_bit).parameters:
-                            kwargs['progressive'] = self.cfg.is_stage_quant
+                            kwargs['progressive'] = module.cfg.is_stage_quant
                             
                         recovered_weight, scale_w, _, offset_w = quant_one_weight_by_outliers_low_bit(
                             module.weight,
@@ -652,21 +654,21 @@ class Calibrator(object):
                         module.fp_weight = module.weight.cpu().clone()
                         self.logger.info(f"Running in Data-Free mode, quantizing the layer: {name}")
                         kwargs = {
-                            'powerquant': self.cfg.nonuniform,
-                            'fraction': self.cfg.fraction, 
-                            'num_bits': self.cfg.w_bit,
+                            'powerquant': module.cfg.nonuniform,
+                            'fraction': module.cfg.fraction, 
+                            'num_bits': module.cfg.w_bit,
                             'isolate_outlier_amax': False,
-                            'per_channel': not self.cfg.mm_tensor,
-                            'use_cuda': True if self.cfg.dev_type == 'gpu' else False,
-                            'use_sigma': self.cfg.use_sigma,
-                            'sigma_factor': self.cfg.sigma_factor,
-                            'open_outlier': self.cfg.open_outlier,
-                            'group_size': self.cfg.group_size,
-                            'w_sym': self.cfg.w_sym,
-                            'use_hqq': self.cfg.hqq
+                            'per_channel': not module.cfg.mm_tensor,
+                            'use_cuda': True if module.cfg.dev_type == 'gpu' else False,
+                            'use_sigma': module.cfg.use_sigma,
+                            'sigma_factor': module.cfg.sigma_factor,
+                            'open_outlier': module.cfg.open_outlier,
+                            'group_size': module.cfg.group_size,
+                            'w_sym': module.cfg.w_sym,
+                            'use_hqq': module.cfg.hqq
                         }
                         if 'progressive' in inspect.signature(quant_one_weight_by_outliers_low_bit).parameters:
-                            kwargs['progressive'] = self.cfg.is_stage_quant
+                            kwargs['progressive'] = module.cfg.is_stage_quant
 
                         recovered_weight, scale_w, _, offset_w = quant_one_weight_by_outliers_low_bit(
                             module.weight,
