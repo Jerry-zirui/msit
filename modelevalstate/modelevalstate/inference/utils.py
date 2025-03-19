@@ -71,7 +71,7 @@ class PreprocessTool:
     def get_all_op_execute_delta(input_data, input_index, field="execute_delta"):
         _op_count = {}
         _op_delta = {}  # op_name: [[param1size, param2size,],[第二次调用param1size,第二次调用param2size]]
-        for i, _op_info in enumerate(input_data):
+        for _op_info in enumerate(input_data):
             _tmp_op_name = _op_info[input_index.index("op_name")]
             _tmp_op_count = int(_op_info[input_index.index("call_count")])
             if _tmp_op_name not in _op_count:

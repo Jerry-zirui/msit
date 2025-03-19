@@ -99,7 +99,7 @@ class CustomOneHotEncoder:
             encode_value = _one_hot_encoder.transform(x[_one_hot_info.name].values.reshape(-1, 1)).toarray()
             column_names = []
             for category in _one_hot_encoder.categories_:
-                for sub_category in category:
+                for __ in category:
                     column_names.append(f"{_one_hot_info.name}__{i}")
             _encode_df = pd.DataFrame(encode_value, columns=column_names)
             x = pd.concat([_encode_df, x], axis=1)

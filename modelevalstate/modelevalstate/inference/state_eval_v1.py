@@ -180,9 +180,15 @@ def demo_predict_v1_with_cache():
     custom_encoder = CustomLabelEncoder(preset_category_data, save_dir=config_path.ohe_path)
     custom_encoder.fit(load=True)
     data_processor = DataProcessor(custom_encoder)
-    res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
+    try:
+        res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
+    except Exception as e:
+        print(f"An error occurred: {e}")
     batch_field = BatchField('prefill', 20, 20.0, 580.0, 29.0)
-    res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
+    try:
+        res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
+    except Exception as e:
+        print(f"An error occurred: {e}")
 
 
 def demo_predict_v1_with_cache_with_simple_data_processor():
@@ -205,8 +211,13 @@ def demo_predict_v1_with_cache_with_simple_data_processor():
     custom_encoder = CustomLabelEncoder(preset_category_data, save_dir=config_path.ohe_path)
     custom_encoder.fit(load=True)
     data_processor = DataProcessor(custom_encoder)
-    res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
+    try:
+        res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
+    except Exception as e:
+        print(f"An error occurred: {e}")
     batch_field = BatchField('prefill', 20, 20.0, 580.0, 29.0)
-    res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
-
+    try:
+        res = predict_v1_with_cache(batch_field, request_field, config_path, fh, data_processor)
+    except Exception as e:
+        print(f"An error occurred: {e}")
 
