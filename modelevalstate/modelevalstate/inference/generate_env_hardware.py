@@ -55,19 +55,18 @@ class Utils:
         """
         保存硬件信息
         """
-        subprocess_run = functools.partial(subprocess.run, shell=True, capture_output=True)
-        cpu_count = subprocess_run('grep -c processor /proc/cpuinfo').stdout.decode()
-        cpu_mem = subprocess_run('grep MemAvailable /proc/meminfo | awk \'{print $2}\'').stdout.decode()
-        chip_type = subprocess_run(
-            'npu-smi info -t board -i 0 -c 0 | grep "Chip Type" | awk \'{printf $4}\'').stdout.decode()
-        chip_name = subprocess_run(
-            'npu-smi info -t board -i 0 -c 0 | grep "Chip Name" | awk \'{printf $4}\'').stdout.decode()
+        cpu_count = subprocess.run('grep -c processor /proc/cpuinfo', shell=True, capture_output=True).stdout.decode()
+        cpu_mem = subprocess.run('grep MemAvailable /proc/meminfo | awk \'{print $2}\'', shell=True, capture_output=True).stdout.decode()
+        chip_type = subprocess.run(
+            'npu-smi info -t board -i 0 -c 0 | grep "Chip Type" | awk \'{printf $4}\'', shell=True, capture_output=True).stdout.decode()
+        chip_name = subprocess.run(
+            'npu-smi info -t board -i 0 -c 0 | grep "Chip Name" | awk \'{printf $4}\'', shell=True, capture_output=True).stdout.decode()
         # 总显存
-        hbm_capacity = subprocess_run(
-            'npu-smi info -t usages -i 0 -c 0 | grep "HBM Capacity(MB)" | awk \'{printf $4}\'').stdout.decode()
+        hbm_capacity = subprocess.run(
+            'npu-smi info -t usages -i 0 -c 0 | grep "HBM Capacity(MB)" | awk \'{printf $4}\'', shell=True, capture_output=True).stdout.decode()
         # 已使用显存
-        hbm_usage_rate = subprocess_run(
-            'npu-smi info -t usages -i 0 -c 0 | grep "HBM Usage Rate(%)" | awk \'{printf $5}\'').stdout.decode()
+        hbm_usage_rate = subprocess.run(
+            'npu-smi info -t usages -i 0 -c 0 | grep "HBM Usage Rate(%)" | awk \'{printf $5}\'', shell=True, capture_output=True).stdout.decode()
         # 可用显存
         hbm_available = int(hbm_capacity) * (100 - int(hbm_usage_rate)) / 100
 

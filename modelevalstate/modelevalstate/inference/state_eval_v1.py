@@ -27,7 +27,7 @@ import os
 
 current_dir = os.path.dirname(os.path.dirname(__file__))
 if current_dir not in sys.path:
-    sys.path.insert(0, current_dir)
+    sys.path.append(0, current_dir)
 
 from typing import Tuple
 from pathlib import Path
@@ -119,7 +119,7 @@ def predict_v1_with_cache(batch_info: BatchField, request_info: Tuple[RequestFie
     input_data = InputData(
         batch_field=batch_info,
         request_field=request_info,
-        model_op_field=fh.get_op_field(batch_info.batch_stage, batch_info.batch_size,batch_info.max_seq_len,
+        model_op_field=fh.get_op_field(batch_info.batch_stage, batch_info.batch_size, batch_info.max_seq_len,
                                        fh.prefill_op_data, fh.decode_op_data),
         model_struct_field=fh.model_struct_info,
         model_config_field=fh.model_config_info,
@@ -156,10 +156,9 @@ def demo_predict_v1():
                              Path(r".\PyProject\state_eval\tmp\pd_content\train\90\llama3-8b")
                              )
     res = predict_v1(batch_field, request_field, config_path)
-    print(res)
     batch_field = BatchField('prefill', 20, 20.0, 580.0, 29.0)
     res = predict_v1(batch_field, request_field, config_path)
-    print(res)
+
 
 
 def demo_predict_v1_with_cache():

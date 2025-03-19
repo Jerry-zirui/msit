@@ -18,8 +18,19 @@ from typing import Tuple
 import numpy as np
 from pandas import Series
 
-from modelevalstate.inference.constant import ALL_OP, OP_EXECUTE_DELTA_FIELD, DTYPE_CATEGORY, UNDEFINED, ALL_ARCHITECTURE, ALL_ARCHITECTURE_MAPPING
-from modelevalstate.inference.common import OP_EXPECTED_FIELD_MAPPING, model_op_size, HistInfo, get_field_bins_count
+from modelevalstate.inference.constant import (
+    ALL_OP, 
+    OP_EXECUTE_DELTA_FIELD, 
+    DTYPE_CATEGORY, UNDEFINED, 
+    ALL_ARCHITECTURE, 
+    ALL_ARCHITECTURE_MAPPING
+)
+from modelevalstate.inference.common import (
+    OP_EXPECTED_FIELD_MAPPING, 
+    model_op_size, 
+    HistInfo, 
+    get_field_bins_count
+)
 
 OUTPUT_LENGTH_FIELD = "output_length"
 TOTAL_OUTPUT_LENGTH = "total_output_length"
@@ -87,7 +98,7 @@ class PreprocessTool:
     def get_all_op_input_expected(input_data, input_index, field: str = "input_shape"):
         _op_count = {}
         _op_param_size = {}  # op_name: [[param1size, param2size,],[第二次调用param1size,第二次调用param2size]]
-        for i, _op_info in enumerate(input_data):
+        for _op_info in enumerate(input_data):
             _tmp_op_name = _op_info[input_index.index("op_name")]
             _tmp_op_count = int(_op_info[input_index.index("call_count")])
             if _tmp_op_name not in _op_count:
@@ -120,7 +131,7 @@ class PreprocessTool:
     @staticmethod
     def get_op_in_origin_row_index(input_data, input_index):
         _op_in_origin_row_index = {}  # 找到每个op和它在origin_row的索引
-        for i, _op_info in enumerate(input_data):
+        for _op_info in enumerate(input_data):
             for j, _op_index in enumerate(input_index):
                 if _op_index == "op_name":
                     if _op_info[j] not in ALL_OP:
