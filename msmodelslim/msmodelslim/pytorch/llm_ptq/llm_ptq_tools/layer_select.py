@@ -9,6 +9,8 @@ import torch.nn as nn
 from tqdm import tqdm
 from ascend_utils.common.security import check_type, check_number
 from msmodelslim import logger as msmodelslim_logger
+from msmodelslim.pytorch.llm_ptq.utils.offloaded_tensor_list import OffloadedTensorList
+
 _SUPPORT_QUANTILE = False
 try:
     from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
@@ -111,15 +113,14 @@ class QuantileMethod(RangeMethod):
             x_sample = x[sample_step // 2 : : sample_step].view(-1, 1)
             if name not in act_stats:
                 act_stats[name] = {}
-                act_stats[name]['tensor'] = [x_sample.to('cpu')]
-            else:
-                act_stats[name]['tensor'].append(x_sample.to("cpu"))
+                act_stats[name]['tensor'] = OffloadedTensorList(prefix=name)
+            act_stats[name]['tensor'].append(x_sample.to("cpu"))
             act_stats[name]['device'] = x.device
 
         return activation_hook
     
     def get_layer_score(self, layer):
-        act = torch.cat(layer['tensor']).view(-1).float()
+        act = torch.cat(layer['tensor'].to_list()).view(-1).float()
         device = layer['device']
         res = get_quantile_score(act, device)
         return res
