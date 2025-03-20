@@ -26,6 +26,7 @@ from msmodelslim.pytorch.llm_ptq.accelerate_adapter import (PrepareWeight,
                                                             replace_device_align_hook_if_needed)
 from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import (judge_model_with_accelerate,
                                                                   judge_module_with_accelerate)
+from msmodelslim.pytorch.llm_ptq.utils.offloaded_tensor_list import OffloadedTensorList
 
 try:
     import torch_npu
@@ -296,9 +297,8 @@ class AntiOutlier(object):
     
         if self.cfg.anti_method == 'm6' and self.is_flex_enabled(self.cfg.flex_config):
             if TENSOR not in act_stats[name]:
-                act_stats[name][TENSOR] = [tensor.to("cpu").reshape(-1, tensor.shape[-1])]
-            else:
-                act_stats[name][TENSOR].append(tensor.to("cpu").reshape(-1, tensor.shape[-1]))
+                act_stats[name][TENSOR] = OffloadedTensorList(prefix=name)
+            act_stats[name][TENSOR].append(tensor.to("cpu").reshape(-1, tensor.shape[-1]))
 
         # collect the min-max value
         if STAT_KEY_MAX in stat_dict:
@@ -536,7 +536,9 @@ class AntiOutlier(object):
             if linear_name not in act_stats.keys():
                 raise RuntimeError(f"key {linear_name} not in act_stats")
 
-            stats = act_stats[linear_name]
+            stats = dict(act_stats[linear_name])
+            if isinstance(stats[TENSOR], OffloadedTensorList):
+                stats[TENSOR] = torch.cat(stats[TENSOR].to_list())
 
             is_expert = any("expert" in name.lower() for name in linear_names)
             if (is_expert):
