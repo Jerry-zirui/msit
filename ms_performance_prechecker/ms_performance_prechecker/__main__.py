@@ -96,7 +96,7 @@ def run_compare(dump_file_paths=None, mindie_service_path=None, **kwargs):
 
 
 def run_precheck(
-    check_type=CHECK_TYPES.deepseek, save_env="ms_performance_prechecker_env.sh", mindie_service_path=None, **kwargs
+        check_type=CHECK_TYPES.deepseek, save_env="ms_performance_prechecker_env.sh", mindie_service_path=None, **kwargs
 ):
     percheckers = get_all_register_perchecker()
 
@@ -110,13 +110,13 @@ def run_precheck(
 
 
 def run_distribute_compare(
-    ranktable_file=None,
-    service_config_path=None,
-    master_ip=None,
-    master_port=None,
-    local_rank=None,
-    world_size=None,
-    **kwargs,
+        ranktable_file=None,
+        service_config_path=None,
+        master_ip=None,
+        master_port=None,
+        local_rank=None,
+        world_size=None,
+        **kwargs,
 ):
     from ms_performance_prechecker.prechecker import cluster_collector
 
@@ -145,6 +145,15 @@ def run_distribute_compare(
     if not has_diff:
         logger.info("No difference found")
     logger.info("== compare end ==")
+
+
+def run_hardware_capacity(**kwargs):
+    from ms_performance_prechecker.prechecker.hardware_capacity import hardware_checkers
+
+    for perchecker in hardware_checkers:
+        perchecker.precheck()
+
+    logger.info("本工具提供的为经验建议，实际效果与具体的环境/场景有关，建议以实测为准")
 
 
 def sub_parser_precheck(subparsers):
@@ -242,6 +251,12 @@ def sub_parser_distribute_compare(subparsers):
     parser.set_defaults(func=run_distribute_compare)
 
 
+def sub_parser_hardware_capacity(subparsers):
+    parser = subparsers.add_parser(RUN_MODES.hardware_capacity, formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+                                   help="hardware capacity", )
+    parser.set_defaults(func=run_hardware_capacity)
+
+
 def main():
     # args
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -250,6 +265,7 @@ def main():
     sub_parser_dump(subparsers)
     sub_parser_compare(subparsers)
     sub_parser_distribute_compare(subparsers)
+    sub_parser_hardware_capacity(subparsers)
     parser.add_argument("-l", "--log_level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level.")
     args, _ = parser.parse_known_args()
 

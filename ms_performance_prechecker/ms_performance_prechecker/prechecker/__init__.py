@@ -23,5 +23,5 @@ from ms_performance_prechecker.prechecker.system_checker import system_checker
 checkers = [
     mindie_config_collecter,
     env_checker,
-    system_checker,
+    system_checker
 ]
