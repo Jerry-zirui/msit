@@ -65,7 +65,10 @@ def parse_arguments():
         type=str,
         help='A jsonl file contains calibration data.',
         default=os.path.join(os.path.dirname(os.path.dirname(__file__)), 'common', 'teacher_qualification.jsonl'))
-    parser.add_argument('--anti_file', type=str, default=None)
+    parser.add_argument(
+        '--anti_file', 
+        type=str, 
+        default=os.path.join(os.path.dirname(os.path.dirname(__file__)), 'common', 'mix_dataset_glm.json'))
     parser.add_argument('--w_bit', type=int, default=8)
     parser.add_argument('--a_bit', type=int, default=8)
     parser.add_argument('--disable_names', type=str, nargs='+', default=None)
@@ -159,8 +162,8 @@ if __name__ == '__main__':
     try:
         rank: int = int(os.getenv("RANK", "0"))
     except ValueError as e:
-        logger.error(f"Error converting 'RANK' environment variable to integer: {e}")
-        logger.error("Defaulting to 0.")
+        logger.warning(f"Error converting 'RANK' environment variable to integer: {e}")
+        logger.info("Defaulting to 0.")
         rank: int = 0
 
     model_path = args.model_path
@@ -171,7 +174,7 @@ if __name__ == '__main__':
     disable_names = args.disable_names
     if not disable_names and args.a_bit == 8:
         disable_names = [f"transformer.encoder.layers.{i}.mlp.dense_4h_to_h"
-                        for i in range(0, 39)]
+                        for i in range(num_layers)]
 
     quant_conf = QuantConfig(
         w_bit=args.w_bit,
@@ -212,10 +215,12 @@ if __name__ == '__main__':
         device_type=args.device_type, tokenizer_args=tokenizer_args,
         model_name=args.model_name,
     )
-
-    with open(args.anti_file, 'r') as f:
+    anti_file_path = get_valid_read_path(args.anti_file, "json", is_dir=False)
+    calib_file_path = get_valid_read_path(args.calib_file, "json", is_dir=False)
+    
+    with open(anti_file_path, 'r') as f:
         anti_prompts = json.load(f)
-    with open(args.calib_file, 'r') as f:
+    with open(calib_file_path, 'r') as f:
         calib_prompts = json.load(f)
 
     anti_dataset = []
