@@ -210,6 +210,8 @@ class Calibrator(object):
                 self.enable_quant()
         except Exception as e:
             raise Exception("Please check the model and configuration.", e) from e
+
+        self.named_module_count = len(list(self.model.named_modules()))
         self.logger.info("Quantizer initialized successful!")
 
     def init_model_device(self, model):
@@ -374,11 +376,17 @@ class Calibrator(object):
         # 自动回退lm_head层
         quant_name_list = []
         conv_name_list = []
+
+        quant_name_set = set()
+        conv_name_set = set()
+
         for name, module in list(model.named_modules()):
             if isinstance(module, (nn.Linear, nn.modules.linear.NonDynamicallyQuantizableLinear)):
                 quant_name_list.append(name)
+                quant_name_set.add(name)
             elif isinstance(module, nn.Conv2d):
                 conv_name_list.append(name)
+                conv_name_set.add(name)
         if quant_name_list:
             last_layer_name = quant_name_list[-1]
         else:
@@ -406,7 +414,11 @@ class Calibrator(object):
         elif self.calib_data:
             enable_tensor_dump = False  # 模型规模较大的时候，dump_tensor非常消耗计算、内存和存储空间，默认关闭
             try:
-                self.act_states = get_features(model, self.calib_data[:5], "features.npy", enable_tensor_dump)
+                # only need act_states when disable_level is not 'L0' or act_method == 3
+                if self.disable_level != 'L0' or self.cfg.act_method == 3:
+                    self.act_states = get_features(model, self.calib_data[:5], "features.npy", enable_tensor_dump)
+                else:
+                    self.act_states = {}
             except Exception as e:
                 raise Exception("Please check the model and calibration data, "
                                 "ensure that your model can run with `model(*(calib_data[0]))`.", e) from e
@@ -531,7 +543,7 @@ class Calibrator(object):
 
     def run_calib_mode(self):
         amp_done = False
-        for data in tqdm(self.calib_data):
+        for data in tqdm(iterable=self.calib_data, position=1, desc="Calibrator Process"):
             if not amp_done and self.cfg.fa_amp:
                 enable_fa_quantizer_record(self.model)
 

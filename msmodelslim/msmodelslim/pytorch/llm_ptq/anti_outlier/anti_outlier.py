@@ -385,8 +385,7 @@ class AntiOutlier(object):
                         functools.partial(stat_input_hook, name=name))
                 )
 
-        for i in tqdm(range(len(self.calib_data))):
-            inputs = self.calib_data[i]
+        for inputs in self.calib_data:
             if not self.is_context_embedder_model:
                 input_dict = self.trans_to_dict(inputs)
                 self.model(**input_dict)
@@ -473,7 +472,7 @@ class AntiOutlier(object):
             for s in sub_tokens:
                 cur_mod = getattr(cur_mod, s)
             setattr(cur_mod, tokens[-1], module)
-            
+
         block_dict = {
             "QWenBlock": QuantV2QwenBlock,
             "VisualAttentionBlock": QuantVisualAttentionBlock,
@@ -509,18 +508,17 @@ class AntiOutlier(object):
                 elif isinstance(data, dict):
                     self.model(**data)
                 return
-
+        fusion_kwargs = {}
         act_stats = self.os_stats()
         if self.cfg.anti_method in ['m4', 'm6']:
             num_attention_heads = self.get_num_attention_heads()
-            fusion_kwargs = {}
         scale_min = SCALE_MIN_LLM
-        
+
         if self.is_context_embedder_model:
             fusion_kwargs = _PREDEFINED_FUSION_KWARGS
             scale_min = SCALE_MIN_SD3
-        
-        for norm_name_group in tqdm(self.norm_linear_subgraph.keys()):
+
+        for norm_name_group in tqdm(iterable=self.norm_linear_subgraph.keys(), desc="AntiOutlier Process", position=1):
             linear_names = self.norm_linear_subgraph[norm_name_group]
             if isinstance(norm_name_group, str):
                 norm_module = PatternProcess.get_module_by_name(self.model, norm_name_group)
@@ -551,9 +549,9 @@ class AntiOutlier(object):
             if ProcessHook.MODIFY_SMOOTH_ARGS in self.hooks and self.hooks[
                 ProcessHook.MODIFY_SMOOTH_ARGS] is not None:
                 args, fusion_kwargs = self.hooks[ProcessHook.MODIFY_SMOOTH_ARGS](
-                    self.cfg, 
-                    norm_name_group, 
-                    linear_names, args, 
+                    self.cfg,
+                    norm_name_group,
+                    linear_names, args,
                     fusion_kwargs
                 )
 

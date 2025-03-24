@@ -11,6 +11,7 @@ sys.path.append(parent_directory)
 
 from ascend_utils.common.security import get_valid_write_path, get_valid_read_path, json_safe_load
 from example.common.utils import SafeGenerator, ArgumentParser, StringArgumentValidator, MAX_KEY_LENGTH, MAX_JSON_LENGTH
+from msmodelslim.tools.logger import set_logger_level
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.layer_select import LayerSelector
@@ -173,6 +174,7 @@ class Quantifier:
         self.model_path_or_name = model_path_or_name
         self.config = safe_generator.get_config_from_pretrained(self.model_path_or_name, trust_remote_code=True)
         self.dtype = self.config.torch_dtype if self.device_type == NPU else torch.float32
+        self.pbar = tqdm(total=4, position=0, desc="Total Process")
         self.model = safe_generator.get_model_from_pretrained(
             self.model_path_or_name,
             low_cpu_mem_usage=True, torch_dtype=self.dtype,
@@ -260,12 +262,14 @@ class Quantifier:
                 anti_outlier = AntiOutlier(self.model, calib_data=tokenized_ant_calib_data, \
                                            cfg=self.anti_outlier_config)
             anti_outlier.process()
+        self.update_pbar()
 
         if not os.path.exists(save_path):
             os.mkdir(save_path)
 
         calibrator = Calibrator(self.model, self.quant_config, calib_data=tokenized_data, disable_level=disable_level)
         calibrator.run()
+        self.update_pbar()
         calibrator.save(save_path, save_type=["safe_tensor"], part_file_size=part_file_size)
 
 
@@ -376,3 +380,4 @@ if __name__ == '__main__':
     checker.modify_config(model_path, save_directory, auto_config.torch_dtype,
                 quant_type, args)
     checker.copy_tokenizer_files(model_path, save_directory)
+    quantifier.update_pbar()
