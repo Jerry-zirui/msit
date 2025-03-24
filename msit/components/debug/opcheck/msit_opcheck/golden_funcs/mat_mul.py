@@ -14,12 +14,14 @@
 # limitations under the License.
 
 import numpy as np
-import tensorflow as tf
+import tensorflow.compat.v1 as tf
 import torch
 
 from msit_opcheck.conversion.dtype_convert import bfloat16_conversion_v2, DATA_TYPE_MAP
 from msit_opcheck.operation_test import OperationTest
 from msit_opcheck.conversion.shape_convert import format_transformation_map
+
+tf.disable_v2_behavior()
 
 
 def hf_32_input_gerenate(input_fp32):   
@@ -30,7 +32,7 @@ def hf_32_input_gerenate(input_fp32):
     return input_hf32
 
 
-def _matmul(inputs):
+def matmul(inputs):
     x1, x2, trans_a, trans_b, out_dtype, bias = inputs
     tf.compat.v1.disable_eager_execution()
 
@@ -78,29 +80,6 @@ class MatmulOperation(OperationTest):
             if attr['key'] == 'transpose_x2':
                 trans_b = attr['value']['b']
 
-        # output_desc
-        format_out = self.op_param['output_desc'][0]['layout']
-        for attr in self.op_param['output_desc'][0]['attr']:
-            if attr['key'] == 'origin_format':
-                out_ori_format = attr['value']['s']
-        out_shape = self.op_param['output_desc'][0]['shape']['dim']
-
-        # input format转换
-        for attr in self.op_param['input_desc'][0]['attr']:
-            if attr['key'] == 'origin_format':
-                x1_ori_format = attr['value']['s']
-            if attr['key'] == 'origin_shape':
-                x1_ori_shape = attr['value']['list']['i']
-        for attr in self.op_param['input_desc'][1]['attr']:
-            if attr['key'] == 'origin_format':
-                x2_ori_format = attr['value']['s']
-            if attr['key'] == 'origin_shape':
-                x2_ori_shape = attr['value']['list']['i']
-        x1_new_format = self.op_param['input_desc'][0]['layout']
-        x2_new_format = self.op_param['input_desc'][1]['layout']
-        x1 = format_transformation_map[x1_new_format][x1_ori_format](x1, x1_new_format, x1_ori_shape)
-        x2 = format_transformation_map[x2_new_format][x2_ori_format](x2, x2_new_format, x2_ori_shape)
-
         # bias
         bias = None
         if len(in_tensors) > 2:
@@ -114,8 +93,7 @@ class MatmulOperation(OperationTest):
             bias = format_transformation_map[bias_new_format][bias_ori_format](bias, bias_new_format, bias_ori_shape)
 
         inputs = [x1, x2, trans_a, trans_b, out_dtype, bias]
-        res = _matmul(inputs)
-        res = format_transformation_map[out_ori_format][format_out](res, out_ori_format, out_shape)
+        res = matmul(inputs)
         return [res]
 
     def test_matmul(self):

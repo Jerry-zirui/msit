@@ -20,7 +20,9 @@ import numpy as np
 
 from components.debug.common import logger
 from components.utils.cmp_algorithm import NP_CMP_ALG_MAP, CUSTOM_ALG_MAP
+from components.utils.util import load_file_to_read_common_check
 from msit_opcheck.utils import NAMEDTUPLE_PRECISION_METRIC, NAMEDTUPLE_PRECISION_MODE
+from msit_opcheck.conversion.shape_convert import is_transformable, format_transformation_map
 
 FLOAT_EPSILON = np.finfo(float).eps
 
@@ -75,9 +77,15 @@ class OperationTest(unittest.TestCase):
         return ret
 
     def validate_int_range(self, param_value, int_range, param_name=''):
-        ivalue = int(param_value)
+        try:
+            ivalue = int(param_value)
+        except ValueError as e:
+            logger_text = f"Error: The value '{param_value}' cannot be converted to an integer."
+            logger.error(logger_text)
+            raise RuntimeError(logger_text) from e
+
         if ivalue not in int_range:
-            error_msg = f"【{param_name}】{param_value} is not in range {int_range}!"
+            error_msg = f"[{param_name}]{param_value} is not in range {int_range}!"
             raise argparse.ArgumentTypeError(error_msg)
 
     def validate_path(self, path):
@@ -89,6 +97,7 @@ class OperationTest(unittest.TestCase):
         for data_path in self.data_path_dict[tensor_type]:
             if os.path.exists(os.path.join(path, data_path)):
                 cur_path = os.path.join(path, data_path)
+                cur_path = load_file_to_read_common_check(cur_path)
                 tensor_files.append(cur_path)
             else:
                 raise RuntimeError(f"{data_path} not valid")
@@ -98,6 +107,7 @@ class OperationTest(unittest.TestCase):
         res = []
         for tensor_file in tensor_files:
             tensor_file = os.path.realpath(tensor_file)
+            tensor_file = load_file_to_read_common_check(tensor_file)
             tensor = np.load(tensor_file)
             res.append(tensor)
         return res
@@ -126,9 +136,25 @@ class OperationTest(unittest.TestCase):
         if self.case_info['excuted_information'] != 'PASS':
             self.case_info['excuted_information'] = 'FAILED'
 
+    def tensor_format_transform(self, x, desc_type, order):
+        x_ori_shape, x_ori_format = None, None
+        x_new_format = self.op_param[desc_type][order]['layout']
+        for attr in self.op_param[desc_type][order]['attr']:
+            if attr['key'] == 'origin_format':
+                x_ori_format = attr['value']['s']
+            if attr['key'] == 'origin_shape':
+                if 'i' in attr['value']['list'].keys():
+                    x_ori_shape = attr['value']['list']['i']
+        if x_ori_shape and is_transformable(x_new_format, x_ori_format):
+            x = format_transformation_map[x_new_format][x_ori_format](x, x_new_format, x_ori_shape)
+        return x
+
     def excute_common(self):
         logger_text = f"———————— {self.op_type} {self.op_name} test start ————————"
         logger.info(logger_text)
+
+        for i in range(min(len(self.op_param['input_desc']), len(self.in_tensors))):
+            self.in_tensors[i] = self.tensor_format_transform(self.in_tensors[i], 'input_desc', i)
 
         try:
             golden_out_tensors = self.golden_calc(self.in_tensors)
@@ -145,6 +171,8 @@ class OperationTest(unittest.TestCase):
             self.case_info['fail_reason'] = "Unexpected Error when calc golden"
             raise RuntimeError(error_text) from e
 
+        for i in range(min(len(self.op_param['output_desc']), len(self.out_tensors))):
+            self.out_tensors[i] = self.tensor_format_transform(self.out_tensors[i], 'output_desc', i)
         out_tensors = self.out_tensors
 
         try:

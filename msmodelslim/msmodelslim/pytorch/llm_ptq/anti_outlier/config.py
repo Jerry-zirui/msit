@@ -5,14 +5,8 @@ from ascend_utils.common.security.pytorch import validate_device
 from ascend_utils.common.security import check_type
 from msmodelslim import logger as msmodelslim_logger
 
-_ANTI_METHODS = ['m1', 'm2', 'm3', 'm4', 'm5']
+_ANTI_METHODS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6']
 _SUPPORTED_DEVICES = ["cpu", "npu", 'gpu']
-
-_OFFLOAD_TYPE = 'offload_type'
-OFFLOAD_DISK = 'disk'
-OFFLOAD_MEMORY = 'memory'
-_SUPPORTED_LOW_MEMORY_KEY = [_OFFLOAD_TYPE]
-_SUPPORTED_OFFLOAD_TYPE = [OFFLOAD_MEMORY]
 
 
 class AntiMethods(str, Enum):
@@ -21,6 +15,7 @@ class AntiMethods(str, Enum):
     M3 = "m3"
     M4 = "m4"
     M5 = "m5"
+    M6 = "m6"
 
 
 class AntiOutlierConfig:
@@ -32,8 +27,11 @@ class AntiOutlierConfig:
             dev_type='cpu',
             dev_id=None,
             w_sym=True,
-            low_memory=None,
+            disable_anti_names=None,
+            flex_config: dict = None,
     ):
+        if disable_anti_names is None:
+            disable_anti_names = []
         # Basic setting
         self.w_bit = w_bit
         self.a_bit = a_bit
@@ -41,32 +39,23 @@ class AntiOutlierConfig:
         self.dev_type = dev_type
         self.dev_id = dev_id
         self.w_sym = w_sym
+        self.disable_anti_names = disable_anti_names
         self.w_signed = True
         self.a_signed = True
         self.a_sym = False
         self.alpha = 0.5
         self.os_k = 100
-        self.ch_align = True
+        self.ch_align = False
         self.w_adjust = True
+        self.flex_config = self.setup_flex_config(flex_config)
 
         self.device, self.dev_id = validate_device(dev_type, dev_id, _SUPPORTED_DEVICES)
         check_type(self.w_bit, int, param_name='w_bit')
         check_type(self.a_bit, int, param_name='a_bit')
         check_type(self.anti_method, str, param_name='anti_method')
         check_type(self.w_sym, bool, param_name='w_sym')
-
-        # check low_memory config, must be {"offload_type": "disk|memory"}
-        low_memory = {}
-        self.is_adapter_enabled = low_memory is not None
-        self.offload_type = OFFLOAD_MEMORY
-        if self.is_adapter_enabled:
-            check_type(low_memory, dict, param_name='low_memory')
-            for key in low_memory:
-                if key not in _SUPPORTED_LOW_MEMORY_KEY:
-                    raise KeyError(f"low_memory accept {_SUPPORTED_LOW_MEMORY_KEY}, not {key}")
-            self.offload_type = low_memory.get(_OFFLOAD_TYPE, OFFLOAD_MEMORY)
-            if self.offload_type not in _SUPPORTED_OFFLOAD_TYPE:
-                raise ValueError(f'offload_type should be in {_SUPPORTED_OFFLOAD_TYPE}, but got {self.offload_type}.')
+        check_type(self.disable_anti_names, list, param_name='disable_anti_names')
+        check_type(self.flex_config, dict, param_name='flex_config')
 
         if self.anti_method not in _ANTI_METHODS:
             raise ValueError("Configuration param `anti_method` must be in choices {}"
@@ -95,3 +84,22 @@ class AntiOutlierConfig:
             pass
         else:
             raise ValueError("w_sym can only be True when running anti_method='m3', please check it.")
+
+
+    @staticmethod
+    def setup_flex_config(flex_config):
+
+        flex_config_map = {'alpha': {'type': float, 'default': None},
+                           'beta': {'type': float, 'default': None}}
+
+        flex_config = {} if flex_config is None else flex_config
+
+        for key, val in flex_config_map.items():
+            if key not in flex_config:
+                flex_config[key] = val['default']
+
+        for key, _ in flex_config.items():
+            if key not in flex_config_map:
+                raise ValueError(f"{key} in flex config is not supported")
+
+        return flex_config

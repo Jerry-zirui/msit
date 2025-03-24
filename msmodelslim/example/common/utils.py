@@ -7,6 +7,7 @@ import shutil
 
 from typing import Any, Dict, Union
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig
+from ascend_utils.common.security import json_safe_load, json_safe_dump
 from ascend_utils.common.security.path import get_valid_read_path, get_valid_write_path
 
 
@@ -81,7 +82,7 @@ class SafeGenerator:
         if os.path.exists(dest_dir):
             dest_dir = get_valid_write_path(dest_dir, is_dir=True)
         else:
-            os.makedirs(dest_dir, exist_ok=True)
+            os.makedirs(dest_dir, mode=0o750, exist_ok=True)
             dest_dir = get_valid_write_path(dest_dir, is_dir=True)
         filenames = os.listdir(model_dir)
         max_file_num = 1024
@@ -90,7 +91,7 @@ class SafeGenerator:
                                             f"which exceeds the limit {max_file_num}.")
         for filename in filenames:
             need_move = False
-            file_names = ['tokenizer', 'tokenization', 'special_token_map', 'generation', 'configuration']
+            file_names = ['tokenizer', 'tokenization', 'special_token_map', 'generation', 'configuration', 'tiktoken']
             for f in file_names:
                 if f in filename:
                     need_move = True
@@ -104,10 +105,11 @@ class SafeGenerator:
     def modify_config(model_dir, dest_dir, torch_dtype, quantize_type, args=None):
         model_dir = get_valid_read_path(model_dir, is_dir=True, check_user_stat=False)
         src_config_filepath = os.path.join(model_dir, 'config.json')
-        src_config_filepath = get_valid_read_path(src_config_filepath, check_user_stat=False)
-        with os.fdopen(os.open(src_config_filepath, os.O_RDONLY, 0o600),
-                'r', encoding='utf-8') as fr:
-            data = json.load(fr)
+        data = json_safe_load(src_config_filepath, check_user_stat=False)
+        dest_dir = get_valid_write_path(dest_dir, is_dir=True)
+        dest_quant_description_filepath = os.path.join(dest_dir, \
+            f"quant_model_description_{quantize_type.lower()}.json")
+        quant_description_data = json_safe_load(dest_quant_description_filepath, check_user_stat=False)
         data['torch_dtype'] = str(torch_dtype).split(".")[1]
         data['quantize'] = quantize_type
         if args is not None:
@@ -133,15 +135,15 @@ class SafeGenerator:
                 'open_outlier': args.open_outlier,
                 'is_dynamic': args.is_dynamic
             }
+            if hasattr(args, 'pdmix') and args.pdmix:
+                quantization_config.update({"pdmix": args.pdmix})
             if args.use_reduce_quant:
                 quantization_config.update({"reduce_quant_type": "per_channel"})
-            data['quantization_config'] = quantization_config
+            quant_description_data.update(quantization_config)
+            data['quantization_config'] = quant_description_data
 
-        dest_dir = get_valid_write_path(dest_dir, is_dir=True)
         dest_config_filepath = os.path.join(dest_dir, 'config.json')
-        with os.fdopen(os.open(dest_config_filepath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600),
-                'w', encoding='utf-8') as fw:
-            json.dump(data, fw, indent=4)
+        json_safe_dump(data, dest_config_filepath, 4)
 
     @staticmethod
     def load_jsonl(dataset_path, key_name='inputs_pretokenized'):

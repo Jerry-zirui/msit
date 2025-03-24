@@ -14,6 +14,7 @@ from ascend_utils.common.security.path import get_valid_write_path, get_valid_re
 from msmodelslim.tools.logger import set_logger_level
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
+from msmodelslim import logger
 
 
 CPU = "cpu"
@@ -36,15 +37,12 @@ def get_disable_names(num_layers: int) -> list:
     return disable_names
 
 
-def get_w4a16_disable_names(num_layers: int) -> list:
+def get_disable_names_deepseekcoder(num_layers: int) -> list:
     disable_names = []
     # 遍历层数并添加对应的 disable_names
     for i in range(num_layers):
-        disable_names.append(f"model.layers.{i}.self_attn.q_a_proj")
-        disable_names.append(f"model.layers.{i}.self_attn.q_b_proj")
-        disable_names.append(f"model.layers.{i}.self_attn.kv_a_proj_with_mqa")
-        disable_names.append(f"model.layers.{i}.self_attn.kv_b_proj")
-        disable_names.append(f"model.layers.{i}.self_attn.o_proj")
+        disable_names.append(f"model.layers.{i}.mlp.down_proj")
+    disable_names.append("lm_head")
     return disable_names
 
 
@@ -114,7 +112,8 @@ class Quantifier:
         self.pbar = tqdm(total=4, position=0, desc="Total Process")
         self.model = safe_generator.get_model_from_pretrained(
             self.model_path_or_name,
-            low_cpu_mem_usage=True, torch_dtype=self.dtype,
+            low_cpu_mem_usage=True, 
+            torch_dtype=self.dtype,
             device_map=device_map,
             trust_remote_code=True,
             max_memory={
@@ -169,8 +168,13 @@ class Quantifier:
 if __name__ == '__main__':
     args = parse_arguments()
     checker = SafeGenerator()
-    rank: int = int(os.getenv("RANK", "0"))
-    set_logger_level("warning")
+
+    try:
+        rank: int = int(os.getenv("RANK", "0"))
+    except ValueError as e:
+        logger.warning(f"Error converting 'RANK' environment variable to integer: {e}")
+        logger.info("Defaulting to 0.")
+        rank: int = 0
 
     model_path = args.model_path
     save_directory = args.save_directory
@@ -178,8 +182,8 @@ if __name__ == '__main__':
     
     disable_names = args.disable_names
     if not disable_names:
-        if args.w_bit == 4 and args.a_bit == 16:
-            disable_names = get_w4a16_disable_names(num_layers)
+        if args.model_name == 'deepseek_coder':
+            disable_names = get_disable_names_deepseekcoder(num_layers)
         else:
             disable_names = get_disable_names(num_layers)
 
@@ -214,7 +218,8 @@ if __name__ == '__main__':
                                                     anti_method=args.anti_method, w_sym=args.w_sym,
                                                     dev_type=args.device_type, dev_id=rank)
     elif args.anti_method:
-        anti_outlier_config_val = AntiOutlierConfig(anti_method=args.anti_method)
+        anti_outlier_config_val = AntiOutlierConfig(anti_method=args.anti_method,
+                                                    dev_type=args.device_type, dev_id=rank)
     tokenizer_args = json.loads(args.tokenizer_args)
     quantifier = Quantifier(
         model_path, quant_conf, anti_outlier_config_val,
@@ -232,7 +237,7 @@ if __name__ == '__main__':
         )
 
     if not os.path.exists(save_directory):
-        os.makedirs(save_directory, exist_ok=True)
+        os.makedirs(save_directory, mode=0o750, exist_ok=True)
 
     # check dst dir
     save_directory = get_valid_write_path(save_directory, is_dir=True)

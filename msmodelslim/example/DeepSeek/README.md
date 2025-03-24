@@ -5,6 +5,7 @@
 - W8A16量化：DeepSeek-V2-Lite-Chat-16B, DeepSeek-V2-Chat-236B
  
 #### 此模型仓已适配的模型版本
+
 - [Deepseek-V2-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Chat)
 - [Deepseek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3)
 - [Deepseek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1)
@@ -62,11 +63,25 @@
 | fp8           | 从fp8模型进行转化   | 无默认值                  | 可选参数；<br>指定模型为fp8模型                                                                   |
 | bf16          | 从bf16模型进行转化  | 无默认值                  | 可选参数；<br>指定模型为bf16模型                                                                  |
 
-- 更多参数配置要求，请参考量化过程中配置的参数 [QuantConfig](https://gitee.com/ascend/msit/blob/dev/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/PyTorch/QuantConfig.md)
-  以及量化参数配置类 [Calibrator](https://gitee.com/ascend/msit/blob/dev/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/PyTorch/Calibrator.md)
+#### quant_deepseek_w8a8.py 量化参数说明
 
+| 参数名           | 含义           | 默认值  | 使用方法                          | 
+|---------------|--------------|------|-------------------------------| 
+| model_path    | 浮点权重路径       | 无默认值 | 必选参数；<br>输入DeepSeek权重目录路径。    |
+| save_path     | 量化权重路径       | 无默认值 | 必选参数；<br>输出量化结果目录路径。          |
+| layer_count   | 量化权重路径       | 无默认值 | 可选参数；<br>用于调试，实际量化的层数。        |
+| anti_dataset  | 量化权重路径       | 无默认值 | 可选参数；<br>离群值抑制校准集路径。          |
+| calib_dataset | 量化权重路径       | 无默认值 | 可选参数；<br>量化校准集路径。             |
+| from_bf16     | 指定原模型为BF16权重 | 不开启  | 可选参数；<br>开启即指定，不可与from_fp8共存  |
+| from_fp8      | 指定原模型为FP8权重  | 不开启  | 可选参数；<br>开启即指定，不可与from_bf16共存 |   
+
+-
+
+更多参数配置要求，请参考量化过程中配置的参数 [QuantConfig](https://gitee.com/ascend/msit/blob/dev/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/PyTorch/QuantConfig.md)
+以及量化参数配置类 [Calibrator](https://gitee.com/ascend/msit/blob/dev/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/PyTorch/Calibrator.md)
 
 ### 使用案例
+
 - 请将{浮点权重路径}和{量化权重路径}替换为用户实际路径。
 - 如果需要使用npu多卡量化，请先配置环境变量，支持多卡量化：
   ```shell

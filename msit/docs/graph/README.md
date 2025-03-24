@@ -11,23 +11,23 @@ msit graph 是基于GE（Graph Engine，图引擎）的图性能分析工具，�
 ## 安装方法
 
 ```bash
-# 源码安装：先下载源码，进到源码目录
+# 1. 源码安装：先下载源码，进到源码目录
 ```sh
 git clone https://gitee.com/ascend/msit.git
 cd msit/msit
 pip install .
 
-# 安装graph工具
+# 2.1 安装 graph 工具
 msit install graph
 
-#或者，
-
+# 2.2 安装 whl 包
 cd ./components/graph
 
 python setup.py bdist_wheel
 cd ./dist
 pip install msit*.whl
 ```
+2.1 和 2.2 任选一种即可。
 
 ## 统计节点信息
 
@@ -70,7 +70,6 @@ graph stat:
 
 ```bash
 msit graph extract --input=ge_onnx_00449_graph_101_Build.pbtxt --center-node "MatMul_1/v2" --layer_number 3
-
 ```
 
 输入该命令后，工具执行如下任务：
@@ -164,7 +163,7 @@ msit graph inspect <options>
 命令示例：
 
 ```sh
-msit graph inspect -gp ./test_pbgraph.pbtxt -t dshape -o ./output
+msit graph inspect -i ./test_pbgraph.pbtxt -t dshape -o ./output
 ```
 
 
@@ -205,6 +204,8 @@ msit graph inspect -gp ./test_pbgraph.pbtxt -t dshape -o ./output
 |--source| 读取的.pbtxt文件 |   是  |
 |--profile| 读取的profiling .csv文件|   是  |
 |--max-nodes| 重复结构允许包含的最大节点个数|  否   |
+|--min-nodes| 重复结构允许包含的最少节点个数|  否   |
+|--min-times| 仅呈现重复结构出现次数不小于该值的结果|  否   |
 |--output| 生成的.csv文件 |   否  |
 
 ### inspect参数
@@ -212,7 +213,7 @@ msit graph inspect -gp ./test_pbgraph.pbtxt -t dshape -o ./output
 |参数名|参数作用|是否必选|
 |-----|-----|-----|
 |--type, -t|指定具体的扫描类别，目前仅支持“动态 shape”（dshape）。|是|
-|--output, -o|输出目录，当前输出表头为 Op_Name, SubOp_Name, Input, Output，默认是 “./”。|否|
+|--output, -o|输出目录，当前输出表头为 Graph_Name, Node_Name, Input, Output，默认是 “./”。|否|
 
 ## 免责声明
 

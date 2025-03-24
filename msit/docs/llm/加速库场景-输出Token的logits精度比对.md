@@ -14,7 +14,7 @@
 
 ## 第一步：dump torch 模型 token 的输出 logits
 
-使用[在线推理 DUMP 功能](/msit/docs/llm/工具-DUMP在线推理数据使用说明.md)。将模型最后的输出的 logits dump 下来。
+使用[在线推理 DUMP 功能](/msit/docs/llm/工具-Pytorch场景数据dump.md)。将模型最后的输出的 logits dump 下来。
 ```python
 from msit_llm import DumpConfig, register_hook #在模型py文件中文件开头导入DumpConfig和register_hook
 
@@ -68,17 +68,18 @@ register_hook(model, dump_config)  # model是要dump中间tensor的模型实例�
 
 ## 第三步：将上面两个步骤生成的 dump 文件，输入到 msit llm compare 中完成比对
 
-使用[自动比对功能](/msit/docs/llm/工具-自动比对功能使用说明.md)。比对标杆数据和加速库数据。
+使用[自动比对功能](/msit/docs/llm/工具-大模型精度比对.md)。比对标杆数据和加速库数据。
 
 ### 使用方式
 
 ```shell
-msit llm compare -gp {DUMP_DIR}/msit_dump_{TIMESTAMP}/torch_tensors/{cuda|cpu|npu}{device_id}_{PID}/ -mp msit_dump_{TIMESTAMP}/tensors/{device_id}_{PID}/
+msit llm compare -gp {DUMP_DIR}/msit_dump_{TIMESTAMP}/torch_tensors/{cuda|cpu|npu}{device_id}_{PID}/ -mp msit_dump_{TIMESTAMP}/tensors/{device_id}_{PID}/ -cl logits
 ```
 
 msit llm compare 提供有精度问题的数据与标杆数据之间的比对能力。
 
 > - --golden-path 参数为第一步中 `torch_tensor`所在目录 `{DUMP_DIR}/msit_dump_{TIMESTAMP}/torch_tensors/{cuda|cpu|npu}{device_id}_{PID}/`
 > - --my-path 参数为第二步中 `atb_tensor`所在目录 `{DUMP_DIR}/msit_dump_{TIMESTAMP}/tensors/{device_id}_{PID}/`
+> - -cl logits 表示logits比对
 > - 完成比对后会在 `output_dir`下生成一个 `msit_cmp_report_{TIMESTAMP}.csv`，保存比对的最终结果。
 > - csv 报告查看参考[精度比对结果参数说明](/msit/docs/llm/精度比对结果参数说明.md)

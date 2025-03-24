@@ -21,13 +21,15 @@ from components.utils.security_check import is_enough_disk_space_left
 from components.utils.file_open_check import ms_open
 from components.utils.constants import TENSOR_MAX_SIZE
 from msit_llm.dump.initial import init_dump_task, clear_dump_task
-from msit_llm.opcheck.opchecker import OpChecker, NAMEDTUPLE_PRECISION_METRIC, NAMEDTUPLE_PRECISION_MODE
 from msit_llm.errcheck.process import process_error_check
 from msit_llm.common.utils import str2bool, check_positive_integer, check_device_integer, safe_string, \
     check_ids_string, check_number_list, check_output_path_legality, check_input_path_legality, check_process_integer, \
-    check_dump_time_integer, check_data_can_convert_to_int, load_file_to_read_common_check
+    check_dump_time_integer, check_data_can_convert_to_int, load_file_to_read_common_check, \
+    check_cosine_similarity, check_kl_divergence, check_l1_norm, \
+    check_device_range_valid, check_token_range, NAMEDTUPLE_PRECISION_METRIC, NAMEDTUPLE_PRECISION_MODE
 from msit_llm.bc_analyze import Synthesizer, Analyzer
 from msit_llm.common.log import logger, set_log_level, LOG_LEVELS
+from msit_llm.badcase_analyze.bad_case_analyze import BadCaseAnalyzer
 
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
@@ -198,7 +200,7 @@ class CompareCommand(BaseCommand):
             dest="cmp_level",
             required=False,
             default=None,
-            choices=["layer", "module", "api"],
+            choices=["layer", "module", "api", "logits"],
             help='Compare level. only enabled for atb.')
 
         parser.add_argument(
@@ -384,6 +386,11 @@ class OpcheckCommand(BaseCommand):
             for custom_compare_algorithm in args.custom_algorithms:
                 register_custom_compare_algorithm(custom_compare_algorithm)
 
+        try:
+            from msit_llm.opcheck.opchecker import OpChecker
+        except ImportError as e:
+            raise ImportError("Import msit_llm opchecker error") from e
+        
         op = OpChecker()
         logger.info("===================Opcheck start====================")
         op.start_test(args)
@@ -560,6 +567,143 @@ class BCAnalyze(BaseCommand):
         Analyzer.analyze(golden=args.golden, test=args.test) # 后缀名判断在这里
 
 
+
+class BadCaseAnalyze(BaseCommand):
+    def add_arguments(self, parser, **kwargs) -> None:
+        parser.add_argument(
+            '--golden-path',
+            '-gp',
+            dest="golden_path",
+            required=True,
+            type=load_file_to_read_common_check, 
+            help="Golden result to compare with. It must be a valid csv path")
+
+        parser.add_argument(
+            '--my-path',
+            '-mp',
+            dest="my_path",
+            required=True,
+            type=load_file_to_read_common_check, 
+            help="My result to compare with the golden. It must be a valid csv path")
+
+        parser.add_argument("-l", "--log-level", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+
+    def handle(self, args, **kwargs) -> None:
+        set_log_level(args.log_level)
+        BadCaseAnalyzer.analyze(golden_csv_path=args.golden_path, test_csv_path=args.my_path) 
+
+
+class LogitsDump(BaseCommand):
+    def add_arguments(self, parser, **kwargs) -> None:
+        parser.add_argument(
+            '--exec',
+            '-e',
+            dest="exec",
+            required=True,
+            type=safe_string, 
+            help="Test cmd for modeltest. It must be a valid cmd")
+
+        parser.add_argument(
+            '--bad-case-result',
+            '-bcr',
+            dest="bad_case_result_csv",
+            required=True,
+            type=load_file_to_read_common_check,
+            help="Bad case result csv file from BadCaseAnalyze tool, It must be a valid csv path")
+
+        parser.add_argument(
+            '--token-range',
+            '-tr',
+            dest="token_range",
+            type=check_token_range,
+            default=1,
+            help="Token range for logits dump, will dump '0~token_range-1' token's logits, default=1")
+
+        parser.add_argument("--log-level", "-l", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+
+    def handle(self, args, **kwargs) -> None:
+
+        from msit_llm.logits_dump.logits_dump import LogitsDumper
+
+        set_log_level(args.log_level)
+        logits_dumper = LogitsDumper(args)
+        logits_dumper.dump_logits()
+
+
+class LogitsCompare(BaseCommand):
+    def add_arguments(self, parser, **kwargs) -> None:
+        parser.add_argument(
+            '--golden-path',
+            '-gp',
+            dest="golden_path",
+            required=True,
+            type=check_input_path_legality, 
+            help="Golden result to compare with. It must be a valid folder path")
+
+        parser.add_argument(
+            '--my-path',
+            '-mp',
+            dest="my_path",
+            required=True,
+            type=check_input_path_legality, 
+            help="My result to compare with the golden. It must be a valid folder path")
+
+        parser.add_argument(
+            "--cosine-similarity",
+            "-cs",
+            dest="cosine_similarity",
+            type=check_cosine_similarity,
+            default=0.999,
+            help="Metric value of cosine similarity, default 0.999"
+        )
+
+        parser.add_argument(
+            "--kl-divergence",
+            "-kl",
+            dest="kl_divergence",
+            type=check_kl_divergence,
+            default=0.0001,
+            help="Metric value of KL divergence, default 0.0001"
+        )
+
+        parser.add_argument(
+            "--l1-norm",
+            "-l1",
+            dest="l1_norm",
+            type=check_l1_norm,
+            default=0.01,
+            help="Metric value of L1_Norm, default 0.01"
+        )
+
+        parser.add_argument(
+            "--dtype",
+            "-d",
+            dest="dtype",
+            type=str,
+            choices=['fp16', 'bf16', 'fp32'],
+            default='fp16',
+            help="The data precision types required for calculating ULP, default fp16"
+        )
+
+        parser.add_argument(
+            '--output-dir',
+            '-o',
+            dest="output_dir",
+            type=check_output_path_legality,
+            default='./output',
+            help="Data output directory. E.g: '--output /xx/xxxx/xx', default=./output")
+
+        parser.add_argument("--log-level", "-l", default="info", choices=LOG_LEVELS_LOWER, help="specify log level")
+
+    def handle(self, args, **kwargs) -> None:
+
+        from msit_llm.logits_compare.logits_cmp import LogitsComparison
+
+        set_log_level(args.log_level)
+        logits_cmp = LogitsComparison(args)
+        logits_cmp.process_comparsion()
+
+
 def get_cmd_instance():
     llm_help_info = "Large Language Model(llm) Debugger Tools."
     dump_cmd_instance = DumpCommand("dump", "Dump tool for ascend transformer boost", alias_name="dd")
@@ -568,9 +712,12 @@ def get_cmd_instance():
     errcheck_cmd_instance = ErrCheck("errcheck", "Error check tool for large language model.", alias_name='ee')
     transform_cmd_instance = Transform("transform", "Transform tool for large language model.")
     bc_analyze_cmd_instance = BCAnalyze("analyze", "Bad Case analyze tool for large language model.")
+    logits_bc_analyze_cmd_instance = BadCaseAnalyze('bcanalyze', "Bad case analyze tool for logits compare tool.")
+    logits_dump_cmd_instance = LogitsDump('logitsdump', "Logits dump tool for logits compare tool.")
+    logits_compare_cmd_instance = LogitsCompare('logitscmp', "Logits comparison tool for logits compare tool.")
 
     instances = [
         dump_cmd_instance, compare_cmd_instance, opcheck_cmd_instance, errcheck_cmd_instance, transform_cmd_instance,
-        bc_analyze_cmd_instance
+        bc_analyze_cmd_instance, logits_bc_analyze_cmd_instance, logits_dump_cmd_instance, logits_compare_cmd_instance
     ]
     return BaseCommand("llm", llm_help_info, instances)
