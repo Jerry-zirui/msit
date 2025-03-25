@@ -201,6 +201,11 @@ class TestPathChecker(unittest.TestCase):
         with self.assertRaises(TypeError):
             self.pc.exists().check(2, True)
 
+    def test_is_legal_path_length(self):
+        temp_str = "f" * 4097
+        self.assertRegex(str(self.pc.is_legal_path_length().check(temp_str)), 
+                         "length out of range")
+
     def tearDown(self) -> None:
         os.unlink(self.sl)
         self.fp.close()
