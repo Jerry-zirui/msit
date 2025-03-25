@@ -12,6 +12,7 @@
 # limitations under the License.
 
 import os
+import sys
 from enum import Enum, auto, unique
 from typing import Union
 
@@ -244,3 +245,23 @@ class PathChecker(Checker):
         )
         return dir_checker.check(dirpath)
 
+    @rule()
+    def is_legal_path_length(self) -> Union["PathChecker", CheckResult]:
+        path = self.instance
+        if len(path) > 4096 and not sys.platform.startswith("win"):  # linux total path length limit
+            err_msg = "file total path " + path + \
+            " length out of range (4096), please check the file(or directory) path"
+            return False, err_msg
+
+        if len(path) > 260 and sys.platform.startswith("win"):  # windows total path length limit
+            err_msg = "file total path " + path + \
+            " length out of range (260), please check the file(or directory) path"
+            return False, err_msg
+
+        dirnames = path.split("/")
+        for dirname in dirnames:
+            if len(dirname) > 255:  # linux single file path length limit
+                err_msg = "file name " + dirname + \
+                " length out of range (255), please check the file(or directory) path"
+                return False, err_msg
+        return True, self.status_err_msg

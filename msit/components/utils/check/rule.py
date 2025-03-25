@@ -92,6 +92,7 @@ class Rule:
             .is_safe_parent_dir()
             .max_size(INPUT_FILE_MAX_SIZE)
             .as_default()
+            .is_legal_path_length()
         )
 
     @staticmethod
