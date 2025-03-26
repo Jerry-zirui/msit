@@ -1,6 +1,7 @@
 #  Copyright (c) Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
 from __future__ import absolute_import, division, print_function
 
+import operator
 import os
 import gc
 import stat
@@ -289,83 +290,66 @@ class AntiOutlier(object):
 
         hidden_dim = tensor.shape[-1]
         tensor = tensor.reshape(-1, hidden_dim).detach()  # [N,C]
+        exec_device = tensor.device
         coming_max = torch.max(tensor, dim=0)[0]  # [C]
         coming_min = torch.min(tensor, dim=0)[0]  # [C]
 
         stat_dict = act_stats[name]
-    
+
         if self.cfg.anti_method == 'm6' and self.is_flex_enabled(self.cfg.flex_config):
             if TENSOR not in act_stats[name]:
                 act_stats[name][TENSOR] = [tensor.to("cpu").reshape(-1, tensor.shape[-1])]
             else:
                 act_stats[name][TENSOR].append(tensor.to("cpu").reshape(-1, tensor.shape[-1]))
 
-        # collect the min-max value
-        if STAT_KEY_MAX in stat_dict:
-            stat_dict[STAT_KEY_MAX] = torch.max(stat_dict[STAT_KEY_MAX], coming_max)  # [C]
-        else:
-            stat_dict[STAT_KEY_MAX] = coming_max
+        def set_stat_dict(featrue_name, new_value, join):
+            if featrue_name in stat_dict:
+                stat_dict[featrue_name] = join(stat_dict[featrue_name].to(exec_device), new_value).to('cpu')
+            else:
+                stat_dict[featrue_name] = new_value.to('cpu')
 
-        if STAT_KEY_MIN in stat_dict:
-            stat_dict[STAT_KEY_MIN] = torch.min(stat_dict[STAT_KEY_MIN], coming_min)  # [C]
-        else:
-            stat_dict[STAT_KEY_MIN] = coming_min
+        # collect the min-max value
+        set_stat_dict(STAT_KEY_MAX, coming_max, torch.max)
+        set_stat_dict(STAT_KEY_MIN, coming_min, torch.min)
 
         # channel shifting
         if STAT_KEY_SHIFT in stat_dict:
             if self.cfg.ch_align:
-                stat_dict[STAT_KEY_SHIFT] = (stat_dict[STAT_KEY_MAX] + stat_dict[STAT_KEY_MIN]) / 2  # [C]
+                stat_dict[STAT_KEY_SHIFT] = ((stat_dict[STAT_KEY_MAX].to(exec_device) + stat_dict[STAT_KEY_MIN].to(
+                    exec_device)) / 2).to('cpu')  # [C]
             else:
-                stat_dict[STAT_KEY_SHIFT] = torch.zeros(coming_max.size(0)).to(coming_max.device)
+                stat_dict[STAT_KEY_SHIFT] = torch.zeros(coming_max.size(0)).to('cpu')
         else:
             if self.cfg.ch_align:
-                stat_dict[STAT_KEY_SHIFT] = (coming_max + coming_min) / 2
+                stat_dict[STAT_KEY_SHIFT] = ((coming_max + coming_min) / 2).to('cpu')
             else:
-                stat_dict[STAT_KEY_SHIFT] = torch.zeros(coming_max.size(0)).to(coming_max.device)
+                stat_dict[STAT_KEY_SHIFT] = torch.zeros(coming_max.size(0)).to('cpu')
 
         # the tensor-wise max threshold
-        tensor_max = torch.max(tensor - stat_dict[STAT_KEY_SHIFT])  # [N, C]
-        if STAT_KEY_THRESHOLD_TENSOR in stat_dict:
-            stat_dict[STAT_KEY_THRESHOLD_TENSOR] = torch.max(stat_dict[STAT_KEY_THRESHOLD_TENSOR],
-                                                             tensor_max)  # [N, C]
-        else:
-            stat_dict[STAT_KEY_THRESHOLD_TENSOR] = tensor_max
+        tensor_max = torch.max(tensor - stat_dict[STAT_KEY_SHIFT].to(exec_device))  # [N, C]
+        set_stat_dict(STAT_KEY_THRESHOLD_TENSOR, tensor_max, torch.max)
 
         # the channel-wise max threshold
-        channel_max = torch.max(tensor - stat_dict[STAT_KEY_SHIFT], dim=0)[0]  # [C]
-        if STAT_KEY_THRESHOLD_CHANNEL in stat_dict:
-            stat_dict[STAT_KEY_THRESHOLD_CHANNEL] = torch.max(stat_dict[STAT_KEY_THRESHOLD_CHANNEL],
-                                                              channel_max)  # [C]
-        else:
-            stat_dict[STAT_KEY_THRESHOLD_CHANNEL] = channel_max
+        channel_max = torch.max(tensor - stat_dict[STAT_KEY_SHIFT].to(exec_device), dim=0)[0]  # [C]
+        set_stat_dict(STAT_KEY_THRESHOLD_CHANNEL, channel_max, torch.max)
 
         # the tensor-wise std
-        tensor_std = torch.std(tensor - stat_dict[STAT_KEY_SHIFT])  # [N, C]
-        if STAT_KEY_VARIANCE in stat_dict:
-            stat_dict[STAT_KEY_VARIANCE] = torch.max(stat_dict[STAT_KEY_VARIANCE], tensor_std)
-        else:
-            stat_dict[STAT_KEY_VARIANCE] = tensor_std
+        tensor_std = torch.std(tensor - stat_dict[STAT_KEY_SHIFT].to(exec_device))  # [N, C]
+        set_stat_dict(STAT_KEY_VARIANCE, tensor_std, torch.max)
 
         tensor_std_unshifted = torch.std(tensor)
         tensor_mean_unshifted = torch.mean(tensor)
         scale_mask = (((tensor - tensor_mean_unshifted).abs() > 7 * tensor_std_unshifted).sum(dim=0).bool())
 
-        if STAT_KEY_SMOOTH_SCALE_MASK in stat_dict:
-            stat_dict[STAT_KEY_SMOOTH_SCALE_MASK] = stat_dict[STAT_KEY_SMOOTH_SCALE_MASK] | scale_mask
-        else:
-            stat_dict[STAT_KEY_SMOOTH_SCALE_MASK] = scale_mask
+        set_stat_dict(STAT_KEY_SMOOTH_SCALE_MASK, scale_mask, operator.or_)
 
         # if anti_method is m4, set tensor_shift to False
         tensor_shift = self.cfg.ch_align and self.cfg.anti_method not in ['m4', 'm6']
         if tensor_shift:
-            channel_max = torch.max((tensor - stat_dict[STAT_KEY_SHIFT]).abs().detach(), dim=0)[0]
+            channel_max = torch.max((tensor - stat_dict[STAT_KEY_SHIFT].to(exec_device)).abs().detach(), dim=0)[0]
         else:
             channel_max = torch.max(tensor.abs().detach(), dim=0)[0]
-
-        if STAT_KEY_SMOOTH_SCALE in stat_dict:
-            stat_dict[STAT_KEY_SMOOTH_SCALE] = torch.max(stat_dict[STAT_KEY_SMOOTH_SCALE], channel_max)
-        else:
-            stat_dict[STAT_KEY_SMOOTH_SCALE] = channel_max
+        set_stat_dict(STAT_KEY_SMOOTH_SCALE, channel_max, torch.max)
 
     def os_stats(self):
         """Collect the activations into Dict for outlier suppression."""
@@ -473,7 +457,7 @@ class AntiOutlier(object):
             for s in sub_tokens:
                 cur_mod = getattr(cur_mod, s)
             setattr(cur_mod, tokens[-1], module)
-            
+
         block_dict = {
             "QWenBlock": QuantV2QwenBlock,
             "VisualAttentionBlock": QuantVisualAttentionBlock,
@@ -516,11 +500,11 @@ class AntiOutlier(object):
             num_attention_heads = self.get_num_attention_heads()
             fusion_kwargs = {}
         scale_min = SCALE_MIN_LLM
-        
+
         if self.is_context_embedder_model:
             fusion_kwargs = _PREDEFINED_FUSION_KWARGS
             scale_min = SCALE_MIN_SD3
-        
+
         for norm_name_group in tqdm(self.norm_linear_subgraph.keys()):
             linear_names = self.norm_linear_subgraph[norm_name_group]
             if isinstance(norm_name_group, str):
@@ -552,9 +536,9 @@ class AntiOutlier(object):
             if ProcessHook.MODIFY_SMOOTH_ARGS in self.hooks and self.hooks[
                 ProcessHook.MODIFY_SMOOTH_ARGS] is not None:
                 args, fusion_kwargs = self.hooks[ProcessHook.MODIFY_SMOOTH_ARGS](
-                    self.cfg, 
-                    norm_name_group, 
-                    linear_names, args, 
+                    self.cfg,
+                    norm_name_group,
+                    linear_names, args,
                     fusion_kwargs
                 )
 
@@ -581,17 +565,17 @@ class AntiOutlier(object):
                     self.logger.debug(f"fusion_kwargs is {fusion_kwargs}")
                     iter_smooth(
                         self.cfg, norm_module, linear_modules, stats, num_attention_heads, **fusion_kwargs
-                        )
+                    )
                     if attach_op is not None and Multiplier is not None and isinstance(norm_module, Multiplier):
                         attach_op(self.model, norm_module, linear_modules, linear_names)
                 elif self.cfg.anti_method == 'm6':
                     disable_anti_set = set(self.cfg.disable_anti_names)
                     if all(linear_name not in disable_anti_set for linear_name in linear_names):
                         flex_smooth(
-                            self.cfg, 
+                            self.cfg,
                             norm_module,
-                            linear_modules, 
-                            stats, 
-                            num_attention_heads, 
+                            linear_modules,
+                            stats,
+                            num_attention_heads,
                             **self.cfg.flex_config
                         )

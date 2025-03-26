@@ -403,7 +403,7 @@ class Calibrator(object):
                              "based on the `use_amp` parameter setting.")
             self.cfg.amp_num = int(self.disable_level[1:])
         # 根据disable level获取自动回退层，Data-Free场景下自动回退设为L0
-        elif self.calib_data:
+        elif self.calib_data and (self.disable_level != 'L0' or self.cfg.act_method == 3):
             enable_tensor_dump = False  # 模型规模较大的时候，dump_tensor非常消耗计算、内存和存储空间，默认关闭
             try:
                 self.act_states = get_features(model, self.calib_data[:5], "features.npy", enable_tensor_dump)
@@ -905,7 +905,7 @@ def enable_quantization_by_module(name, module, act_states):
     else:
         states_name = ".".join(name.split(".")[:-1])
     range_param = 0
-    if states_name in act_states:
+    if act_states and states_name in act_states:
         abs_max_tensor = max(abs(act_states[states_name]["t_max"]), abs(act_states[states_name]["t_min"]))
         range_param = abs_max_tensor / act_states[states_name]["std"]
 
