@@ -33,6 +33,7 @@ from components.utils.file_open_check import (
 )
 from msit_graph.graph_extract.graph_extract import GraphAnalyze
 from components.utils.file_open_check import sanitize_cell_for_dataframe
+from components.utils.constants import CSV_FILE_MAX_SIZE
 
 
 class SimpleNode:
@@ -374,7 +375,8 @@ def calculate_sum(args):
         ]
         sanitize_cell_for_dataframe(output_df)
         # Save the result to output CSV file
-        output_df.to_csv(output_path, index=False)
+        with ms_open(output_path, 'w', max_size=CSV_FILE_MAX_SIZE) as file: 
+            output_df.to_csv(file, index=False)
         logger.info(f"Results saved to {output_path}")
     except Exception as e:
         logger.error(f"Unexpected error during calculation: {e}")
