@@ -87,6 +87,8 @@ class ReduceMeanOperation(OperationTest):
             return [x]
 
         reduce_shape = [x.shape[idx] for idx, _ in enumerate(x.shape) if idx in axis]
+        if reduce_shape == 0:
+            raise ZeroDivisionError
         cof_value = functools.reduce(lambda x, y: x * y, reduce_shape)
         if x_dtype in (FLOAT16, BFLOAT16):
             x = x.astype(numpy.float32) / cof_value
