@@ -11,6 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+<<<<<<<< 807231cb59e2e7e140063de690f74de98a551176:inference_tools/msit/base/component/primordium.py
 
 from msit.base.component.manager import BaseComponent
 
@@ -18,3 +19,5 @@ from msit.base.component.manager import BaseComponent
 class OfflineModelActuatorComp(BaseComponent):
     def __init__(self, priority=100):
         super().__init__(priority)
+========
+>>>>>>>> 3bd6b58356ccfa11f711d16617dee97753e08d85:inference_tools/msit/utils/__init__.py

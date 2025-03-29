@@ -1,22 +1,33 @@
-# msIT
+# 🚨 重要通知 
 
-## 介绍
+1. msit 重构中，支持的功能如下：
+   - 精度工具 (probe) 模块 - dump：ONNX、TensorFlow (.pb, saved_model)、Caffe 模型。
 
-MindStudio Inference Tools，昇腾推理工具链。 【Powered by MindStudio】
+2. 暂不支持其他功能测试。
+3. 新老 **msit 精度工具**版本并行中，预计于 **2025.12.30** 下线 **msit 精度工具老版本**。
 
-**请根据自己的需要进入对应文件夹获取工具，或者点击下面的说明链接选择需要的工具进行使用。**
+# 🧰 MindStudio Inference Tools
 
-### 模型推理迁移全流程
-![模型推理迁移全流程](./msit-flow.png)
+![Build Status](https://img.shields.io/badge/build-passing-brightgreen)
+![Commit Activity](https://img.shields.io/badge/commit%20activity-high-red)
+![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)
 
-### 大模型推理迁移全流程
-![大模型推理迁移全流程](./msit-llm-flow.png)
+MindStudio Inference Tools (msit)，昇腾推理工具链。 【Powered by MindStudio】
 
-## 使用说明
+## 推理精度工具
 
-1.  [msit](https://gitee.com/ascend/msit/tree/master/msit)
+昇腾统一的推理精度工具包，为客户提供一体化开发工具，支持精度调试、性能调优。
 
-    **一体化推理开发工具**：作为昇腾统一推理工具，提供客户一体化开发工具，支持一站式调试调优，当前包括benchmark、debug、analyze等组件。
+[msit 老版本](./msit/)
 
-#### 许可证
-[Apache License 2.0](LICENSE)
+[msit 新版本](./inference_tools/msit/)
+
+## 推理量化工具
+
+昇腾模型压缩加速工具，一个以加速为目标、压缩为技术、昇腾为根本的工具。
+
+[msModelSlim](./msmodelslim/)
+
+## 推理服务化
+
+[msserverprofiler](./msserverprofiler/)
