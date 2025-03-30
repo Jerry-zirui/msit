@@ -165,3 +165,9 @@ custom_hooks = {
 copy_config_files(input_path=args.model_path, output_path=args.save_path, quant_config=quant_config,
                   custom_hooks=custom_hooks)
 pbar.update(1)
+
+
+from .add_mtp import add_safetensors
+# 添加61层MTP结构到量化模型上
+add_safetensors(args.model_path, args.save_path, "mtp", \
+                max_file_size_gb=5, key_pattern=r'model\.layers\.61\..*')

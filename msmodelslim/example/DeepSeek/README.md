@@ -98,10 +98,6 @@ python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8
   ```
   注：直接从fp8量化会消耗额外的内存，因此需要降低batch size
 
-- 添加MTP结构到量化模型（可选）
-  ```shell
-  python3 add_mtp.py --quant_dir {W8A8量化权重路径} --float_dir {浮点权重路径}
-  ```
 
 ##### DeepSeek-V3/R1 w4a16 per-group datafree量化(MLA:float，MOE:w4a16量化)
 
