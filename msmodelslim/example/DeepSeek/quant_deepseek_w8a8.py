@@ -18,7 +18,7 @@ current_directory = os.path.dirname(os.path.abspath(__file__))
 parent_directory = os.path.abspath(os.path.join(current_directory, '..', ".."))
 sys.path.append(parent_directory)
 
-from ascend_utils.common.security import get_valid_read_path, get_write_directory
+from ascend_utils.common.security import get_valid_read_path, get_write_directory, check_number
 from example.common.utils import SafeGenerator
 from msmodelslim.tools.copy_config_files import copy_config_files, modify_config_json
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlierConfig, AntiOutlier
@@ -84,11 +84,13 @@ def main():
     pbar = tqdm(total=5, position=0, desc="Total Process")
 
     model_path = args.model_path
-    save_path = args.save_path
-    save_path = get_write_directory(save_path, write_mode=0o750)
+    batch_size = args.batch_size
+
+    save_path = get_write_directory(args.save_path, write_mode=0o750)
+    check_number(batch_size, int, 1, 16, "batch_size")
 
     safe_generator = SafeGenerator()
-
+ 
     config = safe_generator.get_config_from_pretrained(model_path=model_path, 
                                                        trust_remote_code=True)
     # Set layer count to 0 means use all layers, otherwise it will only use the first layer_count layers
@@ -129,8 +131,8 @@ def main():
     with open(calib_dataset_path, "r") as file:
         calib_prompt = json.load(file)
 
-    anti_dataset = get_calib_dataset_batch(tokenizer, anti_prompt, args.batch_size, model.device)
-    dataset_calib = get_calib_dataset_batch(tokenizer, calib_prompt, args.batch_size, model.device)
+    anti_dataset = get_calib_dataset_batch(tokenizer, anti_prompt, batch_size, model.device)
+    dataset_calib = get_calib_dataset_batch(tokenizer, calib_prompt, batch_size, model.device)
 
     with torch.no_grad():
         anti_config = AntiOutlierConfig(w_bit=8,
@@ -171,10 +173,10 @@ def main():
     custom_hooks = {
         'config.json': functools.partial(modify_config_json, custom_hook=custom_hook)
     }
-    copy_config_files(input_path=args.model_path, output_path=save_path, quant_config=quant_config,
+    copy_config_files(input_path=model_path, output_path=save_path, quant_config=quant_config,
                       custom_hooks=custom_hooks)
     pbar.update(1)
-    add_safetensors(org_paths=args.model_path, target_dir=save_path, safetensors_prefix="mtp_float",
+    add_safetensors(org_paths=model_path, target_dir=save_path, safetensors_prefix="mtp_float",
                     max_file_size_gb=5, prefix="model.layers.61.")
     pbar.update(1)
 
