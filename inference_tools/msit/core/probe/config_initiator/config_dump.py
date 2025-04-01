@@ -14,8 +14,8 @@
 
 from argparse import Namespace
 
-from msit.base import BaseConfig
-from msit.common.validation import (
+from msit.core.probe.base import ProbeConfig
+from msit.core.probe.validation import (
     valid_device,
     valid_dump_extra,
     valid_dump_ge_graph,
@@ -35,7 +35,7 @@ from msit.common.validation import (
 from msit.utils.constants import DumpConst
 
 
-class DumpConfig(BaseConfig):
+class DumpConfig(ProbeConfig):
     def check_config(self, task: str = None, step: list = None, dump_path: str = None, args: Namespace = None):
         self.common_check(task, step, args)
         self.task_config = self.config[self.config.get(DumpConst.TASK)]

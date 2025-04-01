@@ -67,7 +67,7 @@ def join_path(*args, max_depth=_MAX_DIR_DEPTH):
 
     def flatten(items, depth=0):
         if depth > max_depth:
-            raise MsitException(MsgConst.RISK_ALERT, f"Maximum recursion depth {max_depth} exceeded")
+            raise MsitException(MsgConst.RISK_ALERT, f"Maximum recursion depth {max_depth} exceeded.")
         for item in items:
             if isinstance(item, str):
                 yield item
@@ -153,7 +153,7 @@ class MsitPath:
                 MsgConst.INVALID_ARGU, f"The validation level of symbolic links must be one of {_SOFT_LINK_LEVELS}."
             )
         if level == SOFT_LINK_LEVEL_STRICT:
-            MsitException(MsgConst.RISK_ALERT, f"Path {path} is a symlink. Usage prohibited.")
+            raise MsitException(MsgConst.RISK_ALERT, f"Path {path} is a symlink. Usage prohibited.")
         elif level == SOFT_LINK_LEVEL_WARNING:
             logger.warning(f"Found a symlink, path {path} points to {real_path}.")
         elif level == SOFT_LINK_LEVEL_IGNORE:

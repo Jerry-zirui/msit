@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from msit.core.probe.base.config_probe import ProbeConfig, Dict2Class
 from msit.core.probe.base.dump_actuator import OfflineModelActuator
 from msit.core.probe.base.dump_dumper import BaseDumper
 from msit.core.probe.base.dump_service import ServiceDump
