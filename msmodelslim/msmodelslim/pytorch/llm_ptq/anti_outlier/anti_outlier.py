@@ -314,16 +314,10 @@ class AntiOutlier(object):
 
         # channel shifting
         if STAT_KEY_SHIFT in stat_dict:
-            if self.cfg.ch_align:
-                stat_dict[STAT_KEY_SHIFT] = ((stat_dict[STAT_KEY_MAX].to(exec_device) + stat_dict[STAT_KEY_MIN].to(
-                    exec_device)) / 2).to('cpu')  # [C]
-            else:
-                stat_dict[STAT_KEY_SHIFT] = torch.zeros(coming_max.size(0)).to('cpu')
+            stat_dict[STAT_KEY_SHIFT] = ((stat_dict[STAT_KEY_MAX].to(exec_device) +
+                                          stat_dict[STAT_KEY_MIN].to(exec_device)) / 2).to('cpu')  # [C]
         else:
-            if self.cfg.ch_align:
-                stat_dict[STAT_KEY_SHIFT] = ((coming_max + coming_min) / 2).to('cpu')
-            else:
-                stat_dict[STAT_KEY_SHIFT] = torch.zeros(coming_max.size(0)).to('cpu')
+            stat_dict[STAT_KEY_SHIFT] = ((coming_max + coming_min) / 2).to('cpu')
 
         # the tensor-wise max threshold
         tensor_max = torch.max(tensor - stat_dict[STAT_KEY_SHIFT].to(exec_device))  # [N, C]
@@ -471,7 +465,6 @@ class AntiOutlier(object):
         for name, mod in model.named_modules():
             mod_name = mod.__class__.__name__
             if (mod_name in block_dict):
-                self.model.config.device = self.device
                 quant_mod = block_dict[mod_name](mod, self.model.config, name)
                 self.logger.info(
                     "multimodal model replace block `{}` to `{}`".format(mod_name, block_dict[mod_name].__name__)

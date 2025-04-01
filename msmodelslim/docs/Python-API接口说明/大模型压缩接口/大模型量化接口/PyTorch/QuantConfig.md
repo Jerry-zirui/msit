@@ -5,13 +5,13 @@
 
 ### 函数原型
 ```python
-QuantConfig(a_bit=8, w_bit=8, disable_names=None, dev_type='cpu', dev_id=None, act_method=1, pr=1.0, w_sym=True, mm_tensor=True, w_method='MinMax', co_sparse=False, fraction=0.01, nonuniform=False，is_lowbit =False，do_smooth=False，use_sigma=False，sigma_factor=3，disable_last_linear：bool=True，use_kvcache_quant=False，is_dynamic=False, open_outlier=True, group_size=64, percdamp=0.01, low_memory={'offload_type':'memory'})
+QuantConfig(a_bit=8, w_bit=8, disable_names=None, dev_type='cpu', dev_id=None, act_method=1, pr=1.0, w_sym=True, mm_tensor=True, w_method='MinMax', co_sparse=False, fraction=0.01, nonuniform=False，is_lowbit =False，do_smooth=False，use_sigma=False，sigma_factor=3，disable_last_linear：bool=True，use_kvcache_quant=False，is_dynamic=False, open_outlier=True, group_size=64, percdamp=0.01)
 ```
 
 ### 参数说明
 | 参数名| 输入/返回值 | 含义 | 使用限制 |
 | ------ | ------ | ------ | ------ |
-| a_bit | 输入 | 激活值量化bit。| 可选。<br>数据类型：int。<br>可选值为8和16，默认为8。<br>大模型量化场景下，可配置为8或16。per_group的场景下需配置为16。is_dynamic参数配置为True，使用per-token动态量化场景下，需配置为8。<br>大模型稀疏量化场景下，需配置为8。 |
+| a_bit | 输入 | 激活值量化bit。| 可选。<br>数据类型：int。<br>可选值为8和16，默认为8。<br>大模型量化场景下，可配置为8或16。per_group的场景下需配置为8或16（a_bit=8 当前仅在 w4a8 量化中使用）。is_dynamic参数配置为True，使用per-token动态量化场景下，需配置为8。<br>大模型稀疏量化场景下，需配置为8。 |
 | w_bit | 输入 | 权重量化bit。| 可选。<br>数据类型：int。<br> 可选值为4和8，默认为8。<br>大模型量化场景下，可配置为4或8。is_dynamic参数配置为True，使用per-token动态量化场景下，需配置为4或8。<br>大模型稀疏量化场景下，需配置为4。 |
 | disable_names | 输入 | 权需排除量化的节点名称，即手动回退的量化层名称。<br>如精度太差，推荐回退量化敏感层，如分类层、输入层、检测head层等。| 可选。<br>数据类型：object。 |
 | dev_type | 输入 | device类型。| 可选。<br>数据类型：object。<br>可选值：['cpu', 'npu']，默认为'cpu'。 |
@@ -32,16 +32,15 @@ QuantConfig(a_bit=8, w_bit=8, disable_names=None, dev_type='cpu', dev_id=None, a
 | use_kvcache_quant | 输入 | 是是否使用kvcache量化功能。|可选。<br>数据类型：bool。<br>默认为False。<br>True：使用kvcache量化功能。False：不使用kvcache量化功能。<br>说明:将此参数设置为true并配置表1 量化配置表里的kv_quant参数后，方可使用kvcache量化功能。 |
 | is_dynamic | 输入 | 是否使用per-token动态量化功能。|可选。<br>数据类型：bool。<br>默认为False。<br>True：使用per-token动态量化。False：不使用per-token动态量化。|
 | open_outlier | 输入 | 是否开启权重异常值划分。|可选。<br>数据类型：bool。<br>默认为True。<br>True：开启权重异常值划分。False：关闭权重异常值划分。<br>说明：(1)仅在lowbit设置为True时生效。(2)per_group量化场景下，需协同设置is_lowbit为True，open_outlier为False。|
-| group_size | 输入 | per_group量化中group的大小。|可选。<br>数据类型：int。<br>默认值为64，支持配置为32,64,128。<br>说明:仅适用于per_group量化场景，需协同设置is_lowbit为True，open_outlier为False。|
+| group_size | 输入 | per_group量化中group的大小。|可选。<br>数据类型：int。<br>默认值为64，支持配置为32,64,128,256。<br>说明:仅适用于per_group量化场景，需协同设置is_lowbit为True，open_outlier为False。|
 | percdamp | 输入 | GPTQ算法的矩阵正定偏置系数，用于保障计算过程的稳定性。当GPTQ运行出现非正定矩阵导致的报错时，可以适当增大该参数。|可选。<br>数据类型：float。<br>取值范围为[0,1]，默认值为0.01。<br>说明:仅适用于w_method为GPTQ算法的情况。|
-| low_memory | 输入 | 使用低显存量化方法。| 可选。<br> 数据类型：dict。<br>默认值为None。<br> 支持如下的字段： <br>当前支持offload_type关键字，且仅支持设置为memory。|
 
 
 ### 调用示例一
 根据实际需求，在QuantConfig初始化中完成所有参数的配置。
 ```python
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
-quant_config = QuantConfig(pr=1.0, mm_tensor=Flase)
+quant_config = QuantConfig(pr=1.0, mm_tensor=False)
 ```
 
 ### 调用示例二

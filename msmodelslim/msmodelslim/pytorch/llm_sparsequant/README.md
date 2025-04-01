@@ -137,11 +137,13 @@ import torch.utils.data
 from transformers import AutoTokenizer, AutoModel
 # for local path
 tokenizer = AutoTokenizer.from_pretrained(
-    pretrained_model_name_or_path='./chatglm2'
+    pretrained_model_name_or_path='./chatglm2', 
+    local_files_only=True
 ) 
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2',
-    torch_dtype=torch.float16
+    torch_dtype=torch.float16, 
+    local_files_only=True
   ).npu()    # 如果需要在npu上进行多卡量化，需要先参考前提条件进行配置，并配置以下参数device_map='auto', torch_dtype为当前使用模型的默认数据类型；在npu上进行量化时，单卡校准需将模型移到npu上model = model.npu()，多卡校准时不需要
 # 准备校准数据，请根据实际情况修改
 calib_list = ["中国的首都在哪里？",
@@ -408,7 +410,10 @@ cd build
 import re
 import mindspore as ms
 import numpy as np
-linear_weight_pattern = r"model\.layers\.\d+\.(attention[^_]|feed_forward|augs_attn\d+).*\.weight$" #根据实际情况进行权重键值的筛选
+
+from ascend_utils.common.security import SafeWriteUmask #请根据实际情况导入对应框架的库文件
+
+linear_weight_pattern = r"^(?=.{1,100}$)model\.layers\.\d+\.(attention[^_]|feed_forward|augs_attn\d+).*\.weight$" #根据实际情况进行权重键值的筛选
 reg = re.compile(linear_weight_pattern)
 sparse_ckpt = ms.load_checkpoint(f"./quant_weight.ckpt")  #./quant_weight.ckpt为稀疏量化结果件的保存路径
 compressed_weight_dict = {}
@@ -417,7 +422,8 @@ for k, v in sparse_ckpt.items():
         if k in disable_names:
             continue
         compressed_weight_dict[k] = v.numpy() 
-np.save(f"quant_weight.npy", compressed_weight_dict)
+with SafeWriteUmask():
+    np.save(f"quant_weight.npy", compressed_weight_dict)
 ```
 
 说明
