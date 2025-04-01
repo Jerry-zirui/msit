@@ -2,17 +2,22 @@
 
 ## 模型介绍
 
-- [DeepSeek-LLM](https://github.com/deepseek-ai/deepseek-LLM)从包含2T token的中英文混合数据集中，训练得到7B Base、7B
+- [DeepSeek-LLM](https://github.com/deepseek-ai/deepseek-LLM) 从包含2T token的中英文混合数据集中，训练得到7B Base、7B
   Chat、67B Base与67B Chat四种模型
 
-- [DeepSeek-V2](https://github.com/deepseek-ai/DeepSeek-V2)推出了MLA (Multi-head Latent Attention)
+- [DeepSeek-V2](https://github.com/deepseek-ai/DeepSeek-V2) 推出了MLA (Multi-head Latent Attention)
   ，其利用低秩键值联合压缩来消除推理时键值缓存的瓶颈，从而支持高效推理；在FFN部分采用了DeepSeekMoE架构，能够以更低的成本训练更强的模型。
 
 - [DeepSeek-Coder](https://github.com/deepseek-ai/DeepSeek-Coder) 由一系列代码语言模型组成，均从头开始在含 87% 代码、 13%
   英文和中文自然语言的 2T 标记上训练，各模型以 16K 窗口大小和额外填空任务在项目级代码语料库预训练以支持项目级代码补全和填充。
 
+- [DeepSeek-V3](https://github.com/deepseek-ai/DeepSeek-V3) 是一款性能卓越的混合专家（MoE）语言模型，整体参数规模达到 6710 亿，其中每个 token 激活的参数量为 37 亿。该模型在架构设计、训练框架、预训练和后训练过程中进行了多项创新和优化。
+
+- [DeepSeek-R1](https://github.com/deepseek-ai/DeepSeek-R1) 通过纯强化学习、真实奖励机制和 GRPO 算法，展示了在无需人类干预的情况下实现复杂任务的能力。具体来说，DeepSeek-R1 通过大规模强化学习技术，仅需少量标注数据即可显著提升模型性能
+
 #### DeepSeek模型当前已验证的量化方法
 
+- W4A8量化: DeepSeek-R1
 - W8A8量化：DeepSeek-V2-Lite-Chat-16B, DeepSeek-V2-Chat-236B, DeepSeek-Coder-33B, DeepSeek-V3
 - W8A16量化：DeepSeek-V2-Lite-Chat-16B, DeepSeek-V2-Chat-236B, DeepSeek-Coder-33B
 - W8A8C8量化：DeepSeek-Coder-33B
@@ -23,6 +28,7 @@
 - [Deepseek-V2-Lite-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat)
 - [DeepSeek-Coder-33B](https://huggingface.co/deepseek-ai/deepseek-coder-33b-instruct)
 - [Deepseek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3)
+- [Deepseek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1)
 
 ## 环境配置
 
@@ -30,7 +36,7 @@
 
 ## 量化权重生成
 
-- 量化权重可使用[quant_deepseek.py](./quant_deepseek.py)和[quant_deepseek_w8a8.py](./quant_deepseek_w8a8.py)
+- 量化权重可使用[quant_deepseek.py](./quant_deepseek.py)、[quant_deepseek_w8a8.py](./quant_deepseek_w8a8.py)和[quant_deepseek_w4a8.py](./quant_deepseek_w4a8.py)
   脚本生成，以下提供DeepSeek模型量化权重生成快速启动命令。
 
 #### quant_deepseek.py 量化参数说明
@@ -68,7 +74,7 @@
 | tp_size | 模拟多卡量化时的卡数 | 1 | 数据取值范围为[1,2,4,8,16]，默认值为1，不启用模拟多卡量化。<br>设置为2、4、8,16时，对于通信层的linear会进行模拟多卡，每张卡使用不同的scale和offset进行量化 |
 | trust_remote_code | 是否信任自定义代码 | False | 指定`trust_remote_code=True`让修改后的自定义代码文件能够正确的被加载。(请确保加载的自定义代码文件的安全性) |
 
-#### quant_deepseek_w8a8.py 量化参数说明
+#### quant_deepseek_w8a8.py/quant_deepseek_w4a8.py 量化参数说明
 
 | 参数名           | 含义           | 默认值  | 使用方法                          | 
 |---------------|--------------|------|-------------------------------| 
@@ -79,8 +85,7 @@
 | calib_dataset | 量化权重路径       | 无默认值 | 可选参数；<br>量化校准集路径。             |
 | from_bf16     | 指定原模型为BF16权重 | 不开启  | 可选参数；<br>开启即指定，不可与from_fp8共存  |
 | from_fp8      | 指定原模型为FP8权重  | 不开启  | 可选参数；<br>开启即指定，不可与from_bf16共存 |   
-
--
+| batch_size(quant_deepseek_w4a8.py)      | 加载校准集的 batch 数量  | 默认值为1  | 可选参数；<br>用户想要设置的 batch_size 大小 | 
 
 更多参数配置要求，请参考量化过程中配置的参数 [QuantConfig](https://gitee.com/ascend/msit/blob/dev/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/PyTorch/QuantConfig.md)
 以及量化参数配置类 [Calibrator](https://gitee.com/ascend/msit/blob/dev/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/PyTorch/Calibrator.md)
@@ -134,11 +139,11 @@
   python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8A8C8量化权重路径} --device_type npu --act_method 2 --anti_method m2 --w_bit 8 --a_bit 8 --use_kvcache_quant True --model_name deepseek_coder
   ```
 
-#### DeepSeek-V3
+#### DeepSeek-V3/R1
 
 ##### 运行前必检
 
-DeepSeekV3模型较大，且存在需要手动适配的点，为了避免浪费时间，还请在运行脚本前，请根据以下必检项对相关内容进行更改。
+DeepSeekV3/R1模型较大，且存在需要手动适配的点，为了避免浪费时间，还请在运行脚本前，请根据以下必检项对相关内容进行更改。
 
 - 1、昇腾不支持flash_attn库，运行时需要注释掉权重文件夹中modeling_deepseek.py中的部分代码
 - ![img.png](img.png)
@@ -146,26 +151,26 @@ DeepSeekV3模型较大，且存在需要手动适配的点，为了避免浪费�
 - 3、当前Transformers不支持FP8量化格式加载，需要将权重文件夹中config.json中的以下字段删除：
 - ![img_1.png](img_1.png)
 
-##### DeepSeek-V3 w8a8 混合量化(MLA:w8a8量化，MOE:w8a8 dynamic量化)
+##### DeepSeek-V3/R1 w8a8 混合量化(MLA:w8a8量化，MOE:w8a8 dynamic量化)
 
 注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
 
 1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
 2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
 
-- 生成DeepSeek-V2/V3/R1模型 w8a8 混合量化权重
+- 生成DeepSeek-V3/R1模型 w8a8 混合量化权重
   ```shell
   python3 quant_deepseek_w8a8.py --model_path {浮点权重路径} --save_path {W8A8量化权重路径} 
   ```
 
-##### DeepSeek-V3 w4a8 混合量化(前三层 mlp：w8a8 dynamic 量化，MLA&共享专家:w8a8量化，路由专家:w4a8 dynamic量化)
+##### DeepSeek-V3/R1 w4a8 混合量化(前三层 mlp：w8a8 dynamic 量化，MLA&共享专家:w8a8量化，路由专家:w4a8 dynamic量化)
 
 注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
 
 1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
 2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
 
-- 生成DeepSeek-V2/V3/R1模型 w4a8 混合量化权重
+- 生成DeepSeek-V3/R1模型 w4a8 混合量化权重
   ```shell
   # 下面命令默认使用 10 条校准集
   python3 quant_deepseek_w4a8.py --model_path {浮点权重路径} --save_path {W8A8量化权重路径} 
@@ -174,7 +179,7 @@ DeepSeekV3模型较大，且存在需要手动适配的点，为了避免浪费�
   python3 quant_deepseek_w4a8.py --model_path {浮点权重路径} --save_path {W8A8量化权重路径} --anti_dataset ./anti_prompt_50.json --calib_dataset ./calib_prompt_50.json  --batch_size 16
   ```
 
-##### DeepSeek-V3量化QA
+##### DeepSeek-V3/R1 量化QA
 
 - Q：报错 This modeling file requires the following packages that were not found in your environment： flash_attn. Run '
   pip install flash_attn'
