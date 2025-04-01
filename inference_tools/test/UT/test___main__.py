@@ -1,0 +1,23 @@
+from unittest import TestCase
+from unittest.mock import MagicMock, patch
+
+class TestMainFunction(TestCase):
+    @patch('msit.__main__.MainCommand')
+    def test_main_execution_flow(self, mock_main_command):
+        mock_instance = MagicMock()
+        mock_main_command.return_value = mock_instance
+        mock_args = MagicMock()
+        mock_instance.parser.parse_args.return_value = mock_args
+        from msit.__main__ import main
+        main()
+        mock_main_command.assert_called_once()
+        mock_instance.add_arguments.assert_called_once()
+        mock_instance.parser.parse_args.assert_called_once()
+        mock_instance.execute.assert_called_once_with(mock_args)
+
+    @patch('msit.__main__.MainCommand')
+    def test_direct_execution(self, mock_main_command):
+        with patch('sys.argv', ['script_name']):
+            from msit.__main__ import main
+            main()
+            mock_main_command.return_value.execute.assert_called_once()

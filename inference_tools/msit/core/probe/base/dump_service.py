@@ -14,9 +14,10 @@
 
 from tqdm import tqdm
 
-from msit.base import Component, Dict2Class, ServiceProbe
+from msit.base import Component, ServiceProbe
 from msit.common.dirs import DirPool
-from msit.common.validation import InputJson
+from msit.core.probe.base import Dict2Class
+from msit.core.probe.validation import InputJson
 from msit.core.probe.config_initiator import DumpConfig
 from msit.utils.constants import CompConst, MsgConst, PathConst
 from msit.utils.exceptions import MsitException

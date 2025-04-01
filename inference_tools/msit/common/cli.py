@@ -56,7 +56,7 @@ class MainCommand(MsitCommand):
         if service_key:
             Service.get(service_key)(args=args).run_cli()
         else:
-            MsitException(MsgConst.CALL_FAILED, f"Unsupported command key: {command_key}.")
+            raise MsitException(MsgConst.CALL_FAILED, f"Unsupported command key: {command_key}.")
 
     def parse_args(self):
         return self.parser.parse_args()

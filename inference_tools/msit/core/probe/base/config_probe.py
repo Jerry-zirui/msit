@@ -16,19 +16,19 @@ from abc import ABC, abstractmethod
 from argparse import Namespace
 from pathlib import Path
 
-from msit.common.validation import valid_dump_level, valid_dump_task, valid_log_level, valid_seed, valid_step_or_rank
+from msit.core.probe.validation import valid_dump_level, valid_dump_task, valid_log_level, valid_seed, valid_step_or_rank
 from msit.utils.constants import DumpConst, MsgConst
 from msit.utils.exceptions import MsitException
 from msit.utils.io import load_json
 from msit.utils.log import logger
 
 
-class BaseConfig(ABC):
+class ProbeConfig(ABC):
     def __init__(self, config_path):
         self.is_from_cmd = False
         self.config_path = config_path
         if not self.config_path:
-            self.config_path = Path(__file__).resolve().parent.parent / "config.json"
+            self.config_path = Path(__file__).resolve().parent.parent.parent.parent / "config.json"
         self.config = load_json(self.config_path)
         self.task_config = {}
 

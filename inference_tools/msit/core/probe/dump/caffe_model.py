@@ -25,6 +25,10 @@ class CaffeModelActuator(OfflineModelActuator):
     def __init__(self, model_path, input_shape, input_path, **kwargs):
         super().__init__(model_path, input_shape, input_path, **kwargs)
         self.weight_path = kwargs.get("weight_path", "")
+        if not self.weight_path:
+            raise MsitException(
+            MsgConst.REQUIRED_ARGU_MISSING, "When using Caffe for inference, a weight file (.caffemodel) is required."
+        )
 
     def load_model(self):
         self.model = load_caffe_model(self.model_path, self.weight_path)

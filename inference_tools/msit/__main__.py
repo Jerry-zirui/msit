@@ -17,7 +17,7 @@ from msit.common.cli import MainCommand
 
 def main():
     msit_command = MainCommand()
-    msit_command.register()
+    msit_command.add_arguments()
     args = msit_command.parser.parse_args()
     msit_command.execute(args)
 
