@@ -25,9 +25,11 @@ import pandas as pd
 
 from ms_service_profiler_ext.compare_tools import CSVComparator, DBComparator
 from ms_service_profiler_ext.compare_tools.collector import FileCollector
+from ms_service_profiler_ext.common.sec import list_dir_common_check
 
-from ms_service_profiler.exporters.utils import check_input_path_valid, check_output_path_valid
+from ms_service_profiler.exporters.utils import check_output_path_valid
 from ms_service_profiler.utils.log import set_log_level, logger
+from ms_service_profiler.utils.file_open_check import ms_open
 
 
 @contextmanager
@@ -50,8 +52,8 @@ def connect_db(db_path):
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="MS Server Profiler Compare Tool")
 
-    parser.add_argument("input_path", type=check_input_path_valid, help="Directory containing analyzed results")
-    parser.add_argument("golden_path", type=check_input_path_valid, help="Directory containing analyzed results")
+    parser.add_argument("input_path", type=list_dir_common_check, help="Directory containing analyzed results")
+    parser.add_argument("golden_path", type=list_dir_common_check, help="Directory containing analyzed results")
     parser.add_argument(
         "--output-path",
         type=check_output_path_valid,
@@ -69,27 +71,32 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def process_files(file_pairs, output_db, output_excel):
+def process_file_pairs(file_pairs, db_conn, excel_writer):
     comparators = {
         '.csv': CSVComparator,
         '.db': DBComparator
     }
-    
+
+    for file_a, file_b in file_pairs:
+        ext = Path(file_a).suffix.lower()
+        logger.info("Begin to compare %r and %r", file_a, file_b)
+        for comparator_cls in comparators.values():
+            if not comparator_cls.supports(ext):
+                continue
+            comparator = comparator_cls(db_conn, excel_writer)
+            try:
+                comparator.process(file_a, file_b)
+            except Exception as e:
+                logger.error(
+                    "During comparing %r and %r, there is an error ocurred: %r", file_a, file_b, e
+                )
+            logger.info("End to compare %r and %r", file_a, file_b)
+
+
+def process_files(file_pairs, output_db, output_excel):
     with connect_db(output_db) as db_conn:
         with pd.ExcelWriter(output_excel, engine='openpyxl') as excel_writer:
-            for file_a, file_b in file_pairs:
-                ext = Path(file_a).suffix.lower()
-                logger.info("Begin to compare %r and %r", file_a, file_b)
-                for comparator_cls in comparators.values():
-                    if comparator_cls.supports(ext):
-                        comparator = comparator_cls(db_conn, excel_writer)
-                        try:
-                            comparator.process(file_a, file_b)
-                        except Exception as e:
-                            logger.error(
-                                "During comparing %r and %r, there is an error ocurred: %r", file_a, file_b, e
-                            )
-                logger.info("End to compare %r and %r", file_a, file_b)
+            process_file_pairs(file_pairs, db_conn, excel_writer)
 
     shutil.copy(
         Path(__file__).parent / 'compare_tools' / 'compare_visualization.json',
@@ -97,7 +104,7 @@ def process_files(file_pairs, output_db, output_excel):
     )
 
 
-def main():    
+def main():
     args = parse_args()
     set_log_level(args.log_level)
     
@@ -108,7 +115,13 @@ def main():
     )
 
     file_pairs = file_collector.collect_pairs(args.input_path, args.golden_path)
-    process_files(file_pairs, f'{result_prefix}.db', f'{result_prefix}.xlsx')
+    if not file_pairs:
+        logger.warning("No files to compare, please check the input directories")
+        return
+    
+    with ms_open(f'{result_prefix}.db', 'w', encoding='utf-8'):
+        with ms_open(f'{result_prefix}.xlsx', 'w', encoding='utf-8'):
+            process_files(file_pairs, f'{result_prefix}.db', f'{result_prefix}.xlsx')
     
     logger.info("Comparing finished successfully, the results stored under %r", args.output_path)
     logger.info("\nWhat's Next?\n\tYou may use the `grafana` to have a better visualization of the comparison results")

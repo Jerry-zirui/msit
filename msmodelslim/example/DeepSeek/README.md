@@ -43,6 +43,7 @@
 | w_bit             | 权重量化bit              | 8                           | 大模型量化场景下，可配置为8或16； <br>大模型稀疏量化场景下，需配置为4。                                                                                |
 | device_type       | device类型             | cpu                         | 可选值：['cpu', 'npu']                                                                                                      |
 | calib_file        | 量化校准数据               | teacher_qualification.jsonl | 存放校准数据的json文件。                                                                                                          |
+| calib_text | 量化校准数据列表 | 无 | 校准数据集。 |
 | disable_names     | 手动回退的量化层名称           | 默认回退所有down_proj层            | 用户可根据精度要求手动设置，默认回退隐藏层的降维投影层。                                                                                            |
 | disable_level     | L自动回退等级              | L0                          | 配置示例如下：<br>'L0'：默认值，不执行回退。<br>'L1'：回退1层。<br>'L2'：回退2层。<br>'L3'：回退3层。<br>'L4'：回退4层。<br>'L5'：回退5层。                        |
 | act_method        | 激活值量化方法              | 1                           | (1) 1代表Label-Free场景的min-max量化方式。 <br>(2) 2代表Label-Free场景的histogram量化方式。 <br>(3) 3代表Label-Free场景的自动混合量化方式，LLM大模型场景下推荐使用。 |
@@ -54,6 +55,20 @@
 | part_file_size    | 量化权重文件大小             | 无限制                         | 单个量化权重文件大小不超过xGB。                                                                                                       |
 | use_kvcache_quant | 是否使用kvcache量化功能      | False                       | True: 使用kvcache量化功能；<br>False: 不使用kvcache量化功能。                                                                          |
 | is_dynamic        | 是否使用per-token动态量化功能  | False                       | True: 使用per-token动态量化；<br>False: 不使用per-token动态量化。                                                                      |
+| use_fa_quant | 是否使用FA3量化 | False | True: 使用FA3量化类型；<br>False: 不使用FA3量化类型。|
+| fa_amp | FA3量化场景下的自动回退的layer数量 | 0 | 数据类型为int，默认值为0。数据取值范围是大于等于0，并且小于等于模型layer数量，如果超出模型的layer数量将会取模型的最大layer数量为回退层数。 |
+| open_outlier | 是否开启权重异常值划分 | True | True：开启权重异常值划分。<br>False：关闭权重异常值划分。<br>说明：(1)仅在lowbit设置为True时生效。(2)per_group量化场景下，需协同设置is_lowbit为True，open_outlier为False。|
+| group_size | per_group量化中group的大小 | 64 | 默认值为64，支持配置为32,64,128。<br>说明:仅适用于per_group量化场景，需协同设置is_lowbit为True，open_outlier为False。|
+| disable_last_linear | 是否回退最后linear层 | True | True：回退最后linear层。<br>False：不回退最后linear层 |
+| tokenizer_args | 加载自定义tokenizer时传入的自定义参数 | 无 | 以字典方式传入 |
+| input_ids_name | 指定分词结果中输入 ID 对应的键名 | input_ids | 无 |
+| attention_mask_name | 指定分词结果中注意力掩码对应的键名 | attention_mask | 无 |
+| model_name | 模型名称，可选参数 | None | 用于控制异常值抑制参数 |
+| use_reduce_quant | 权重量化是否是lccl all reduce量化 | False | 用于MindIE推理的标识 |
+| tp_size | 模拟多卡量化时的卡数 | 1 | 数据取值范围为[1,2,4,8,16]，默认值为1，不启用模拟多卡量化。<br>设置为2、4、8,16时，对于通信层的linear会进行模拟多卡，每张卡使用不同的scale和offset进行量化 |
+| trust_remote_code | 是否信任自定义代码 | False | 指定`trust_remote_code=True`让修改后的自定义代码文件能够正确的被加载。(请确保加载的自定义代码文件的安全性) |
+
+注：在量化脚本里面通过transformers库对模型进行加载时，调用`from_pretrained`函数时会指定`trust_remote_code=True`让修改后的modeling文件能够正确的被加载。(请确保加载的modeling文件的安全性)
 
 #### quant_deepseek_w8a8.py 量化参数说明
 
@@ -64,8 +79,11 @@
 | layer_count   | 量化权重路径       | 无默认值 | 可选参数；<br>用于调试，实际量化的层数。        |
 | anti_dataset  | 量化权重路径       | 无默认值 | 可选参数；<br>离群值抑制校准集路径。          |
 | calib_dataset | 量化权重路径       | 无默认值 | 可选参数；<br>量化校准集路径。             |
+| batch_size     | 输入batch size | 4  | 可选参数；<br>生成量化校准数据时使用的batch size。batch size越大，校准速度越快，但也要求更多的显存和内存，如资源受限，请降低batch size。  |
 | from_bf16     | 指定原模型为BF16权重 | 不开启  | 可选参数；<br>开启即指定，不可与from_fp8共存  |
 | from_fp8      | 指定原模型为FP8权重  | 不开启  | 可选参数；<br>开启即指定，不可与from_bf16共存 |   
+
+注：在量化脚本里面通过transformers库对模型进行加载时，调用`from_pretrained`函数时会指定`trust_remote_code=True`让修改后的modeling文件能够正确的被加载。(请确保加载的modeling文件的安全性)
 
 -
 
@@ -89,6 +107,7 @@
   ```shell
   python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8A16量化权重路径} --device_type cpu --act_method 2 --w_bit 8 --a_bit 16
   ```
+- 若加载自定义模型，调用`from_pretrained`函数时要指定`trust_remote_code=True`让修改后的自定义代码文件能够正确的被加载。(请确保加载的自定义代码文件的安全性)
 
 ##### DeepSeek-V2 w8a8 dynamic量化
 
@@ -135,13 +154,27 @@ DeepSeekV3模型较大，且存在需要手动适配的点，为了避免浪费�
 ##### DeepSeek-V3 w8a8 混合量化(MLA:w8a8量化，MOE:w8a8 dynamic量化)
 
 注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
-
 1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
 2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
 
 - 生成DeepSeek-V2/V3/R1模型 w8a8 混合量化权重
   ```shell
-  python3 quant_deepseek_w8a8.py --model_path {浮点权重路径} --save_path {W8A8量化权重路径} 
+  python3 quant_deepseek_w8a8.py --model_path {浮点权重路径} --save_path {W8A8量化权重路径} --batch_size 4
+  ```
+
+##### DeepSeek-V3 w4a8 混合量化(前三层 mlp：w8a8 dynamic 量化，MLA&共享专家:w8a8量化，路由专家:w4a8 dynamic量化)
+
+注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
+1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
+2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
+
+- 生成DeepSeek-V2/V3/R1模型 w4a8 混合量化权重
+  ```shell
+  # 下面命令默认使用 10 条校准集
+  python3 quant_deepseek_w4a8.py --model_path {浮点权重路径} --save_path {W8A8量化权重路径} 
+  
+  # 如果想要获取更高的精度，可以使用 50 条校准集，如果显存够用可以尝试 16 batch_size 加载校准集
+  python3 quant_deepseek_w4a8.py --model_path {浮点权重路径} --save_path {W8A8量化权重路径} --anti_dataset ./anti_prompt_50.json --calib_dataset ./calib_prompt_50.json  --batch_size 16
   ```
 
 ##### DeepSeek-V3量化QA

@@ -22,7 +22,8 @@ import pandas as pd
 from tabulate import tabulate
 
 from msit_llm.common.log import logger
-from components.utils.file_open_check import ms_open
+from components.utils.file_open_check import ms_open, sanitize_csv_value
+from components.utils.constants import TEXT_FILE_MAX_SIZE, JSON_FILE_MAX_SIZE, LOG_FILE_MAX_SIZE
 
 service_parameters = ['temperature', 'top_k', 'top_p', 'do_sample', 'seed', 'repetition_penalty', 'watermark',
                       'frequency_penalty', 'presence_penalty', 'length_penalty', 'ignore_eos']
@@ -43,8 +44,8 @@ def parse_parameter_line(line, params, current_request, file_line_number):
         key = key_part.strip().strip('"')    # 去掉key中多余的空格和""
         value = value_part.strip().strip('[],')  # 去掉value中多余的空格和[]
 
-        if value == 'null':
-            value = 'None'
+        # ast模块无法解析true/false/null值, 先将其转成相对应的值
+        value = value.replace('true', 'True').replace('false', 'False').replace('null', 'None')
 
         try:
             parsed_value = ast.literal_eval(value)
@@ -52,7 +53,7 @@ def parse_parameter_line(line, params, current_request, file_line_number):
                 parsed_value = bool(parsed_value)
             params[key] = parsed_value
         except (ValueError, SyntaxError) as e:
-            logger.error(f"Value parsing error at line {file_line_number} (request {current_request}): {e}")
+            logger.warning(f"Value parsing failed at line {file_line_number} (request {current_request}): {e}")
     elif '{' not in extract_params and '}' not in extract_params and extract_params != ['']:  # 过滤{ }和空行
         logger.warning(
             f"Unexpected parameter format at line {file_line_number}: "
@@ -86,7 +87,7 @@ def extract_log_parameters(log_file_path):
     flag_begin = False
     match_cache = ""
 
-    with ms_open(log_file_path, 'r', encoding='utf-8') as f:
+    with ms_open(log_file_path, 'r', encoding='utf-8', max_size=LOG_FILE_MAX_SIZE) as f:
         request_id_counter = 1
         for file_line_number, line in enumerate(f, 1):
             # 匹配参数块开始行
@@ -129,72 +130,108 @@ def extract_txt_parameters(log_file_path):
     Returns:
         dict: A dictionary containing all the request parameters, structured as {request_id_counter: parameters_dict}.
     """
-    with ms_open(log_file_path, 'r') as file:
-        param_str = file.read()
+    with ms_open(log_file_path, 'r', max_size=TEXT_FILE_MAX_SIZE) as file:
+        content = file.read()
 
-    # **第一步**：拆分每个 `request_id: SamplingParams(...)` 对
-    # 假设每个 request_id 和 SamplingParams 一对都在一行或一段中
-    lines = param_str.split("\n")
-
+    lines = content.split("\n")
     param_dict = {}
-    request_id_counter = 1  # 用来跟踪每个 request_id 的顺序
+    request_id_counter = 1
     request_id_cache = []
 
     for line in lines:
         # 找到包含 `request_id: SamplingParams(...)` 的行
-        if ':' in line:
-            # **第二步**：提取 `request_id` 和 `SamplingParams(...)` 部分
+        if not line.strip() or ':' not in line:
+            continue
+
+        # 提取 `request_id` 和 `SamplingParams(...)` 部分
+        try:
             request_id, param_str = line.split(":", 1)
-            if request_id in request_id_cache:
+        except ValueError as e:
+            logger.warning(f"get param_str failed ,the line is {line}, fail reason is {e}")
+            continue
+
+        request_id = request_id.strip()
+        param_str = param_str.strip()
+
+        # 跳过重复request_id
+        if request_id in request_id_cache:
+            continue
+        request_id_cache.append(request_id)
+
+        # 利用正则提取SamplingParams后的参数
+        start_match = re.findall(r'SamplingParams\(([^"]*)\)', param_str)
+        # 检查是否包含SamplingParams(...)
+        if not start_match:
+            logger.warning('Please check whether the SamplingParams(...) is correct')
+            continue
+        params_str = start_match[0]
+
+        # 使用栈结构解析参数并检查括号匹配
+        params = []
+        current_param = []
+        stack = []
+        error_flag = False
+        for char in params_str:
+            if char == ',' and not stack:
+                params.append(''.join(current_param).strip())
+                current_param = []
                 continue
-            request_id_cache.append(request_id)
+            current_param.append(char)
+            if char in '([{':
+                # 将对应的闭括号压入栈
+                if char == '(':
+                    stack.append(')')
+                elif char == '[':
+                    stack.append(']')
+                elif char == '{':
+                    stack.append('}')
+            elif char in ')]}':
+                if not stack:
+                    logger.warning(f"Extra closing bracket '{char}' in line: {line}")
+                    error_flag = True
+                    break
+                if char != stack[-1]:
+                    logger.warning(f"Mismatched brackets: expected '{stack[-1]}', got '{char}' in line: {line}")
+                    error_flag = True
+                    break
+                stack.pop()
 
-            # **第三步**：提取do_sample参数; 去掉 "SamplingParams" 这个类名，只保留括号内部的部分
-            do_sample = param_str.split(')')[1].split(':')
-            param_str = param_str[param_str.find("(") + 1: param_str.rfind(")")]
+        # 处理最后一个参数
+        if not error_flag and current_param:
+            params.append(''.join(current_param).strip())
 
-            # **第四步**：逐字符解析，确保不会拆开 `[]`, `{}`, `()`，并把参数分割成键值对
-            params = []
-            current = ""
-            depth = 0  # 用于跟踪嵌套深度（如 `[]`, `{}`, `()`）
+        # 检查是否有未闭合的括号
+        if not error_flag and stack:
+            logger.warning(f"Unclosed brackets {stack} in line: {line}")
+            error_flag = True
 
-            for char in param_str:
-                if char in "([{":
-                    depth += 1  # 进入嵌套
-                elif char in ")]}":
-                    depth -= 1  # 退出嵌套
-                else:
-                    pass
+        if error_flag:
+            logger.warning(f"Skipping invalid parameters in line: {line}")
+            continue
+        # 解析键值对并存入字典
+        request_params = {}
+        for param in params:
+            if '=' not in param:
+                logger.warning(f'Please check whether the parameter: {param} is correct.')
+                continue
+            key, value = param.split('=', 1)
+            key = key.strip()
+            value = value.strip()
+            try:
+                parsed_value = ast.literal_eval(value)
+            except (ValueError, SyntaxError):
+                parsed_value = value.strip("'\"")  # 处理带引号的字符串
+            request_params[key] = parsed_value
 
-                if char == "," and depth == 0:  # 只有在 **不在嵌套** 时才能切割
-                    params.append(current.strip())
-                    current = ""
-                else:
-                    current += char
+        if 'do_sample:True' in param_str:
+            request_params['do_sample'] = True
+        elif 'do_sample:False' in param_str:
+            request_params['do_sample'] = False
+        else:
+            logger.warning(f'Please check that the content of the do_sample is correct.')
 
-            # 处理最后一个参数
-            if current:
-                params.append(current.strip())
-
-            # **第五步**：解析键值对并存入字典
-            request_params = {}
-            for pair in params:
-                key, value = pair.split("=", 1)  # 只拆分第一个 `=`
-                key = key.strip()
-                value = value.strip()
-
-                # 尝试将值转换为 Python 变量
-                try:
-                    parsed_value = ast.literal_eval(value)  # 解析 Python 数据类型（列表、None、True、False、数字）
-                except (ValueError, SyntaxError):
-                    parsed_value = value.strip("'")  # 处理普通字符串
-
-                request_params[key] = parsed_value  # 存入字典
-            if do_sample != ['']:
-                request_params[do_sample[0]] = bool(do_sample[1])
-            # **第六步**：使用 request_id_counter 作为 param_dict 的键
-            param_dict[request_id_counter] = request_params
-            request_id_counter += 1  # 增加 request_id_counter
+        param_dict[request_id_counter] = request_params  # 使用 request_id_counter 作为 param_dict 的键
+        request_id_counter += 1  # 增加 request_id_counter
     return param_dict
 
 
@@ -263,7 +300,8 @@ def compare_and_generate(input1_params, input2_params):
 def service_params_check(input1, input2):
     if input1.endswith('.json') and input2.endswith('.json'):
         """加载两个 JSON 文件并进行比对"""
-        with ms_open(input1, "r", encoding="utf-8") as f_gpu, ms_open(input2, "r", encoding="utf-8") as f_npu:
+        with ms_open(input1, "r", encoding="utf-8", max_size=JSON_FILE_MAX_SIZE) as f_gpu, \
+             ms_open(input2, "r", encoding="utf-8", max_size=JSON_FILE_MAX_SIZE) as f_npu:
             dict_input1 = json.load(f_gpu)
             dict_input2 = json.load(f_npu)
         differences = compare_parameters(dict_input1, dict_input2)
@@ -280,15 +318,25 @@ def service_params_check(input1, input2):
         logger.error('Please make sure that the type and format of the input file is correct')
 
 
+def csv_input_safecheck(csv_input):
+    logger.info('Safety check for csv content')
+    for dif in csv_input:
+        for key, value in dif.items():
+            sanitize_csv_value(key)
+            sanitize_csv_value(value)
+
+
 def generate_report(differences, output_file="comparison_report.csv"):
     """生成比对报告并保存为CSV文件"""
     if not differences:
         logger.info(f"No differences found")
     else:
+        csv_input_safecheck(differences)
         df = pd.DataFrame(differences)
         df['file1_value'] = df['file1_value'].astype(str)
         df['file2_value'] = df['file2_value'].astype(str)
-        df.to_csv(output_file, na_rep="None", index=False, encoding='utf-8')
+        with ms_open(output_file, 'w') as f:
+            df.to_csv(f, na_rep="None", index=False, encoding='utf-8')
         df = df.replace({"nan": "None"})
         table = tabulate(df, headers=df.columns, tablefmt="grid", missingval="None",
                          showindex=False, disable_numparse=True)

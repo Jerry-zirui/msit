@@ -94,14 +94,16 @@ MODEL_PATH = "./model"
 CONFIG_PATH = "./mix_config.json"
 SAVE_PATH = "./mix_dataset.json"
 
-config = AutoConfig.from_pretrained(MODEL_PATH, trust_remote_code=True)
+config = AutoConfig.from_pretrained(MODEL_PATH, trust_remote_code=True, local_files_only=True)
 tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=MODEL_PATH,
-                                          trust_remote_code=True)
+                                          trust_remote_code=True, 
+                                          local_files_only=True)
 model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path=MODEL_PATH,
                                              trust_remote_code=True,
                                              config=config,
                                              torch_dtype='auto',
-                                             device_map='auto')
+                                             device_map='auto', 
+                                             local_files_only=True)
 
 # 基础支持的校准集包括boolq、ceval_5_shot、gsm8k、mmlu。 customized_dataset_name为用户自定义数据集名称
 # 当sample_size中设置了非config.json中配置的数据集且非用户自定义数据集名称时，会报错“Dataset {dataset_name} has no handler”
@@ -127,7 +129,7 @@ print(mixed_dataset)
 通过get_calib_dataset()方法，以混合校准集生成的mixed_dataset为输入，输出可以应用于量化模块``Calibrator(model, quant_config, calib_data=mixed_dataset, disable_level='L0')``中``calib_data``的输入
 ```python
 import torch
-import torch.nn.funtional as F
+import torch.nn.functional as F
 
 def get_anti_dataset(tokenizer, mixed_dataset, device="npu"):
     """用于离群值抑制的校准集"""
