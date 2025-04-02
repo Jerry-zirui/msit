@@ -28,7 +28,7 @@ class ProbeCommand(MsitCommand):
             [CmdConst.OPCHECK, CmdConst.HELP_PROBE_OPCHECK],
         ]
 
-    def register(self, subparser):
+    def add_arguments(self, subparser):
         probe_parser = subparser.add_parser(self.prog_name, help=self.help_info, formatter_class=self.formatter_class)
         self.subparser = probe_parser.add_subparsers(dest=CmdConst.L3COMMAND)
-        super().register()
+        super().add_arguments()
