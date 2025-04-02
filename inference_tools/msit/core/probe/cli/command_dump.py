@@ -13,7 +13,7 @@
 # limitations under the License.
 
 from msit.base import MsitCommand
-from msit.common.validation import (
+from msit.core.probe.validation import (
     CheckDevice,
     CheckDumpExtra,
     CheckDumpGeGraph,
@@ -285,7 +285,7 @@ class DumpCommand(MsitCommand):
             help="""<str> The option must be configured when loading a Caffe model. Default: "" """,
         )
 
-    def register(self, subparser):
+    def add_arguments(self, subparser):
         parser = subparser.add_parser(self.prog_name, help=self.help_info, formatter_class=self.formatter_class)
         self.add_required_arguments(parser)
         self.add_optional_arguments(parser)

@@ -75,10 +75,8 @@ class OnnxModelActuator(OfflineModelActuator):
 
 class OnnxModelDataWriter(WriterDump):
     def __init__(self, task, dump_mode):
-        super().__init__()
-        self.task = task
+        super().__init__(task)
         self.dump_mode = dump_mode
-        self.cache_dump_json[DumpConst.TASK] = task
         self.cache_dump_json[DumpConst.LEVEL] = DumpConst.LEVEL_KERNEL
         self.cache_dump_json[DumpConst.FRAMEWORK] = DumpConst.FRAMEWORK_ONNX
 

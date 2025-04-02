@@ -98,13 +98,13 @@ def hijacker(
 
 def release(handler):
     """
-    Cancel a hijacking. "handler" is returned by function "hijack".
+    Cancel a hijacking. "handler" is returned by function "hijacker".
     """
     if isinstance(handler, HijackHandler):
         handler.released = True
         HiJackerManager.remove_unit(handler.unit)
     else:
-        HiJackerManager.remove_unit(handler)
+        raise MsitException(MsgConst.INVALID_DATA_TYPE, "The handler must be of type HijackHandler. Please check it.")
 
 
 class HijackerUnit:

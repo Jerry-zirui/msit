@@ -36,9 +36,9 @@ class MsitCommand:
         else:
             raise MsitException(MsgConst.INVALID_ARGU, "Subcommand level must be a positive integer.")
 
-    def register(self):
+    def add_arguments(self):
         if self.input_keyword in self.match_command_map:
-            self.match_command_map[self.input_keyword].register(self.subparser)
+            self.match_command_map[self.input_keyword].add_arguments(self.subparser)
         else:
             for cmd_name, cmd_help in self.name_command_help:
                 self.subparser.add_parser(cmd_name, help=cmd_help)

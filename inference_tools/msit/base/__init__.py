@@ -15,5 +15,4 @@
 from msit.base.cmd import MsitCommand
 from msit.base.component.manager import BaseComponent, Component, ConsumerComp, ProducerComp, Scheduler
 from msit.base.component.primordium import OfflineModelActuatorComp
-from msit.base.config import BaseConfig, Dict2Class
 from msit.base.service.manager import Service, ServiceProbe

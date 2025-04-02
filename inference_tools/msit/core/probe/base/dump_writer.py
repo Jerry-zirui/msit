@@ -30,11 +30,13 @@ _WITHOUT_CALL_STACK = "The call stack retrieval failed."
 
 
 class WriterDump(ABC):
-    def __init__(self):
+    def __init__(self, task):
+        self.task = task
         self.max_cache_size = _SIZE_1M
         self.cache_dump_json = {}
         self.cache_dump_json_size = 0
         self.dump_json = self.init_dump_json()
+        self.cache_dump_json[DumpConst.TASK] = task
         self.cache_stack_json = {}
         self.cache_stack_json_size = 0
         self.tensor_path = ""
@@ -45,6 +47,8 @@ class WriterDump(ABC):
         if name == "summ_dump_data" and callable(attr):
 
             def wrapper(*args, **kwargs):
+                if self.task == DumpConst.TENSOR:
+                    DirPool.make_tensor_dir()
                 result = attr(*args, **kwargs)
                 if self.net_output_nodes:
                     save_json(
@@ -176,7 +180,6 @@ class WriterDump(ABC):
         save_json(self.cache_stack_json, stack_json_path, indent=4)
 
     def _save_tensor_data(self, name, in_out, ind, npy_data):
-        DirPool.make_tensor_dir()
         self.cache_dump_json[DumpConst.DUMP_DATA_DIR] = DirPool.get_tensor_dir()
         file_name = self._generate_name(name, in_out, ind)
         self.tensor_path = self._generate_path(DirPool.get_tensor_dir(), file_name)

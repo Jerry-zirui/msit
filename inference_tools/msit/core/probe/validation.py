@@ -342,10 +342,7 @@ def valid_input_json(values: str):
     if values:
         return MsitPath(values, PathConst.FILE, "r", PathConst.SIZE_10G, PathConst.SUFFIX_JSON).check()
     else:
-        raise MsitException(
-            MsgConst.REQUIRED_ARGU_MISSING,
-            f'"input_json" or `--input-json (-injson)` must be configured, currently: {values}.',
-        )
+        return ""
 
 
 class CheckInputJson(Action):
@@ -356,7 +353,13 @@ class CheckInputJson(Action):
 
 class InputJson:
     def __init__(self, json_path):
-        self.input_file = load_json(valid_input_json(json_path))
+        json_path = valid_input_json(json_path)
+        if not json_path:
+            raise MsitException(
+                MsgConst.REQUIRED_ARGU_MISSING,
+                f'"input_json" or `--input-json (-injson)` must be configured, currently: {json_path}.',
+            )
+        self.input_file = load_json(json_path)
         self._check_form()
         self.is_need_expand_shape = False
 
@@ -489,9 +492,7 @@ def valid_weight_path(value: str):
     if value:
         return MsitPath(value, PathConst.FILE, "r", PathConst.SIZE_50G, PathConst.SUFFIX_CAFFEMODEL).check()
     else:
-        raise MsitException(
-            MsgConst.REQUIRED_ARGU_MISSING, "When using Caffe for inference, a weight file (.caffemodel) is required."
-        )
+        return ""
 
 
 class CheckWeightPath(Action):
