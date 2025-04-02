@@ -10,7 +10,7 @@ from safetensors.torch import save_file
 
 from convert_fp8_to_bf16 import weight_dequant
 
-from ascend_utils.common.security import json_safe_load, json_safe_dump, get_valid_read_path
+from ascend_utils.common.security import json_safe_load, json_safe_dump, get_valid_read_path, SafeWriteUmask, get_valid_write_path
 from msmodelslim import logger as msmodelslim_logger
 
 
@@ -112,7 +112,9 @@ def add_safetensors(org_paths, target_dir, safetensors_prefix, max_file_size_gb=
             # 如果当前文件大小超过限制，保存当前文件并开始新文件
             if (current_file_size + tensor_size) > max_file_size and new_data:
                 file_name = f"{safetensors_prefix}-{file_count+1}.safetensors"
-                save_file(new_data, os.path.join(target_dir, file_name))
+                with SafeWriteUmask(umask=0o377):
+                    file_path = get_valid_write_path(os.path.join(target_dir, file_name))
+                    save_file(new_data, file_path)
                 # 更新索引
                 for name in new_data.keys():
                     index_data["weight_map"][name] = file_name
@@ -127,7 +129,9 @@ def add_safetensors(org_paths, target_dir, safetensors_prefix, max_file_size_gb=
     # 保存最后一个文件
     if new_data:
         file_name = f"{safetensors_prefix}-{file_count+1}.safetensors"
-        save_file(new_data, os.path.join(target_dir, file_name))
+        with SafeWriteUmask(umask=0o377):
+            file_path = get_valid_write_path(os.path.join(target_dir, file_name))
+            save_file(new_data, file_path)
         for name in new_data.keys():
             index_data["weight_map"][name] = file_name
             desc_data[name] = "FLOAT"
