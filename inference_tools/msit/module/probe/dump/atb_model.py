@@ -25,7 +25,7 @@ from msit.utils.toolkits import run_subprocess, seed_all
 class AtbModelConfiguration:
     def __init__(self, dump_path, **kwargs):
         self.dump_path = dump_path
-        self.task = kwargs.get("task", DumpConst.STATISTICS)
+        self.dump_format = kwargs.get("dump_format", DumpConst.DUMP_FORMAT_STAT)
         self.dump_level = kwargs.get("dump_level", [DumpConst.LEVEL_KERNEL])
         self.step = kwargs.get("step", [])
         self.rank = kwargs.get("rank", [])
@@ -37,18 +37,9 @@ class AtbModelConfiguration:
         self.op_name = kwargs.get("op_name", "")
         self.exec = kwargs.get("exec", [])
 
-    @staticmethod
-    def _set_ld_preload():
-        so_path = cann.get_atb_probe_so_path()
-        ld_preload = evars.get("LD_PRELOAD", required=False)
-        if ld_preload:
-            evars.set("LD_PRELOAD", f"{so_path}:{ld_preload}")
-        else:
-            evars.set("LD_PRELOAD", so_path)
-
     def set_env_vars(self):
         self._set_dump_path()
-        self._set_dump_task()
+        self._set_dump_format()
         self._set_dump_level()
         self._set_step()
         self._set_rank()
@@ -58,7 +49,6 @@ class AtbModelConfiguration:
         self._set_dump_time()
         self._set_op_id()
         self._set_op_name()
-        self._set_ld_preload()
         logger.info("The ATB dump parameters have been set.")
 
     def execute_dump(self):
@@ -71,8 +61,8 @@ class AtbModelConfiguration:
     def _set_dump_path(self):
         evars.set(DumpConst.ENVVAR_MSIT_OUTPUT_DIR, self.dump_path)
 
-    def _set_dump_task(self):
-        evars.set(DumpConst.ENVVAR_MSIT_DUMP_TASK, self.task)
+    def _set_dump_format(self):
+        evars.set(DumpConst.ENVVAR_MSIT_DUMP_FORMAT, self.dump_format)
 
     def _set_dump_level(self):
         evars.set(DumpConst.ENVVAR_MSIT_DUMP_LEVEL, ",".join(self.dump_level))

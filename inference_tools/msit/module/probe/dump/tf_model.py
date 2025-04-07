@@ -16,8 +16,8 @@ from glob import glob
 
 from msit.common.ascend import cann
 from msit.common.dirs import DirPool
-from msit.core.probe.base import OfflineModelActuator, WriterDump
-from msit.utils.constants import DumpConst, MsgConst, PathConst
+from msit.module.probe.base import OfflineModelActuator, WriterDump
+from msit.utils.constants import CfgConst, DumpConst, MsgConst, PathConst
 from msit.utils.dependencies import dependent
 from msit.utils.exceptions import MsitException
 from msit.utils.io import load_pb_frozen_graph_model
@@ -170,13 +170,11 @@ class FrozenGraphActuatorNPU(FrozenGraphActuator):
 
 
 class FrozenGraphDataWriter(WriterDump):
-    def __init__(self, task, dump_mode):
-        super().__init__()
-        self.task = task
+    def __init__(self, dump_format, dump_mode):
+        super().__init__(dump_format)
         self.dump_mode = dump_mode
-        self.cache_dump_json[DumpConst.TASK] = task
-        self.cache_dump_json[DumpConst.LEVEL] = DumpConst.LEVEL_KERNEL
-        self.cache_dump_json[DumpConst.FRAMEWORK] = DumpConst.FRAMEWORK_TF
+        self.cache_dump_json[CfgConst.LEVEL] = CfgConst.LEVEL_KERNEL
+        self.cache_dump_json[CfgConst.FRAMEWORK] = CfgConst.FRAMEWORK_TF
 
     @staticmethod
     def _get_input_map(tf_ops, output_map):
