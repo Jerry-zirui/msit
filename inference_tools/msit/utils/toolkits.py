@@ -230,3 +230,12 @@ def is_input_yes(prompt):
         logger.info('Input interrupted. Defaulting to "no".')
         return False
     return bool(confirm_pattern.fullmatch(user_action))
+
+
+def set_ld_preload(so_path):
+    ld_preload = evars.get("LD_PRELOAD", required=False)
+    if ld_preload:
+        evars.set("LD_PRELOAD", f"{so_path}:{ld_preload}")
+    else:
+        evars.set("LD_PRELOAD", so_path)
+    logger.info(f"Environment updated with .so shared library {so_path}.")

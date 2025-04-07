@@ -13,3 +13,4 @@
 # limitations under the License.
 
 from msit.base import Service
+from msit.module import probe, surgeon
