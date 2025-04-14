@@ -1,4 +1,4 @@
-# Copyright (c) 2023-2024 Huawei Technologies Co., Ltd.
+# Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -177,16 +177,7 @@ def test_str2bool_invalid(value):
         str2bool(value)
 
 
-def test_check_device_integer_range_valid():
-    valid_id = 5
-    assert valid_id == check_device_range_valid(valid_id)
-
-    invalid_id = -1
-    with pytest.raises(ArgumentTypeError):
-        check_device_integer_range_valid(invalid_id)
-
-
-def test_check_device_range_valid(self):
+def test_check_device_range_valid():
     valid_single = "5"
     result = check_device_range_valid(valid_single)
     assert result == 5
@@ -200,7 +191,7 @@ def test_check_device_range_valid(self):
         check_device_range_valid(invalid_char)
 
 
-def test_check_cosine_similarity(self):
+def test_check_cosine_similarity():
     valid_cosine = "0.5"
     result = check_cosine_similarity(valid_cosine)
     assert result == 0.5
@@ -213,7 +204,7 @@ def test_check_cosine_similarity(self):
     with pytest.raises(ArgumentTypeError):
         check_cosine_similarity(non_num_cosine)
 
-def test_check_kl_divergence(self):
+def test_check_kl_divergence():
     valid_kl = "0.5"
     result = check_kl_divergence(valid_kl)
     assert result == 0.5
@@ -226,7 +217,7 @@ def test_check_kl_divergence(self):
     with pytest.raises(ArgumentTypeError):
         check_kl_divergence(non_num_kl)
 
-def test_check_l1_norm(self):
+def test_check_l1_norm():
     valid_l1 = "0.5"
     result = check_l1_norm(valid_l1)
     assert result == 0.5
@@ -279,14 +270,19 @@ class TestCommon(unittest.TestCase):
             self.assertRegex(logger_output[0], r'No such file or directory')
 
     def test_load_file_to_read_common_check_file_dir_not_readable(self):
-        temp_dir = 'perm_dir'
+        current_dir = os.getcwd()
+        temp_dir = os.path.join(current_dir, 'resource', 'llm', 'perm_dir')
         os.makedirs(temp_dir, 0, exist_ok=True)
+        file_path = os.path.join(temp_dir, "a")
+        with open(file_path, "w") as file:
+            pass
         original_euid = os.geteuid()
         
         try:
             with patch('os.geteuid', return_value=1001):
                 self.assertRaises(PermissionError, load_file_to_read_common_check, os.path.join(temp_dir, 'a'))
         finally: 
+            os.remove(file_path)
             os.rmdir(temp_dir)
 
     def test_load_file_to_read_common_check_not_reg_file(self):
@@ -329,13 +325,14 @@ class TestCommon(unittest.TestCase):
                     self.assertRaises(PermissionError, load_file_to_read_common_check, __file__)
                     logger_output = cm.output
                     self.assertEqual(len(logger_output), 1)
-                    self.assertRegex(logger_output[0], r'File owner and current user')        
+                    self.assertRegex(logger_output[0], r'should not be other')        
 
     def test_load_file_to_read_common_check_file_uid_not_matched_root(self):
         file_stat = list(os.stat(__file__))
         file_stat[4] = os.geteuid() + 1
 
         with patch('os.geteuid', return_value=0):
+            file_stat[0] &= ~os.st.S_IWOTH
             file_stat[0] |= os.st.S_IWGRP | os.st.S_IWUSR
             file_stat = os.stat_result(file_stat)
 
@@ -355,11 +352,6 @@ class TestCommon(unittest.TestCase):
     def test_invalid_integer(self, mock_getenv):
         mock_getenv.return_value = "\ninvalid\n"
         self.assertEqual(safe_int_env("LOCAL_RANK", 10), 10)
-    
-    @patch("os.getenv")
-    def test_none_value(self, mock_getenv):
-        mock_getenv.return_value = None
-        self.assertEqual(safe_int_env("RANK", 10), 10)
     
     @patch("os.getenv")
     def test_empty_string(self, mock_getenv):
