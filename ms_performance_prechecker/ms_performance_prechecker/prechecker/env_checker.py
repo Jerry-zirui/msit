@@ -43,6 +43,48 @@ def version_in_list(version_info, version_list):
     return True
 
 
+def to_json_suggestion_list(input_dict):
+    res = []
+    for ii in input_dict:
+        cur = {}
+        if 'value' in ii:
+            cur["VALUE"] = ii['value']
+        if "reason" in ii:
+            cur["REASON"] = ii["reason"]
+        if 'suggested' in ii:
+            cur["SUGGESTION"] = {}
+            cur_value = ii["suggested"]
+            cur["SUGGESTION"].update({"REASON": cur_value["reason"]} if "reason" in cur_value else {})
+            cur["SUGGESTION"].update({"VERSION_LIST": cur_value["condition"]} if "condition" in cur_value else {})
+        if 'not_suggested' in ii:
+            cur["NOT_SUGGESTION"] = {}
+            cur_value = ii["not_suggested"]
+            cur["NOT_SUGGESTION"].update({"REASON": cur_value["reason"]} if "reason" in cur_value else {})
+            cur["NOT_SUGGESTION"].update({"VERSION_LIST": cur_value["condition"]} if "condition" in cur_value else {})
+        res.append(cur)
+    return res
+
+
+def update_to_global_env_suggestions(additional_config):
+    if not additional_config:
+        return
+
+    env_suggestions_dict = {ii["ENV"]: ii for ii in ENV_SUGGESTIONS}
+    for ii in additional_config['environment_variables']:
+        cur_key = ii['name']
+        cur = env_suggestions_dict.get(cur_key, {'ENV': cur_key})
+        if 'reason' in ii:
+            cur['REASON'] = ii['reason']
+        if 'value' in ii:
+            cur['SUGGESTION_VALUE'] = ii['value']
+        else:
+            cur['SUGGESTIONS'] = to_json_suggestion_list(ii.get('suggestions', []))
+
+        if cur_key not in env_suggestions_dict:
+            ENV_SUGGESTIONS.append(cur)
+            env_suggestions_dict[cur_key] = cur
+
+
 def env_rule_checker(envs, env_rule, version_info):
     if not env_rule:
         return (CheckResult.OK, None, None)
@@ -110,10 +152,11 @@ def env_rule_checker(envs, env_rule, version_info):
 class EnvChecker(RrecheckerBase):
     __checker_name__ = "Env"
 
-    def collect_env(self, **kwargs):
+    def collect_env(self, additional_config=None, **kwargs):
         env_vars = os.environ
 
         ret_envs = {}
+        update_to_global_env_suggestions(additional_config)
 
         for suggestion in ENV_SUGGESTIONS:
             env_name = suggestion.get("ENV")
@@ -142,10 +185,11 @@ class EnvChecker(RrecheckerBase):
 
         return ret_envs
 
-    def do_precheck(self, envs, **kwargs):
+    def do_precheck(self, envs, additional_config=None, **kwargs):
         if envs is None:
             return
         env_save_path = kwargs.get("env_save_path", None)
+        update_to_global_env_suggestions(additional_config)
 
         fix_pair = []
         version_info = get_version_info(kwargs.get("mindie_service_path", None))

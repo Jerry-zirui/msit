@@ -67,7 +67,7 @@ DUMP_COMMON_ARGS = [
         ),
     ),
     dict(
-        args=["-yaml", "--additional_config_yaml"],
+        args=["-add", "--additional_config_yaml"],
         kwargs=dict(
             default=None,
             help="additional config replacing default checking values, should be a yaml file path",
@@ -101,12 +101,35 @@ def print_contents():
         logger.info(sys_info)
 
 
-def run_env_dump(dump_file_path=DEFAULT_DUMP_PATH, service_config_path=None, checkers=(CHECKER_TYPES.basic,), **kwargs):
+def load_yaml(yaml_file_path):
+    import yaml
+
+    if not yaml_file_path:
+        return None
+    if not os.path.exists(yaml_file_path):
+        return None
+    with open(yaml_file_path):
+        contents = yaml.safe_load(yaml_file_path)
+    return contents
+
+
+def run_env_dump(
+    dump_file_path=DEFAULT_DUMP_PATH,
+    service_config_path=None,
+    checkers=(CHECKER_TYPES.basic,),
+    additional_config_yaml=None,
+    **kwargs,
+):
     precheckers = get_all_register_prechecker(checkers)
     all_envs = {}
     for prechecker in precheckers:
         name = prechecker.name()
-        envs = prechecker.collect_env(dump_file_path=dump_file_path, mindie_service_path=service_config_path, **kwargs)
+        envs = prechecker.collect_env(
+            dump_file_path=dump_file_path,
+            mindie_service_path=service_config_path,
+            additional_config=load_yaml(additional_config_yaml),
+            **kwargs,
+        )
 
         all_envs[name] = envs
 
@@ -140,11 +163,20 @@ def run_compare(dump_file_paths=None, **kwargs):
 
 
 def run_precheck(
-    save_env="ms_performance_prechecker_env.sh", service_config_path=None, checkers=(CHECKER_TYPES.basic,), **kwargs
+    save_env="ms_performance_prechecker_env.sh",
+    service_config_path=None,
+    checkers=(CHECKER_TYPES.basic,),
+    additional_config_yaml=None,
+    **kwargs,
 ):
     precheckers = get_all_register_prechecker(checkers)
     for prechecker in precheckers:
-        prechecker.precheck(env_save_path=save_env, mindie_service_path=service_config_path, **kwargs)
+        prechecker.precheck(
+            env_save_path=save_env,
+            mindie_service_path=service_config_path,
+            additional_config=load_yaml(additional_config_yaml),
+            **kwargs,
+        )
 
     if CHECKER_TYPES.basic in checkers or CHECKER_TYPES.all in checkers:
         print_contents()

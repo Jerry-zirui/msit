@@ -22,41 +22,41 @@ description: MindIE server config template
 environment_variables:
   # 简易配置
   - name: "HOST"
-    suggested_value: "localhost"
+    value: "localhost"
+    reason: "配置为本机地址"
 
   # 扩展配置
   - name: "PORT"
-    suggested_for:
-      - item: "cann_version"
-        value: [">8.1"]
-        suggested_value: 1043
-        reason: "该版本使用不同默认端口"
-      - item: "cann_version"
-        value: [">8.2"]
-        suggested_value: 1044
-        reason: "该版本使用不同默认端口"
-    not_suggested_for:
-      - item: "cann_version"
-        value: ["<8.1"]
-        reason: "早期版本不建议指定"
+    suggestions:
+      - value: "AIV"
+        suggested:
+          condition: {"Ascend-mindie": [">2.1"]}
+          reason: "该版本使用该配置"
+        not_suggested:
+          condition: {"Ascend-mindie": ["2.0.T3", "2.0.T6"]}
+          reason: "早期版本不建议指定"
+      - value: "another_value"
+        suggested:
+          condition: {"Ascend-mindie": [">2.2"]}
+          reason: "该版本使用该配置"
 
 # config.json 建议配置
 mindie_config_json:
   # 简易配置
-  - path: "database:connection:host"
-    suggested_value: "127.0.0.1"
+  - path: "connection:host"
+    value: "127.0.0.1"
+    reason: "配置为本机地址"
 
   # 扩展配置
   - name: "features:experimental:enabled"
-    suggested_for:
-      - item: "mindie_version"
-        value: [">2.1"]
-        suggested_value: false
-        reason: "实验性功能不应在生产环境启用"
-    not_suggested_for:
-      - item: "mindie_version"
-        value: ["<2.1"]
-        reason: "早期版本不建议指定"
+    suggestions:
+      - value: false
+        suggested:
+          condition: {"mindie_version": [">2.1"]}
+          reason: "实验性功能不应在生产环境启用"
+        not_suggested:
+          condition: {"mindie_version": ["<2.1"]}
+          reason: "早期版本不建议指定"
 """
 
 """
