@@ -38,7 +38,7 @@ RANKTABLE_FILE = os.getenv(RANKTABLEFILE, None)
 MINDIE_SERVICE_PATH = os.getenv(MIES_INSTALL_PATH, MINDIE_SERVICE_DEFAULT_PATH)
 
 COMMON_ARGS = [
-    dict(args=["-l", "--log_level"], kwargs=dict(default="info", choices=LOG_LEVELS_LOWER, help="specify log level.")),
+    dict(args=["-l", "--log_level"], kwargs=dict(default="info", choices=LOG_LEVELS_LOWER, help="specify log level")),
 ]
 DUMP_COMMON_ARGS = [
     dict(
@@ -63,7 +63,14 @@ DUMP_COMMON_ARGS = [
         kwargs=dict(
             default=1000,
             type=int,
-            help="Sampling file block number for checking sha256sum. < 1 for checking whole file ",
+            help="Sampling file block number for checking sha256sum. < 1 for checking whole file",
+        ),
+    ),
+    dict(
+        args=["-yaml", "--additional_config_yaml"],
+        kwargs=dict(
+            default=None,
+            help="additional config replacing default checking values, should be a yaml file path",
         ),
     ),
 ]

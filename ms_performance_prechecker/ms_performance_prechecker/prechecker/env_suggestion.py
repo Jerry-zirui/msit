@@ -13,6 +13,53 @@
 # limitations under the License.
 
 """
+Yaml 配置模板：
+# 配置建议模板
+version: 1.0
+description: MindIE server config template
+
+# 环境变量建议配置
+environment_variables:
+  # 简易配置
+  - name: "HOST"
+    suggested_value: "localhost"
+
+  # 扩展配置
+  - name: "PORT"
+    suggested_for:
+      - item: "cann_version"
+        value: [">8.1"]
+        suggested_value: 1043
+        reason: "该版本使用不同默认端口"
+      - item: "cann_version"
+        value: [">8.2"]
+        suggested_value: 1044
+        reason: "该版本使用不同默认端口"
+    not_suggested_for:
+      - item: "cann_version"
+        value: ["<8.1"]
+        reason: "早期版本不建议指定"
+
+# config.json 建议配置
+mindie_config_json:
+  # 简易配置
+  - path: "database:connection:host"
+    suggested_value: "127.0.0.1"
+
+  # 扩展配置
+  - name: "features:experimental:enabled"
+    suggested_for:
+      - item: "mindie_version"
+        value: [">2.1"]
+        suggested_value: false
+        reason: "实验性功能不应在生产环境启用"
+    not_suggested_for:
+      - item: "mindie_version"
+        value: ["<2.1"]
+        reason: "早期版本不建议指定"
+"""
+
+"""
 配置指南：
 ENV_SUGGESTIONS 配置项说明：
   * ENV: 环境变量名
