@@ -108,7 +108,7 @@ def load_yaml(yaml_file_path):
         return None
     if not os.path.exists(yaml_file_path):
         return None
-    with open(yaml_file_path):
+    with open(yaml_file_path) as ff:
         contents = yaml.safe_load(yaml_file_path)
     return contents
 
@@ -122,12 +122,13 @@ def run_env_dump(
 ):
     precheckers = get_all_register_prechecker(checkers)
     all_envs = {}
+    additional_config = load_yaml(additional_config_yaml)
     for prechecker in precheckers:
         name = prechecker.name()
         envs = prechecker.collect_env(
             dump_file_path=dump_file_path,
             mindie_service_path=service_config_path,
-            additional_config=load_yaml(additional_config_yaml),
+            additional_config=additional_config,
             **kwargs,
         )
 
@@ -170,11 +171,12 @@ def run_precheck(
     **kwargs,
 ):
     precheckers = get_all_register_prechecker(checkers)
+    additional_config = load_yaml(additional_config_yaml)
     for prechecker in precheckers:
         prechecker.precheck(
             env_save_path=save_env,
             mindie_service_path=service_config_path,
-            additional_config=load_yaml(additional_config_yaml),
+            additional_config=additional_config,
             **kwargs,
         )
 
