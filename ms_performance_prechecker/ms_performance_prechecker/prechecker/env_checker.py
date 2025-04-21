@@ -18,6 +18,13 @@ from ms_performance_prechecker.prechecker.register import show_check_result, rec
 from ms_performance_prechecker.prechecker.utils import logger, get_version_info, get_npu_info
 from ms_performance_prechecker.prechecker.env_suggestion import ENV_SUGGESTIONS
 
+ENV_CONFIG_NAME = "name"
+ENV_CONFIG_VALUE = "value"
+ENV_CONFIG_REASON = "reason"
+ENV_CONFIG_SUGGESTIONS = "suggestions"
+ENV_CONFIG_SUGGESTIONS_CONDITION = "condition"
+ENV_CONFIG_SUGGESTIONS_SUGGESTED = "suggested"
+ENV_CONFIG_SUGGESTIONS_NOT_SUGGESTED = "not_suggested"
 
 def save_env_contents(fix_pair, save_path):
     save_path = os.path.realpath(save_path)
@@ -42,47 +49,24 @@ def version_in_list(version_info, version_list):
 
     return True
 
-
-def to_json_suggestion_list(input_dict):
-    res = []
-    for ii in input_dict:
-        cur = {}
-        if 'value' in ii:
-            cur["VALUE"] = ii['value']
-        if "reason" in ii:
-            cur["REASON"] = ii["reason"]
-        if 'suggested' in ii:
-            cur["SUGGESTION"] = {}
-            cur_value = ii["suggested"]
-            cur["SUGGESTION"].update({"REASON": cur_value["reason"]} if "reason" in cur_value else {})
-            cur["SUGGESTION"].update({"VERSION_LIST": cur_value["condition"]} if "condition" in cur_value else {})
-        if 'not_suggested' in ii:
-            cur["NOT_SUGGESTION"] = {}
-            cur_value = ii["not_suggested"]
-            cur["NOT_SUGGESTION"].update({"REASON": cur_value["reason"]} if "reason" in cur_value else {})
-            cur["NOT_SUGGESTION"].update({"VERSION_LIST": cur_value["condition"]} if "condition" in cur_value else {})
-        res.append(cur)
-    return res
-
-
 def update_to_global_env_suggestions(additional_config):
     if not additional_config:
         return
 
-    env_suggestions_dict = {ii["ENV"]: ii for ii in ENV_SUGGESTIONS}
+    env_suggestions_dict = {ii[ENV_CONFIG_NAME]: ii for ii in ENV_SUGGESTIONS}
     for ii in additional_config['environment_variables']:
-        cur_key = ii['name']
-        cur = env_suggestions_dict.get(cur_key, {'ENV': cur_key})
-        if 'reason' in ii:
-            cur['REASON'] = ii['reason']
-        if 'value' in ii:
-            cur['SUGGESTION_VALUE'] = ii['value']
+        cur_key = ii[ENV_CONFIG_NAME]
+        cur = env_suggestions_dict.get(cur_key, {ENV_CONFIG_NAME: cur_key})
+        if ENV_CONFIG_REASON in ii:
+            cur[ENV_CONFIG_REASON] = ii[ENV_CONFIG_REASON]
+        if ENV_CONFIG_VALUE in ii:
+            cur[ENV_CONFIG_VALUE] = ii[ENV_CONFIG_VALUE]
         else:
-            cur['SUGGESTIONS'] = to_json_suggestion_list(ii.get('suggestions', []))
+            cur[ENV_CONFIG_SUGGESTIONS] = ii.get(ENV_CONFIG_SUGGESTIONS, [])
 
         if cur_key not in env_suggestions_dict:
             ENV_SUGGESTIONS.append(cur)
-            env_suggestions_dict[cur_key] = cur
+            env_suggestions_dict[cur_key] =
 
 
 def env_rule_checker(envs, env_rule, version_info):
@@ -90,19 +74,19 @@ def env_rule_checker(envs, env_rule, version_info):
         return (CheckResult.OK, None, None)
     suggestions = []
 
-    env_item = env_rule.get("ENV")
-    if "SUGGESTIONS" in env_rule:
-        suggestions = env_rule["SUGGESTIONS"]
-    if "SUGGESTION_VALUE" in env_rule:
+    env_item = env_rule.get(ENV_CONFIG_NAME)
+    if ENV_CONFIG_SUGGESTIONS in env_rule:
+        suggestions = env_rule[ENV_CONFIG_SUGGESTIONS_SUGGESTED]
+    if ENV_CONFIG_VALUE in env_rule:
         suggestions.append(
-            dict(VALUE=env_rule.get("SUGGESTION_VALUE", None), SUGGESTION=dict(REASON=env_rule.get("REASON", "")))
+            dict(VALUE=env_rule.get(ENV_CONFIG_VALUE, None), SUGGESTION=dict(REASON=env_rule.get(ENV_CONFIG_REASON, "")))
         )
 
     suggest_value_list = []  # (value, reason) 优先级从前到后，在前面的优先级高
     not_suggest_value_dict = {}  # value： reason
-    
+
     for suggestion in suggestions:
-        suggestion_value = suggestion.get("VALUE", None)
+        suggestion_value = suggestion.get(ENV_CONFIG_VALUE, None)
         if not isinstance(suggestion_value, list):
             suggestion_value = [suggestion_value]
         value_list = [x if x is None else str(x) for x in suggestion_value]
@@ -110,17 +94,17 @@ def env_rule_checker(envs, env_rule, version_info):
         suggestion_version_list = None
         not_suggestion_reason = ""
         not_suggestion_version_list = None
-        if "SUGGESTION" in suggestion:
-            suggestion_version_list = suggestion.get("SUGGESTION").get("VERSION_LIST", suggestion_version_list)
-            suggestion_reason = suggestion.get("SUGGESTION").get("REASON", suggestion_reason)
+        if ENV_CONFIG_SUGGESTIONS_SUGGESTED in suggestion:
+            cur_suggested = suggestion.get(ENV_CONFIG_SUGGESTIONS_SUGGESTED, {})
+            suggestion_version_list = cur_suggested.get(ENV_CONFIG_SUGGESTIONS_CONDITION, suggestion_version_list)
+            suggestion_reason = cur_suggested.get(ENV_CONFIG_REASON, suggestion_reason)
 
             if suggestion_version_list is None or version_in_list(version_info, suggestion_version_list):
                 suggest_value_list.append((value_list, suggestion_reason))
-        if "NOT_SUGGESTION" in suggestion:
-            not_suggestion_version_list = suggestion.get("NOT_SUGGESTION").get(
-                "VERSION_LIST", not_suggestion_version_list
-            )
-            not_suggestion_reason = suggestion.get("NOT_SUGGESTION").get("REASON", not_suggestion_reason)
+        if ENV_CONFIG_SUGGESTIONS_NOT_SUGGESTED in suggestion:
+            cur_not_suggested = suggestion.get(ENV_CONFIG_SUGGESTIONS_NOT_SUGGESTED, {})
+            not_suggestion_version_list = cur_not_suggested.get(ENV_CONFIG_SUGGESTIONS_CONDITION, not_suggestion_version_list)
+            not_suggestion_reason = cur_not_suggested.get(ENV_CONFIG_REASON, not_suggestion_reason)
             if not_suggestion_version_list is None or version_in_list(version_info, not_suggestion_version_list):
                 not_suggest_value_dict.update({x: not_suggestion_reason for x in suggestion_value})
 
@@ -159,7 +143,7 @@ class EnvChecker(RrecheckerBase):
         update_to_global_env_suggestions(additional_config)
 
         for suggestion in ENV_SUGGESTIONS:
-            env_name = suggestion.get("ENV")
+            env_name = suggestion.get(ENV_CONFIG_NAME)
             ret_envs.update({env_name: env_vars.get(env_name)})
 
         for key, value in env_vars.items():
@@ -195,7 +179,7 @@ class EnvChecker(RrecheckerBase):
         version_info = get_version_info(kwargs.get("mindie_service_path", None))
         version_info["NPU_TYPE"] = get_npu_info()
         if version_info["NPU_TYPE"] not in ["d802", "d803"]:
-            return 
+            return
         for item in ENV_SUGGESTIONS:
             result, env_cmd, undo_env_cmd = env_rule_checker(envs, item, version_info)
 
