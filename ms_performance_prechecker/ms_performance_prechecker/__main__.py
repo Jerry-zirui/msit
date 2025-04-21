@@ -67,10 +67,10 @@ DUMP_COMMON_ARGS = [
         ),
     ),
     dict(
-        args=["-add", "--additional_config_yaml"],
+        args=["-add", "--additional_checks_yaml"],
         kwargs=dict(
             default=None,
-            help="additional config replacing default checking values, should be a yaml file path",
+            help="additional checks replacing default checking values, should be a yaml file path",
         ),
     ),
 ]
@@ -117,18 +117,18 @@ def run_env_dump(
     dump_file_path=DEFAULT_DUMP_PATH,
     service_config_path=None,
     checkers=(CHECKER_TYPES.basic,),
-    additional_config_yaml=None,
+    additional_checks_yaml=None,
     **kwargs,
 ):
     precheckers = get_all_register_prechecker(checkers)
     all_envs = {}
-    additional_config = load_yaml(additional_config_yaml)
+    additional_checks = load_yaml(additional_checks_yaml)
     for prechecker in precheckers:
         name = prechecker.name()
         envs = prechecker.collect_env(
             dump_file_path=dump_file_path,
             mindie_service_path=service_config_path,
-            additional_config=additional_config,
+            additional_checks=additional_checks,
             **kwargs,
         )
 
@@ -167,16 +167,16 @@ def run_precheck(
     save_env="ms_performance_prechecker_env.sh",
     service_config_path=None,
     checkers=(CHECKER_TYPES.basic,),
-    additional_config_yaml=None,
+    additional_checks_yaml=None,
     **kwargs,
 ):
     precheckers = get_all_register_prechecker(checkers)
-    additional_config = load_yaml(additional_config_yaml)
+    additional_checks = load_yaml(additional_checks_yaml)
     for prechecker in precheckers:
         prechecker.precheck(
             env_save_path=save_env,
             mindie_service_path=service_config_path,
-            additional_config=additional_config,
+            additional_checks=additional_checks,
             **kwargs,
         )
 
