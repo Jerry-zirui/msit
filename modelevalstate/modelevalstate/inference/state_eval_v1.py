@@ -27,7 +27,7 @@ import os
 
 current_dir = os.path.dirname(os.path.dirname(__file__))
 if current_dir not in sys.path:
-    sys.path.append(0, current_dir)
+    sys.path.append(current_dir)
 
 from typing import Tuple
 from pathlib import Path

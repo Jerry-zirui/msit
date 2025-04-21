@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 from pyswarms.base.base_single import SwarmOptimizer
 from loguru import logger
+import pyswarms as ps
 from pyswarms.utils.functions import single_obj as fx
 from pyswarms.utils.plotters.formatters import Mesher
 from pyswarms.utils.plotters.formatters import Designer
@@ -46,7 +47,6 @@ from modelevalstate.optimizer.config import AnalyzeTool, BenchMarkConfig, Mindie
 from modelevalstate.optimizer.analyze import analyze
 from modelevalstate.optimizer.analyze_deepseek import analyze as analyze_deepseek
 from modelevalstate.optimizer.store import DataStorage
-from modelevalstate.optimizer.global_best_custom import CustomGlobalBestPSO
 
 _analyze_mapping = {
     AnalyzeTool.default.value: analyze,
@@ -608,10 +608,9 @@ class PSOOptimizer:
 
 
     def run(self):
-        optimizer = CustomGlobalBestPSO(n_particles=self.n_particles, dimensions=len(self.target_field),
-                                        options=self.pso_options.model_dump(), bounds=self.constructing_bounds(),
-                                        init_pos=self.init_pos, breakpoint_pos=self.history_pos,
-                                        breakpoint_cost=self.history_cost)
+        optimizer = ps.single.GlobalBestPSO(n_particles=self.n_particles, dimensions=len(self.target_field),
+                                            options=self.pso_options.model_dump(), bounds=self.constructing_bounds(),
+                                            init_pos=self.init_pos)
         cost, joint_vars = optimizer.optimize(self.op_func, iters=self.iters)
         logger.info(
             f"best cost {cost}, best joint_vars: \
