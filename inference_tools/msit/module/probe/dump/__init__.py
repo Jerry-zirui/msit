@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from msit.module.probe.dump.acl_manager import acl_device_manager
 from msit.module.probe.dump.atb_model import AtbModelConfiguration
 from msit.module.probe.dump.caffe_model import CaffeModelActuator, CaffeModelDataWriter
-from msit.module.probe.dump.om_model import OmModelActuator
+from msit.module.probe.dump.om_model import OmModelActuator, OmModelDataWriter
 from msit.module.probe.dump.onnx_model import OnnxModelActuator, OnnxModelDataWriter
 from msit.module.probe.dump.tf_model import FrozenGraphActuatorCPU, FrozenGraphActuatorNPU, FrozenGraphDataWriter

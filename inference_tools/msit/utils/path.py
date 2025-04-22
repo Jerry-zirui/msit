@@ -61,6 +61,10 @@ def get_name_and_ext(model_path):
     return os.path.splitext(basename)
 
 
+def get_abs_path(path: str):
+    return os.path.abspath(path)
+
+
 def join_path(*args, max_depth=_MAX_DIR_DEPTH):
     if not isinstance(max_depth, int) or max_depth <= 0:
         raise MsitException(MsgConst.INVALID_DATA_TYPE, "max_depth must be a positive integer.")
@@ -201,9 +205,9 @@ class MsitPath:
                 )
 
     def check(self, path_exist=True, soft_link_level=SOFT_LINK_LEVEL_STRICT):
-        self.path = os.path.abspath(os.path.normpath(self.path))
+        self.path = get_abs_path(os.path.normpath(self.path))
         if self.mode in _MODE_WRITE and not path_exist:
-            parent_dir = os.path.abspath(join_path(self.path, os.pardir))
+            parent_dir = get_abs_path(join_path(self.path, os.pardir))
             self._check_path_exist(parent_dir)
             parent_dir = self._check_soft_link(parent_dir, soft_link_level)
             if not is_dir(parent_dir):

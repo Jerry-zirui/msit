@@ -85,9 +85,6 @@ class ServiceDump(BaseService):
     def step(self, *args, **kwargs):
         self.current_iter += 1
 
-    def stop(self, *args, **kwargs):
-        pass
-
     def construct(self):
         if self._is_offline_model:
             device_handler = self._offline_model_comps_map.get(self.cfg.device)
@@ -119,6 +116,7 @@ class ServiceDump(BaseService):
                 self.start()
         else:
             self.start()
+        self.stop()
 
     def _construct_for_om_model(self):
         self.actuator = Component.get(CompConst.OM_ACTUATOR_COMP)(
@@ -128,6 +126,11 @@ class ServiceDump(BaseService):
             input_path=self.cfg.input_path,
             device_id=self.cfg.rank[0],
         )
+        self.dumper = Component.get(CompConst.ACL_DUMPER_COMP)(
+            priority=15, data_mode=self.cfg.data_mode, model_path=self.cfg.exec[0], device_id=self.cfg.rank[0]
+        )
+        self.writer = Component.get(CompConst.OM_WRITER_COMP)(priority=10, task=self.cfg.task)
+        self.writer.subscribe(self.dumper)
 
     def _construct_for_atb_model(self):
         self.actuator = Component.get(CompConst.ATB_ACTUATOR_COMP)(
