@@ -9,7 +9,7 @@
 ### 1.2.1 PyPI 安装（推荐）
 
 ```sh
-pip install ms_performance_prechecker
+pip install ms_prechecker
 ```
 
 ### 1.2.2 源码使用
@@ -39,13 +39,13 @@ pip install ms_performance_prechecker
 2. 进入工具环境
 
 ```sh
-cd msit/ms_performance_prechecker
+cd msit/ms_prechecker
 ```
 
 3. 验证是否可使用
 
 ```sh
-python -m ms_performance_prechecker --help
+python -m ms_prechecker --help
 ```
 
 ### 1.2.3 离线安装
@@ -61,20 +61,20 @@ python -m ms_performance_prechecker --help
 pip install whl_path
 ```
 
-5. 终端输入 `ms_performance_prechecker` 校验是否安装成功
+5. 终端输入 `ms_prechecker` 校验是否安装成功
 
 ## 1.3 处理运行报错
 
 如果当前用户不是 root，在安装时可能会出现如下 **警告字样**：
 
 ```bash
-WARNING: The script ms_performance_prechecker is installed in '/home/user/.local/bin' which is not on PATH.
+WARNING: The script ms_prechecker is installed in '/home/user/.local/bin' which is not on PATH.
 ```
 
-这 **并不** 代表安装失败，但是直接使用 `ms_performance_prechecker` 来运行工具时，会报错。解决方案（二选一即可）：
+这 **并不** 代表安装失败，但是直接使用 `ms_prechecker` 来运行工具时，会报错。解决方案（二选一即可）：
 
 - 将 `/home/user/.local/bin` 添加到 `PATH` 中，随后可以直接在终端使用
-- 改为在终端输入 `python3 -m ms_performance_prechecker` 使用工具
+- 改为在终端输入 `python3 -m ms_prechecker` 使用工具
 
 # 2 单机预检
 
@@ -85,10 +85,10 @@ WARNING: The script ms_performance_prechecker is installed in '/home/user/.local
 使用预检功能只需在终端中输入
 
 ```bash
-ms_performance_prechecker precheck
+ms_prechecker precheck
 ```
 
-随后会在终端出现打屏信息，在当前目录下生成名为 `ms_performance_prechecker_env.sh` 的文件。
+随后会在终端出现打屏信息，在当前目录下生成名为 `ms_prechecker_env.sh` 的文件。
 
 ## 2.2 字段介绍
 
@@ -170,17 +170,17 @@ ms_performance_prechecker precheck
 当终端出现如下信息 <a id="示例三"></a>
 
 ```bash
-- env [使能环境变量配置：source /ms_performance_prechecker_env.sh]
-- env [恢复环境变量配置：source /ms_performance_prechecker_env.sh 0]
+- env [使能环境变量配置：source /ms_prechecker_env.sh]
+- env [恢复环境变量配置：source /ms_prechecker_env.sh 0]
 ```
 
-表明，如果您想要一键将环境变量配置为最优，在终端中输入 `source /ms_performance_prechecker_env.sh` 即可；如果修改之后，想要回滚到最初的环境变量，在终端中输入 `source /ms_performance_prechecker_env.sh 0` 即可
+表明，如果您想要一键将环境变量配置为最优，在终端中输入 `source /ms_prechecker_env.sh` 即可；如果修改之后，想要回滚到最初的环境变量，在终端中输入 `source /ms_prechecker_env.sh 0` 即可
 
 <div style="background: #f0f8ff;   border-left: 4px solid #2196f3;   padding: 12px 20px;   margin: 16px 0;   border-radius: 4px;">
 
 <div style="color: #2196f3;     font-weight: 600;     margin-bottom: 8px;"> Note </div>
 
-如果您只在终端中运行 `ms_performance_prechecker` ，工具 **并不会** 自动修改当前环境变量。如需修改，您必须在终端 `source` 工具生成的环境变量 shell 脚本方可修改。
+如果您只在终端中运行 `ms_prechecker` ，工具 **并不会** 自动修改当前环境变量。如需修改，您必须在终端 `source` 工具生成的环境变量 shell 脚本方可修改。
 在使用环境变量 shell 脚本进行环境变量回滚时，只会回退到工具生成改文件之前，不会储存多次记录。如，用户先执行性能预检工具，然后自己 source 了 CANN，atb 等其他组件的 set_env.sh，之后回滚时，只会回滚到执行性能预检工具前的状态。因此强烈建议用户，在其他环境配置结束后，再执行性能预检工具。
 
 </div>
@@ -248,19 +248,19 @@ ms_performance_prechecker precheck
 在执行预检结束后，终端会提示如何一键修改环境变量，更详细的介绍请参考 [示例三](#示例三)。您只需要在终端输入
 
 ```sh
-source ms_performance_prechecker_env.sh
+source ms_prechecker_env.sh
 ```
 
 即可一键配置环境变量到性能最优推荐。终端会出现 `ENABLE=1` 字样。
 
 ```bash
-本示例中，`ms_performance_prechecker_env.sh` 为默认保存路径，如您已经修改环境变量 shell 脚本路径，请更改为实际保存路径
+本示例中，`ms_prechecker_env.sh` 为默认保存路径，如您已经修改环境变量 shell 脚本路径，请更改为实际保存路径
 ```
 
 随后，再次运行预检工具，检测环境变量是否配置成功。如终端打屏信息中，所有 `env` 字样的字段均为绿色 `[OK]`，则证明配置成功。示例如下：
 
 ```bash
-$ ms_performance_prechecker
+$ ms_prechecker
 - env [OK] CPU_AFFINITY_CONF
 - env [OK] NPU_MEMORY_FRACTION
 - env [OK] TASK_QUEUE_ENABLE
@@ -282,7 +282,7 @@ $ ms_performance_prechecker
 环境变量 shell 脚本 **只会** 修改环境变量，并不会修改系统配置。因此 `system` 相关字段不会改变，只会改变 `env` 相关字段。
 ```
 
-回滚环境变量只需运行 `source ms_performance_prechecker_env.sh 0` 即可，终端会出现 `ENABLE=0` 字样。随后再次运行预检工具，打屏信息与最初一致。
+回滚环境变量只需运行 `source ms_prechecker_env.sh 0` 即可，终端会出现 `ENABLE=0` 字样。随后再次运行预检工具，打屏信息与最初一致。
 
 # 3. 多机预检
 
@@ -293,7 +293,7 @@ $ ms_performance_prechecker
 在 **每台机器** 上分别运行：
 
 ```bash
-ms_performance_prechecker distribute_compare
+ms_prechecker distribute_compare
 ```
 
 其中，`distribute_compare` 表明我们使用多机环境比对功能。主节点运行之后，会进行同步状态，等待子节点运行
@@ -307,13 +307,13 @@ ms_performance_prechecker distribute_compare
 也可不使用多机配置文件，手动配置 `master` 节点和 `LOCAL_RANK` 信息，以双机场景为例，`master` 节点运行：
 
 ```bash
-ms_performance_prechecker distribute_compare -ip 12.34.56.78 -port 10000 -rank 0 -size 2
+ms_prechecker distribute_compare -ip 12.34.56.78 -port 10000 -rank 0 -size 2
 ```
 
 `slaver` 节点运行：
 
 ```bash
-ms_performance_prechecker distribute_compare -ip 12.34.56.78 -port 10000 -rank 1 -size 2
+ms_prechecker distribute_compare -ip 12.34.56.78 -port 10000 -rank 1 -size 2
 ```
 
 `-ip` 是 `--master_ip` 的缩写，代表 `master` 节点的IP地址;
@@ -334,10 +334,10 @@ ms_performance_prechecker distribute_compare -ip 12.34.56.78 -port 10000 -rank 1
 如果不同服务器间环境配置没有差异，则会在终端出现如下打屏信息：
 
 ```bash
-ms_performance_prechecker_logger - INFO - local_ip: 12.34.56.78., interface: abcd123qwe
-ms_performance_prechecker_logger - INFO - DistributeCollector: master_ip=12.34.56.78, master_port=1025, rank=0, world_size=2
-ms_performance_prechecker_logger - INFO - No difference found
-ms_performance_prechecker_logger - INFO - == compare end ==
+ms_prechecker_logger - INFO - local_ip: 12.34.56.78., interface: abcd123qwe
+ms_prechecker_logger - INFO - DistributeCollector: master_ip=12.34.56.78, master_port=1025, rank=0, world_size=2
+ms_prechecker_logger - INFO - No difference found
+ms_prechecker_logger - INFO - == compare end ==
 ```
 
 如果不同服务器环境配置存在差异，则会在终端展示差异项。比如，展示内容为：
@@ -366,13 +366,13 @@ ms_performance_prechecker_logger - INFO - == compare end ==
 使用落盘功能只需在终端中输入
 
 ```bash
-ms_performance_prechecker dump
+ms_prechecker dump
 ```
 
 其中 `dump` 表明我们使用落盘功能。随后会在终端出现打屏信息
 
 ```bash
-ms_performance_prechecker_logger - INFO - dump file saved to: /tmp/ms_performance_prechecker_dump_20250316_094536.json
+ms_prechecker_logger - INFO - dump file saved to: /tmp/ms_prechecker_dump_20250316_094536.json
 ```
 
 文件默认落盘在 `/tmp` 下。
@@ -382,13 +382,13 @@ ms_performance_prechecker_logger - INFO - dump file saved to: /tmp/ms_performanc
 您可以自定义修改落盘文件路径，通过 `--dump_file_path` 或缩写 `-d` 参数进行落盘路径选择，如：
 
 ```bash
-ms_performance_prechecker dump -d b
+ms_prechecker dump -d b
 ```
 
 终端会显示
 
 ```bash
-ms_performance_prechecker_logger - INFO - dump file saved to: b
+ms_prechecker_logger - INFO - dump file saved to: b
 ```
 
 且会在当前目录下落盘环境变量信息文件 `b`。
@@ -409,7 +409,7 @@ ms_performance_prechecker_logger - INFO - dump file saved to: b
 在进行比对前，请确保使用预检工具落盘两个或多个文件，单个文件无法比对。以下示例假设存在两个落盘文件，路径为 `path_a` 和 `path_b`，则您可以使用如下命令进行比对
 
 ```bash
-ms_performance_prechecker compare -d path_a path_b
+ms_prechecker compare -d path_a path_b
 ```
 
 其中 `compare` 表明我们使用比对功能，`-d` 为参数 `--dump_file_path` 的缩写，也可以使用 `--dump_file_path` 进行比对，后接两个或多个文件路径，性能预检工具会一起执行比对，展示差异。
@@ -417,9 +417,9 @@ ms_performance_prechecker compare -d path_a path_b
 如果两个或多个落盘文件没有差异，则会在终端出现如下打屏信息：
 
 ```bash
-ms_performance_prechecker_logger - INFO - == compare start ==
-ms_performance_prechecker_logger - INFO - No difference found
-ms_performance_prechecker_logger - INFO - == compare end ==
+ms_prechecker_logger - INFO - == compare start ==
+ms_prechecker_logger - INFO - No difference found
+ms_prechecker_logger - INFO - == compare end ==
 ```
 
 如果两个或多个落盘文件存在差异，则会在终端展示差异项。比如，展示内容为：
@@ -449,16 +449,16 @@ ms_performance_prechecker_logger - INFO - == compare end ==
    
    - 如果工具使用PyPI / 离线安装，使用如下脚本找到需要修改的文件
      ```bash
-     python -c "import ms_performance_prechecker; import os; base = ms_performance_prechecker.__file__; print(os.path.realpath(os.path.join(base, '../prechecker/env_suggestion.py')))"
+     python -c "import ms_prechecker; import os; base = ms_prechecker.__file__; print(os.path.realpath(os.path.join(base, '../prechecker/env_suggestion.py')))"
      ```
      
      返回样例如下：
      ```bash
-     /usr/local/lib/python3.11/site-packages/ms_performance_prechecker/prechecker/env_suggestion.py
+     /usr/local/lib/python3.11/site-packages/ms_prechecker/prechecker/env_suggestion.py
      ```
      
      返回的文件路径即为需要修改的文件
-   - 如果工具使用源码进行使用，假设用户将 msit 克隆到 `<root_dir>` 下，则需要修改的文件为 `<root_dir>/msit/ms_performance_prechecker/ms_performance_prechecker/prechecker/env_suggestion.py`
+   - 如果工具使用源码进行使用，假设用户将 msit 克隆到 `<root_dir>` 下，则需要修改的文件为 `<root_dir>/msit/ms_prechecker/ms_prechecker/prechecker/env_suggestion.py`
 2. 使用任意编辑器修改文件。文件最开头会有修改配置指南，如下：
 
 ```bash
