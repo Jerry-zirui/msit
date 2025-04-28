@@ -5,9 +5,9 @@ from unittest.mock import patch
 import pandas as pd
 import numpy as np
 
-from components.debug.compare.fusion_pass_cmp.get_fusion_pass import (get_single_op_info_from_op_list,
-                                                                      read_fusion_pass_from_json, write_fusion_to_csv,
-                                                                      write_output_to_csv, logger)
+from components.fusion_pass_cmp.get_fusion_pass import (get_single_op_info_from_op_list, \
+                                                        read_fusion_pass_from_json, write_fusion_to_csv, \
+                                                        write_output_to_csv, logger)
 
 MOCK_JSON_DATA = {
     "graph": [
