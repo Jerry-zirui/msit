@@ -1,0 +1,14 @@
+api-version: v1.0.0
+metadata:
+  config_id: qwen2.5-0002
+  score: 100
+  label:
+    w_bit: 8
+    a_bit: 8
+    is_sparse: False
+    kv_cache: True
+spec:
+  quantization:
+    disableNames: []
+    deviceType: []
+    actMethod: 1

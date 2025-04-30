@@ -1,0 +1,67 @@
+import re
+
+from ascend_utils.common.security import get_valid_read_path
+from msmodelslim.utils.practice_database import PracticeDatabase, ConfigTask, CustomizedParams
+
+supported_model_types = ["w4a16", "w4a8", "w8a16", "w8a8", "w8a8s", "w8a8c8"]
+
+
+def check_label(label, w_bit, a_bit, use_kv_cache, is_sparse):
+    """Check if the label matches the quantization parameters"""
+    if label.get('w_bit') == w_bit and label.get('a_bit') == a_bit:
+        if is_sparse and not label.get('is_sparse'):
+            return False
+        if use_kv_cache and not label.get('kv_cache'):
+            return False
+        return True
+    return False
+
+
+class NaiveQuantization:
+    def __init__(self, practice_entity: PracticeDatabase):
+        self.naive_quantization_lab = practice_entity
+
+    def get_best_practice(self,
+                          model_type: str,
+                          **kwargs) -> ConfigTask:
+
+        # Handle explicit config path
+        if 'config_path' in kwargs and kwargs['config_path'] is not None:
+            config_path = get_valid_read_path(kwargs['config_path'], extensions=['yaml', 'yml'])
+            config = self.naive_quantization_lab.get_task_by_path(config_path)
+            if config is None:
+                raise ValueError(f"Configuration not found at {config_path}")
+            return self.customized_config(config, **kwargs)
+
+        quant_type = kwargs.get('quant_type', None)
+        if quant_type:
+            if quant_type not in supported_model_types:
+                raise ValueError(f"Unsupported quant_type: {quant_type}. Supported types: {supported_model_types}")
+
+            # Parse quant_type parameters
+            match = re.match(r'^w(\d+)a(\d+)(c8?)(s?)$', quant_type)
+            if not match:
+                raise ValueError(f"Invalid quant_type format: {quant_type}")
+            w_bit = int(match.group(1))
+            a_bit = int(match.group(2))
+            use_kv_cache = bool(match.group(3))
+            is_sparse = bool(match.group(4))
+
+        for config in self.naive_quantization_lab.iter_task(model_type):
+            if quant_type:
+                config_quant_type = config.metadata.label
+                if not check_label(config_quant_type, w_bit, a_bit, use_kv_cache, is_sparse):
+                    continue
+
+            return self.customized_config(config, **kwargs)
+        raise ValueError(f"No matching configuration found for model_type={model_type}")
+
+    def customized_config(self, config: ConfigTask, **kwargs) -> ConfigTask:
+        """Modify the config based on kwargs"""
+        if config.customized_config is None:
+            config.customized_config = CustomizedParams()
+
+        for key, value in kwargs.items():
+            if hasattr(config.customized_config, key):
+                setattr(config.customized_config, key, value)
+        return config
