@@ -21,6 +21,7 @@ from unittest.mock import patch
 import torch
 import torch.nn as nn
 
+from test.testing_utils.mock import mock_kia_library, mock_security_library
 
 # 在导入任何可能使用这些函数的模块之前进行mock
 def mock_init_weight_quant_normal(weight: torch.Tensor,
@@ -60,8 +61,6 @@ def mock_fake_quantize(tensor: torch.Tensor,
 patch('msmodelslim.quant.kia.utils.init_weight_quant_normal', mock_init_weight_quant_normal).start()
 patch('msmodelslim.quant.kia.utils.linear_quantization_params', mock_linear_quantization_params).start()
 patch('msmodelslim.quant.kia.utils.fake_quantize', mock_fake_quantize).start()
-
-from ....testing_utils.mock import mock_kia_library, mock_security_library
 
 mock_kia_library()
 mock_security_library()

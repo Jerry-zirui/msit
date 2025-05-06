@@ -23,6 +23,7 @@ from torch import nn
 from msmodelslim import logger
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config import QuantConfig
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.factory import SaverFactory
 
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.quant.base import BaseSessionQuantConfig, FloatQuantConfig
@@ -30,7 +31,6 @@ from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
-from msmodelslim.quant.processor.save.saver.factory import SaverFactory
 
 
 class SaverProcessorConfig(BaseModel):

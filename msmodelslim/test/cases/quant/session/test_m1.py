@@ -19,7 +19,7 @@ from unittest.mock import patch
 import torch
 import torch.nn as nn
 
-from ....testing_utils.mock import mock_kia_library, mock_security_library
+from test.testing_utils.mock import mock_kia_library, mock_security_library
 
 mock_kia_library()
 mock_security_library()
