@@ -12,6 +12,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 from typing import Dict, Optional, List, Any
 
 import torch.nn as nn
@@ -22,7 +23,7 @@ from msmodelslim.core.base.runner import BaseRunner
 from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
 from msmodelslim.core.runner.legacy_runner import LegacyRunner
 from msmodelslim.quant.model.base import BaseModelAdapter
-from msmodelslim.quant.model.registry import MODEL_ADAPTER_REGISTRY
+from msmodelslim.quant.model.registry import create_model_adapter
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
 from msmodelslim.quant.session.backward import BackwardProcessorMerger
@@ -49,7 +50,7 @@ def quant_model(model: nn.Module,
 
     logger.info(f"Quant model with cfg: {session_cfg.processor_cfg_map}")
 
-    model_adapter = MODEL_ADAPTER_REGISTRY.get_by_name(model)
+    model_adapter = create_model_adapter(model)
 
     processor_map = {}
     for name, cfg in session_cfg.processor_cfg_map.items():
