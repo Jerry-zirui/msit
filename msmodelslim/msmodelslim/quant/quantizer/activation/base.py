@@ -132,7 +132,8 @@ class BaseObserver:
         返回:
             list[int]: 需要缩减的维度列表
         """
-        raise NotImplementedError
+        raise NotImplementedError()
+
 
 
 OBSERVER_REGISTRY = Registry[BaseObserver]()

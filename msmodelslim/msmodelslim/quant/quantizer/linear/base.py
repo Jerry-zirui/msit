@@ -49,7 +49,8 @@ class BaseWeightQuantizer(nn.Module):
         返回:
             Tuple[torch.Tensor, torch.Tensor]: 量化后的权重和偏置
         """
-        raise NotImplementedError
+        raise NotImplementedError()
+
 
     @abc.abstractmethod
     def forward(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None, x: Optional[torch.Tensor] = None) -> \
@@ -65,7 +66,8 @@ class BaseWeightQuantizer(nn.Module):
         返回:
             Tuple[torch.Tensor, torch.Tensor]: 量化然后反量化后的权重和偏置
         """
-        raise NotImplementedError
+        raise NotImplementedError()
+
 
 
 class BaseLinearQuantizer(BaseQuantizer):
@@ -116,10 +118,12 @@ class BaseLinearQuantizer(BaseQuantizer):
         return W8A8LinearFakeQuantizer(self.cfg, input_scale, input_offset, deq_scale, quant_bias, quant_weight)
 
     def _deploy_w8a8_dynamic(self) -> BaseFakeQuantizer:
-        raise NotImplementedError
+        raise NotImplementedError()
+
 
     def _deploy_wxa16(self) -> BaseFakeQuantizer:
-        raise NotImplementedError
+        raise NotImplementedError()
+
 
     def _create_input_quantizer(self, cfg: ActivationQuantConfig) -> ActivationQuantizer:
         _ = self

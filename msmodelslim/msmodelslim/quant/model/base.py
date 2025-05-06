@@ -37,8 +37,11 @@ class BaseModelAdapter:
         返回:
             List[Tuple[str, nn.Module]]: 模型所有解码层
         """
-        decoder_layers = [(name, module) for name, module in self.model.named_modules()
-                          if "decoderlayer" in module.__class__.__name__.lower()]
+        decoder_layers = [
+            (name, module)
+            for name, module in self.model.named_modules()
+            if "decoderlayer" in module.__class__.__name__.lower()
+        ]
 
         if len(decoder_layers) == 0:
             raise NotImplementedError("Can't find decoder layers in the model")

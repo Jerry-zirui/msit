@@ -34,4 +34,5 @@ def quant_model_legacy(model: nn.Module,
                        mix_cfg: Optional[Dict[str, str]] = None,
                        ):
     # convert legacy config to session config
-    raise NotImplementedError
+    raise NotImplementedError()
+

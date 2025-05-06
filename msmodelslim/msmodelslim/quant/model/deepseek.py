@@ -34,6 +34,10 @@ _DEEPSEEK_V2_MODEL_TYPES = [
 @MODEL_ADAPTER_REGISTRY.register_by_name("deepseek_v3")
 class DeepSeekAdapter(SmoothAdapter):
 
+    def __init__(self, model: PreTrainedModel):
+        super().__init__()
+        self.model = model
+
     @staticmethod
     def is_deepseek_v2_chat(model: PreTrainedModel):
         if hasattr(model.config, 'model_type') and model.config.model_type in _DEEPSEEK_V2_MODEL_TYPES:
@@ -49,10 +53,6 @@ class DeepSeekAdapter(SmoothAdapter):
                 return True
 
         return False
-
-    def __init__(self, model: PreTrainedModel):
-        super().__init__()
-        self.model = model
 
     def get_global_norm_linear_smooth_pair(self) -> Dict[str, List[str]]:
         norm_linear = {}

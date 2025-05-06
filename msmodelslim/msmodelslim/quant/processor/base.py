@@ -31,8 +31,8 @@ class SessionBaseProcessor(BaseProcessor):
 
     @abc.abstractmethod
     def is_data_free(self) -> bool:
-        pass
+        raise NotImplementedError()
 
     @abc.abstractmethod
     def stage(self) -> ProcessStage:
-        pass
+        raise NotImplementedError()

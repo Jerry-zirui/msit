@@ -54,24 +54,12 @@ class LayerWiseRunner(BaseRunner):
         super().__init__()
         self.model = model
         self.process_unit: List[LayerWiseProcessUnit] = []
-        self.layer_process_pre_hook = LayerProcessHook(self.model)
-        self.layer_process_post_hook = LayerProcessHook(self.model)
 
     def add_processor(self, processor: BaseProcessor, input_datas: Optional[List[Any]] = None, append: bool = True):
         self.process_unit.append(LayerWiseProcessUnit(processor, input_datas))
 
-    def register_layer_process_pre_hook(self, func: Callable[[str, nn.Module], None]):
-        self.layer_process_pre_hook.set_process_func(func)
-
-    def register_layer_process_post_hook(self, func: Callable[[str, nn.Module], None]):
-        self.layer_process_post_hook.set_process_func(func)
-
     def run(self):
-        unit_list = [unit for unit in self.process_unit]
-        unit_list.insert(0, LayerWiseProcessUnit(self.layer_process_pre_hook))
-        unit_list.append(LayerWiseProcessUnit(self.layer_process_post_hook))
-
-        generated_schedule(unit_list)
+        generated_schedule(self.process_unit)
 
 
 class _TransformersForwardBreak(Exception):

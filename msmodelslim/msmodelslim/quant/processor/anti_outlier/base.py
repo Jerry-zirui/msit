@@ -65,27 +65,6 @@ class BaseSmoothProcessor(SessionBaseProcessor):
         super().__init__(model)
         self.adapter = adapter
 
-    def is_data_free(self) -> bool:
-        _ = self
-        return False
-
-    def stage(self) -> ProcessStage:
-        return ProcessStage.FORWARD_ANTI_OUTLIER
-
-    def preprocess(self, request: BatchProcessRequest) -> None:
-        self._install_statis_hook(request.name, request.module)
-
-    def postprocess(self, request: BatchProcessRequest) -> None:
-        self._apply_smooth(request.name, request.module)
-
-    @abc.abstractmethod
-    def _install_statis_hook(self, name: str, module: nn.Module) -> None:
-        pass
-
-    @abc.abstractmethod
-    def _apply_smooth(self, name: str, module: nn.Module) -> None:
-        pass
-
     @staticmethod
     def _extract_layer_wise_norm_linear_smooth_pair(prefix: str, module: nn.Module, dummy_input: Any) -> Dict[
         str, List[str]]:
@@ -105,6 +84,19 @@ class BaseSmoothProcessor(SessionBaseProcessor):
             result[full_name] = linear_list
         return result
 
+    def stage(self) -> ProcessStage:
+        return ProcessStage.FORWARD_ANTI_OUTLIER
+
+    def is_data_free(self) -> bool:
+        _ = self
+        return False
+
+    def preprocess(self, request: BatchProcessRequest) -> None:
+        self._install_statis_hook(request.name, request.module)
+
+    def postprocess(self, request: BatchProcessRequest) -> None:
+        self._apply_smooth(request.name, request.module)
+
     def _get_local_norm_linear_smooth_pair(self, prefix: str, module: nn.Module, dummy_input: Tuple[List, Dict]) -> \
             Dict[str, List[str]]:
 
@@ -117,3 +109,11 @@ class BaseSmoothProcessor(SessionBaseProcessor):
                                                                     dummy_input[0] if dummy_input else None)
         except Exception as e:
             raise e
+
+    @abc.abstractmethod
+    def _install_statis_hook(self, name: str, module: nn.Module) -> None:
+        pass
+
+    @abc.abstractmethod
+    def _apply_smooth(self, name: str, module: nn.Module) -> None:
+        pass

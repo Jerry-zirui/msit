@@ -104,29 +104,6 @@ class TestLayerWiseRunner(unittest.TestCase):
         self.assertEqual(len(self.runner.process_unit), 1)
         self.assertIsInstance(self.runner.process_unit[0], LayerWiseProcessUnit)
 
-    def test_register_layer_process_hooks(self):
-        """测试注册层处理钩子的功能"""
-        pre_hook_called = False
-        post_hook_called = False
-
-        def pre_hook(name, module):
-            nonlocal pre_hook_called
-            pre_hook_called = True
-
-        def post_hook(name, module):
-            nonlocal post_hook_called
-            post_hook_called = True
-
-        self.runner.register_layer_process_pre_hook(pre_hook)
-        self.runner.register_layer_process_post_hook(post_hook)
-
-        # 调用钩子函数
-        self.runner.layer_process_pre_hook.process(BatchProcessRequest("test", self.model, []))
-        self.runner.layer_process_post_hook.process(BatchProcessRequest("test", self.model, []))
-
-        self.assertTrue(pre_hook_called)
-        self.assertTrue(post_hook_called)
-
     @patch('torch.distributed.get_rank')
     @patch('torch.distributed.get_world_size')
     @patch('torch.distributed.barrier')
