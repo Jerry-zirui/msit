@@ -20,9 +20,8 @@ from typing import Dict, List, Any, Tuple
 from torch import nn as nn
 
 from msmodelslim import logger
-from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import extract_dag
-
 from msmodelslim.core.base.protocol import BatchProcessRequest
+from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import extract_dag
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
@@ -70,6 +69,9 @@ class BaseSmoothProcessor(SessionBaseProcessor):
         _ = self
         return False
 
+    def stage(self) -> ProcessStage:
+        return ProcessStage.FORWARD_ANTI_OUTLIER
+
     def preprocess(self, request: BatchProcessRequest) -> None:
         self._install_statis_hook(request.name, request.module)
 
@@ -83,9 +85,6 @@ class BaseSmoothProcessor(SessionBaseProcessor):
     @abc.abstractmethod
     def _apply_smooth(self, name: str, module: nn.Module) -> None:
         pass
-
-    def stage(self) -> ProcessStage:
-        return ProcessStage.FORWARD_ANTI_OUTLIER
 
     @staticmethod
     def _extract_layer_wise_norm_linear_smooth_pair(prefix: str, module: nn.Module, dummy_input: Any) -> Dict[

@@ -13,20 +13,16 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import sys
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import torch
 import torch.nn as nn
 
-sys.modules['ascend_utils.common.security.path'] = MagicMock()
-sys.modules['msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils'] = MagicMock()
-sys.modules['msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs'] = MagicMock()
-sys.modules['msmodelslim.pytorch.llm_sparsequant.atomic_power_outlier'] = MagicMock()
-sys.modules['msmodelslim.pytorch.lowbit.atomic_power_outlier'] = MagicMock()
-sys.modules['msmodelslim.pytorch.lowbit.calibration'] = MagicMock()
-sys.modules['msmodelslim.pytorch.lowbit.quant_modules'] = MagicMock()
+from ....testing_utils.mock import mock_kia_library, mock_security_library
+
+mock_kia_library()
+mock_security_library()
 
 from msmodelslim.quant.processor.anti_outlier.m1 import M1ProcessorConfig
 from msmodelslim.quant.processor.anti_outlier.m1 import smooth_ln_fcs

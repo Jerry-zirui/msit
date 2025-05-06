@@ -12,23 +12,30 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 from pydantic import BaseModel
 from torch import nn
 
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
+from msmodelslim.utils.config_map import ConfigMap
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.quantizer.linear.base import LINEAR_QUANTIZER_REGISTRY
-from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.utils.config_map import ConfigMap
+from msmodelslim.quant.quantizer.linear.base import LINEAR_QUANTIZER_REGISTRY
+from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig
 
 
 class LinearQuantProcessor(SessionBaseProcessor):
     def __init__(self, model: nn.Module, cfg_map: ConfigMap[LinearQuantConfig]):
         super().__init__(model)
         self.cfg_map = cfg_map
+
+    def is_data_free(self) -> bool:
+        return False
+
+    def stage(self) -> ProcessStage:
+        return ProcessStage.FORWARD_QUANT
 
     def preprocess(self, request: BatchProcessRequest) -> None:
         self._install_quantizer(request.name, request.module)
@@ -59,12 +66,6 @@ class LinearQuantProcessor(SessionBaseProcessor):
 
             quantizer = quantizer_cls(module, self.cfg_map[full_name])
             self.model.set_submodule(full_name, quantizer)
-
-    def stage(self) -> ProcessStage:
-        return ProcessStage.FORWARD_QUANT
-
-    def is_data_free(self) -> bool:
-        return False
 
 
 class BaseSessionQuantConfig(BaseModel):
