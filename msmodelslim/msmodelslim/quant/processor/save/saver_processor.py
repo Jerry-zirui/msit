@@ -21,10 +21,12 @@ from pydantic import BaseModel
 from torch import nn
 
 from msmodelslim import logger
-from msmodelslim.core.base.protocol import BatchProcessRequest
+
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config import QuantConfig
-from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer
+
+from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.quant.base import BaseSessionQuantConfig, FloatQuantConfig
+from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
@@ -60,18 +62,21 @@ class SaverProcessor(SessionBaseProcessor):
         super().__init__(model)
         self.saver = SessionSaver(cfg)
 
+    def is_data_free(self) -> bool:
+        return True
+
     def stage(self) -> ProcessStage:
         return ProcessStage.SAVE_MODEL
 
-    def _pre_run(self) -> None:
+    def pre_run(self) -> None:
         logger.info("Pre process for SaverProcessor")
         self.saver.saver.pre_process()
 
-    def _post_run(self) -> None:
+    def post_run(self) -> None:
         logger.info("Post process for SaverProcessor")
         self.saver.saver.post_process()
 
-    def _postprocess(self, request: BatchProcessRequest) -> None:
+    def postprocess(self, request: BatchProcessRequest) -> None:
         for name, module in request.module.named_modules():
             full_name = f"{request.name}.{name}" if request.name != "" else name
             if isinstance(module, BaseFakeQuantizer):
@@ -83,6 +88,3 @@ class SaverProcessor(SessionBaseProcessor):
                 for key, param in module.named_parameters(recurse=False):
                     cfg = FloatQuantConfig()
                     self.saver.save(f"{full_name}.{key}", cfg, param)
-
-    def is_data_free(self) -> bool:
-        return True
