@@ -110,10 +110,8 @@ class BaseSmoothProcessor(SessionBaseProcessor):
         except Exception as e:
             raise e
 
-    @abc.abstractmethod
     def _install_statis_hook(self, name: str, module: nn.Module) -> None:
         pass
 
-    @abc.abstractmethod
     def _apply_smooth(self, name: str, module: nn.Module) -> None:
         pass
