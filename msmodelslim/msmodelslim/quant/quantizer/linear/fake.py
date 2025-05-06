@@ -36,8 +36,8 @@ class W8A8LinearFakeQuantizer(BaseFakeQuantizer):
         self.weight = nn.Parameter(weight)
         self.input_scale = nn.Parameter(input_scale)
         self.input_offset = nn.Parameter(input_offset)
-        self.deq_scale = nn.Parameter(deq_scale)
-        self.quant_bias = nn.Parameter(quant_bias)
+        self.deq_scale = nn.Parameter(deq_scale, requires_grad=False)
+        self.quant_bias = nn.Parameter(quant_bias, requires_grad=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = x * self.input_scale + self.input_offset

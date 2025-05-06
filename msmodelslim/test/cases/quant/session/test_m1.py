@@ -20,18 +20,17 @@ from unittest.mock import MagicMock, patch
 import torch
 import torch.nn as nn
 
+sys.modules['ascend_utils.common.security.path'] = MagicMock()
+sys.modules['msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils'] = MagicMock()
+sys.modules['msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs'] = MagicMock()
+sys.modules['msmodelslim.pytorch.llm_sparsequant.atomic_power_outlier'] = MagicMock()
+sys.modules['msmodelslim.pytorch.lowbit.atomic_power_outlier'] = MagicMock()
+sys.modules['msmodelslim.pytorch.lowbit.calibration'] = MagicMock()
+sys.modules['msmodelslim.pytorch.lowbit.quant_modules'] = MagicMock()
 
-def mock_kia_anti_utils_library():
-    # 假设要 mock 的库是 `some_library`
-    mock_module = MagicMock()
-    sys.modules['msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils'] = mock_module
-
-
-mock_kia_anti_utils_library()
-
-from msmodelslim.quant.processor.anti_outlier import M1ProcessorConfig
+from msmodelslim.quant.processor.anti_outlier.m1 import M1ProcessorConfig
+from msmodelslim.quant.processor.anti_outlier.m1 import smooth_ln_fcs
 from msmodelslim.quant.session.session import quant_model, SessionConfig
-from msmodelslim.quant.processor.anti_outlier import smooth_ln_fcs
 
 
 class SimpleModel(nn.Module):
@@ -62,7 +61,7 @@ class TestM1Processor(unittest.TestCase):
         self.model = SimpleModel(self.hidden_size)
         self.calib_data = [torch.randn(self.batch_size, self.hidden_size) for _ in range(2)]
 
-    @patch('msmodelslim.quant.session.processor.anti_outlier.m1.smooth_ln_fcs', wraps=smooth_ln_fcs)
+    @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_ln_fcs', wraps=smooth_ln_fcs)
     def test_quant_model_with_m1(self, mock_smooth_ln_fcs):
         """测试使用quant_model函数应用M1处理器"""
         # 创建会话配置

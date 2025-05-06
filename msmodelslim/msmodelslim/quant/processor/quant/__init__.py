@@ -12,3 +12,6 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
+from .w8a8 import W8A8Processor
+from .w8a8_dynamic import W8A8DynamicProcessor

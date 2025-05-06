@@ -21,10 +21,10 @@ from msmodelslim import logger
 from msmodelslim.core.base.runner import BaseRunner
 from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
 from msmodelslim.core.runner.legacy_runner import LegacyRunner
-from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
 from msmodelslim.quant.model.base import BaseModelAdapter
 from msmodelslim.quant.model.registry import MODEL_ADAPTER_REGISTRY
+from msmodelslim.quant.processor.const import ProcessStage
+from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
 from msmodelslim.quant.session.backward import BackwardProcessorMerger
 from msmodelslim.quant.session.forward import ForwardProcessorMerger
 
@@ -94,8 +94,10 @@ def quant_model(model: nn.Module,
 
 def _create_runner(model: nn.Module, model_adapter: BaseModelAdapter) -> BaseRunner:
     try:
-        model_adapter.get_decoder_layers()
-        return LayerWiseRunner(model)
+        if model_adapter is not None:
+            model_adapter.get_decoder_layers()
+            return LayerWiseRunner(model)
+        return LegacyRunner(model)
     except NotImplementedError:
         logger.warning(f"Can't create layer wise runner, use legacy runner instead")
         return LegacyRunner(model)

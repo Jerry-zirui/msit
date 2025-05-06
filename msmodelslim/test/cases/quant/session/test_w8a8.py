@@ -14,9 +14,12 @@
 #  limitations under the License.
 
 import json
+import os
+import stat
+import sys
 import unittest
 from typing import Tuple, Optional
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 import torch
 import torch.nn as nn
@@ -40,8 +43,13 @@ def mock_init_weight_quant_normal(weight: torch.Tensor,
 
 def mock_linear_quantization_params(bit: int, x_min: torch.Tensor, x_max: torch.Tensor, q_signed: bool, sym: bool) -> \
         Tuple[torch.Tensor, torch.Tensor]:
-    """返回原始值，不进行量化"""
     return torch.tensor(1.0), torch.tensor(0.0)
+
+
+def mock_json_safe_dump(obj, path, indent=None, extensions="json", check_user_stat=True):
+    default_mode = stat.S_IWUSR | stat.S_IRUSR  # 600
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode=default_mode), "w") as json_file:
+        json.dump(obj, json_file, indent=indent)
 
 
 def mock_fake_quantize(tensor: torch.Tensor,
@@ -54,12 +62,10 @@ def mock_fake_quantize(tensor: torch.Tensor,
                        dequant=True,
                        group_size=-1,
                        ) -> Tuple[torch.Tensor, torch.Tensor]:
-    """返回原始值，不进行量化"""
     return tensor, tensor
 
 
 def mock_get_valid_write_path(path: str, extensions: Optional[str] = None) -> str:
-    """返回原始值，不进行量化"""
     return path
 
 
@@ -67,12 +73,22 @@ def mock_get_valid_write_path(path: str, extensions: Optional[str] = None) -> st
 patch('msmodelslim.quant.kia.utils.init_weight_quant_normal', mock_init_weight_quant_normal).start()
 patch('msmodelslim.quant.kia.utils.linear_quantization_params', mock_linear_quantization_params).start()
 patch('msmodelslim.quant.kia.utils.fake_quantize', mock_fake_quantize).start()
-patch('ascend_utils.common.security.get_valid_write_path', mock_get_valid_write_path).start()
-patch('ascend_utils.common.security.get_valid_path', mock_get_valid_write_path).start()
+
+sys.modules['ascend_utils.common.security.path'] = MagicMock()
+sys.modules['msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils'] = MagicMock()
+sys.modules['msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs'] = MagicMock()
+sys.modules['msmodelslim.pytorch.llm_sparsequant.atomic_power_outlier'] = MagicMock()
+sys.modules['msmodelslim.pytorch.lowbit.atomic_power_outlier'] = MagicMock()
+sys.modules['msmodelslim.pytorch.lowbit.calibration'] = MagicMock()
+sys.modules['msmodelslim.pytorch.lowbit.quant_modules'] = MagicMock()
+
+sys.modules['ascend_utils.common.security.path'].json_safe_dump = mock_json_safe_dump
+sys.modules['ascend_utils.common.security.path'].get_valid_write_path = mock_get_valid_write_path
+sys.modules['ascend_utils.common.security.path'].get_valid_path = mock_get_valid_write_path
 
 from msmodelslim.quant.processor.quant.w8a8 import W8A8QuantConfig
-from msmodelslim.quant.processor import W8A8ProcessorConfig
-from msmodelslim.quant.processor import SaverProcessorConfig
+from msmodelslim.quant.processor.quant.w8a8 import W8A8ProcessorConfig
+from msmodelslim.quant.processor.save.saver_processor import SaverProcessorConfig
 from msmodelslim.quant.session.session import quant_model, SessionConfig
 from msmodelslim.quant.quantizer.linear.fake import W8A8LinearFakeQuantizer
 

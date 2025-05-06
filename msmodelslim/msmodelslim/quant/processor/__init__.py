@@ -13,5 +13,3 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from .quant.w8a8 import W8A8Processor
-from .quant.w8a8_dynamic import W8A8DynamicProcessor

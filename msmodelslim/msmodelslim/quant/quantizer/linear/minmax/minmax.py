@@ -45,6 +45,9 @@ class MinMaxWeightQuantizer(BaseWeightQuantizer):
         )
         return int_weight, dequant_weight
 
+    def quant(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None):
+        return fake_quantize(weight, self.weight_scale, self.weight_offset)
+
     def forward(self,
                 weight: torch.Tensor,
                 bias: Optional[torch.Tensor] = None,
@@ -68,12 +71,6 @@ class MinMaxLinearQuantizer(BaseLinearQuantizer):
     @staticmethod
     def match(module: nn.Module, cfg: LinearQuantConfig) -> bool:
         return isinstance(module, nn.Linear) and cfg.w_cfg.method == WeightQuantMethod.MINMAX
-
-    def deploy(self) -> nn.Module:
-        input_scale, input_offset = self.input_quantizer.get_scale_offset()
-        weight_scale, weight_offset = self.weight_quantizer.get_scale_offset()
-        quant_weight, quant_bias = self.weight_quantizer.get_quantized_weight_and_bias(self.module.weight)
-        return self._deploy(self.cfg, input_scale, input_offset, weight_scale, weight_offset, quant_weight, quant_bias)
 
     def _create_weight_quantizer(self, cfg: WeightQuantConfig) -> nn.Module:
         return MinMaxWeightQuantizer(cfg)

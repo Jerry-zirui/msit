@@ -49,7 +49,7 @@ class BaseWeightQuantizer(nn.Module):
         返回:
             Tuple[torch.Tensor, torch.Tensor]: 量化后的权重和偏置
         """
-        pass
+        raise NotImplementedError
 
     @abc.abstractmethod
     def forward(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None, x: Optional[torch.Tensor] = None) -> \
@@ -65,7 +65,7 @@ class BaseWeightQuantizer(nn.Module):
         返回:
             Tuple[torch.Tensor, torch.Tensor]: 量化然后反量化后的权重和偏置
         """
-        pass
+        raise NotImplementedError
 
 
 class BaseLinearQuantizer(BaseQuantizer):

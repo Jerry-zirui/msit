@@ -82,7 +82,7 @@ class TestTransformersGenerated(unittest.TestCase):
         """测试transformers_generated_visit_func函数，使用自定义的transformer_blocks"""
         # 创建自定义的transformer_blocks
         transformer_blocks = [(name, module) for name, module in self.model.named_modules() if
-                              "linear" in module.__class__.__name__.lower()]
+                              "decoder" in module.__class__.__name__.lower()]
 
         # 获取生成器
         generator = _generated_decoder_layer_visit_func(self.model, transformer_blocks)
@@ -92,8 +92,8 @@ class TestTransformersGenerated(unittest.TestCase):
 
         # 验证请求
         self.assertIsInstance(request, ProcessRequest)
-        self.assertEqual(request.name, "linear")
-        self.assertEqual(request.module, self.model.linear)
+        self.assertEqual(request.name, "decoder")
+        self.assertEqual(request.module, self.model.decoder)
 
     @patch('torch.distributed.get_rank')
     @patch('torch.distributed.get_world_size')
@@ -131,7 +131,7 @@ class TestTransformersGenerated(unittest.TestCase):
 
         # 创建自定义的transformer_blocks
         transformer_blocks = [(name, module) for name, module in self.model.named_modules() if
-                              "linear" in module.__class__.__name__.lower()]
+                              "decoder" in module.__class__.__name__.lower()]
 
         # 创建输入数据
         input_data = torch.randn(5, 10)
@@ -144,8 +144,8 @@ class TestTransformersGenerated(unittest.TestCase):
 
         # 验证请求
         self.assertIsInstance(request, ProcessRequest)
-        self.assertEqual(request.name, "linear")
-        self.assertEqual(request.module, self.model.linear)
+        self.assertEqual(request.name, "decoder")
+        self.assertEqual(request.module, self.model.decoder)
 
 
 if __name__ == '__main__':
