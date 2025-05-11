@@ -1,0 +1,26 @@
+api-version: v1.0.0
+metadata:
+  config_id: qwen2.5-w8a8
+  score: 99
+  verified_model_types:
+    -Qwen2.5-7b
+    -Qwen2.5-13b
+    -Qwen2.5-32b
+  label:
+    w_bit: 8
+    a_bit: 8
+    is_sparse: False
+    kv_cache: True
+spec:
+  tokenizer_cfg:
+    use_fast: False
+    trust_remote_code: True
+    legacy: False
+  model_cfg:
+    trust_remote_code: True
+    low_cpu_mem_usage: True
+  calib_cfg:
+    mm_tensor: False
+  calib_params:
+    calib_file: ../common/bool.jsonl
+    

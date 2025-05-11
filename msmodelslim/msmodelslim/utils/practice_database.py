@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Dict, Optional, Generator, List
 
 from ascend_utils.common.security import get_valid_read_path
+from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import QuantConfig
 from msmodelslim.app.naive_quantization.practice_interface import NaiveQuantizationInterface
 from msmodelslim.app.auto_tuning.practice_interface import AutoTuningInterface
 
@@ -12,7 +14,18 @@ from msmodelslim.app.auto_tuning.practice_interface import AutoTuningInterface
 class Metadata:
     config_id: str
     score: float
+    verified_model_types: List[str]  # e.g., ['Llama3.1-70B', 'Qwen2.5-72B']
     label: dict     # e.g., {'w_bit': 8, 'a_bit': 8, 'is_sparse': True, 'kv_cache': True}
+
+
+@dataclass
+class QuantizationConfig:
+    tokenizer_cfg: dict = None
+    model_cfg: dict = None
+    anti_cfg: AntiOutlierConfig = None
+    anti_params: dict = None
+    calib_cfg: QuantConfig = None
+    calib_params: dict = None
 
 
 @dataclass
@@ -20,13 +33,26 @@ class CustomizedParams:
     model_path: str = ""
     save_path: str = ""
     device_type: str = ""
+    device_map: str = ""    # low-level device map for model parallelism
 
 
 @dataclass
 class ConfigTask:
     metadata: Metadata
-    specific: dict
+    specific: QuantizationConfig
     customized_config: CustomizedParams = None
+
+
+def load_specific_config(yaml_spec: dict) -> QuantizationConfig:
+    """Load specific configuration from YAML spec"""
+    config = QuantizationConfig()
+    config.tokenizer_cfg = yaml_spec.get('tokenizer_cfg', {})
+    config.model_cfg = yaml_spec.get('model_cfg', {})
+    config.anti_cfg = AntiOutlierConfig(**yaml_spec.get('anti_cfg', {}))
+    config.anti_params = yaml_spec.get('anti_params', {})
+    config.calib_cfg = QuantConfig(**yaml_spec.get('calib_cfg', {}))
+    config.calib_params = yaml_spec.get('calib_params', {})
+    return config
 
 
 class PracticeDatabase(AutoTuningInterface, NaiveQuantizationInterface):
@@ -58,7 +84,7 @@ class PracticeDatabase(AutoTuningInterface, NaiveQuantizationInterface):
             for config_data in configs:
                 config = ConfigTask(
                     metadata=Metadata(**config_data['metadata']),
-                    specific=config_data['spec']
+                    specific=load_specific_config(config_data['spec'])
                 )
 
                 # Keep highest score for duplicate config_ids
@@ -96,7 +122,7 @@ class PracticeDatabase(AutoTuningInterface, NaiveQuantizationInterface):
             config_data = yaml.safe_load(f)
             config_task = ConfigTask(
                     metadata=Metadata(**config_data['metadata']),
-                    specific=config_data['spec']
+                    specific=load_specific_config(config_data['spec'])
                 )
         return config_task
 

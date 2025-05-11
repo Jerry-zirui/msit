@@ -3,7 +3,7 @@ import re
 from ascend_utils.common.security import get_valid_read_path
 from msmodelslim.utils.practice_database import PracticeDatabase, ConfigTask, CustomizedParams
 
-supported_model_types = ["w4a16", "w4a8", "w8a16", "w8a8", "w8a8s", "w8a8c8"]
+supported_quant_types = ["w4a16", "w4a8", "w8a16", "w8a8", "w8a8s", "w8a8c8"]
 
 
 def check_label(label, w_bit, a_bit, use_kv_cache, is_sparse):
@@ -24,6 +24,9 @@ class NaiveQuantization:
     def get_best_practice(self,
                           model_type: str,
                           **kwargs) -> ConfigTask:
+        model_type_belong = re.match(r'^[a-zA-Z]+', model_type)
+        if model_type_belong is None:
+            raise ValueError(f"Invalid model_type: {model_type}.")
 
         # Handle explicit config path
         if 'config_path' in kwargs and kwargs['config_path'] is not None:
@@ -33,10 +36,11 @@ class NaiveQuantization:
                 raise ValueError(f"Configuration not found at {config_path}")
             return self.customized_config(config, **kwargs)
 
+        # Handle quant_type matching
         quant_type = kwargs.get('quant_type', None)
         if quant_type:
-            if quant_type not in supported_model_types:
-                raise ValueError(f"Unsupported quant_type: {quant_type}. Supported types: {supported_model_types}")
+            if quant_type not in supported_quant_types:
+                raise ValueError(f"Unsupported quant_type: {quant_type}. Supported types: {supported_quant_types}")
 
             # Parse quant_type parameters
             match = re.match(r'^w(\d+)a(\d+)(c8?)(s?)$', quant_type)
@@ -47,8 +51,10 @@ class NaiveQuantization:
             use_kv_cache = bool(match.group(3))
             is_sparse = bool(match.group(4))
 
-        for config in self.naive_quantization_lab.iter_task(model_type):
+        for config in self.naive_quantization_lab.iter_task(model_type_belong):
             if quant_type:
+                if model_type is not in config.metadata.verified_model_types:
+                    continue
                 config_quant_type = config.metadata.label
                 if not check_label(config_quant_type, w_bit, a_bit, use_kv_cache, is_sparse):
                     continue

@@ -2,7 +2,7 @@ import argparse
 
 from ascend_utils.common.security import get_valid_write_path, get_valid_read_path
 from msmodelslim.utils.practice_database import PracticeDatabase
-from msmodelslim.infra.practice_manager import NaiveQuantization, supported_model_types
+from msmodelslim.infra.practice_manager import NaiveQuantization, supported_quant_types
 from msmodelslim import logger as msmodelslim_logger
 
 
@@ -22,11 +22,12 @@ class NaiveQuantizationCLI:
                          help="Path to save quantized model")
         parser.add_argument('--device_type', default='npu', choices=['npu', 'cpu'],
                          help="Target device type for quantization")
+        # --device_map
 
         # Optional arguments
         parser.add_argument('--config_path', type=str, 
                          help="Explicit path to quantization config file")
-        parser.add_argument('--quantType', choices=supported_model_types,
+        parser.add_argument('--quantType', choices=supported_quant_types,
                          help="Type of quantization to apply")
 
         return parser.parse_args()
