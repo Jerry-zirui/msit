@@ -4,7 +4,7 @@ from ascend_utils.common.security import get_valid_write_path, get_valid_read_pa
 from msmodelslim.utils.practice_database import PracticeDatabase
 from msmodelslim.infra.practice_manager import NaiveQuantization, supported_quant_types
 from msmodelslim import logger as msmodelslim_logger
-
+from msmodelslim.msmodelslim.app.naive_quantization.quantization import quantization as quant_backend
 
 class NaiveQuantizationCLI:
     def __init__(self, practice_entity: PracticeDatabase):
@@ -49,7 +49,9 @@ class NaiveQuantizationCLI:
                 model_path=args.model_path,
                 save_path=args.save_path
             )
-                
+            
+            quant_example = quant_backend()
+            quant_example.quant_process(best_config)
             return best_config
             
         except ValueError as e:
