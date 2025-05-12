@@ -3,14 +3,14 @@ metadata:
   config_id: qwen2.5-w8a8
   score: 99
   verified_model_types:
-    -Qwen2.5-7b
-    -Qwen2.5-13b
-    -Qwen2.5-32b
+    - Qwen2.5-7B
+    - Qwen2.5-13B
+    - Qwen2.5-32B
   label:
     w_bit: 8
     a_bit: 8
     is_sparse: False
-    kv_cache: True
+    kv_cache: False
 spec:
   tokenizer_cfg:
     use_fast: False

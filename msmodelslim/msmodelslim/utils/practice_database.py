@@ -32,7 +32,7 @@ class QuantizationConfig:
 class CustomizedParams:
     model_path: str = ""
     save_path: str = ""
-    device_type: str = ""
+    device_type: str = "npu"  # default device type
     device_map: str = ""    # low-level device map for model parallelism
 
 
