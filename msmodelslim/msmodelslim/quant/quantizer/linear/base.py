@@ -23,7 +23,6 @@ from torch.nn import functional as F
 
 from msmodelslim.quant.quantizer.activation.base import ActivationQuantConfig, ActivationQuantizer
 from msmodelslim.quant.quantizer.activation.factory import ActivationQuantizerFactory
-from msmodelslim.quant.quantizer.base.const import ActivationQuantScope
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer
 from msmodelslim.quant.quantizer.base.quantizer import BaseQuantizer
 from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, LinearQuantConfig
@@ -36,7 +35,7 @@ class BaseWeightQuantizer(nn.Module):
         self.cfg = cfg
 
     @abc.abstractmethod
-    def quant(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None) -> \
+    def quant(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None, x: Optional[torch.Tensor] = None) -> \
             Tuple[torch.Tensor, torch.Tensor]:
         """
         量化权重
@@ -50,7 +49,6 @@ class BaseWeightQuantizer(nn.Module):
             Tuple[torch.Tensor, torch.Tensor]: 量化后的权重和偏置
         """
         raise NotImplementedError()
-
 
     @abc.abstractmethod
     def forward(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None, x: Optional[torch.Tensor] = None) -> \
@@ -69,36 +67,23 @@ class BaseWeightQuantizer(nn.Module):
         raise NotImplementedError()
 
 
-
 class BaseLinearQuantizer(BaseQuantizer):
 
-    def __init__(self, module: nn.Module, cfg: LinearQuantConfig):
+    def __init__(self, module: nn.Linear, cfg: LinearQuantConfig):
         super().__init__(module, cfg)
         self.cfg = cfg
         self.module = module
         self.input_quantizer = self._create_input_quantizer(cfg.a_cfg)
         self.weight_quantizer = self._create_weight_quantizer(cfg.w_cfg)
 
+    @abc.abstractmethod
     def deploy(self, *args, **kwargs) -> BaseFakeQuantizer:
-        if (self.cfg.w_cfg.bits == 8 and self.cfg.a_cfg.bits == 8
-                and self.cfg.a_cfg.method != ActivationQuantScope.PER_TOKEN):
-            return self._deploy_w8a8()
-        elif (self.cfg.w_cfg.bits == 8 and self.cfg.a_cfg.bits == 8
-              and self.cfg.a_cfg.method == ActivationQuantScope.PER_TOKEN):
-            return self._deploy_w8a8_dynamic()
-        elif self.cfg.a_cfg.bits == 16:
-            return self._deploy_wxa16()
-        else:
-            raise ValueError(f"Unsupported weight and activation bits: {self.cfg.w_cfg.bits} and {self.cfg.a_cfg.bits}")
+        raise NotImplementedError()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.input_quantizer(x)
-        weight, bias = self.weight_quantizer(x)
+        weight, bias = self.weight_quantizer(self.module.weight, self.module.bias, x)
         return F.linear(x, weight, bias)
-
-    @abc.abstractmethod
-    def _create_weight_quantizer(self, cfg: WeightQuantConfig) -> BaseWeightQuantizer:
-        pass
 
     def _setup(self, module: nn.Module, cfg: LinearQuantConfig, *args, **kwargs):
         super()._setup(module, cfg, *args, **kwargs)
@@ -130,6 +115,10 @@ class BaseLinearQuantizer(BaseQuantizer):
     def _create_input_quantizer(self, cfg: ActivationQuantConfig) -> ActivationQuantizer:
         _ = self
         return ActivationQuantizerFactory.create(cfg)
+
+    @abc.abstractmethod
+    def _create_weight_quantizer(self, cfg: WeightQuantConfig) -> BaseWeightQuantizer:
+        raise NotImplementedError()
 
 
 class QuantizerRegistry:
