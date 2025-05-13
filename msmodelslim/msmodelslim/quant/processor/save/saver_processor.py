@@ -12,23 +12,22 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
+from abc import abstractmethod
 from os import PathLike
 from typing import Optional
 
-import torch
 from pydantic import BaseModel
 from torch import nn
 
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config import QuantConfig
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.factory import SaverFactory
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.base import BaseSaver
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.quant.base import BaseSessionQuantConfig, FloatQuantConfig
+from msmodelslim.quant.processor.quant.w8a8 import W8A8LinearFakeQuantizer
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
-from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer
+from msmodelslim.utils.registry import Registry
 
 
 class SaverProcessorConfig(BaseModel):
@@ -39,18 +38,47 @@ class SaverProcessorConfig(BaseModel):
     part_file_size: Optional[int] = None
 
 
-class SessionSaver:
-    def __init__(self, save_cfg: SaverProcessorConfig):
-        quant_cfg = QuantConfig(a_bit=8, w_bit=8)
-        self.saver = SaverFactory.create(save_cfg.save_type,
-                                         output_dir=save_cfg.save_output_path,
-                                         cfg=quant_cfg,
-                                         safetensors_name=save_cfg.safetensors_name,
-                                         json_name=save_cfg.json_name,
-                                         part_file_size=save_cfg.part_file_size)
+class BaseSaverBackend:
+    def __init__(self, model: nn.Module, save_cfg: SaverProcessorConfig):
+        self.model = model
+        self.save_cfg = save_cfg
+        self.saver = self._create_saver()
+        self.process_map = {
+            W8A8LinearFakeQuantizer: self._process_w8a8_linear_fake_quantizer,
+        }
 
-    def save(self, name: str, cfg: BaseSessionQuantConfig, value: torch.Tensor) -> None:
-        self.saver.save(name, cfg.quant_type(), value.cpu().clone().detach())
+    def save(self, prefix: str, module: nn.Module):
+        for name, sub_module in module.named_modules():
+            full_name = f"{prefix}.{name}" if prefix != "" else name
+            is_float_module = True
+            for fake_quantizer_cls, process_func in self.process_map.items():
+                if isinstance(sub_module, fake_quantizer_cls):
+                    process_func(full_name, sub_module)
+                    is_float_module = False
+                    break
+            if is_float_module:
+                self._process_module(full_name, QuantType.FLOAT, sub_module)
+
+    def pre_process(self):
+        self.saver.pre_process()
+
+    def post_process(self):
+        self.saver.post_process()
+
+    @abstractmethod
+    def _create_saver(self) -> BaseSaver:
+        raise NotImplementedError()
+
+    def _process_w8a8_linear_fake_quantizer(self, prefix: str, module: nn.Module):
+        return self._process_module(prefix, QuantType.W8A8, module)
+
+    def _process_module(self, prefix: str, quant_type: QuantType, module: nn.Module):
+        for key, param in module.named_parameters(recurse=False):
+            full_name = f"{prefix}.{key}" if prefix != "" else key
+            self.saver.save(full_name, quant_type, param)
+
+
+SAVER_BACKEND_REGISTRY = Registry[BaseSaverBackend]()
 
 
 @PROCESSOR_REGISTRY.register_by_name("save")
@@ -58,7 +86,7 @@ class SaverProcessor(SessionBaseProcessor):
 
     def __init__(self, model: nn.Module, cfg: SaverProcessorConfig):
         super().__init__(model)
-        self.saver = SessionSaver(cfg)
+        self.backend = self.create_backend(model, cfg)
 
     def is_data_free(self) -> bool:
         return True
@@ -66,23 +94,17 @@ class SaverProcessor(SessionBaseProcessor):
     def stage(self) -> ProcessStage:
         return ProcessStage.SAVE_MODEL
 
+    def create_backend(self, model: nn.Module, cfg: SaverProcessorConfig) -> BaseSaverBackend:
+        _ = self
+        return SAVER_BACKEND_REGISTRY.get_by_name('mindie')(model, cfg)
+
     def pre_run(self) -> None:
-        logger.info("Pre process for SaverProcessor")
-        self.saver.saver.pre_process()
+        logger.info("Pre run for SaverProcessor")
+        self.backend.pre_process()
 
     def post_run(self) -> None:
-        logger.info("Post process for SaverProcessor")
-        self.saver.saver.post_process()
+        logger.info("Post run for SaverProcessor")
+        self.backend.post_process()
 
     def postprocess(self, request: BatchProcessRequest) -> None:
-        for name, module in request.module.named_modules():
-            full_name = f"{request.name}.{name}" if request.name != "" else name
-            if isinstance(module, BaseFakeQuantizer):
-                if not isinstance(module.cfg, BaseSessionQuantConfig):
-                    raise ValueError(f"{module.cfg} must be a subclass of BaseSessionQuantConfig")
-                for key, param in module.state_dict().items():
-                    self.saver.save(f"{full_name}.{key}", module.cfg, param)
-            else:
-                for key, param in module.named_parameters(recurse=False):
-                    cfg = FloatQuantConfig()
-                    self.saver.save(f"{full_name}.{key}", cfg, param)
+        self.backend.save(request.name, request.module)
