@@ -26,6 +26,5 @@ spec:
     mm_tensor: False
     disable_names:
       - layers
-  calib_params:
-    calib_file: ../common/bool.jsonl
+  calib_file: ../common/bool.jsonl
     

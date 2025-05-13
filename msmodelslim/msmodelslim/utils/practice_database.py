@@ -22,10 +22,20 @@ class Metadata:
 class QuantizationConfig:
     tokenizer_cfg: dict = None
     model_cfg: dict = None
+
+    #anti
     anti_cfg: AntiOutlierConfig = None
     anti_params: dict = None
+
+    #calib
     calib_cfg: QuantConfig = None
     calib_params: dict = None
+    calib_save_params: dict = None
+
+    # quantization parameters
+    batch_size: int = 1
+    anti_file: str = None
+    calib_file: str = None
 
 
 @dataclass
@@ -46,12 +56,17 @@ class ConfigTask:
 def load_specific_config(yaml_spec: dict) -> QuantizationConfig:
     """Load specific configuration from YAML spec"""
     config = QuantizationConfig()
+    
     config.tokenizer_cfg = yaml_spec.get('tokenizer_cfg', {})
     config.model_cfg = yaml_spec.get('model_cfg', {})
     config.anti_cfg = AntiOutlierConfig(**yaml_spec.get('anti_cfg', {}))
     config.anti_params = yaml_spec.get('anti_params', {})
     config.calib_cfg = QuantConfig(**yaml_spec.get('calib_cfg', {}))
     config.calib_params = yaml_spec.get('calib_params', {})
+    config.calib_save_params = yaml_spec.get('calib_save_params', {})
+    config.batch_size = yaml_spec.get('batch_size', 1)
+    config.anti_file = yaml_spec.get('anti_file', None)
+    config.calib_file = yaml_spec.get('calib_file', None)
     return config
 
 
@@ -78,7 +93,6 @@ class PracticeDatabase(AutoTuningInterface, NaiveQuantizationInterface):
 
     def _load_config(self, path: Path, model_type: str):
         """Load configuration from a YAML file"""
-        path = get_valid_read_path(path, extensions=['yaml', 'yml'])
         with open(path, 'r') as f:
             configs = yaml.safe_load_all(f)
             for config_data in configs:

@@ -19,6 +19,5 @@ spec:
     low_cpu_mem_usage: True
   calib_cfg:
     mm_tensor: False
-  calib_params:
-    calib_file: ../common/bool.jsonl
+  calib_file: ../common/bool.jsonl
     

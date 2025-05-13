@@ -19,18 +19,16 @@ spec:
     low_cpu_mem_usage: True
   anti_cfg:
     anti_method: m6
-    anti_disable_names:
+    disable_anti_names:
       - layers
     flex_config:
       alpha: 0.6
       beta: 0.3
-  anti_params:
-    anti_file: ../common/anti_prompt.jsonl
   calib_cfg:
     mm_tensor: False
     act_method: 3
     disable_names:
       - layers
-  calib_params:
-    calib_file: ../common/bool.jsonl
+  calib_file: ../common/bool.jsonl
+  anti_file: ../common/anti_prompt.jsonl
     

@@ -43,17 +43,17 @@ class NaiveQuantization:
                 raise ValueError(f"Unsupported quant_type: {quant_type}. Supported types: {supported_quant_types}")
 
             # Parse quant_type parameters
-            match = re.match(r'^w(\d+)a(\d+)(c8?)(s?)$', quant_type)
-            if not match:
+            match_result = re.match(r'^w(\d+)a(\d+)(c?8?)(s?)$', quant_type)
+            if not match_result:
                 raise ValueError(f"Invalid quant_type format: {quant_type}")
-            w_bit = int(match.group(1))
-            a_bit = int(match.group(2))
-            use_kv_cache = bool(match.group(3))
-            is_sparse = bool(match.group(4))
+            w_bit = int(match_result.group(1))
+            a_bit = int(match_result.group(2))
+            use_kv_cache = bool(match_result.group(3))
+            is_sparse = bool(match_result.group(4))
 
-        for config in self.naive_quantization_lab.iter_task(model_type_belong):
+        for config in self.naive_quantization_lab.iter_task(model_type_belong.group()):
             if quant_type:
-                if model_type is not in config.metadata.verified_model_types:
+                if model_type not in config.metadata.verified_model_types:
                     continue
                 config_quant_type = config.metadata.label
                 if not check_label(config_quant_type, w_bit, a_bit, use_kv_cache, is_sparse):
