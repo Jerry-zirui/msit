@@ -14,3 +14,4 @@
 #  limitations under the License.
 
 from .minmax.minmax import MinMaxLinearQuantizer
+from .gptq.gptq import GPTQLinearQuantizer

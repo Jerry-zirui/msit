@@ -27,7 +27,7 @@ from msmodelslim.quant.quantizer.base.const import ActivationQuantScope
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer
 from msmodelslim.quant.quantizer.base.quantizer import BaseQuantizer
 from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, LinearQuantConfig
-from msmodelslim.quant.quantizer.linear.fake import W8A8LinearFakeQuantizer
+from msmodelslim.quant.quantizer.linear.fake import W8A8LinearFakeQuantizer, WXA16LinearFakeQuantizer
 
 
 class BaseWeightQuantizer(nn.Module):
@@ -122,7 +122,9 @@ class BaseLinearQuantizer(BaseQuantizer):
 
 
     def _deploy_wxa16(self) -> BaseFakeQuantizer:
-        raise NotImplementedError()
+        weight_scale, weight_offset = self.weight_quantizer.get_scale_offset()
+        quant_weight, _ = self.weight_quantizer.quant(self.fp_weight, self.fp_bias)
+        return WXA16LinearFakeQuantizer(self.cfg, quant_weight, self.fp_bias, weight_scale, weight_offset)
 
 
     def _create_input_quantizer(self, cfg: ActivationQuantConfig) -> ActivationQuantizer:
