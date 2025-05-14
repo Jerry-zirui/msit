@@ -21,7 +21,7 @@ spec:
     anti_method: "m4"
     dev_type: "npu"
   calib_cfg:
-    is_lowbit: True # 有时候不需要？
+    is_lowbit: True 
     use_sigma: True
     mm_tensor: False
     open_outlier: False

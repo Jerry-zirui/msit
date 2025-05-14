@@ -21,7 +21,6 @@ spec:
   anti_cfg:
     anti_method: "m4"
     dev_type: "npu"
-    dev_id: # 待评估
   calib_cfg:
     mm_tensor: False
     disable_names: []
