@@ -1,0 +1,42 @@
+api-version: v1.0.0
+metadata:
+  config_id: deepseek-w8a8
+  score: 99
+  verified_model_types:
+    - deepseekv2
+label:
+  w_bit: 8
+  a_bit: 8
+  is_sparse: False
+  kv_cache: True
+spec:
+  tokenizer_cfg:
+    use_fast: False
+    trust_remote_code: True # 根据入参  trust_remote_code=self.trust_remote_code
+    legacy: False
+  model_cfg:
+    trust_remote_code: True
+    torch_dtype: "auto" # 根据入参决定 torch_dtype=self.dtype
+    attn_implementation: "eager"
+    low_cpu_mem_usage: True
+  anti_cfg:
+    anti_method: "m4"
+    dev_type: "npu"
+        # if self.anti_outlier_config is not None:
+        #     if self.model_name == "baichuan":
+        #         anti_outlier = AntiOutlier(self.model, calib_data=tokenized_data,
+        #                                    cfg=self.anti_outlier_config, norm_class_name="RMSNorm")
+        #     else:
+        #         anti_outlier = AntiOutlier(self.model, calib_data=tokenized_data, cfg=self.anti_outlier_config)
+        #     anti_outlier.process()
+        # 要这个参数吗norm_class_name="RMSNorm"
+  calib_cfg:
+    mm_tensor: False
+    disable_names: []
+  
+
+
+
+
+
+

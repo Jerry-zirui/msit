@@ -1,0 +1,33 @@
+api-version: v1.0.0
+metadata:
+  config_id: deepseek-w8a8
+  score: 99
+  verified_model_types:
+    - deepseekv2
+label:
+  w_bit: 8
+  a_bit: 8
+  is_sparse: False
+  kv_cache: True
+spec:
+  tokenizer_cfg:
+    use_fast: False
+    trust_remote_code: True
+    add_eos_token: True
+  model_cfg:
+    trust_remote_code: True
+    torch_dtype: "auto"
+    attn_implementation: "eager"
+  anti_cfg:
+    anti_method: "m4"
+    dev_type: "npu"
+    dev_id: # 待评估
+  calib_cfg:
+    mm_tensor: False
+    disable_names: []
+  
+
+
+
+
+
