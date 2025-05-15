@@ -17,10 +17,21 @@ def check_label(label, w_bit, a_bit, use_kv_cache, is_sparse):
     return False
 
 
+
+
+def confirm_to_continue( prompt: str = "Warning:  No configuration found.",
+    error_msg: str = "The corresponding configuration is not currently supported",
+    ):
+    user_input = input(prompt+" Default configuration will be used. (Enter y to continue, otherwise it will exit): ").strip().lower()
+    if user_input != 'y':
+        raise ValueError(error_msg)
+    return
+
+           
 class NaiveQuantization:
     def __init__(self, practice_entity: PracticeDatabase):
         self.naive_quantization_lab = practice_entity
-
+        self.default_config_path = "../practice_lab/Default/default.yaml"
     def get_best_practice(self,
                           model_type: str,
                           **kwargs) -> ConfigTask:
@@ -33,23 +44,25 @@ class NaiveQuantization:
             config_path = get_valid_read_path(kwargs['config_path'], extensions=['yaml', 'yml'])
             config = self.naive_quantization_lab.get_task_by_path(config_path)
             if config is None:
-                raise ValueError(f"Configuration not found at {config_path}")
-            return self.customized_config(config, **kwargs)
+                 confirm_to_continue(error_msg=f"Configuration not found at {config_path}")
+                 config = self.naive_quantization_lab.get_task_by_path(self.default_config_path)
+            return self.add_customized_config(config, **kwargs)
 
         # Handle quant_type matching
         quant_type = kwargs.get('quant_type', None)
         if quant_type:
-            if quant_type not in supported_quant_types:
-                raise ValueError(f"Unsupported quant_type: {quant_type}. Supported types: {supported_quant_types}")
-
-            # Parse quant_type parameters
-            match_result = re.match(r'^w(\d+)a(\d+)(c?8?)(s?)$', quant_type)
-            if not match_result:
-                raise ValueError(f"Invalid quant_type format: {quant_type}")
-            w_bit = int(match_result.group(1))
-            a_bit = int(match_result.group(2))
-            use_kv_cache = bool(match_result.group(3))
-            is_sparse = bool(match_result.group(4))
+            if quant_type in supported_quant_types:
+                # Parse quant_type parameters
+                match_result = re.match(r'^w(\d+)a(\d+)(c?8?)(s?)$', quant_type)
+                if not match_result:
+                    raise ValueError(f"Invalid quant_type format: {quant_type}")
+                w_bit = int(match_result.group(1))
+                a_bit = int(match_result.group(2))
+                use_kv_cache = bool(match_result.group(3))
+                is_sparse = bool(match_result.group(4))
+            else:
+                config = confirm_to_continue(error_msg=f"Unsupported quant_type: {quant_type}. Supported types: {supported_quant_types}")
+                config = self.naive_quantization_lab.get_task_by_path(self.default_config_path)
 
         for config in self.naive_quantization_lab.iter_task(model_type_belong.group()):
             if quant_type:
@@ -59,10 +72,10 @@ class NaiveQuantization:
                 if not check_label(config_quant_type, w_bit, a_bit, use_kv_cache, is_sparse):
                     continue
 
-            return self.customized_config(config, **kwargs)
+            return self.add_customized_config(config, **kwargs)
         raise ValueError(f"No matching configuration found for model_type={model_type}")
 
-    def customized_config(self, config: ConfigTask, **kwargs) -> ConfigTask:
+    def add_customized_config(self, config: ConfigTask, **kwargs) -> ConfigTask:
         """Modify the config based on kwargs"""
         if config.customized_config is None:
             config.customized_config = CustomizedParams()
