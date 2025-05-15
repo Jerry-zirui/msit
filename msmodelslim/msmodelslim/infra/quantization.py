@@ -3,17 +3,17 @@ import functools
 import json
 
 import torch
-
 from tqdm import tqdm
+from typing import List
 
-from example.common.utils import SafeGenerator
 from msmodelslim.tools.copy_config_files import copy_config_files, modify_config_json
 from msmodelslim.tools.logger import set_logger_level
 from msmodelslim.tools.convert_fp8_to_bf16 import auto_convert_model_fp8_to_bf16, OpsType
 from msmodelslim.tools.add_safetensors import add_safetensors
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator
-from msmodelslim.utils.practice_database import ConfigTask
+from msmodelslim.utils.yaml_database import ConfigTask
+from msmodelslim.utils.safe_utils import SafeGenerator
 
 
 class HookRegistry:
@@ -38,7 +38,7 @@ def custom_hook(model_config):
 def get_calib_dataset_batch(model_tokenizer, calib_list, batch_size, max_len=512, device="npu"):
     calib_dataset = []
 
-    def truncate_strings(strings: list[str], max_len=max_len) -> list[str]:
+    def truncate_strings(strings: List[str], max_len=max_len) -> List[str]:
         result = []
         for s in strings:
             current = s
@@ -101,7 +101,7 @@ class Quantization:
         safe_generator = SafeGenerator()
         auto_config = safe_generator.get_config_from_pretrained(model_path, **model_cfg)
         tokenizer = safe_generator.get_tokenizer_from_pretrained(model_path, **tokenizer_cfg)
-        model =  safe_generator.get_model_from_pretrained(model_path, **model_cfg)
+        model = safe_generator.get_model_from_pretrained(model_path, **model_cfg)
         
         convert_dtype = self.hook_registry.get("convert_dtype", auto_config.model_type)
         if convert_dtype is not None:
@@ -169,7 +169,7 @@ class Quantization:
 
         # deepseekv2  add safetensors
         post_quantization = self.hook_registry.get("post_quantization", auto_config.model_type)
-        if  post_quantization:
+        if post_quantization:
             post_quantization(model, model_path, save_path)
         pbar.update(1)
  

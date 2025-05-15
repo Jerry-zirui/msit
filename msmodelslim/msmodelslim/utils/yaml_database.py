@@ -1,10 +1,10 @@
 import yaml
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List
+from typing import List, Dict
 
 from ascend_utils.common.security import get_valid_read_path
-from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
+from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlierConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import QuantConfig
 
 
@@ -68,13 +68,13 @@ def load_specific_config(yaml_spec: dict) -> QuantizationConfig:
     return config
 
 
-class YamlParser():
+class YamlParser:
     def __init__(self, config_path: str):
-            # Load all configs from modelType subdirectories
+        # Load all configs from modelType subdirectories
         self.config_path = get_valid_read_path(config_path, is_dir=True)
         self.config_path = Path(config_path)
         
-        self._sorted_configs: Dict[str, List[ConfigTask]] = {}  # [modelType] -> List[ConfigTask]
+        self.sorted_task: Dict[str, List[ConfigTask]] = {}  # [modelType] -> List[ConfigTask]
         self.task_by_name: Dict[str, Dict[str, ConfigTask]] = {}    # [modelType][config_id] -> ConfigTask
 
         for model_type_dir in self.config_path.glob("*"):
@@ -82,12 +82,13 @@ class YamlParser():
                 for config_file in model_type_dir.glob("*.yaml"):
                     self._load_config(config_file, model_type_dir.name)
 
-               # Prepare sorted list for iteration
+        # Prepare sorted list for iteration
         for model_type, configs in self.task_by_name.items():
-            self._sorted_configs[model_type] = sorted(
+            self.sorted_task[model_type] = sorted(
                 configs.values(),
                 key=lambda x: (-x.metadata.score, x.metadata.config_id)
             )
+
     def _load_config(self, path: Path, model_type: str):
         """Load configuration from a YAML file"""
         with open(path, 'r') as f:
@@ -97,8 +98,8 @@ class YamlParser():
                     metadata=Metadata(**config_data['metadata']),
                     specific=load_specific_config(config_data['spec'])
                 )
-                self.ta
-                # Keep highest score for duplicate config_ids
+
+                # Keep the highest score for duplicate config_ids
                 model_tasks = self.task_by_name.get(model_type)
                 if model_tasks is None:
                     model_tasks = {}

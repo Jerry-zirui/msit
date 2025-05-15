@@ -22,5 +22,5 @@ spec:
     co_sparse: True
     use_sigma: True
     sigma_factor: 3.0
-  calib_file: ../common/humaneval_x.jsonl
+  calib_file: ../../example/common/humaneval_x.jsonl
     

@@ -2,13 +2,12 @@ api-version: v1.0.0
 metadata:
   config_id: deepseek-w8a8
   score: 99
-  verified_model_types:
-    - deepseekv2
-label:
-  w_bit: 8
-  a_bit: 8
-  is_sparse: False
-  kv_cache: True
+  verified_model_types: []
+  label:
+    w_bit: 8
+    a_bit: 8
+    is_sparse: False
+    kv_cache: True
 spec:
   tokenizer_cfg:
     use_fast: False
