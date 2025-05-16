@@ -1,7 +1,7 @@
 api-version: v1.0.0
 metadata:
   config_id: qwen1-w8a8
-  score: 99
+  score: 90
   verified_model_types:
     - Qwen1-14B
   label:
@@ -26,5 +26,5 @@ spec:
     mm_tensor: False
     disable_names:
       - layers
-  calib_file: ../../example/common/bool.jsonl
+  calib_file: ../../example/common/boolq.jsonl
     

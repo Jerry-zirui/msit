@@ -1,10 +1,11 @@
 import argparse
 
+from pathlib import Path
+
 from ascend_utils.common.security import get_valid_write_path, get_valid_read_path
-from msmodelslim.utils.yaml_database import YamlParser
 from msmodelslim.infra.practice_manager import NaiveQuantization, supported_quant_types
 from msmodelslim.tools import logger as msmodelslim_logger
-from msmodelslim.infra.quantization import Quantization as quant_backend
+from msmodelslim.app.naive_quantization.quantization import Quantization as quant_backend
 
 
 def parse_args():
@@ -32,8 +33,11 @@ def parse_args():
 
 class NaiveQuantizationCLI:
     def __init__(self):
-        yaml_loader = YamlParser(config_path="../practice_lab/")
-        self.naive_quantizer = NaiveQuantization(yaml_loader.task_by_name, yaml_loader.sorted_task)
+        practice_lab_dir = "../practice_lab"
+        practice_lab_dir = get_valid_read_path(practice_lab_dir, is_dir=True)
+        self.config_dir = Path(practice_lab_dir)
+
+        self.naive_quantizer = NaiveQuantization(self.config_dir)
 
     def run_quantization(self):
         args = parse_args()

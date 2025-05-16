@@ -1,7 +1,7 @@
 api-version: v1.0.0
 metadata:
   config_id: qwen2.5-sparse
-  score: 99
+  score: 80
   verified_model_types:
     - Qwen2.5-Coder-7B
   label:

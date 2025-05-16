@@ -1,7 +1,7 @@
 api-version: v1.0.0
 metadata:
   config_id: deepseek-w8a8
-  score: 99
+  score: 90
   verified_model_types:
     - DeepSeek-V2
   label:

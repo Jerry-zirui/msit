@@ -1,7 +1,7 @@
 api-version: v1.0.0
 metadata:
   config_id: deepseek-w4a8
-  score: 99
+  score: 80
   verified_model_types:
     - DeepSeek-V2
   label:
@@ -26,6 +26,7 @@ spec:
     mm_tensor: False
     open_outlier: False
     disable_names: []
+  calib_params:
     mix_cfg:
       "model.layers.[012].mlp.gate_proj": "w8a8_dynamic"
       "model.layers.[012].mlp.down_proj": "w8a8_dynamic"

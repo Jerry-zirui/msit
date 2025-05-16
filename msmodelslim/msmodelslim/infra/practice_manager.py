@@ -2,10 +2,12 @@ import re
 import yaml
 
 from abc import ABC
-from typing import Dict, Generator
+from typing import List, Dict, Generator
+from pathlib import Path
 
 from ascend_utils.common.security import get_valid_read_path
-from msmodelslim.utils.yaml_database import ConfigTask, CustomizedParams, Metadata, load_specific_config
+from msmodelslim.infra.practice_data import ConfigTask, CustomizedParams, Metadata, load_specific_config
+from msmodelslim.utils.yaml_database import YamlDatabase
 from msmodelslim.app.naive_quantization.practice_interface import NaiveQuantizationInterface
 from msmodelslim.app.auto_tuning.practice_interface import AutoTuningInterface
 
@@ -44,10 +46,37 @@ def add_customized_config(config: ConfigTask, **kwargs) -> ConfigTask:
 
 
 class NaiveQuantization(AutoTuningInterface, NaiveQuantizationInterface, ABC):
-    def __init__(self, tasks_by_name: Dict, sorted_tasks: Dict):
-        self.tasks_by_name = tasks_by_name
-        self.sorted_tasks = sorted_tasks
+    def __init__(self, config_dir: Path):
+        self.sorted_task: Dict[str, List[ConfigTask]] = {}  # [modelType] -> List[ConfigTask]
+        self.config_by_model_type: Dict[str, YamlDatabase] = {}
+
+        self._load_config(config_dir)
+
+        # Prepare sorted list for iteration
+        for model_type, yaml_loader in self.config_by_model_type.items():
+            self.sorted_task[model_type] = sorted(
+                yaml_loader.config_by_name.values(),
+                key=lambda x: (-x.metadata.score, x.metadata.config_id)
+            )
+
         self.default_config_path = "../practice_lab/Default/default.yaml"
+
+    def _load_config(self, config_dir: Path):
+        for model_type_dir in config_dir.glob("*"):
+            yaml_loader = YamlDatabase(model_type_dir)
+            for configs in yaml_loader.load_config():
+                for config_data in configs:
+                    config = ConfigTask(
+                        metadata=Metadata(**config_data['metadata']),
+                        specific=load_specific_config(config_data['spec'])
+                    )
+
+                    # Keep the highest score for duplicate config_ids
+                    existing = yaml_loader.config_by_name.get(config.metadata.config_id)
+                    if not existing or config.metadata.score > existing.metadata.score:
+                        yaml_loader.config_by_name[config.metadata.config_id] = config
+
+            self.config_by_model_type[model_type_dir.name] = yaml_loader
 
     def get_best_practice(self,
                           model_type: str,
@@ -106,7 +135,7 @@ class NaiveQuantization(AutoTuningInterface, NaiveQuantizationInterface, ABC):
             raise ValueError(f"Model type {model_type} not found")
         if not self.check_config_id(model_type, config_id):
             raise ValueError(f"ConfigTask {config_id} not found")
-        return self.tasks_by_name[model_type][config_id]
+        return self.config_by_model_type[model_type].config_by_name[config_id]
 
     def get_task_by_path(self, config_path: str) -> ConfigTask:
         config_path = get_valid_read_path(config_path, extensions=['yaml', 'yml'])
@@ -119,16 +148,16 @@ class NaiveQuantization(AutoTuningInterface, NaiveQuantizationInterface, ABC):
         return config_task
 
     def iter_task(self, model_type) -> Generator[ConfigTask, None, None]:
-        if model_type not in self.sorted_tasks:
+        if model_type not in self.sorted_task:
             raise ValueError(f"Model type {model_type} not found")
 
-        for config in self.sorted_tasks[model_type]:
+        for config in self.sorted_task[model_type]:
             yield config
 
     def check_model_type(self, model_type: str) -> bool:
         """Check if model type exists"""
-        return model_type in self.tasks_by_name
+        return model_type in self.config_by_model_type
 
     def check_config_id(self, model_type: str, config_id: str) -> bool:
         """Check if config ID exists for the model type"""
-        return config_id in self.tasks_by_name.get(model_type, {})
+        return config_id in self.config_by_model_type.get(model_type, {}).config_by_name

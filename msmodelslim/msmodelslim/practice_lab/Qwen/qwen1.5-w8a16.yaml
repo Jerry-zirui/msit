@@ -1,7 +1,7 @@
 api-version: v1.0.0
 metadata:
   config_id: qwen1.5-w8a16
-  score: 99
+  score: 80
   verified_model_types:
     - Qwen1.5-72B
   label:

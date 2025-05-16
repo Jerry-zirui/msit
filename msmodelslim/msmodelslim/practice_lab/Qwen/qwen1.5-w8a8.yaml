@@ -1,7 +1,7 @@
 api-version: v1.0.0
 metadata:
   config_id: qwen1.5-w8a8
-  score: 99
+  score: 90
   verified_model_types:
     - Qwen1.5-14B
     - Qwen1.5-32B
@@ -20,5 +20,5 @@ spec:
     low_cpu_mem_usage: True
   calib_cfg:
     mm_tensor: False
-  calib_file: ../../example/common/bool.jsonl
+  calib_file: ../../example/common/boolq.jsonl
     

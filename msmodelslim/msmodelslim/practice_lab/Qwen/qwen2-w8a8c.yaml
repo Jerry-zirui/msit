@@ -1,7 +1,7 @@
 api-version: v1.0.0
 metadata:
   config_id: qwen2-w8a8c
-  score: 99
+  score: 80
   verified_model_types:
     - Qwen2-72B
   label:
@@ -19,5 +19,5 @@ spec:
     low_cpu_mem_usage: True
   calib_cfg:
     mm_tensor: False
-  calib_file: ../../example/common/bool.jsonl
+  calib_file: ../../example/common/boolq.jsonl
     
