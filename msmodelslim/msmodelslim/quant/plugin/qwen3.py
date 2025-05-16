@@ -29,7 +29,7 @@ class Qwen3Plugin(QuantPlugin):
     def __init__(self, args: argparse.Namespace):
         super().__init__(args)
         self.config = AutoConfig.from_pretrained(args.model_path)
-        self.config.num_hidden_layers = 1
+        self.config.num_hidden_layers = args.layer_count if args.layer_count > 0 else self.config.num_hidden_layers
         self.model = AutoModelForCausalLM.from_pretrained(args.model_path, config=self.config, torch_dtype="auto")
         self.model.model.embed_tokens.to(torch.get_default_device())
         self.tokenizer = AutoTokenizer.from_pretrained(args.model_path)
@@ -38,4 +38,4 @@ class Qwen3Plugin(QuantPlugin):
         return self.model
 
     def load_calib_data(self) -> List[torch.Tensor]:
-        return [self.tokenizer(self.args.calib_path, return_tensors="pt")]
+        return [self.tokenizer("What's your name?", return_tensors="pt").data]

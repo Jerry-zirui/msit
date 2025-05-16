@@ -44,4 +44,4 @@ class W8A8DynamicProcessor(LinearQuantProcessor):
         super().__init__(model, self.cfg_manager)
 
     def is_data_free(self) -> bool:
-        return False
+        return True

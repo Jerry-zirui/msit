@@ -80,7 +80,8 @@ class BaseLinearQuantizer(BaseQuantizer):
         raise NotImplementedError()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = self.input_quantizer(x)
+        if x.numel() > 0:
+            x = self.input_quantizer(x)
         weight, bias = self.weight_quantizer(self.module.weight, self.module.bias, x)
         return F.linear(x, weight, bias)
 

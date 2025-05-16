@@ -22,12 +22,13 @@ from pydantic import BaseModel
 
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
 from msmodelslim.quant.kia.smooth import smooth_ln_fcs
 from msmodelslim.quant.processor.anti_outlier.base import BaseSmoothProcessor, SmoothAdapter, StatKey
+from msmodelslim.quant.processor.const import ProcessStage
+from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 
 
+@PROCESSOR_CONFIG_REGISTRY.register_by_name("m1")
 class M1ProcessorConfig(BaseModel):
     pass
 

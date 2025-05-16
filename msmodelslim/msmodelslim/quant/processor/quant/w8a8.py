@@ -16,19 +16,20 @@
 from typing import Dict
 
 import torch
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from torch import nn
 from torch.nn import functional as F
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
+from msmodelslim.quant.quantizer.activation.base import ActivationQuantConfig
+from msmodelslim.quant.quantizer.base.const import ActivationQuantScope, ActivationQuantMethod
 from msmodelslim.quant.quantizer.base.const import WeightQuantMethod
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
 from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer, LINEAR_QUANTIZER_REGISTRY
 from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
 from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
-from msmodelslim.quant.quantizer.base.const import ActivationQuantScope
 from msmodelslim.utils.config_map import ConfigMap
 
 
@@ -87,6 +88,10 @@ class W8A8LinearQuantizer(BaseLinearQuantizer):
 
 
 class W8A8QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
+    a_cfg: ActivationQuantConfig = Field(default=ActivationQuantConfig(bits=8, method=ActivationQuantMethod.MINMAX,
+                                                                       scope=ActivationQuantScope.PER_TENSOR))
+    w_cfg: WeightQuantConfig = Field(default=WeightQuantConfig(bits=8, method=WeightQuantMethod.MINMAX))
+
     def quant_type(self) -> QuantType:
         return QuantType.W8A8
 

@@ -20,11 +20,12 @@ from pydantic import BaseModel
 from torch import distributed as dist
 from torch import nn
 
+from msmodelslim import set_logger_level, logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.quant.w8a8 import W8A8QuantConfig, W8A8ProcessorConfig
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
+from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
 from msmodelslim.quant.session import quant_model, SessionConfig
 from msmodelslim.quant.session.plugin import load_plugin
@@ -45,10 +46,12 @@ DEFAULT_CFG_MAP = {
 }
 
 
+@PROCESSOR_CONFIG_REGISTRY.register_by_name("load")
 class LoadConfig(BaseModel):
     dev_type: str = "npu"
 
 
+@PROCESSOR_CONFIG_REGISTRY.register_by_name("offload")
 class OffloadConfig(BaseModel):
     dev_type: str = "meta"
 
@@ -58,6 +61,9 @@ class ModelLoad(SessionBaseProcessor):
     def __init__(self, model: nn.Module, cfg: LoadConfig):
         super().__init__(model)
         self.cfg = cfg
+        self.device = torch.device(self.cfg.dev_type) \
+            if self.cfg.dev_type in ["cpu", "meta"] \
+            else torch.device(f"{self.cfg.dev_type}:{dist.get_rank()}")
 
     def is_data_free(self) -> bool:
         return True
@@ -66,7 +72,7 @@ class ModelLoad(SessionBaseProcessor):
         return ProcessStage.LOAD_MODEL
 
     def preprocess(self, request: BatchProcessRequest) -> None:
-        request.module.to(self.cfg.dev_type)
+        request.module.to(self.device)
 
 
 @PROCESSOR_REGISTRY.register("offload")
@@ -74,6 +80,9 @@ class ModelOffload(SessionBaseProcessor):
     def __init__(self, model: nn.Module, cfg: OffloadConfig):
         super().__init__(model)
         self.cfg = cfg
+        self.device = torch.device(self.cfg.dev_type) \
+            if self.cfg.dev_type in ["cpu", "meta"] \
+            else torch.device(f"{self.cfg.dev_type}:{dist.get_rank()}")
 
     def is_data_free(self) -> bool:
         return True
@@ -82,7 +91,7 @@ class ModelOffload(SessionBaseProcessor):
         return ProcessStage.OFFLOAD_MODEL
 
     def preprocess(self, request: BatchProcessRequest) -> None:
-        request.module.to(self.cfg.dev_type)
+        request.module.to(self.device)
 
 
 def set_default_device(dev_type: str):
@@ -105,9 +114,19 @@ def main():
     parser.add_argument("--save_path", type=str, help="保存路径", default="./save")
     parser.add_argument("--dev_type", type=str, help="设备类型", default="npu")
     parser.add_argument("--offload_dev_type", type=str, help="offload设备类型", default="meta")
+    parser.add_argument("--debug", action="store_true", help="是否开启debug模式")
+    parser.add_argument("--layer_count", type=int, help="层数", default=0)
     args = parser.parse_args()
+    
+    try:
+        dist.init_process_group()
+        logger.info(f"Distributed using backend: {dist.get_backend()}")
+    except ValueError as e:
+        pass
 
-    dist.init_process_group()
+    if args.debug:
+        set_logger_level("debug")
+
     set_default_device(args.dev_type)
 
     plugin = load_plugin(args.plugin_path, args)
@@ -122,7 +141,8 @@ def main():
         save_output_path=args.save_path,
         safetensors_name="quant_model_weight_w8a8.safetensors",
         json_name="quant_model_description_w8a8.json",
-        save_type="safe_tensor"
+        save_type="safe_tensor",
+        part_file_size=4
     )
 
     default_cfg = W8A8ProcessorConfig(

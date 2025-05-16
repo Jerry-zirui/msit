@@ -16,7 +16,7 @@
 from typing import Dict, Optional, List, Any
 
 import torch.nn as nn
-from pydantic import BaseModel
+from pydantic import BaseModel, InstanceOf, Field, field_serializer, field_validator
 
 from msmodelslim import logger
 from msmodelslim.core.base.runner import BaseRunner
@@ -25,14 +25,27 @@ from msmodelslim.core.runner.legacy_runner import LegacyRunner
 from msmodelslim.quant.model.base import BaseModelAdapter
 from msmodelslim.quant.model.registry import create_model_adapter
 from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
+from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.quant.session.backward import BackwardProcessorMerger
 from msmodelslim.quant.session.forward import ForwardProcessorMerger
 
 
 class SessionConfig(BaseModel):
-    processor_cfg_map: Dict[str, BaseModel] = {}
-    calib_data: Optional[List[Any]] = None
+    processor_cfg_map: Dict[str, InstanceOf[BaseModel]] = Field(default_factory=dict)
+    calib_data: Optional[List[Any]] = Field(default=None, exclude=True)
+
+    @field_validator('processor_cfg_map', mode='before')
+    @classmethod
+    def validate_processor_cfg_map(cls, v):
+        if isinstance(v, dict):
+            return {k: PROCESSOR_CONFIG_REGISTRY.get_by_name(k).model_validate(val)
+                    for k, val in v.items()}
+        return v
+
+    @field_serializer('processor_cfg_map')
+    @classmethod
+    def serialize_processor_cfg_map(cls, v):
+        return {k: v.model_dump() for k, v in v.items()}
 
 
 def quant_model(model: nn.Module,
@@ -69,10 +82,10 @@ def quant_model(model: nn.Module,
     runner = _create_runner(model, model_adapter)
 
     for stage, processors in stage_processor_map.items():
-        
+
         if not isinstance(stage, ProcessStage):
             raise ValueError(f"Unsupported stage: {stage}")
-        
+
         stage_container = {
             ProcessStage.LOAD_MODEL: ForwardProcessorMerger,
             ProcessStage.FORWARD_ANTI_OUTLIER: ForwardProcessorMerger,
@@ -82,7 +95,7 @@ def quant_model(model: nn.Module,
             ProcessStage.SAVE_MODEL: ForwardProcessorMerger,
             ProcessStage.OFFLOAD_MODEL: ForwardProcessorMerger,
         }
-        
+
         stage_processor = stage_container[stage](model, processors)
 
         if not stage_processor.is_data_free() and not session_cfg.calib_data:
