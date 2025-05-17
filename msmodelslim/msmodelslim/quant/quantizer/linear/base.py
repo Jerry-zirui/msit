@@ -105,13 +105,6 @@ class BaseLinearQuantizer(BaseQuantizer):
     def _deploy_w8a8_dynamic(self) -> BaseFakeQuantizer:
         raise NotImplementedError()
 
-
-    def _deploy_wxa16(self) -> BaseFakeQuantizer:
-        weight_scale, weight_offset = self.weight_quantizer.get_scale_offset()
-        quant_weight, _ = self.weight_quantizer.quant(self.fp_weight, self.fp_bias)
-        return WXA16LinearFakeQuantizer(self.cfg, quant_weight, self.fp_bias, weight_scale, weight_offset)
-
-
     def _create_input_quantizer(self, cfg: ActivationQuantConfig) -> ActivationQuantizer:
         _ = self
         return ActivationQuantizerFactory.create(cfg)

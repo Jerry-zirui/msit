@@ -76,16 +76,3 @@ class GPTQWeightQuantizer(BaseWeightQuantizer):
             _, dequant_weight = self.get_quantized_weight_and_bias(weight)
         return dequant_weight, bias
 
-
-@LINEAR_QUANTIZER_REGISTRY.register()
-class GPTQLinearQuantizer(BaseLinearQuantizer):
-
-    def __init__(self, module: nn.Module, cfg: GPTQLinearQuantConfig):
-        super().__init__(module, cfg)
-
-    @staticmethod
-    def match(module: nn.Module, cfg: GPTQLinearQuantConfig) -> bool:
-        return isinstance(module, nn.Linear) and cfg.w_cfg.method == WeightQuantMethod.GPTQ and cfg.a_bit == 16 and cfg.w_bit in [4, 8]
-
-    def _create_weight_quantizer(self, cfg: GPTQWeightQuantConfig) -> nn.Module:
-        return GPTQWeightQuantizer(cfg)

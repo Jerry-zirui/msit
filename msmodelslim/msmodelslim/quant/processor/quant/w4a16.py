@@ -24,6 +24,30 @@ from msmodelslim.quant.processor.quant.w8a8 import W8A8QuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig
 from msmodelslim.quant.processor.quant.base import BaseSessionQuantConfig
+from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
+from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
+from msmodelslim.quant.quantizer.linear.gptq.gptq import GPTQWeightQuantizer
+
+@FAKE_QUANTIZER_REGISTRY.register_by_name('w4a16')
+class W4A16LinearFakeQuantizer(BaseFakeQuantizer):
+    def __init__(self,
+                 cfg: LinearQuantConfig,
+                 weight: torch.Tensor,
+                 bias: torch.Tensor,
+                 weight_scale: torch.Tensor,
+                 weight_offset: torch.Tensor,
+                 ):
+        super().__init__(cfg)
+        self.cfg = cfg
+        self.weight = nn.Parameter(weight)
+        self.bias = nn.Parameter(bias)
+        self.weight_scale = nn.Parameter(weight_scale)
+        self.weight_offset = nn.Parameter(weight_offset)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        weight = self.weight * self.weight_scale + self.weight_offset
+        x = F.linear(x, weight, self.bias)
+        return x
 
 
 class W4A16QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
@@ -44,3 +68,21 @@ class W4A16Processor(LinearQuantProcessor):
 
     def is_data_free(self) -> bool:
         return False
+    
+    @staticmethod
+    def match(module: nn.Module, cfg: LinearQuantConfig) -> bool:
+        return cfg.a_cfg.bits == 16 and cfg.w_cfg.bits == 4
+
+    def deploy_w4a16(self) -> BaseFakeQuantizer:
+        weight_scale, weight_offset = self.weight_quantizer.get_scale_offset()
+        quant_weight, _ = self.weight_quantizer.quant(self.fp_weight, self.fp_bias)
+        return W4A16LinearFakeQuantizer(self.cfg, quant_weight, self.fp_bias, weight_scale, weight_offset)
+    
+    def _create_weight_quantizer(self, cfg: WeightQuantConfig) -> BaseWeightQuantizer:
+        if cfg.method == WeightQuantMethod.MINMAX:
+            return MinMaxWeightQuantizer(cfg)
+        elif cfg.method == WeightQuantMethod.GPTQ:
+            return GPTQWeightQuantizer(cfg)
+        else:
+            raise ValueError(f"Unsupported weight quant method: {cfg.method}")
+            
