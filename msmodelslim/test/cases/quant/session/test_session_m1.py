@@ -13,14 +13,19 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+import json
+import os
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import torch
 import torch.nn as nn
+from safetensors.torch import safe_open
 
 from msmodelslim.quant.processor.anti_outlier.m1 import M1ProcessorConfig
 from msmodelslim.quant.processor.anti_outlier.m1 import smooth_ln_fcs
+from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
 from msmodelslim.quant.session.session import quant_model, SessionConfig
 
 
@@ -51,13 +56,23 @@ class TestM1Processor(unittest.TestCase):
         self.hidden_size = 64
         self.model = SimpleModel(self.hidden_size)
         self.calib_data = [torch.randn(self.batch_size, self.hidden_size) for _ in range(2)]
+        self.temp_dir = tempfile.mkdtemp()
+        self.save_cfg = SaverProcessorConfig(
+            save_output_path=self.temp_dir,
+            safetensors_name="m1_model.safetensors",
+            json_name="m1_config.json",
+            save_type="safe_tensor"
+        )
 
     @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_ln_fcs', wraps=smooth_ln_fcs)
     def test_quant_model_with_m1(self, mock_smooth_ln_fcs):
         """测试使用quant_model函数应用M1处理器"""
         # 创建会话配置
         session_cfg = SessionConfig(
-            processor_cfg_map={"m1": M1ProcessorConfig()},
+            processor_cfg_map={
+                "m1": M1ProcessorConfig(),
+                "save": self.save_cfg,
+            },
             calib_data=self.calib_data
         )
 
@@ -75,8 +90,76 @@ class TestM1Processor(unittest.TestCase):
         # 验证smooth_ln_fcs是否被调用
         self.assertTrue(hasattr(mock_smooth_ln_fcs, 'call_args'))
         smooth_args = mock_smooth_ln_fcs.call_args[0]
-        self.assertEqual(smooth_args[0], self.model.ln)
+        self.assertEqual(smooth_args[0].__class__.__name__, "NormBias")
         self.assertEqual(smooth_args[1], [self.model.fc1])
+
+        with open(os.path.join(self.temp_dir, "m1_config.json"), "r") as f:
+            config_data = json.load(f)
+
+        expected_config_data = {
+            "model_quant_type": "W8A8",
+            "ln.weight": "FLOAT",
+            "ln.bias": "FLOAT",
+            "fc1.weight": "FLOAT",
+            "fc1.bias": "FLOAT",
+            "fc2.weight": "FLOAT",
+            "fc2.bias": "FLOAT",
+            "ln2.weight": "FLOAT",
+            "ln2.bias": "FLOAT"
+        }
+
+        self.assertEqual(config_data.keys(), expected_config_data.keys())
+
+        for key, value in expected_config_data.items():
+            self.assertEqual(value, config_data[key])
+
+        dtype_check = {
+            "ln.weight": torch.float32,
+            "ln.bias": torch.float32,
+            "fc1.weight": torch.float32,
+            "fc1.bias": torch.float32,
+            "fc2.weight": torch.float32,
+            "fc2.bias": torch.float32,
+            "ln2.weight": torch.float32,
+            "ln2.bias": torch.float32
+        }
+
+        shape_check = {
+            "ln.weight": (64,),
+            "ln.bias": (64,),
+            "fc1.weight": (64, 64),
+            "fc1.bias": (64,),
+            "fc2.weight": (64, 64),
+            "fc2.bias": (64,),
+            "ln2.weight": (64,),
+            "ln2.bias": (64,)
+        }
+
+        # 检查safetensor中的tensor数据类型
+        with safe_open(os.path.join(self.temp_dir, "m1_model-00001-of-00001.safetensors"), framework="pt") as f:
+            for key in f.keys():
+                tensor = f.get_tensor(key)
+                # 根据key的模式匹配对应的dtype
+                matched_dtype = None
+                for pattern, expected_dtype in dtype_check.items():
+                    if key.endswith(pattern.replace("*", "")):
+                        matched_dtype = expected_dtype
+                        break
+
+                if matched_dtype is not None:
+                    self.assertEqual(tensor.dtype, matched_dtype,
+                                     f"Tensor {key} has incorrect dtype. Expected {matched_dtype}, got {tensor.dtype}")
+
+                # 根据key的模式匹配对应的shape
+                matched_shape = None
+                for pattern, expected_shape in shape_check.items():
+                    if key.endswith(pattern.replace("*", "")):
+                        matched_shape = expected_shape
+                        break
+
+                if matched_shape is not None:
+                    self.assertEqual(tensor.shape, matched_shape,
+                                     f"Tensor {key} has incorrect shape. Expected {matched_shape}, got {tensor.shape}")
 
 
 if __name__ == "__main__":

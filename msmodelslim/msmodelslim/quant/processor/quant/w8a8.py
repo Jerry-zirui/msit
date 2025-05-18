@@ -13,7 +13,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Dict
+from typing import Dict, Union
 
 import torch
 from pydantic import BaseModel, Field
@@ -21,7 +21,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
+from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig, FloatQuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.quant.quantizer.activation.base import ActivationQuantConfig
 from msmodelslim.quant.quantizer.base.const import ActivationQuantScope, ActivationQuantMethod
@@ -98,16 +98,19 @@ class W8A8QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("w8a8")
 class W8A8ProcessorConfig(BaseModel):
-    cfg_map: Dict[str, W8A8QuantConfig]
+    cfg_map: Dict[str, Union[W8A8QuantConfig, FloatQuantConfig]]
 
 
 @PROCESSOR_REGISTRY.register_by_name("w8a8")
 class W8A8Processor(LinearQuantProcessor):
 
-    def __init__(self, model: nn.Module, cfg: W8A8ProcessorConfig):
+    def __init__(self, model: nn.Module, cfg: W8A8ProcessorConfig, **kwargs):
         cfg.model_validate(cfg)
         self.cfg_manager = ConfigMap[W8A8QuantConfig](cfg.cfg_map)
         super().__init__(model, self.cfg_manager)
+
+    def support_distributed(self) -> bool:
+        return True
 
     def is_data_free(self) -> bool:
         return False

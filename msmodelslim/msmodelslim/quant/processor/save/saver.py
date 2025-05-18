@@ -14,7 +14,7 @@
 #  limitations under the License.
 from abc import abstractmethod
 from collections.abc import Callable
-from typing import Optional, Dict, Type
+from typing import Optional, Dict, Type, Any
 
 import torch.distributed as dist
 from pydantic import BaseModel, Field
@@ -86,9 +86,10 @@ class BaseSaverBackend:
 
     def post_process(self):
 
-        for name, module in self.model.named_modules():
-            if name not in self.processed_modules:
-                self._process_module(name, QuantType.FLOAT, module)
+        if not dist.is_initialized() or (dist.is_initialized() and dist.get_rank() == 0):
+            for name, module in self.model.named_modules():
+                if name not in self.processed_modules:
+                    self._process_module(name, QuantType.FLOAT, module)
 
         self.saver.post_process()
 
@@ -111,9 +112,12 @@ SAVER_BACKEND_REGISTRY = Registry[BaseSaverBackend]()
 @PROCESSOR_REGISTRY.register_by_name("save")
 class SaverProcessor(SessionBaseProcessor):
 
-    def __init__(self, model: nn.Module, cfg: SaverProcessorConfig):
+    def __init__(self, model: nn.Module, cfg: SaverProcessorConfig, **kwargs: Dict[str, Any]):
         super().__init__(model)
         self.backend = self.create_backend(model, cfg)
+
+    def support_distributed(self) -> bool:
+        return True
 
     def is_data_free(self) -> bool:
         return True

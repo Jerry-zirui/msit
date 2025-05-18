@@ -18,12 +18,12 @@ from torch import nn
 
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.utils.config_map import ConfigMap
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.quantizer.linear.base import LINEAR_QUANTIZER_REGISTRY
 from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig
+from msmodelslim.utils.config_map import ConfigMap
 
 
 class LinearQuantProcessor(SessionBaseProcessor):
@@ -56,8 +56,13 @@ class LinearQuantProcessor(SessionBaseProcessor):
                 self.model.set_submodule(full_name, module.deploy())
 
     def _process_linear(self, full_name: str, module: nn.Linear) -> None:
-        if full_name in self.cfg_map:
-            logger.info(f"Linear layer {full_name} with use config {self.cfg_map[full_name]}")
+        if full_name in self.cfg_map and not isinstance(self.cfg_map[full_name], FloatQuantConfig):
+            
+            if isinstance(self.cfg_map[full_name], FloatQuantConfig):
+                logger.debug(f"Linear layer {full_name} with keep float")
+                return
+            
+            logger.debug(f"Linear layer {full_name} with use config {self.cfg_map[full_name]}")
             quantizer_cls = LINEAR_QUANTIZER_REGISTRY.get_quantizer(module, self.cfg_map[full_name])
 
             if quantizer_cls is None:

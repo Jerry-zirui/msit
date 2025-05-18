@@ -197,6 +197,7 @@ class DistributedSafetensorsSaver(SafetensorsSaver):
 
             # 保存合并后的index文件
             final_index_path = os.path.join(self.original_output_dir, f"{self.cfg.safetensors_name}.index.json")
+            msmodelslim_logger.info(f'Save merged index file to {final_index_path}')
             with open(final_index_path, 'w') as f:
                 json.dump(merged_index, f, indent=2)
 
@@ -229,4 +230,5 @@ class DistributedSafetensorsSaver(SafetensorsSaver):
         """清理rank目录"""
         for rank in range(self.world_size):
             rank_dir = os.path.join(self.original_output_dir, f"rank_{rank}")
+            msmodelslim_logger.info(f'Rmtree {rank_dir}')
             shutil.rmtree(rank_dir)

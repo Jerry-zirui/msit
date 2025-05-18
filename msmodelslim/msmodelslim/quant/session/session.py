@@ -13,8 +13,10 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+from dataclasses import dataclass
 from typing import Dict, Optional, List, Any
 
+import torch.distributed as dist
 import torch.nn as nn
 from pydantic import BaseModel, InstanceOf, Field, field_serializer, field_validator
 
@@ -24,6 +26,7 @@ from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
 from msmodelslim.core.runner.legacy_runner import LegacyRunner
 from msmodelslim.quant.model.base import BaseModelAdapter
 from msmodelslim.quant.model.registry import create_model_adapter
+from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.quant.session.backward import BackwardProcessorMerger
@@ -48,6 +51,14 @@ class SessionConfig(BaseModel):
         return {k: v.model_dump() for k, v in v.items()}
 
 
+@dataclass
+class SessionContext:
+    config: SessionConfig
+    model: nn.Module
+    adapter: BaseModelAdapter
+    runner: BaseRunner
+
+
 def quant_model(model: nn.Module,
                 session_cfg: SessionConfig,
                 ):
@@ -64,22 +75,26 @@ def quant_model(model: nn.Module,
     logger.info(f"Quant model with cfg: {session_cfg.processor_cfg_map}")
 
     model_adapter = create_model_adapter(model)
+    runner = _create_runner(model, model_adapter)
+    session_context = SessionContext(config=session_cfg,
+                                     model=model,
+                                     adapter=model_adapter,
+                                     runner=runner)
 
-    processor_map = {}
+    processor_map: Dict[str, SessionBaseProcessor] = {}
     for name, cfg in session_cfg.processor_cfg_map.items():
-        processor_cls = PROCESSOR_REGISTRY.get_by_name(name)
-        if processor_cls is None:
-            raise ValueError(f"Processor for {name} is not found")
-        logger.info(f"Create {name} processor with cfg {cfg}")
-        processor_map[name] = processor_cls(model, cfg)
+        processor_map[name] = _create_processor(session_context, name, cfg)
+
+    is_distributed = dist.is_initialized()
+    support_distributed = all(processor.support_distributed() for processor in processor_map.values())
+    if is_distributed and not support_distributed:
+        raise ValueError("Distributed is enabled but some processor does not support distributed")
 
     stage_processor_map = {}
     for _, processor in processor_map.items():
         if processor.stage() not in stage_processor_map:
             stage_processor_map[processor.stage()] = []
         stage_processor_map[processor.stage()].append(processor)
-
-    runner = _create_runner(model, model_adapter)
 
     for stage, processors in stage_processor_map.items():
 
@@ -105,6 +120,15 @@ def quant_model(model: nn.Module,
         runner.add_processor(stage_processor, stage_data)
 
     runner.run()
+
+
+def _create_processor(session_context: SessionContext, name: str, cfg: BaseModel) -> SessionBaseProcessor:
+    processor_cls = PROCESSOR_REGISTRY.get_by_name(name)
+    if processor_cls is None:
+        raise ValueError(f"Processor for {name} is not found")
+    logger.info(f"Create {name} processor with cfg {cfg}")
+    kwargs = {"adapter": session_context.adapter, "runner": session_context.runner}
+    return processor_cls(session_context.model, cfg, **kwargs)
 
 
 def _create_runner(model: nn.Module, model_adapter: BaseModelAdapter) -> BaseRunner:

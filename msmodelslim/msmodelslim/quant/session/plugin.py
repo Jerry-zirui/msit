@@ -19,6 +19,7 @@ import argparse
 from abc import abstractmethod
 from typing import Any, Optional
 
+from pydantic import BaseModel
 from torch import nn
 
 from msmodelslim.quant.processor.quant.w8a8 import W8A8ProcessorConfig
@@ -53,7 +54,7 @@ class QuantPlugin:
         """
         raise NotImplementedError("Plugin must implement load_calib_data method")
 
-    def load_quant_cfg(self, default_cfg: W8A8ProcessorConfig) -> W8A8ProcessorConfig:
+    def load_quant_cfg(self, default_cfg: BaseModel) -> BaseModel:
         """加载配置
 
         Args:

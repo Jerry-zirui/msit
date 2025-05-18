@@ -174,10 +174,9 @@ class DistHelper:
         Returns:
             list: 当前rank负责的共享模块列表
         """
-        shared_modules_list = [f"{prefix}.{name}" if prefix != "" else name for name in self._shared_modules]
+        shared_modules_list = sorted([f"{prefix}.{name}" if prefix != "" else name for name in self._shared_modules])
         world_size = dist.get_world_size()
         rank = dist.get_rank()
-
-        # 计算每个rank的模块数量
-        chunk_size = (len(shared_modules_list) + world_size - 1) // world_size
-        return shared_modules_list[rank * chunk_size:(rank + 1) * chunk_size]
+        
+        # 按照world_size的间隔取模块
+        return shared_modules_list[rank::world_size]

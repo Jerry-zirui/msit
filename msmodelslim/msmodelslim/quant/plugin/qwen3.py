@@ -18,9 +18,11 @@
 import argparse
 from typing import List
 
+from pydantic import BaseModel
 import torch
 from transformers import PreTrainedModel, AutoModelForCausalLM, AutoTokenizer, AutoConfig
 
+from msmodelslim.quant import W8A8ProcessorConfig, W8A8QuantConfig, FloatQuantConfig
 from msmodelslim.quant.session.plugin import QuantPlugin
 
 
@@ -33,9 +35,22 @@ class Qwen3Plugin(QuantPlugin):
         self.model = AutoModelForCausalLM.from_pretrained(args.model_path, config=self.config, torch_dtype="auto")
         self.model.model.embed_tokens.to(torch.get_default_device())
         self.tokenizer = AutoTokenizer.from_pretrained(args.model_path)
+        self.default_calib = [
+            "What's your name?",
+            "How old are you?",
+            "Are you OK?"
+        ]
 
     def load_model(self) -> PreTrainedModel:
         return self.model
 
     def load_calib_data(self) -> List[torch.Tensor]:
-        return [self.tokenizer("What's your name?", return_tensors="pt").data]
+        return [self.tokenizer(prompt, return_tensors="pt").data for prompt in self.default_calib]
+
+    def load_quant_cfg(self, default_cfg: BaseModel) -> BaseModel:
+        return W8A8ProcessorConfig(
+            cfg_map = {
+                "model.layers.*.mlp.down_proj" : FloatQuantConfig(),
+                "*": W8A8QuantConfig()
+            }
+        )
