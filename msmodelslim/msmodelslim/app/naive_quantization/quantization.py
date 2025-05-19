@@ -2,6 +2,7 @@
 import functools
 import json
 
+from msmodelslim.security.path import get_valid_path, get_valid_read_path
 import torch
 from tqdm import tqdm
 from typing import List
@@ -115,17 +116,18 @@ class Quantization:
         batch_size = config_task.specific.batch_size
 
         anti_data = None
-        calib_data = None
-
-        if anti_file is not None:
-            with open(anti_file, "r") as file:
-                anti_prompt = json.load(file)
-            anti_data = get_calib_dataset_batch(tokenizer, anti_prompt, batch_size, device=model.device)
         
         if calib_path is not None:
-            with open(calib_path, "r") as file:
-                calib_prompt = json.load(file)
-            calib_data=get_calib_dataset_batch(tokenizer, calib_prompt, batch_size, device=model.device)
+            calib_path = get_valid_read_path(calib_path, "jsonl", is_dir=False)
+            calib_prompt = safe_generator.load_jsonl(calib_path)
+            calib_data = get_calib_dataset_batch(tokenizer, calib_prompt, batch_size, device=model.device)
+        
+        anti_data = calib_data
+
+        if anti_file is not None:
+            anti_file = get_valid_read_path(anti_file, "jsonl", is_dir=False)
+            anti_prompt = safe_generator.load_jsonl(anti_file)
+            anti_data = get_calib_dataset_batch(tokenizer, anti_prompt, batch_size, device=model.device)
 
         if anti_cfg is not None:
             anti_outlier = AntiOutlier(model=model, calib_data=anti_data, cfg=anti_cfg, **anti_params)
