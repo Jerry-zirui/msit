@@ -105,7 +105,7 @@ class TestW4A16Quantization(unittest.TestCase):
             config_data = json.load(f)
 
         expected_config_data = {
-            "model_quant_type": "W8A8 ",
+            "model_quant_type": "W8A8",
             "0.weight": "W4A16",
             "0.bias": "W4A16",
             "0.weight_scale": "W4A16",
@@ -202,7 +202,7 @@ class TestW8A16Quantization(unittest.TestCase):
             config_data = json.load(f)
 
         expected_config_data = {
-            "model_quant_type": "W8A8 ",
+            "model_quant_type": "W8A8",
             "0.weight": "W8A16",
             "0.bias": "W8A16",
             "0.weight_scale": "W8A16",

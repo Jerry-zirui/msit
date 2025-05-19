@@ -120,7 +120,7 @@ class W4A16Processor(LinearQuantProcessor):
 
 
 @FAKE_QUANTIZER_REGISTRY.register_by_name('w8a16')
-class W8A16LinearFakeQuantizer(BaseFakeQuantizer):
+class W8A16LinearFakeQuantizer(WXA16LinearFakeQuantizer):
     pass
 
 
