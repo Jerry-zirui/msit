@@ -33,8 +33,7 @@ from msmodelslim.quant.quantizer.linear.gptq.gptq import GPTQWeightQuantizer, GP
 from msmodelslim.utils.config_map import ConfigMap
 
 
-@FAKE_QUANTIZER_REGISTRY.register_by_name('w4a16')
-class W4A16LinearFakeQuantizer(BaseFakeQuantizer):
+class WXA16LinearFakeQuantizer(BaseFakeQuantizer):
     def __init__(self,
                  cfg: LinearQuantConfig,
                  weight: torch.Tensor,
@@ -55,15 +54,9 @@ class W4A16LinearFakeQuantizer(BaseFakeQuantizer):
         return x
 
 
-@LINEAR_QUANTIZER_REGISTRY.register()
-class W4A16LinearQuantizer(BaseLinearQuantizer):
-
+class WXA16LinearQuantizer(BaseLinearQuantizer):
     def __init__(self, module: nn.Linear, cfg: LinearQuantConfig):
         super().__init__(module, cfg)
-
-    @staticmethod
-    def match(module: nn.Module, cfg: LinearQuantConfig) -> bool:
-        return cfg.a_cfg.bits == 16 and cfg.w_cfg.bits == 4
 
     def deploy(self, *args, **kwargs) -> BaseFakeQuantizer:
         weight_scale, weight_offset = self.weight_quantizer.get_scale_offset()
@@ -79,14 +72,32 @@ class W4A16LinearQuantizer(BaseLinearQuantizer):
             raise ValueError(f"Unsupported weight quant method: {cfg.method}")
 
 
-class W4A16QuantConfig(BaseSessionQuantConfig, GPTQLinearQuantConfig):
+@FAKE_QUANTIZER_REGISTRY.register_by_name('w4a16')
+class W4A16LinearFakeQuantizer(BaseFakeQuantizer):
+    pass
+
+
+@LINEAR_QUANTIZER_REGISTRY.register()
+class W4A16LinearQuantizer(WXA16LinearQuantizer):
+    @staticmethod
+    def match(module: nn.Module, cfg: LinearQuantConfig) -> bool:
+        return cfg.a_cfg.bits == 16 and cfg.w_cfg.bits == 4
+
+
+
+class WXA16QuantConfig(BaseSessionQuantConfig, GPTQLinearQuantConfig):
     def quant_type(self) -> QuantType:
-        return QuantType.W4A16
+        if self.w_cfg.bits == 4 and self.a_cfg.bits == 16:
+            return QuantType.W4A16
+        elif self.w_cfg.bits == 8 and self.a_cfg.bits == 16:
+            return QuantType.W8A16
+        else:
+            raise ValueError(f"Unsupported quant type: {self.w_cfg.bits}x{self.a_cfg.bits}")
 
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("w4a16")
 class W4A16ProcessorConfig(BaseModel):
-    cfg_map: Dict[str, W4A16QuantConfig] = {}
+    cfg_map: Dict[str, WXA16QuantConfig] = {}
 
 
 @PROCESSOR_REGISTRY.register_by_name("w4a16")
@@ -94,9 +105,24 @@ class W4A16Processor(LinearQuantProcessor):
 
     def __init__(self, model: nn.Module, cfg: W4A16ProcessorConfig):
         cfg.model_validate(cfg)
-        self.cfg_manager = ConfigMap[W4A16QuantConfig](cfg.cfg_map)
+        self.cfg_manager = ConfigMap[WXA16QuantConfig](cfg.cfg_map)
         super().__init__(model, self.cfg_manager)
 
     def is_data_free(self) -> bool:
         return False
 
+@PROCESSOR_CONFIG_REGISTRY.register_by_name("w8a16")
+class W8A16ProcessorConfig(BaseModel):
+    cfg_map: Dict[str, WXA16QuantConfig] = {}
+
+
+@PROCESSOR_REGISTRY.register_by_name("w8a16")
+class W8A16Processor(LinearQuantProcessor):
+
+    def __init__(self, model: nn.Module, cfg: W8A16ProcessorConfig):
+        cfg.model_validate(cfg)
+        self.cfg_manager = ConfigMap[WXA16QuantConfig](cfg.cfg_map)
+        super().__init__(model, self.cfg_manager)
+
+    def is_data_free(self) -> bool:
+        return False

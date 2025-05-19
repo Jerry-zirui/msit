@@ -25,7 +25,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.base import BaseSaver
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.quant.w4a16 import W4A16LinearFakeQuantizer
+from msmodelslim.quant.processor.quant.wxa16 import W4A16LinearFakeQuantizer, W8A16LinearFakeQuantizer
 from msmodelslim.quant.processor.quant.w8a8 import W8A8LinearFakeQuantizer
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
 from msmodelslim.utils.registry import Registry
@@ -46,7 +46,8 @@ class BaseSaverBackend:
         self.saver = self._create_saver()
         self.process_map = {
             W8A8LinearFakeQuantizer: self._process_w8a8_linear_fake_quantizer,
-            W4A16LinearFakeQuantizer: self._process_w4a16_linear_fake_quantizer
+            W4A16LinearFakeQuantizer: self._process_w4a16_linear_fake_quantizer,
+            W8A16LinearFakeQuantizer: self._process_w8a16_linear_fake_quantizer
         }
 
     def save(self, prefix: str, module: nn.Module):
@@ -76,6 +77,9 @@ class BaseSaverBackend:
 
     def _process_w4a16_linear_fake_quantizer(self, prefix: str, module: nn.Module):
         return self._process_module(prefix, QuantType.W4A16, module)
+
+    def _process_w8a16_linear_fake_quantizer(self, prefix: str, module: nn.Module):
+        return self._process_module(prefix, QuantType.W8A16, module)
 
     def _process_module(self, prefix: str, quant_type: QuantType, module: nn.Module):
         for key, param in module.named_parameters(recurse=False):
