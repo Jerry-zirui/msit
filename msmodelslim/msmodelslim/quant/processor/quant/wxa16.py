@@ -30,6 +30,7 @@ from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWei
 from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
 from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
 from msmodelslim.quant.quantizer.linear.gptq.gptq import GPTQWeightQuantizer, GPTQLinearQuantConfig
+from msmodelslim.quant.quantizer.linear.hqq.hqq import HQQWeightQuantizer
 from msmodelslim.utils.config_map import ConfigMap
 
 
