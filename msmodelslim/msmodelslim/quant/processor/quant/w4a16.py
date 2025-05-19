@@ -58,7 +58,7 @@ class W4A16QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("w4a16")
 class W4A16ProcessorConfig(BaseModel):
-    cfg_map: Dict[str, W4A16ProcessorConfig] = {}
+    cfg_map: Dict[str, W4A16QuantConfig] = {}
 
 
 @PROCESSOR_REGISTRY.register_by_name("w4a16")
