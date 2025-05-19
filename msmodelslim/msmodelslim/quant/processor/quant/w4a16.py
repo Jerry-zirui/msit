@@ -44,10 +44,10 @@ class W4A16LinearFakeQuantizer(BaseFakeQuantizer):
                  ):
         super().__init__(cfg)
         self.cfg = cfg
-        self.weight = nn.Parameter(weight)
+        self.weight = nn.Parameter(weight.to(torch.int8), requires_grad=False)
         self.bias = nn.Parameter(bias)
-        self.weight_scale = nn.Parameter(weight_scale)
-        self.weight_offset = nn.Parameter(weight_offset)
+        self.weight_scale = nn.Parameter(weight_scale.to(torch.int32), requires_grad=False)
+        self.weight_offset = nn.Parameter(weight_offset.to(torch.int32), requires_grad=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         weight = self.weight * self.weight_scale + self.weight_offset
