@@ -1,9 +1,8 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import functools
-import json
 
-from msmodelslim.security.path import get_valid_path, get_valid_read_path
 import torch
+import torch.nn.functional as F
 from tqdm import tqdm
 from typing import List
 
@@ -11,10 +10,11 @@ from msmodelslim.tools.copy_config_files import copy_config_files, modify_config
 from msmodelslim.tools.logger import set_logger_level
 from msmodelslim.tools.convert_fp8_to_bf16 import auto_convert_model_fp8_to_bf16, OpsType
 from msmodelslim.tools.add_safetensors import add_safetensors
-from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator
+from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
 from msmodelslim.infra.practice_data import ConfigTask
 from msmodelslim.utils.safe_utils import SafeGenerator
+from ascend_utils.common.security import get_valid_read_path
 
 
 class HookRegistry:
@@ -36,7 +36,23 @@ def custom_hook(model_config):
     model_config["model_type"] = "deepseekv2"
 
 
-def get_calib_dataset_batch(model_tokenizer, calib_list, batch_size, max_len=512, device="npu"):
+def get_padding_data(tokenizer, calib_list, device_type):
+    calib_dataset = []
+    max_len = 0
+    for calib_data in calib_list:
+        inputs = tokenizer(calib_data, return_tensors='pt', add_special_tokens=False)
+        calib_dataset.append(
+            inputs.data['input_ids'].to(device_type)
+        )
+        max_len = max(max_len, inputs.data['input_ids'].size(1))
+    new_calib_dataset = []
+    for inputs in calib_dataset:
+        new_inputs = F.pad(inputs, (0, max_len - inputs.size(1)), value=0)
+        new_calib_dataset.append(new_inputs)
+    return [torch.cat(new_calib_dataset)]
+
+
+def get_batch_tokenized_data(model_tokenizer, calib_list, batch_size, max_len=512, device="npu"):
     calib_dataset = []
 
     def truncate_strings(strings: List[str], max_len=max_len) -> List[str]:
@@ -54,10 +70,20 @@ def get_calib_dataset_batch(model_tokenizer, calib_list, batch_size, max_len=512
     calib_list = truncate_strings(calib_list)
     calib_list = [calib_list[i:i + batch_size] for i in range(0, len(calib_list), batch_size)]
     for calib_data in calib_list:
-        inputs = model_tokenizer(calib_data, return_tensors='pt', padding=True).to(device)
-        calib_dataset.append(
-            [value.to(device) for key, value in inputs.data.items() if isinstance(value, torch.Tensor)])
+        tmp = get_padding_data(model_tokenizer, calib_data, device)
+        calib_dataset.append(tmp)
     return calib_dataset
+
+
+def get_tokenized_data(tokenizer, calib_list, device,
+                       input_ids_name='input_ids',
+                       attention_mask_name='attention_mask'):
+    tokenized_data = []
+    for input_text in calib_list:
+        inputs = tokenizer(input_text, return_tensors='pt', padding=True).to(device)
+        tokenized_data.append(
+            [inputs.data[input_ids_name], inputs.data[attention_mask_name]])
+    return tokenized_data
 
 
 def convert_model(model, model_path):
@@ -75,35 +101,46 @@ class Quantization:
         self.hook_registry = HookRegistry()
         self.hook_registry.register("convert_dtype", "deepseekv2", convert_model)
         self.hook_registry.register("post_quantization", "deepseekv2", add_safetensors_func)
-    
-    def quant_process(self, config_task:ConfigTask):
+
+    def quant_process(self, config_task: ConfigTask):
         set_logger_level("info")
 
+        # handle params
         customized_params = config_task.customized_config
-        if customized_params is not None:    
+        if customized_params is not None:
             model_path = customized_params.model_path
             save_path = customized_params.save_path
-            device_type = customized_params.device_type
-            device_map = customized_params.device_map
+            device_type = customized_params.device
         else:
             raise ValueError("Required parameters are missing.")
-        
+
         tokenizer_cfg = config_task.specific.tokenizer_cfg
         model_cfg = config_task.specific.model_cfg
-        anti_cfg = config_task.specific.anti_cfg
+
+        anti_cfg = None
+        tmp = config_task.specific.anti_cfg
+        if tmp is not None:
+            anti_cfg = AntiOutlierConfig(dev_type=device_type, **tmp)
+
         anti_params = config_task.specific.anti_params
-        calib_cfg = config_task.specific.calib_cfg
+        calib_cfg = QuantConfig(dev_type=device_type, **config_task.specific.calib_cfg)
         calib_params = config_task.specific.calib_params
         calib_save_params = config_task.specific.calib_save_params
+        use_fa_quant = bool(config_task.specific.calib_cfg.get('use_fa_quant', False))
+        if use_fa_quant:
+            calib_cfg = calib_cfg.fa_quant(fa_amp=config_task.specific.calib_cfg.get('fa_amp', 0))
 
         pbar = tqdm(total=5, position=0, desc="Total Process")
 
         # load model and tokenizer
         safe_generator = SafeGenerator()
         auto_config = safe_generator.get_config_from_pretrained(model_path, **model_cfg)
+        device_map = 'cpu' if device_type == 'cpu' else 'auto'
+        dtype = auto_config.torch_dtype if device_type == 'npu' else torch.float32
+
         tokenizer = safe_generator.get_tokenizer_from_pretrained(model_path, **tokenizer_cfg)
-        model = safe_generator.get_model_from_pretrained(model_path, **model_cfg)
-        
+        model = safe_generator.get_model_from_pretrained(model_path=model_path, device_map=device_map, torch_dtype=dtype, **model_cfg)
+
         convert_dtype = self.hook_registry.get("convert_dtype", auto_config.model_type)
         if convert_dtype is not None:
             model = convert_dtype(model, model_path)
@@ -111,23 +148,23 @@ class Quantization:
         pbar.update(1)
 
         # handle dataset        
-        anti_file = config_task.specific.anti_file
+        anti_path = config_task.specific.anti_file
         calib_path = config_task.specific.calib_file
         batch_size = config_task.specific.batch_size
 
-        anti_data = None
+        calib_data = None
         
         if calib_path is not None:
             calib_path = get_valid_read_path(calib_path, "jsonl", is_dir=False)
             calib_prompt = safe_generator.load_jsonl(calib_path)
-            calib_data = get_calib_dataset_batch(tokenizer, calib_prompt, batch_size, device=model.device)
+            calib_data = get_tokenized_data(tokenizer, calib_prompt, device=model.device)
         
         anti_data = calib_data
 
-        if anti_file is not None:
-            anti_file = get_valid_read_path(anti_file, "jsonl", is_dir=False)
+        if anti_path is not None:
+            anti_file = get_valid_read_path(anti_path, "jsonl", is_dir=False)
             anti_prompt = safe_generator.load_jsonl(anti_file)
-            anti_data = get_calib_dataset_batch(tokenizer, anti_prompt, batch_size, device=model.device)
+            anti_data = get_batch_tokenized_data(tokenizer, anti_prompt, batch_size, device=model.device)
 
         if anti_cfg is not None:
             anti_outlier = AntiOutlier(model=model, calib_data=anti_data, cfg=anti_cfg, **anti_params)
@@ -135,12 +172,8 @@ class Quantization:
 
         pbar.update(1)
 
-        # TODO: 这部分代码需要根据实际情况进行修改
-        # if args.use_fa_quant:
-        #         args.specific.calib_config = args.specific.calib_config.fa_quant(fa_amp=args.fa_amp)
-
         if device_type == "npu":
-        # 如果使用npu进行量化需开启二进制编译，避免在线编译算子
+            # 如果使用npu进行量化需开启二进制编译，避免在线编译算子
             torch.npu.set_compile_mode(jit_compile=False)
 
         # TODO: check 这部分option代码是否需要保留，来源 quant_gpt_neox.py
@@ -154,13 +187,13 @@ class Quantization:
 
         pbar.update(1)
 
-        calibrator.save(save_path=save_path, **calib_save_params)
+        calibrator.save(output_path=save_path, **calib_save_params)
 
         custom_hooks = {
             'config.json': functools.partial(modify_config_json, custom_hook=custom_hook)
         }
         copy_config_files(input_path=model_path, output_path=save_path, quant_config=calib_cfg,
-                        custom_hooks=custom_hooks)
+                          custom_hooks=custom_hooks)
 
         # TODO: 参数需要调整
         # safe_generator.modify_config(model_path, save_path, auto_config.torch_dtype,
@@ -168,10 +201,8 @@ class Quantization:
         # safe_generator.copy_tokenizer_files(model_path, save_path)
         pbar.update(1)
 
-
-        # deepseekv2  add safetensors
+        # deepseek-v2 add safetensors
         post_quantization = self.hook_registry.get("post_quantization", auto_config.model_type)
         if post_quantization:
             post_quantization(model, model_path, save_path)
         pbar.update(1)
- 

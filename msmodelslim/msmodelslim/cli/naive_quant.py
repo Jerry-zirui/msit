@@ -18,7 +18,7 @@ def parse_args():
                         help="Path to the original model")
     parser.add_argument('--save_path', required=True, type=str,
                         help="Path to save quantized model")
-    parser.add_argument('--device_type', default='npu', choices=['npu', 'cpu'],
+    parser.add_argument('--device', default='npu', choices=['npu', 'cpu'],
                         help="Target device type for quantization")
     # --device_map
 
@@ -52,7 +52,7 @@ class NaiveQuantizationCLI:
                 model_type=args.model_type,
                 config_path=args.config_path,
                 quant_type=args.quantType,
-                device_type=args.device_type,
+                device_type=args.device,
                 model_path=args.model_path,
                 save_path=args.save_path
             )

@@ -6,6 +6,7 @@ from typing import List, Dict, Generator
 from pathlib import Path
 
 from ascend_utils.common.security import get_valid_read_path
+from msmodelslim import logger
 from msmodelslim.infra.practice_data import ConfigTask, CustomizedParams, Metadata, load_specific_config
 from msmodelslim.utils.yaml_database import YamlDatabase
 from msmodelslim.app.naive_quantization.practice_interface import NaiveQuantizationInterface
@@ -120,6 +121,7 @@ class NaiveQuantization(AutoTuningInterface, NaiveQuantizationInterface, ABC):
                 if not check_label(config_quant_type, w_bit, a_bit, use_kv_cache, is_sparse):
                     continue
 
+            logger.info(f"Naive Quant apply config_id: {config.metadata.config_id}")
             return add_customized_config(config, **kwargs)
 
         confirm_to_continue(prompt=f"No matching configuration found for model_type={model_type}")

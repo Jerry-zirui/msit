@@ -21,5 +21,15 @@ spec:
     low_cpu_mem_usage: True
   calib_cfg:
     mm_tensor: False
+    disable_names:
+      - 'lm_head'
+      - 'model.layers.0.mlp.down_proj'
+      - 'model.layers.1.mlp.down_proj'
+      - 'model.layers.2.mlp.down_proj'
+      - 'model.layers.3.mlp.down_proj'
+      - 'model.layers.4.mlp.down_proj'
   calib_file: ../../example/common/boolq.jsonl
+  calib_save_params:
+    save_type:
+      - 'safe_tensor'
     
