@@ -104,11 +104,13 @@ class TestW4A16Quantization(unittest.TestCase):
         expected_config_data = {
             "model_quant_type": "W4A16",
             "0.weight": "W4A16",
+            "0.bias": "FLOAT",
             "0.weight_scale": "W4A16",
             "0.weight_offset": "W4A16",
             "1.weight": "FLOAT",
             "1.bias": "FLOAT",
             "2.weight": "W4A16",
+            "2.bias": "FLOAT",
             "2.weight_scale": "W4A16",
             "2.weight_offset": "W4A16",
         }
