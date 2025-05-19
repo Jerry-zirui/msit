@@ -13,8 +13,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 from functools import lru_cache
-from typing import Callable, Dict, List, Optional, Union
-
+from typing import Callable, Tuple
+import torch
 
 @lru_cache(maxsize=None)
 def get_kia_init_weight_quant_normal() -> Callable:
