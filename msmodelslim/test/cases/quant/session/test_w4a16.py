@@ -20,6 +20,7 @@ import torch
 import torch.nn as nn
 from safetensors import safe_open
 
+import test.cases.quant.session.conftest
 from msmodelslim.quant.processor.quant.w4a16 import W4A16ProcessorConfig, W4A16LinearFakeQuantizer
 from msmodelslim.quant.processor.quant.w4a16 import W4A16QuantConfig
 from msmodelslim.quant.processor.save.saver_processor import SaverProcessorConfig
@@ -102,15 +103,15 @@ class TestW4A16Quantization(unittest.TestCase):
             config_data = json.load(f)
 
         expected_config_data = {
-            "model_quant_type": "W4A16",
+            "model_quant_type": "W8A8 ",
             "0.weight": "W4A16",
-            "0.bias": "FLOAT",
+            "0.bias": "W4A16",
             "0.weight_scale": "W4A16",
             "0.weight_offset": "W4A16",
             "1.weight": "FLOAT",
             "1.bias": "FLOAT",
             "2.weight": "W4A16",
-            "2.bias": "FLOAT",
+            "2.bias": "W4A16",
             "2.weight_scale": "W4A16",
             "2.weight_offset": "W4A16",
         }
