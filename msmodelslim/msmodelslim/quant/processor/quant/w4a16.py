@@ -16,6 +16,7 @@
 from typing import Dict
 
 from pydantic import BaseModel
+import torch
 from torch import nn
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
