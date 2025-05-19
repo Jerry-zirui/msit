@@ -24,6 +24,7 @@ from msmodelslim.quant.processor.quant.w4a16 import W4A16ProcessorConfig, W4A16L
 from msmodelslim.quant.processor.quant.w4a16 import W4A16QuantConfig
 from msmodelslim.quant.processor.save.saver_processor import SaverProcessorConfig
 from msmodelslim.quant.session.session import quant_model, SessionConfig
+from msmodelslim.quant.quantizer.base.const import WeightQuantMethod, WeightQuantScope
 
 
 class TestW4A16Quantization(unittest.TestCase):
@@ -43,7 +44,9 @@ class TestW4A16Quantization(unittest.TestCase):
             w_cfg=dict(
                 bits=4,
                 symmetric=True,
-                per_channel=True
+                per_channel=True,
+                method=WeightQuantMethod.GPTQ,
+                scope=WeightQuantScope.PER_CHANNEL,
             ),
             a_cfg=dict(
                 bits=16,
