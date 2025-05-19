@@ -61,7 +61,15 @@ class WXA16LinearQuantizer(BaseLinearQuantizer):
     def deploy(self, *args, **kwargs) -> BaseFakeQuantizer:
         weight_scale, weight_offset = self.weight_quantizer.get_scale_offset()
         quant_weight, _ = self.weight_quantizer.quant(self.fp_weight, self.fp_bias)
-        return W4A16LinearFakeQuantizer(self.cfg, quant_weight, self.fp_bias, weight_scale, weight_offset)
+        return self._get_fake_quantizer()(self.cfg, quant_weight, self.fp_bias, weight_scale, weight_offset)
+
+    def _get_fake_quantizer(self) -> str:
+        if self.cfg.a_cfg.bits == 16 and self.cfg.w_cfg.bits == 4:
+            return  W4A16LinearFakeQuantizer
+        elif self.cfg.a_cfg.bits == 16 and self.cfg.w_cfg.bits == 8:
+            return W8A16LinearFakeQuantizer
+        else:
+            raise ValueError(f"Unsupported quant type: {self.cfg.w_cfg.bits}x{self.cfg.a_cfg.bits}")
 
     def _create_weight_quantizer(self, cfg: WeightQuantConfig) -> BaseWeightQuantizer:
         if cfg.method == WeightQuantMethod.MINMAX:
@@ -83,7 +91,7 @@ class WXA16QuantConfig(BaseSessionQuantConfig, GPTQLinearQuantConfig):
 
 
 @FAKE_QUANTIZER_REGISTRY.register_by_name('w4a16')
-class W4A16LinearFakeQuantizer(BaseFakeQuantizer):
+class W4A16LinearFakeQuantizer(WXA16LinearFakeQuantizer):
     pass
 
 
