@@ -20,12 +20,14 @@ import torch
 from torch import nn
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.processor.quant.base import LinearQuantProcessor
+from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
 from msmodelslim.quant.processor.quant.w8a8 import W8A8QuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
-from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig
-from msmodelslim.quant.processor.quant.base import BaseSessionQuantConfig
+
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
+
+from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer, LINEAR_QUANTIZER_REGISTRY
+from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig
 from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
 from msmodelslim.quant.quantizer.linear.gptq.gptq import GPTQWeightQuantizer
 
