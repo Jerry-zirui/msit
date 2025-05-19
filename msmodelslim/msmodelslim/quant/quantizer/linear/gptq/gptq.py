@@ -71,7 +71,7 @@ class GPTQWeightQuantizer(BaseWeightQuantizer):
                                                                         admm=[False, 1000],
                                                                         mm_tensor=False,
                                                                         perdamp=self.cfg.perdamp,
-                                                                        per_group=self.cfg.group_size)
+                                                                        group_size=self.cfg.group_size)
         else:
             _, dequant_weight = self.get_quantized_weight_and_bias(weight)
         return dequant_weight, bias
