@@ -63,7 +63,7 @@ class GPTQWeightQuantizer(BaseWeightQuantizer):
                 x: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor]:
         if not self._ready():
             _, dequant_weight, self.weight_scale, self.weight_offset = init_weight_quant_hessian(weight, 
-                                                                        y, 
+                                                                        x, 
                                                                         bit=self.cfg.bits,
                                                                         is_sym=self.cfg.symmetric,
                                                                         is_signed=self.cfg.signed,
