@@ -72,6 +72,16 @@ class WXA16LinearQuantizer(BaseLinearQuantizer):
             raise ValueError(f"Unsupported weight quant method: {cfg.method}")
 
 
+class WXA16QuantConfig(BaseSessionQuantConfig, GPTQLinearQuantConfig):
+    def quant_type(self) -> QuantType:
+        if self.w_cfg.bits == 4 and self.a_cfg.bits == 16:
+            return QuantType.W4A16
+        elif self.w_cfg.bits == 8 and self.a_cfg.bits == 16:
+            return QuantType.W8A16
+        else:
+            raise ValueError(f"Unsupported quant type: {self.w_cfg.bits}x{self.a_cfg.bits}")
+
+
 @FAKE_QUANTIZER_REGISTRY.register_by_name('w4a16')
 class W4A16LinearFakeQuantizer(BaseFakeQuantizer):
     pass
@@ -82,17 +92,6 @@ class W4A16LinearQuantizer(WXA16LinearQuantizer):
     @staticmethod
     def match(module: nn.Module, cfg: LinearQuantConfig) -> bool:
         return cfg.a_cfg.bits == 16 and cfg.w_cfg.bits == 4
-
-
-
-class WXA16QuantConfig(BaseSessionQuantConfig, GPTQLinearQuantConfig):
-    def quant_type(self) -> QuantType:
-        if self.w_cfg.bits == 4 and self.a_cfg.bits == 16:
-            return QuantType.W4A16
-        elif self.w_cfg.bits == 8 and self.a_cfg.bits == 16:
-            return QuantType.W8A16
-        else:
-            raise ValueError(f"Unsupported quant type: {self.w_cfg.bits}x{self.a_cfg.bits}")
 
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("w4a16")
@@ -110,6 +109,19 @@ class W4A16Processor(LinearQuantProcessor):
 
     def is_data_free(self) -> bool:
         return False
+
+
+@FAKE_QUANTIZER_REGISTRY.register_by_name('w8a16')
+class W8A16LinearFakeQuantizer(BaseFakeQuantizer):
+    pass
+
+
+@LINEAR_QUANTIZER_REGISTRY.register()
+class W8A16LinearQuantizer(WXA16LinearQuantizer):
+    @staticmethod
+    def match(module: nn.Module, cfg: LinearQuantConfig) -> bool:
+        return cfg.a_cfg.bits == 16 and cfg.w_cfg.bits == 8
+
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("w8a16")
 class W8A16ProcessorConfig(BaseModel):
