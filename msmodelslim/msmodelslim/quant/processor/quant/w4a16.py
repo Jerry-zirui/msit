@@ -27,7 +27,7 @@ from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_C
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
 
 from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer, LINEAR_QUANTIZER_REGISTRY
-from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig
+from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
 from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
 from msmodelslim.quant.quantizer.linear.gptq.gptq import GPTQWeightQuantizer
 
