@@ -22,9 +22,9 @@ from safetensors import safe_open
 
 import test.cases.quant.session.conftest
 from msmodelslim.quant.processor.quant.wxa16 import W4A16ProcessorConfig, W4A16LinearFakeQuantizer
-from msmodelslim.quant.processor.quant.wxa16 import W4A16QuantConfig
+from msmodelslim.quant.processor.quant.wxa16 import WXA16QuantConfig
 from msmodelslim.quant.processor.quant.wxa16 import W8A16ProcessorConfig, W8A16LinearFakeQuantizer
-from msmodelslim.quant.processor.quant.wxa16 import W8A16QuantConfig
+
 from msmodelslim.quant.processor.save.saver_processor import SaverProcessorConfig
 from msmodelslim.quant.session.session import quant_model, SessionConfig
 from msmodelslim.quant.quantizer.base.const import WeightQuantMethod, WeightQuantScope
@@ -43,7 +43,7 @@ class TestW4A16Quantization(unittest.TestCase):
         )
 
         # 创建W4A16量化配置
-        self.w4a16_config = W4A16QuantConfig(
+        self.w4a16_config = WXA16QuantConfig(
             w_cfg=dict(
                 bits=4,
                 symmetric=True,
@@ -56,7 +56,7 @@ class TestW4A16Quantization(unittest.TestCase):
             )
         )
 
-        W4A16QuantConfig.model_validate(self.w4a16_config)
+        WXA16QuantConfig.model_validate(self.w4a16_config)
 
         # 创建会话配置
         self.session_config = SessionConfig(
@@ -140,7 +140,7 @@ class TestW8A16Quantization(unittest.TestCase):
         )
 
         # 创建W4A16量化配置
-        self.w8a16_config = W8A16QuantConfig(
+        self.w8a16_config = WXA16QuantConfig(
             w_cfg=dict(
                 bits=8,
                 symmetric=True,
@@ -153,7 +153,7 @@ class TestW8A16Quantization(unittest.TestCase):
             )
         )
 
-        W8A16QuantConfig.model_validate(self.w8a16_config)
+        WXA16QuantConfig.model_validate(self.w8a16_config)
 
         # 创建会话配置
         self.session_config = SessionConfig(
