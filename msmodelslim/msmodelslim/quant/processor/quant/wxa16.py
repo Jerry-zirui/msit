@@ -76,6 +76,8 @@ class WXA16LinearQuantizer(BaseLinearQuantizer):
             return MinMaxWeightQuantizer(cfg)
         elif cfg.method == WeightQuantMethod.GPTQ:
             return GPTQWeightQuantizer(cfg)
+        elif cfg.method == WeightQuantMethod.HQQ:
+            return HQQWeightQuantizer(cfg)
         else:
             raise ValueError(f"Unsupported weight quant method: {cfg.method}")
 

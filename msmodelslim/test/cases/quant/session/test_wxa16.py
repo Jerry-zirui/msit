@@ -145,7 +145,7 @@ class TestW8A16Quantization(unittest.TestCase):
                 bits=8,
                 symmetric=True,
                 per_channel=True,
-                method=WeightQuantMethod.GPTQ,
+                method=WeightQuantMethod.HQQ,
                 scope=WeightQuantScope.PER_CHANNEL,
             ),
             a_cfg=dict(
