@@ -104,17 +104,13 @@ class TestW4A16Quantization(unittest.TestCase):
         expected_config_data = {
             "model_quant_type": "W4A16",
             "0.weight": "W4A16",
-            "0.input_scale": "W4A16",
-            "0.input_offset": "W4A16",
-            "0.deq_scale": "W4A16",
-            "0.quant_bias": "W4A16",
+            "0.weight_scale": "W4A16",
+            "0.weight_offset": "W4A16",
             "1.weight": "FLOAT",
             "1.bias": "FLOAT",
             "2.weight": "W4A16",
-            "2.input_scale": "W4A16",
-            "2.input_offset": "W4A16",
-            "2.deq_scale": "W4A16",
-            "2.quant_bias": "W4A16"
+            "2.weight_scale": "W4A16",
+            "2.weight_offset": "W4A16",
         }
 
         self.assertEqual(config_data.keys(), expected_config_data.keys())
