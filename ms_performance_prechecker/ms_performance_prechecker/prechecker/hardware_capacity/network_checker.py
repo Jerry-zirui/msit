@@ -49,11 +49,38 @@ class NetworkChecker(PrecheckerBase):
         
         return ping_results
 
+    @classmethod
+    def filter_hostips_k8s(cls, data):
+        hostips = []
+        for item in data.get('items', []):
+            phase = item.get('status', {}).get('phase')
+            if phase != 'Running':
+                continue
+                
+            namespace = item.get('metadata', {}).get('namespace', '')
+            if 'mindie' not in namespace:
+                continue
+                
+            labels = item.get('metadata', {}).get('labels', {})
+            app = labels.get('app', '')
+            if 'mindie' not in app or 'server' not in app:
+                continue
+                
+            hostip = item.get('status', {}).get('hostIP')
+            if hostip:
+                hostips.append(hostip)
+                
+        return hostips
+
     def collect_env(self, **kwargs):
         ranktable = parse_ranktable_file()
         server_list = ranktable.get("server_list", [])
         ranktable_map = [serv.get("server_id", None) for serv in server_list]
+        if not ranktable_map:
+            ips_k8s = run_shell_command("kubectl get pods -A").stdout
+            ranktable_map = self.filter_hostips_k8s(ips_k8s)
         other_ips = [ip for ip in ranktable_map if ip and not get_interface_by_ip(ip)[0]]
+        breakpoint()
         return self.ping_servers(other_ips)
 
     def do_precheck(self, envs, **kwargs):
