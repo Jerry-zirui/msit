@@ -68,6 +68,24 @@ def _mocked_fake_quantize(tensor: torch.Tensor,
     return tensor, tensor
 
 
+def _mock_init_weight_quant_hessian(
+                            weight: torch.Tensor,
+                            input: torch.Tensor,
+                            bit: int = 8,
+                            is_sym: bool = True,
+                            is_signed: bool = True,
+                            integral_zp: bool = True,
+                            admm: Optional[bool] = None,
+                            mm_tensor: bool = True,
+                            fake_quant: bool = True,
+                            blocksize: int = 128,
+                            perdamp: float = 0.01,
+                            group_size: int = -1
+):
+    """返回原始值，不进行量化"""
+    return weight, weight, torch.tensor(1.0), torch.tensor(0.0)
+
+
 def mock_kia_library():
     sys.modules['msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils'] = MagicMock()
     sys.modules['msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs'] = MagicMock()
@@ -79,7 +97,8 @@ def mock_kia_library():
     mock_quant_funcs_dict = {
         'init_weight_quant_normal': _mocked_init_weight_quant_normal,
         'linear_quantization_params': _mocked_linear_quantization_params,
-        'fake_quantize': _mocked_fake_quantize
+        'fake_quantize': _mocked_fake_quantize,
+        'init_weight_quant_hessian': _mock_init_weight_quant_hessian
     }
 
     for func_name, func in mock_quant_funcs_dict.items():

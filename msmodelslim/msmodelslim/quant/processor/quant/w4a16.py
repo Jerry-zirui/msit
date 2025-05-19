@@ -21,15 +21,16 @@ from torch import nn
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
-from msmodelslim.quant.processor.quant.w8a8 import W8A8QuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 
+from msmodelslim.quant.quantizer.base.const import WeightQuantMethod
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
 
 from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer, LINEAR_QUANTIZER_REGISTRY
 from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
 from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
 from msmodelslim.quant.quantizer.linear.gptq.gptq import GPTQWeightQuantizer
+from msmodelslim.utils.config_map import ConfigMap
 
 
 @FAKE_QUANTIZER_REGISTRY.register_by_name('w4a16')
@@ -92,7 +93,9 @@ class W4A16ProcessorConfig(BaseModel):
 class W4A16Processor(LinearQuantProcessor):
 
     def __init__(self, model: nn.Module, cfg: W4A16ProcessorConfig):
-        super().__init__(model, cfg.cfg_map)
+        cfg.model_validate(cfg)
+        self.cfg_manager = ConfigMap[W4A16QuantConfig](cfg.cfg_map)
+        super().__init__(model, self.cfg_manager)
 
     def is_data_free(self) -> bool:
         return False
