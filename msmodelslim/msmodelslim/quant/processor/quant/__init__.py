@@ -15,3 +15,4 @@
 
 from .w8a8 import W8A8Processor
 from .w8a8_dynamic import W8A8DynamicProcessor
+from .wxa16 import W4A16Processor, W8A16Processor
