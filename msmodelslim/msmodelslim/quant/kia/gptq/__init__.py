@@ -34,7 +34,7 @@ def init_weight_quant_hessian(
                             mm_tensor: bool = True,
                             fake_quant: bool = True,
                             blocksize: int = 128,
-                            perdamp: float = 0.01,
+                            percdamp: float = 0.01,
                             group_size: int = -1
 ):
     return get_kia_init_weight_quant_hessian()( weight=weight,
@@ -47,5 +47,5 @@ def init_weight_quant_hessian(
                                                 mm_tensor=mm_tensor,
                                                 fake_quant=fake_quant,
                                                 blocksize=blocksize,
-                                                perdamp=perdamp,
+                                                percdamp=percdamp,
                                                 group_size=group_size)

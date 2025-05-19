@@ -27,7 +27,7 @@ from msmodelslim.quant.quantizer.linear.base import LINEAR_QUANTIZER_REGISTRY
 from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, LinearQuantConfig
 
 class GPTQWeightQuantConfig(WeightQuantConfig):
-    perdamp: float = 0.01
+    percdamp: float = 0.01
 
 class GPTQLinearQuantConfig(LinearQuantConfig):
     w_cfg: GPTQWeightQuantConfig
@@ -70,7 +70,7 @@ class GPTQWeightQuantizer(BaseWeightQuantizer):
                                                                         integral_zp=True,
                                                                         admm=[False, 1000],
                                                                         mm_tensor=False,
-                                                                        perdamp=self.cfg.perdamp,
+                                                                        percdamp=self.cfg.percdamp,
                                                                         group_size=self.cfg.group_size)
         else:
             _, dequant_weight = self.get_quantized_weight_and_bias(weight)

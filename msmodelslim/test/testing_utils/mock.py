@@ -79,7 +79,7 @@ def _mock_init_weight_quant_hessian(
                             mm_tensor: bool = True,
                             fake_quant: bool = True,
                             blocksize: int = 128,
-                            perdamp: float = 0.01,
+                            percdamp: float = 0.01,
                             group_size: int = -1
 ):
     """返回原始值，不进行量化"""
