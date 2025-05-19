@@ -26,7 +26,6 @@ from msmodelslim.quant.quantizer.activation.factory import ActivationQuantizerFa
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer
 from msmodelslim.quant.quantizer.base.quantizer import BaseQuantizer
 from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, LinearQuantConfig
-from msmodelslim.quant.quantizer.linear.fake import W8A8LinearFakeQuantizer, WXA16LinearFakeQuantizer
 
 
 class BaseWeightQuantizer(nn.Module):
@@ -91,19 +90,6 @@ class BaseLinearQuantizer(BaseQuantizer):
         self.fp_bias = getattr(module, 'bias', None)
         self.input_quantizer = self._create_input_quantizer(cfg.a_cfg)
         self.weight_quantizer = self._create_weight_quantizer(cfg.w_cfg)
-
-    def _deploy_w8a8(self) -> BaseFakeQuantizer:
-        input_scale, input_offset = self.input_quantizer.get_scale_offset()
-        weight_scale, _ = self.weight_quantizer.get_scale_offset()
-        quant_weight, _ = self.weight_quantizer.quant(self.fp_weight, self.fp_bias)
-        deq_scale = input_scale * weight_scale
-        fp_weight_bias = self.fp_bias if self.fp_bias is not None else torch.zeros_like(self.fp_weight)
-        correction = quant_weight.to(torch.float32).sum(dim=1) * input_offset.to(torch.float32)
-        quant_bias = torch.round(fp_weight_bias / deq_scale - correction).to(torch.int32)
-        return W8A8LinearFakeQuantizer(self.cfg, input_scale, input_offset, deq_scale, quant_bias, quant_weight)
-
-    def _deploy_w8a8_dynamic(self) -> BaseFakeQuantizer:
-        raise NotImplementedError()
 
     def _create_input_quantizer(self, cfg: ActivationQuantConfig) -> ActivationQuantizer:
         _ = self
