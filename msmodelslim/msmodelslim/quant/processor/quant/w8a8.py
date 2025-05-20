@@ -13,7 +13,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Dict, Union
+from typing import Dict, Set, List
+from collections import OrderedDict
 
 import torch
 from pydantic import BaseModel, Field
@@ -21,7 +22,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig, FloatQuantConfig
+from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.quant.quantizer.activation.base import ActivationQuantConfig
 from msmodelslim.quant.quantizer.base.const import ActivationQuantScope, ActivationQuantMethod
@@ -30,7 +31,7 @@ from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTI
 from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer, LINEAR_QUANTIZER_REGISTRY
 from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
 from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
-from msmodelslim.utils.config_map import ConfigMap
+from msmodelslim.utils.config_map import ConfigMap, ConfigSet
 
 
 @FAKE_QUANTIZER_REGISTRY.register_by_name('w8a8')
@@ -88,17 +89,17 @@ class W8A8LinearQuantizer(BaseLinearQuantizer):
 
 
 class W8A8QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
+    quant_type: QuantType = Field(default=QuantType.W8A8)
     a_cfg: ActivationQuantConfig = Field(default=ActivationQuantConfig(bits=8, method=ActivationQuantMethod.MINMAX,
                                                                        scope=ActivationQuantScope.PER_TENSOR))
     w_cfg: WeightQuantConfig = Field(default=WeightQuantConfig(bits=8, method=WeightQuantMethod.MINMAX))
 
-    def quant_type(self) -> QuantType:
-        return QuantType.W8A8
 
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("w8a8")
 class W8A8ProcessorConfig(BaseModel):
-    cfg_map: Dict[str, Union[W8A8QuantConfig, FloatQuantConfig]]
+    disable_names: List[str] = Field(default=[])
+    cfg_map: OrderedDict[str, W8A8QuantConfig] = Field(default=OrderedDict())
 
 
 @PROCESSOR_REGISTRY.register_by_name("w8a8")
@@ -107,7 +108,8 @@ class W8A8Processor(LinearQuantProcessor):
     def __init__(self, model: nn.Module, cfg: W8A8ProcessorConfig, **kwargs):
         cfg.model_validate(cfg)
         self.cfg_manager = ConfigMap[W8A8QuantConfig](cfg.cfg_map)
-        super().__init__(model, self.cfg_manager)
+        self.disable_set = ConfigSet[str](cfg.disable_names)
+        super().__init__(model, self.cfg_manager, self.disable_set)
 
     def support_distributed(self) -> bool:
         return True

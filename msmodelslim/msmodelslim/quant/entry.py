@@ -25,29 +25,12 @@ from msmodelslim import logger, set_logger_level
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant import (quant_model,
                                SessionConfig,
-                               W8A8QuantConfig,
-                               W8A8ProcessorConfig,
                                SaverProcessorConfig,
                                M1ProcessorConfig)
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_CONFIG_REGISTRY, PROCESSOR_REGISTRY
 from msmodelslim.quant.session.plugin import load_plugin
-
-DEFAULT_CFG_MAP = {
-    "w8a8": W8A8QuantConfig(
-        w_cfg=dict(
-            bits=8,
-            symmetric=True,
-            per_channel=True
-        ),
-        a_cfg=dict(
-            bits=8,
-            symmetric=True,
-            per_channel=False
-        )
-    )
-}
 
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("load")
@@ -139,12 +122,6 @@ def _main(args: argparse.Namespace):
 
     plugin = load_plugin(args.plugin_path, args)
 
-    default_linear_config = DEFAULT_CFG_MAP.get(args.quant_type, None)
-
-    default_cfg_map = {
-        "*": default_linear_config
-    }
-
     default_save_cfg = SaverProcessorConfig(
         save_output_path=args.save_path,
         safetensors_name="quant_model_weight_w8a8.safetensors",
@@ -153,20 +130,16 @@ def _main(args: argparse.Namespace):
         part_file_size=4
     )
 
-    default_cfg = W8A8ProcessorConfig(
-        cfg_map=default_cfg_map
-    )
-
     model = plugin.load_model()
     calib_data = plugin.load_calib_data()
-    quant_cfg = plugin.load_quant_cfg(default_cfg)
+    quant_cfg = plugin.load_default_quant_cfg()
     save_cfg = plugin.get_save_cfg(default_save_cfg)
 
     session_config = SessionConfig(
         processor_cfg_map={
             "load": LoadConfig(dev_type=args.dev_type),
             "m1": M1ProcessorConfig(),
-            args.quant_type: quant_cfg,
+            **quant_cfg,
             "save": save_cfg,
             "offload": OffloadConfig(dev_type=args.offload_dev_type)
         },

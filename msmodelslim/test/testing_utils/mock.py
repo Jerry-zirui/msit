@@ -50,8 +50,9 @@ def _mocked_init_weight_quant_normal(weight: torch.Tensor,
                                      hqq=False,
                                      ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """返回原始值，不进行量化"""
-    scale = torch.ones([1]) if mm_tensor else torch.ones(weight.shape[0])
-    offset = torch.zeros([1]) if mm_tensor else torch.zeros(weight.shape[0])
+
+    scale = torch.ones([1]) if mm_tensor else torch.ones([weight.shape[0], 1])
+    offset = torch.zeros([1]) if mm_tensor else torch.zeros([weight.shape[0], 1])
     return weight, weight, scale, offset
 
 

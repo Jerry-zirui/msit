@@ -16,13 +16,14 @@
 
 
 import argparse
-from typing import List
+from typing import List, Dict
 
-from pydantic import BaseModel
 import torch
+from pydantic import BaseModel
 from transformers import PreTrainedModel, AutoModelForCausalLM, AutoTokenizer, AutoConfig
 
-from msmodelslim.quant import W8A8ProcessorConfig, W8A8QuantConfig, FloatQuantConfig
+from msmodelslim.quant import W8A8ProcessorConfig, W8A8QuantConfig, FloatQuantConfig, W8A8DynamicProcessorConfig, \
+    W8A8DynamicQuantConfig
 from msmodelslim.quant.session.plugin import QuantPlugin
 
 
@@ -32,6 +33,7 @@ class Qwen3Plugin(QuantPlugin):
         super().__init__(args)
         self.config = AutoConfig.from_pretrained(args.model_path)
         self.config.num_hidden_layers = args.layer_count if args.layer_count > 0 else self.config.num_hidden_layers
+        self.is_moe = "moe" in self.config.model_type
         self.model = AutoModelForCausalLM.from_pretrained(args.model_path, config=self.config, torch_dtype="auto")
         self.model.model.embed_tokens.to(torch.get_default_device())
         self.tokenizer = AutoTokenizer.from_pretrained(args.model_path)
@@ -47,10 +49,28 @@ class Qwen3Plugin(QuantPlugin):
     def load_calib_data(self) -> List[torch.Tensor]:
         return [self.tokenizer(prompt, return_tensors="pt").data for prompt in self.default_calib]
 
-    def load_quant_cfg(self, default_cfg: BaseModel) -> BaseModel:
-        return W8A8ProcessorConfig(
-            cfg_map = {
-                "model.layers.*.mlp.down_proj" : FloatQuantConfig(),
-                "*": W8A8QuantConfig()
+    def load_default_quant_cfg(self) -> Dict[str, BaseModel]:
+        if self.is_moe:
+            return {
+                "w8a8": W8A8ProcessorConfig(
+                    cfg_map={
+                        "model.layers.*.mlp.down_proj": FloatQuantConfig(),
+                        "*": W8A8QuantConfig()
+                    }
+                ),
+                "w8a8_dynamic": W8A8DynamicProcessorConfig(
+                    cfg_map={
+                        "model.layers.*.mlp.down_proj": FloatQuantConfig(),
+                        "*": W8A8DynamicQuantConfig()
+                    }
+                )
             }
-        )
+        else:
+            return {
+                "w8a8": W8A8ProcessorConfig(
+                    cfg_map={
+                        "model.layers.*.mlp.down_proj": FloatQuantConfig(),
+                        "*": W8A8QuantConfig()
+                    },
+                )
+            }

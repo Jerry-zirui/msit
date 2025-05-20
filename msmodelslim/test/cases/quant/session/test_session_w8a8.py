@@ -46,18 +46,7 @@ class TestW8A8Quantization(unittest.TestCase):
         )
 
         # 创建W8A8量化配置
-        self.w8a8_config = W8A8QuantConfig(
-            w_cfg=dict(
-                bits=8,
-                symmetric=True,
-                per_channel=True
-            ),
-            a_cfg=dict(
-                bits=8,
-                symmetric=True,
-                per_channel=False
-            )
-        )
+        self.w8a8_config = W8A8QuantConfig()
 
         W8A8QuantConfig.model_validate(self.w8a8_config)
 
