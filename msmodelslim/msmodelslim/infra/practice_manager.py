@@ -1,3 +1,4 @@
+# Copyright Huawei Technologies Co., Ltd. 2025. All rights reserved.
 import re
 import yaml
 
@@ -29,7 +30,7 @@ def check_label(label, w_bit, a_bit, use_kv_cache, is_sparse):
 def confirm_to_continue(prompt="No configuration found.",
                         error_msg="The corresponding configuration is not currently supported"):
     user_input = input(
-        prompt+"Default configuration will be used. (Enter y to continue, otherwise it will exit): ").strip().lower()
+        prompt+" Default configuration will be used. (Enter y to continue, otherwise it will exit): ").strip().lower()
     if user_input != 'y':
         raise ValueError(error_msg)
     return

@@ -1,4 +1,6 @@
+# Copyright Huawei Technologies Co., Ltd. 2025. All rights reserved.
 import argparse
+import os
 
 from pathlib import Path
 
@@ -20,12 +22,11 @@ def parse_args():
                         help="Path to save quantized model")
     parser.add_argument('--device', default='npu', choices=['npu', 'cpu'],
                         help="Target device type for quantization")
-    # --device_map
 
     # Optional arguments
     parser.add_argument('--config_path', type=str,
                         help="Explicit path to quantization config file")
-    parser.add_argument('--quantType', choices=supported_quant_types,
+    parser.add_argument('--quant_type', choices=supported_quant_types,
                         help="Type of quantization to apply")
 
     return parser.parse_args()
@@ -33,25 +34,23 @@ def parse_args():
 
 class NaiveQuantizationCLI:
     def __init__(self):
-        practice_lab_dir = "../practice_lab"
+        cur_dir = os.path.dirname(os.path.abspath(__file__))
+        practice_lab_dir = os.path.abspath(os.path.join(cur_dir, '../../practice_lab'))
         practice_lab_dir = get_valid_read_path(practice_lab_dir, is_dir=True)
         self.config_dir = Path(practice_lab_dir)
 
         self.naive_quantizer = NaiveQuantization(self.config_dir)
 
-    def run_quantization(self):
-        args = parse_args()
-
-        # Validate paths
-        args.model_path = get_valid_read_path(args.model_path, is_dir=True)
-        args.save_path = get_valid_write_path(args.save_path, is_dir=True)
+    def run_quantization(self, args=None):
+        if args is None:
+            args = parse_args()
 
         try:
             # Get best configuration
             best_config = self.naive_quantizer.get_best_practice(
                 model_type=args.model_type,
                 config_path=args.config_path,
-                quant_type=args.quantType,
+                quant_type=args.quant_type,
                 device_type=args.device,
                 model_path=args.model_path,
                 save_path=args.save_path
@@ -66,7 +65,11 @@ class NaiveQuantizationCLI:
             return None
 
 
+def main(args=None):
+    cli = NaiveQuantizationCLI()
+    cli.run_quantization(args)
+
+
 if __name__ == "__main__":
     # Initialize with default practice database
-    cli = NaiveQuantizationCLI()
-    cli.run_quantization()
+    main()

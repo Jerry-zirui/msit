@@ -29,6 +29,8 @@ spec:
     act_method: 3
     disable_names:
       - layers
-  calib_file: ../../example/common/boolq.jsonl
-  anti_file: ../../example/common/anti_prompt.jsonl
-    
+  calib_file: ../calib_lab/boolq.jsonl
+  anti_file: ../calib_lab/anti_prompt.jsonl
+  calib_save_params:
+    save_type:
+      - 'safe_tensor'

@@ -16,7 +16,7 @@ from precision_tool import PrecisionTest
 import torch
 
 if __name__ == '__main__':
-    model_path = "meta-llama/Llama-2-7b-chat-hf"
+    model_path = "meta-llama/LLaMa-2-7b-chat-hf"
     model = AutoModelForCausalLM.from_pretrained(
         model_path, 
         torch_dtype=torch.float16, 

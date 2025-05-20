@@ -1,3 +1,4 @@
+# Copyright Huawei Technologies Co., Ltd. 2025. All rights reserved.
 import yaml
 
 from pathlib import Path

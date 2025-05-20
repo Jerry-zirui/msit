@@ -26,5 +26,7 @@ spec:
     mm_tensor: False
     disable_names:
       - layers
-  calib_file: ../../example/common/boolq.jsonl
-    
+  calib_file: ../calib_lab/boolq.jsonl
+  calib_save_params:
+    save_type:
+      - 'safe_tensor'
