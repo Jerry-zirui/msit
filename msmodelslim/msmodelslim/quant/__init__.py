@@ -29,8 +29,25 @@ __all__ = [
     "W8A8TimeStepProcessorConfig",
     "SaveProcessorConfig",
 ]
+__all__ = [
+    "quant_model",
+    "SessionConfig",
+    "FloatQuantConfig",
+    "W8A8ProcessorConfig",
+    "W8A8QuantConfig",
+    "W8A8DynamicProcessorConfig",
+    "W8A8DynamicQuantConfig",
+    "SaverProcessorConfig",
+    "M1ProcessorConfig"
+]
 
+from msmodelslim.quant.processor.anti_outlier.m1 import M1ProcessorConfig
+from msmodelslim.quant.processor.quant.base import FloatQuantConfig
+from msmodelslim.quant.processor.quant.w8a8 import W8A8ProcessorConfig, W8A8QuantConfig
+from msmodelslim.quant.processor.quant.w8a8_dynamic import W8A8DynamicProcessorConfig, W8A8DynamicQuantConfig
+from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
 from msmodelslim.quant.session.session import quant_model, SessionConfig
 from msmodelslim.quant.session.session import M4ProcessorConfig, W8A8QuantConfig, W8A8ProcessorConfig, \
 FA3ProcessorConfig, W8A8DynamicQuantConfig, W8A8DynamicProcessorConfig, W8A8TimeStepQuantConfig, \
 W8A8TimeStepProcessorConfig, SaveProcessorConfig, M3ProcessorConfig, M6ProcessorConfig, M6Config
+
