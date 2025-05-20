@@ -27,6 +27,9 @@ from ms_performance_prechecker.prechecker.system_checker import system_checker
 from ms_performance_prechecker.prechecker.hccl_checker import hccl_checker
 from ms_performance_prechecker.prechecker.model_checker import model_size_checker, model_sha256_collecter
 from ms_performance_prechecker.prechecker.utils import CHECKER_TYPES
+from ms_performance_prechecker.prechecker.hardware_capacity.cpu_checker import cpu_checker
+from ms_performance_prechecker.prechecker.hardware_capacity.npu_checker import npu_checker
+from ms_performance_prechecker.prechecker.hardware_capacity.network_checker import network_checker
 
 CHECKERS = {
     CHECKER_TYPES.basic: [
@@ -38,6 +41,7 @@ CHECKERS = {
     ],
     CHECKER_TYPES.hccl: [hccl_checker],
     CHECKER_TYPES.model: [model_config_checker, model_size_checker, model_sha256_collecter],
+    CHECKER_TYPES.hardware: [cpu_checker, npu_checker, network_checker]
 }
 
 CHECKERS[CHECKER_TYPES.all] = [ii for key, checker in CHECKERS.items() for ii in checker if key != CHECKER_TYPES.all]

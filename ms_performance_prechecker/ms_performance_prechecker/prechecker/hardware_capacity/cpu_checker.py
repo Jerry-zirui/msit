@@ -20,6 +20,7 @@ import yaml
 from ms_performance_prechecker.prechecker.register import PrecheckerBase
 from ms_performance_prechecker.prechecker.utils import logger
 from ms_performance_prechecker.prechecker.hardware_capacity.time_analyze import TimeAnalyze
+from ms_performance_prechecker.prechecker.utils import SimpleProgressBar
 
 
 class CPUChecker(PrecheckerBase):
@@ -49,7 +50,7 @@ class CPUChecker(PrecheckerBase):
         torch.set_num_threads(cpu_ids)
 
         output = {}
-        for cpu_id in range(cpu_ids):
+        for cpu_id in SimpleProgressBar(range(cpu_ids)):
             # 创建事件对象，用于记录运算的开始和结束时间
             start_event = torch_npu.npu.Event(enable_timing=True)
             end_event = torch_npu.npu.Event(enable_timing=True)
