@@ -17,26 +17,26 @@
 from typing import Tuple, Optional
 
 import torch
-from torch import nn
 
 from msmodelslim.quant.kia.utils import fake_quantize, init_weight_quant_normal
-from msmodelslim.quant.quantizer.base.const import WeightQuantMethod, WeightQuantScope
-from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer
-from msmodelslim.quant.quantizer.linear.base import LINEAR_QUANTIZER_REGISTRY
-from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, LinearQuantConfig
+from msmodelslim.quant.quantizer.base.const import WeightQuantScope
+from msmodelslim.quant.quantizer.linear.base import BaseWeightQuantizer
+from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig
 
 
 class MinMaxWeightQuantizer(BaseWeightQuantizer):
     def __init__(self, cfg: WeightQuantConfig):
         super().__init__(cfg)
 
-        self.register_buffer('weight_scale', torch.zeros(1))
-        self.register_buffer('weight_offset', torch.zeros(1))
+        self.register_buffer('weight_scale', None)
+        self.register_buffer('weight_offset', None)
 
     def get_scale_offset(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        self._check_scale_offset()
         return self.weight_scale, self.weight_offset
 
     def get_quantized_weight_and_bias(self, weight: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        self._check_scale_offset()
         int_weight, dequant_weight = fake_quantize(
             weight,
             self.weight_scale,
@@ -45,13 +45,19 @@ class MinMaxWeightQuantizer(BaseWeightQuantizer):
         )
         return int_weight, dequant_weight
 
-    def quant(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None):
-        return fake_quantize(weight, self.weight_scale, self.weight_offset)
+    def quant(self,
+              weight: torch.Tensor,
+              bias: Optional[torch.Tensor] = None,
+              x: Optional[torch.Tensor] = None):
+        self._check_scale_offset()
+        int_weight, _ = fake_quantize(weight, self.weight_scale, self.weight_offset)
+        return int_weight, bias
 
     def forward(self,
                 weight: torch.Tensor,
                 bias: Optional[torch.Tensor] = None,
                 x: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor]:
+
         _, dequant_weight, self.weight_scale, self.weight_offset = init_weight_quant_normal(
             weight,
             bits=self.cfg.bits,
@@ -60,17 +66,7 @@ class MinMaxWeightQuantizer(BaseWeightQuantizer):
         )
 
         return dequant_weight, bias
-
-
-@LINEAR_QUANTIZER_REGISTRY.register()
-class MinMaxLinearQuantizer(BaseLinearQuantizer):
-
-    def __init__(self, module: nn.Module, cfg: LinearQuantConfig):
-        super().__init__(module, cfg)
-
-    @staticmethod
-    def match(module: nn.Module, cfg: LinearQuantConfig) -> bool:
-        return isinstance(module, nn.Linear) and cfg.w_cfg.method == WeightQuantMethod.MINMAX
-
-    def _create_weight_quantizer(self, cfg: WeightQuantConfig) -> nn.Module:
-        return MinMaxWeightQuantizer(cfg)
+    
+    def _check_scale_offset(self):
+        if self.weight_scale is None or self.weight_offset is None:
+            raise RuntimeError("Weight scale and offset must be initialized before getting scale and offset")
