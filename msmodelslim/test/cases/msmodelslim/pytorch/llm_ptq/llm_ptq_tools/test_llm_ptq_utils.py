@@ -2,10 +2,12 @@
 # Copyright Huawei Technologies Co., Ltd. 2024-2024. All rights reserved.
 
 import pytest
-
 import torch
+from enum import Enum
+from unittest import TestCase
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType, QuantModelJsonDescription
+
 
 
 class TestQuantType:
@@ -229,3 +231,76 @@ class TestQuantModelJsonDescription:
                 quant_model_json_description=right_format_json_description,
                 quant_model_safetensor=right_format_json_safetensor
             )
+ 
+
+ # 针对change_fa_quant_type的单元测试
+class TestQuantModelJsonDescription(TestCase):
+    def test_change_fa_quant_type_success_w8a8(self):
+        # 测试W8A8类型启用FAQuant成功
+        model_quant_type = QuantType.W8A8
+        desc = QuantModelJsonDescription(model_quant_type, use_fa_quant=False)
+        desc.change_fa_quant_type(True)
+        self.assertEqual(
+            desc.quant_model_description[QuantModelJsonDescription.fa_quant_type_name],
+            QuantType.FAQuant
+        )
+
+    def test_change_fa_quant_type_success_w8a8_dynamic(self):
+        # 测试W8A8_DYNAMIC类型启用FAQuant成功
+        model_quant_type = QuantType.W8A8_DYNAMIC
+        desc = QuantModelJsonDescription(model_quant_type, use_fa_quant=False)
+        desc.change_fa_quant_type(True)
+        self.assertEqual(
+            desc.quant_model_description[QuantModelJsonDescription.fa_quant_type_name],
+            QuantType.FAQuant
+        )
+
+    def test_change_fa_quant_type_invalid_type_raises_error(self):
+        # 测试非W8A8/W8A8_DYNAMIC类型启用FAQuant时抛出异常
+        invalid_types = [
+            QuantType.W4A16,
+            QuantType.W8A16,
+            QuantType.FLOAT,
+            QuantType.UNKNOWN,
+            QuantType.KV8,
+            QuantType.NF4,
+            QuantType.W4A8_DYNAMIC
+        ]
+        for quant_type in invalid_types:
+            with self.subTest(quant_type=quant_type):
+                desc = QuantModelJsonDescription(quant_type, use_fa_quant=False)
+                with self.assertRaisesRegex(ValueError, "W8A8 quantization scenario"):
+                    desc.change_fa_quant_type(True)
+
+    def test_change_fa_quant_type_false_does_nothing(self):
+        # 测试use_fa_quant=False时不修改描述
+        model_quant_type = QuantType.W8A8
+        desc = QuantModelJsonDescription(model_quant_type, use_fa_quant=False)
+        # 确保初始状态没有FAQuant
+        self.assertNotIn(QuantModelJsonDescription.fa_quant_type_name, desc.quant_model_description)
+        # 调用False
+        desc.change_fa_quant_type(False)
+        self.assertNotIn(QuantModelJsonDescription.fa_quant_type_name, desc.quant_model_description)
+
+    def test_enable_fa_quant_after_initialization(self):
+        # 测试初始化后动态启用FAQuant
+        model_quant_type = QuantType.W8A8
+        desc = QuantModelJsonDescription(model_quant_type, use_fa_quant=False)
+        # 初始状态未启用
+        self.assertNotIn(QuantModelJsonDescription.fa_quant_type_name, desc.quant_model_description)
+        # 动态启用
+        desc.change_fa_quant_type(True)
+        self.assertEqual(
+            desc.quant_model_description[QuantModelJsonDescription.fa_quant_type_name],
+            QuantType.FAQuant
+        )
+
+    def test_disable_fa_quant_has_no_effect(self):
+        # 测试禁用FAQuant不会移除已存在的条目（当前代码逻辑）
+        model_quant_type = QuantType.W8A8
+        desc = QuantModelJsonDescription(model_quant_type, use_fa_quant=True)
+        # 确保已存在
+        self.assertIn(QuantModelJsonDescription.fa_quant_type_name, desc.quant_model_description)
+        # 尝试禁用（代码不会删除条目）
+        desc.change_fa_quant_type(False)
+        self.assertIn(QuantModelJsonDescription.fa_quant_type_name, desc.quant_model_description)
