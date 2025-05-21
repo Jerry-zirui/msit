@@ -25,12 +25,13 @@ spec:
       alpha: 0.6
       beta: 0.3
   calib_cfg:
+    w_bit: 8
+    a_bit: 8
     mm_tensor: False
     act_method: 3
-    disable_names:
-      - layers
-  calib_file: ../calib_lab/boolq.jsonl
-  anti_file: ../calib_lab/anti_prompt.jsonl
+    disable_names: []
+  calib_file: ../../calib_lab/boolq.jsonl
+  anti_file: ../../calib_lab/qwen2.5_w8a8_pdmix_anti_prompt.jsonl
   calib_save_params:
     save_type:
       - 'safe_tensor'

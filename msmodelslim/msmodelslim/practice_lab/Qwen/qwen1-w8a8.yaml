@@ -23,10 +23,12 @@ spec:
   anti_cfg:
     anti_method: m2
   calib_cfg:
+    w_bit: 8
+    a_bit: 8
     mm_tensor: False
     disable_names:
       - layers
-  calib_file: ../calib_lab/boolq.jsonl
+  calib_file: ../../calib_lab/boolq.jsonl
   calib_save_params:
     save_type:
       - 'safe_tensor'

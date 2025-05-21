@@ -22,6 +22,8 @@ spec:
     anti_method: "m4"
     dev_type: "npu"
   calib_cfg:
+    w_bit: 8
+    a_bit: 8
     mm_tensor: False
     disable_names: []
   

@@ -102,7 +102,7 @@ class SafeGenerator:
                 shutil.copyfile(src_filepath, dest_filepath)
 
     @staticmethod
-    def modify_config(model_dir, dest_dir, torch_dtype, quantize_type, args=None):
+    def modify_config(model_dir, dest_dir, torch_dtype, quantize_type, **kwargs):
         model_dir = get_valid_read_path(model_dir, is_dir=True, check_user_stat=False)
         src_config_filepath = os.path.join(model_dir, 'config.json')
         data = json_safe_load(src_config_filepath, check_user_stat=False)
@@ -112,32 +112,32 @@ class SafeGenerator:
         quant_description_data = json_safe_load(dest_quant_description_filepath, check_user_stat=False)
         data['torch_dtype'] = str(torch_dtype).split(".")[1]
         data['quantize'] = quantize_type
-        if args is not None:
+        if kwargs is not None:
             quantization_config = {
                 # 当is_lowbit为True，open_outlier为False时，group_size生效
-                'group_size': args.group_size if args.is_lowbit and not args.open_outlier else 0,
-                'kv_quant_type': "C8" if args.use_kvcache_quant else None,
-                "fa_quant_type": "FAQuant" if args.use_fa_quant else None,
-                'w_bit': args.w_bit,
-                'a_bit': args.a_bit,
-                'dev_type': args.device_type,
-                'fraction': args.fraction,
-                'act_method': args.act_method,
-                'co_sparse': args.co_sparse,
-                'anti_method': args.anti_method,
-                'disable_level': args.disable_level,
-                'do_smooth': args.do_smooth,
-                'use_sigma': args.use_sigma,
-                'sigma_factor': args.sigma_factor,
-                'is_lowbit': args.is_lowbit,
-                'mm_tensor': False,
-                'w_sym': args.w_sym,
-                'open_outlier': args.open_outlier,
-                'is_dynamic': args.is_dynamic
+                'group_size': kwargs.get("group_size", 0) if kwargs.get("is_lowbit", False) and not kwargs.get("open_outlier", True) else 0,
+                'kv_quant_type': "C8" if kwargs.get("use_kvcache_quant", False) else None,
+                "fa_quant_type": "FAQuant" if kwargs.get("use_fa_quant", False) else None,
+                'w_bit': kwargs.get("w_bit", 8),
+                'a_bit': kwargs.get("a_bit", 8),
+                'dev_type': kwargs.get("dev_type", "cpu"),
+                'fraction': kwargs.get("fraction", 0.01),
+                'act_method': kwargs.get("act_method", 1),
+                'co_sparse': kwargs.get("co_sparse", False),
+                'anti_method': kwargs.get("anti_method", ""),
+                'disable_level': kwargs.get("disable_level", "L0"),
+                'do_smooth': kwargs.get("do_smooth", False),
+                'use_sigma': kwargs.get("use_sigma", False),
+                'sigma_factor': kwargs.get("sigma_factor", 3.0),
+                'is_lowbit': kwargs.get("is_lowbit", False),
+                'mm_tensor': kwargs.get("mm_tensor", False),
+                'w_sym': kwargs.get("w_sym", True),
+                'open_outlier': kwargs.get("open_outlier", True),
+                'is_dynamic': kwargs.get("is_dynamic", False)
             }
-            if hasattr(args, 'pdmix') and args.pdmix:
-                quantization_config.update({"pdmix": args.pdmix})
-            if args.use_reduce_quant:
+            if hasattr(kwargs, 'pdmix') and kwargs.get("pdmix"):
+                quantization_config.update({"pdmix": kwargs.get("pdmix")})
+            if hasattr(kwargs, 'use_reduce_quant') and kwargs.get("use_reduce_quant"):
                 quantization_config.update({"reduce_quant_type": "per_channel"})
             quant_description_data.update(quantization_config)
             data['quantization_config'] = quant_description_data

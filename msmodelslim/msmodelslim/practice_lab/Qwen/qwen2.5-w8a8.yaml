@@ -3,7 +3,7 @@ metadata:
   config_id: qwen2.5-w8a8
   score: 90
   verified_model_types:
-    - Qwen2.5-7B
+    - Qwen2.5-7B-Instruct
     - Qwen2.5-13B
     - Qwen2.5-32B
   label:
@@ -20,6 +20,8 @@ spec:
     trust_remote_code: True
     low_cpu_mem_usage: True
   calib_cfg:
+    w_bit: 8
+    a_bit: 8
     mm_tensor: False
     disable_names:
       - 'lm_head'
@@ -27,6 +29,7 @@ spec:
       - 'model.layers.1.mlp.down_proj'
       - 'model.layers.2.mlp.down_proj'
       - 'model.layers.3.mlp.down_proj'
+      - 'model.layers.4.mlp.down_proj'
       - 'model.layers.5.mlp.down_proj'
       - 'model.layers.6.mlp.down_proj'
       - 'model.layers.7.mlp.down_proj'
@@ -50,7 +53,7 @@ spec:
       - 'model.layers.25.mlp.down_proj'
       - 'model.layers.26.mlp.down_proj'
       - 'model.layers.27.mlp.down_proj'
-  calib_file: ../calib_lab/boolq.jsonl
+  calib_file: ../../calib_lab/boolq.jsonl
   calib_save_params:
     save_type:
       - 'safe_tensor'

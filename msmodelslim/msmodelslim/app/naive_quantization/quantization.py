@@ -1,5 +1,6 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import functools
+import os
 
 import torch
 import torch.nn.functional as F
@@ -101,6 +102,7 @@ class Quantization:
         self.hook_registry = HookRegistry()
         self.hook_registry.register("convert_dtype", "deepseekv2", convert_model)
         self.hook_registry.register("post_quantization", "deepseekv2", add_safetensors_func)
+        self.hook_registry.register("customized_hook_ds", "deepseekv2", custom_hook)
 
     def quant_process(self, config_task: ConfigTask):
         set_logger_level("info")
@@ -139,7 +141,8 @@ class Quantization:
         dtype = auto_config.torch_dtype if device_type == 'npu' else torch.float32
 
         tokenizer = safe_generator.get_tokenizer_from_pretrained(model_path, **tokenizer_cfg)
-        model = safe_generator.get_model_from_pretrained(model_path=model_path, device_map=device_map, torch_dtype=dtype, **model_cfg)
+        model = safe_generator.get_model_from_pretrained(model_path=model_path, device_map=device_map,
+                                                         torch_dtype=dtype, **model_cfg)
 
         convert_dtype = self.hook_registry.get("convert_dtype", auto_config.model_type)
         if convert_dtype is not None:
@@ -151,19 +154,22 @@ class Quantization:
         anti_path = config_task.specific.anti_file
         calib_path = config_task.specific.calib_file
         batch_size = config_task.specific.batch_size
+        cur_dir = os.path.dirname(os.path.abspath(__file__))
 
         calib_data = None
-        
+
         if calib_path is not None:
+            calib_path = os.path.abspath(os.path.join(cur_dir, calib_path))
             calib_path = get_valid_read_path(calib_path, "jsonl", is_dir=False)
             calib_prompt = safe_generator.load_jsonl(calib_path)
             calib_data = get_tokenized_data(tokenizer, calib_prompt, device=model.device)
-        
+
         anti_data = calib_data
 
         if anti_path is not None:
-            anti_file = get_valid_read_path(anti_path, "jsonl", is_dir=False)
-            anti_prompt = safe_generator.load_jsonl(anti_file)
+            anti_path = os.path.abspath(os.path.join(cur_dir, anti_path))
+            anti_path = get_valid_read_path(anti_path, "jsonl", is_dir=False)
+            anti_prompt = safe_generator.load_jsonl(anti_path)
             anti_data = get_batch_tokenized_data(tokenizer, anti_prompt, batch_size, device=model.device)
 
         if anti_cfg is not None:
@@ -189,16 +195,34 @@ class Quantization:
 
         calibrator.save(output_path=save_path, **calib_save_params)
 
-        custom_hooks = {
-            'config.json': functools.partial(modify_config_json, custom_hook=custom_hook)
-        }
-        copy_config_files(input_path=model_path, output_path=save_path, quant_config=calib_cfg,
-                          custom_hooks=custom_hooks)
+        # handle config
+        customized_hook_ds = self.hook_registry.get("customized_hook_ds", auto_config.model_type)
+        if customized_hook_ds is not None:
+            custom_hooks = {
+                'config.json': functools.partial(modify_config_json, custom_hook=customized_hook_ds)
+            }
+            copy_config_files(input_path=model_path, output_path=save_path, quant_config=calib_cfg,
+                              custom_hooks=custom_hooks)
+        else:
+            w_bit = calib_cfg.w_bit
+            a_bit = calib_cfg.a_bit
+            quant_type = f"w{w_bit}a{a_bit}"
+            is_sparseCompress = w_bit == 4 and a_bit == 8 and (calib_cfg.co_sparse or calib_cfg.is_lowbit)
+            if is_sparseCompress:
+                quant_type = "w8a8s"
+            is_w8a8_dynamic = w_bit == 8 and a_bit == 8 and calib_cfg.is_dynamic
+            if is_w8a8_dynamic:
+                quant_type = "w8a8_dynamic"
+            if calib_cfg.model_quant_type == "W4A8_DYNAMIC":
+                quant_type = "w4a8_dynamic"
 
-        # TODO: 参数需要调整
-        # safe_generator.modify_config(model_path, save_path, auto_config.torch_dtype,
-        #             args.quant_type, args)
-        # safe_generator.copy_tokenizer_files(model_path, save_path)
+            config_map = config_task.specific.calib_cfg
+            if anti_cfg is not None:
+                config_map.update(config_task.specific.anti_cfg)
+            safe_generator.modify_config(model_path, save_path, auto_config.torch_dtype,
+                                         quant_type, **config_map)
+            safe_generator.copy_tokenizer_files(model_path, save_path)
+
         pbar.update(1)
 
         # deepseek-v2 add safetensors

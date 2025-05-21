@@ -25,7 +25,7 @@ torch.npu.set_compile_mode(jit_compile=False)
 config = RARopeCompressConfig(induction_head_ratio=0.14, echo_head_ratio=0.01)
  
 save_path = "./win.pt" 
-model_path = "/home/wgw/Meta-LLaMa-3.1-70B-Instruct/"
+model_path = "/home/wgw/Meta-Llama-3.1-70B-Instruct/"
  
 model = AutoModelForCausalLM.from_pretrained(
         pretrained_model_name_or_path=model_path,

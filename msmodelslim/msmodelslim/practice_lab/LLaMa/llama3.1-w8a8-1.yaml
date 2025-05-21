@@ -19,13 +19,23 @@ spec:
   model_cfg:
     trust_remote_code: True
     low_cpu_mem_usage: True
+  anti_cfg:
+    w_bit: 8
+    a_bit: 8
+    w_sym: True
+    anti_method: m1
   calib_cfg:
+    w_bit: 8
+    a_bit: 8
+    act_method: 1
+    dev_id: 0
     mm_tensor: False
     disable_names:
       - 'model.layers.0.mlp.down_proj'
       - 'model.layers.1.mlp.down_proj'
       - 'model.layers.2.mlp.down_proj'
       - 'model.layers.3.mlp.down_proj'
+      - 'model.layers.4.mlp.down_proj'
       - 'model.layers.5.mlp.down_proj'
       - 'model.layers.6.mlp.down_proj'
       - 'model.layers.7.mlp.down_proj'
@@ -53,7 +63,7 @@ spec:
       - 'model.layers.29.mlp.down_proj'
       - 'model.layers.30.mlp.down_proj'
       - 'model.layers.31.mlp.down_proj'
-  calib_file: ../calib_lab/boolq.jsonl
+  calib_file: ../../calib_lab/boolq.jsonl
   calib_save_params:
     save_type:
       - 'safe_tensor'

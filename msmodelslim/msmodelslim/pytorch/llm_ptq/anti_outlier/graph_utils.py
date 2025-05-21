@@ -61,7 +61,7 @@ def input_to_cpu(ipt):
 
 
 def get_module_name_list(dag, model_type):
-    if model_type.title() == "LLaMa":
+    if model_type.title() == "Llama":
         attn_list, proj_list, mhsa_ln_list = dag.get_llama_mhsa_ln_pattern()
         ffn_list, ffn_ln_list = dag.get_llama_ffn_ln_pattern()
     else:
