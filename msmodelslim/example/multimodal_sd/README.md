@@ -23,15 +23,15 @@
 - 具体环境配置请参考[使用说明](../../README.md)
 - 当前多模态生成模型统一接口依赖于pydantic库
   - pip install pydantic
-- SD3-Medium依赖于diffusers库，可通过
-  - pip install -U diffusers安装
+- SD3-Medium依赖于diffusers库
+  - pip install -U diffusers
 - Open-Sora-Plan v1.2相关环境配置参考[MindIE/open_sora_planv1_2](https://modelers.cn/models/MindIE/open_sora_planv1_2)
   - pip install -r requirements.txt
   - pip install huggingface_hub==0.25.2
 - Flux.1-dev相关环境配置参考[MindIE/FLUX.1-dev](https://modelers.cn/models/MindIE/FLUX.1-dev)
   - pip install -r requirements.txt
 - HunyuanVideo相关环境配置参考[MindIE/hunyuan_video](https://modelers.cn/models/MindIE/hunyuan_video)
-- - pip install -r requirements.txt
+  - pip install -r requirements.txt
 
 ## 使用案例
 使用量化前，需要加载模型和校准数据，其中加载模型依赖于diffusers库（如SD3）或多模态生成模型[魔乐社区](https://modelers.cn/models/)推理工程仓（如Open-Sora-Plan v1.2、Flux.1-dev、HunyuanVideo）
@@ -43,11 +43,12 @@
 当前仅支持对多模态生成模型pipeline的transformer部分进行W8A8静态量化
 #### SD3-Medium
 校准数据的dump生成可参考[SD3校准数据获取方式](../../msmodelslim/pytorch/quant/ptq_tools/readme.md#%E6%A0%A1%E5%87%86%E6%95%B0%E6%8D%AE%E8%8E%B7%E5%8F%96%E6%96%B9%E5%BC%8F)
+
+示例代码如下：
 ```python
 # 导入模型库
 from diffusers import StableDiffusion3Pipeline
 import torch
-from tqdm import tqdm as tqdm
 from msmodelslim.quant.session.session import quant_model, SessionConfig
 from msmodelslim.quant.session.session import M4ProcessorConfig, W8A8ProcessorConfig, W8A8QuantConfig, SaveProcessorConfig
 
@@ -92,6 +93,8 @@ quant_model(model, session_cfg)
 
 #### Open-Sora-Plan v1.2
 Open-Sora-Plan v1.2的推理量化依赖于推理工程仓：[MindIE/open_sora_planv1_2](https://modelers.cn/models/MindIE/open_sora_planv1_2)，根据该工程仓完成配置后，在[inference.py](https://modelers.cn/models/MindIE/open_sora_planv1_2/blob/main/inference.py)中指定代码中间添加以下内容即可完成量化和推理，其中校准数据需要提前dump生成。
+
+示例代码如下：
 ```python
 # 开头添加import
 from msmodelslim.quant.session.session import quant_model, SessionConfig
