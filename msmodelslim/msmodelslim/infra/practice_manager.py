@@ -8,10 +8,9 @@ from pathlib import Path
 
 from ascend_utils.common.security import get_valid_read_path
 from msmodelslim import logger
-from msmodelslim.infra.practice_data import ConfigTask, CustomizedParams, Metadata, load_specific_config
-from msmodelslim.utils.yaml_database import YamlDatabase
+from msmodelslim.app.naive_quantization.practice_data import ConfigTask, CustomizedParams, Metadata, load_specific_config
 from msmodelslim.app.naive_quantization.practice_interface import NaiveQuantizationInterface
-from msmodelslim.app.auto_tuning.practice_interface import AutoTuningInterface
+from msmodelslim.utils.yaml_database import YamlDatabase
 
 supported_quant_types = ["w4a16", "w4a8", "w8a16", "w8a8", "w8a8s", "w8a8c8"]
 
@@ -47,7 +46,7 @@ def add_customized_config(config: ConfigTask, **kwargs) -> ConfigTask:
     return config
 
 
-class NaiveQuantization(AutoTuningInterface, NaiveQuantizationInterface, ABC):
+class NaiveQuantization(NaiveQuantizationInterface, ABC):
     def __init__(self, config_dir: Path):
         self.sorted_task: Dict[str, List[ConfigTask]] = {}  # [modelType] -> List[ConfigTask]
         self.config_by_model_type: Dict[str, YamlDatabase] = {}
@@ -128,10 +127,6 @@ class NaiveQuantization(AutoTuningInterface, NaiveQuantizationInterface, ABC):
         confirm_to_continue(prompt=f"No matching configuration found for model_type={model_type}")
         config = self.get_task_by_path(self.default_config_path)
         return add_customized_config(config, **kwargs)
-
-    def add_task(self, config_path: str) -> bool:
-        # TODO: to be realized
-        return True
 
     def get_task_by_name(self, model_type, config_id: str) -> ConfigTask:
         if not self.check_model_type(model_type):

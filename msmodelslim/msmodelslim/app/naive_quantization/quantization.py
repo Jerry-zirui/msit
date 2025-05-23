@@ -13,7 +13,7 @@ from msmodelslim.tools.convert_fp8_to_bf16 import auto_convert_model_fp8_to_bf16
 from msmodelslim.tools.add_safetensors import add_safetensors
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
-from msmodelslim.infra.practice_data import ConfigTask
+from msmodelslim.app.naive_quantization.practice_data import ConfigTask
 from msmodelslim.utils.safe_utils import SafeGenerator
 from ascend_utils.common.security import get_valid_read_path
 

@@ -58,5 +58,5 @@ def load_specific_config(yaml_spec: dict) -> QuantizationConfig:
     config.calib_save_params = yaml_spec.get('calib_save_params', {})
     config.batch_size = yaml_spec.get('batch_size', 4)
     config.anti_file = yaml_spec.get('anti_file', None)
-    config.calib_file = yaml_spec.get('calib_file', '../../example/common/teacher_qualification.jsonl')
+    config.calib_file = yaml_spec.get('calib_file', '../../../example/common/teacher_qualification.jsonl')
     return config
