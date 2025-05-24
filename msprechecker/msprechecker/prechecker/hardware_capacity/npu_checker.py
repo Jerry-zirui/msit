@@ -13,12 +13,15 @@
 # limitations under the License.
 import os
 
-import torch
-import yaml
-
 from msprechecker.prechecker.register import PrecheckerBase, show_check_result, CheckResult
-from msprechecker.prechecker.utils import logger, SimpleProgressBar
+from msprechecker.prechecker.utils import logger, SimpleProgressBar, yaml_safe_load
 from msprechecker.prechecker.hardware_capacity.time_analyze import TimeAnalyze
+
+try:
+    import torch
+except ImportError:
+    logger.warning("torch not available, skipping NPUChecker")
+    torch = None
 
 try:
     import torch_npu
@@ -31,11 +34,14 @@ class NPUChecker(PrecheckerBase):
 
     @classmethod
     def npu_matmul(cls, npu_id):
+        if torch is None or torch_npu is None:
+            return
+
         # 读取矩阵参数
         env_check_dir = os.path.dirname(__file__)
         yaml_file = os.path.join(env_check_dir, "matmul_shape.yaml")
         with open(yaml_file, "r") as f:
-            shape_dict = yaml.safe_load(f)
+            shape_dict = yaml_safe_load(f)
         batch_size = shape_dict["npu_check"]["batch_size"]
         seq_len = shape_dict["npu_check"]["seq_len"]
         hidden_size = shape_dict["npu_check"]["hidden_size"]
@@ -50,7 +56,7 @@ class NPUChecker(PrecheckerBase):
 
     def collect_env(self, **kwargs):
         output = {}
-        if torch_npu is None:
+        if torch is None or torch_npu is None:
             return output
         device_ids = torch_npu.npu.device_count()
         for device_id in SimpleProgressBar(range(device_ids)):

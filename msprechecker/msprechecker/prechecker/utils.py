@@ -23,6 +23,11 @@ import time
 import re
 from collections import namedtuple
 
+try:
+    from yaml import safe_load as yaml_safe_load
+except ImportError:
+    from msprechecker.prechecker.simple_yaml_parser import parse_yaml as yaml_safe_load
+
 _RUN_MODES = ["precheck", "dump", "compare", "distribute_compare"]
 RUN_MODES = namedtuple("RUN_MODES", _RUN_MODES)(*_RUN_MODES)
 _CHECKER_TYPES = ["basic", "hccl", "model", "hardware", "all"]
