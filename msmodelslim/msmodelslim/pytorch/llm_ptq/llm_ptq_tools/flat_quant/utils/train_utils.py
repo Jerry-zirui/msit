@@ -11,13 +11,13 @@ import functools
 from safetensors.torch import save_model, load_model
 from tqdm import tqdm
 from accelerate import dispatch_model
-from flat_quant.utils import args_utils, data_utils
-from flat_quant.utils.flat_linear import FakeQuantizedLinearConfig
-from flat_quant.models.llama import LlamaStructureBridge
-from flat_quant.processors.flat_quant import quantize_model, mix_quantize_model
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils import args_utils, data_utils
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.flat_linear import FakeQuantizedLinearConfig
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.llama import LlamaStructureBridge
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model, mix_quantize_model
 from contextlib import nullcontext
-from flat_quant.utils.model_utils import LayerRuner
-from flat_quant.processors.flat_quant import get_trainable_parameters
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import LayerRuner
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import get_trainable_parameters
 
 def empty_cache():
     if npu_available:

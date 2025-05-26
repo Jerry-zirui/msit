@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-from flat_quant.utils.function_utils import get_init_weight, get_inverse
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.function_utils import get_init_weight, get_inverse
 
 
 def kronecker_matmul(x, hadL, hadR):

@@ -3,8 +3,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .quant_utils import WeightQuantizer, ActivationQuantizer
-from .trans_utils import kronecker_matmul
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import WeightQuantizer, ActivationQuantizer
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.trans_utils import kronecker_matmul
 
 class ForwardMode(Enum):
     ORG = "org"
