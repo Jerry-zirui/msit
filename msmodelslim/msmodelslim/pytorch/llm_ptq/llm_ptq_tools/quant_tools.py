@@ -229,9 +229,12 @@ class Calibrator(object):
                 self.all_tensors = None
 
         try:
-            self.model = self.quantize(model)
-            if self.calib_data:
-                self.enable_quant()
+            if self.cfg.model_quant_type == QuantType.W4A4_DYNAMIC:
+                pass
+            else:
+                self.model = self.quantize(model)
+                if self.calib_data:
+                    self.enable_quant()
         except Exception as e:
             raise Exception("Please check the model and configuration.", e) from e
         self.logger.info("Quantizer initialized successful!")
@@ -922,6 +925,11 @@ class Calibrator(object):
         ret = fp_weight, device, scale, offset, round_opt
         return ret
 
+    def run_training_mode(self):
+        from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.train_utils import train_quant_layer, TrainQuantLayerArgs
+        args = TrainQuantLayerArgs()
+        train_quant_layer(self.model, self.cfg, self.logger, self.calib_data)
+ 
     def _run(self, calib_amp=5, int_infer=False):
         if not isinstance(calib_amp, int) or calib_amp < 1:
             raise TypeError("`calib_amp` should be an integer greater than 0 and not exceeding the "
@@ -930,7 +938,10 @@ class Calibrator(object):
         self.logger.info("Calibration start!")
         self.model.eval()
         if self.calib_data:
-            if self.cfg.calib_mode == 0:
+            if self.cfg.model_quant_mode == QuantType.W4A4_DYNAMIC:
+                self.run_training_mode()
+                return
+            elif self.cfg.calib_mode == 0:
                 with torch.no_grad():
                     if getattr(self.cfg, 'use_timestep_quant', False):
                         timestep_utils.run_calib_timestep(self.model, self.calib_data, self.cfg)
