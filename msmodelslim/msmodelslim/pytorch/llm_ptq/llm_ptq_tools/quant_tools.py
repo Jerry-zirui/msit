@@ -938,7 +938,7 @@ class Calibrator(object):
         self.logger.info("Calibration start!")
         self.model.eval()
         if self.calib_data:
-            if self.cfg.model_quant_mode == QuantType.W4A4_DYNAMIC:
+            if self.cfg.model_quant_type == QuantType.W4A4_DYNAMIC:
                 self.run_training_mode()
                 return
             elif self.cfg.calib_mode == 0:
