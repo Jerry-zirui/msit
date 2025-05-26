@@ -52,6 +52,12 @@ using aclmdlDestroyDescFuncType = aclError (*)(aclmdlDesc *);
 using aclrtDestroyContextFuncType = aclError (*)(aclrtContext);
 using aclrtResetDeviceFuncType = aclError (*)(int32_t);
 
+using aclmdlInitDumpFuncType = aclError (*)();
+using aclmdlSetDumpFuncType = aclError (*)(const char *);
+using aclmdlFinalizeDumpFuncType = aclError (*)();
+using acldumpRegCallbackFuncType = aclError(*)(AclDumpCallbackFuncType, int32_t);
+using acldumpUnregCallbackFuncType = void(*)();
+
 static aclInitFuncType aclInitFunc = nullptr;
 static aclrtSetDeviceFuncType aclrtSetDeviceFunc = nullptr;
 static aclrtCreateContextFuncType aclrtCreateContextFunc = nullptr;
@@ -81,6 +87,12 @@ static aclmdlUnloadFuncType aclmdlUnloadFunc = nullptr;
 static aclmdlDestroyDescFuncType aclmdlDestroyDescFunc = nullptr;
 static aclrtDestroyContextFuncType aclrtDestroyContextFunc = nullptr;
 static aclrtResetDeviceFuncType aclrtResetDeviceFunc = nullptr;
+
+static aclmdlInitDumpFuncType aclmdlInitDumpFunc = nullptr;
+static aclmdlSetDumpFuncType aclmdlSetDumpFunc = nullptr;
+static aclmdlFinalizeDumpFuncType aclmdlFinalizeDumpFunc = nullptr;
+static acldumpRegCallbackFuncType acldumpRegCallbackFunc = nullptr;
+static acldumpUnregCallbackFuncType acldumpUnregCallbackFunc = nullptr;
 
 const std::map<const char *, void **> functionMap = {
     {"aclInit", reinterpret_cast<void **>(&aclInitFunc)},
@@ -112,6 +124,11 @@ const std::map<const char *, void **> functionMap = {
     {"aclmdlDestroyDesc", reinterpret_cast<void **>(&aclmdlDestroyDescFunc)},
     {"aclrtDestroyContext", reinterpret_cast<void **>(&aclrtDestroyContextFunc)},
     {"aclrtResetDevice", reinterpret_cast<void **>(&aclrtResetDeviceFunc)},
+    {"aclmdlInitDump", reinterpret_cast<void **>(&aclmdlInitDumpFunc)},
+    {"aclmdlSetDump", reinterpret_cast<void **>(&aclmdlSetDumpFunc)},
+    {"aclmdlFinalizeDump", reinterpret_cast<void **>(&aclmdlFinalizeDumpFunc)},
+    {"acldumpRegCallback", reinterpret_cast<void **>(&acldumpRegCallbackFunc)},
+    {"acldumpUnregCallback", reinterpret_cast<void **>(&acldumpUnregCallbackFunc)},
 };
 
 AclApi &AclApi::GetInstance()
@@ -425,6 +442,51 @@ aclError AclApi::ACLAPI_AclRtResetDevice(int32_t deviceId)
         throw std::runtime_error("API aclrtResetDevice does not have a definition.");
     }
     return aclrtResetDeviceFunc(deviceId);
+}
+
+aclError AclApi::ACLAPI_AclInitDump()
+{
+    if (aclmdlInitDumpFunc == nullptr)
+    {
+        throw std::runtime_error("API aclmdlInitDump does not have a definition.");
+    }
+    return aclmdlInitDumpFunc();
+}
+
+aclError AclApi::ACLAPI_AclSetDump(const char *dumpCfgPath)
+{
+    if (aclmdlSetDumpFunc == nullptr)
+    {
+        throw std::runtime_error("API aclmdlSetDump does not have a definition.");
+    }
+    return aclmdlSetDumpFunc(dumpCfgPath);
+}
+
+aclError AclApi::ACLAPI_AclFinalizeDump()
+{
+    if (aclmdlFinalizeDumpFunc == nullptr)
+    {
+        throw std::runtime_error("API aclmdlFinalizeDump does not have a definition.");
+    }
+    return aclmdlFinalizeDumpFunc();
+}
+
+aclError AclApi::ACLAPI_AclDumpRegCallBack(AclDumpCallbackFuncType messageCallback, int32_t flag)
+{
+    if (acldumpRegCallbackFunc == nullptr)
+    {
+        throw std::runtime_error("API acldumpRegCallback does not have a definition.");
+    }
+    return acldumpRegCallbackFunc(messageCallback, flag);
+}
+
+void AclApi::ACLAPI_AclDumpUnregCallBack()
+{
+    if (acldumpUnregCallbackFunc == nullptr)
+    {
+        throw std::runtime_error("API acldumpUnregCallback does not have a definition.");
+    }
+    acldumpUnregCallbackFunc();
 }
 
 }

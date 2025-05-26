@@ -12,8 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from msit.module.probe.components.dumper_acl import ACLDumperComp
 from msit.module.probe.components.dumper_atb import AtbActuatorComp
 from msit.module.probe.components.dumper_caffe import CaffeActuatorComp, CaffeDumperComp, CaffeWriterComp
+from msit.module.probe.components.dumper_om import OmActuatorComp, OmWriterComp
 from msit.module.probe.components.dumper_onnx import OnnxActuatorComp, OnnxDumperComp, OnnxWriterComp
 from msit.module.probe.components.dumper_tf import (
     FrozenGraphActuatorCompCPU,
@@ -22,4 +24,3 @@ from msit.module.probe.components.dumper_tf import (
     FrozenGraphSetGECompNPU,
     FrozenGraphWriterCompCPU,
 )
-from msit.module.probe.components.dumper_om import OmActuatorComp

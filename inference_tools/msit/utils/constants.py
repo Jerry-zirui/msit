@@ -58,6 +58,7 @@ class PathConst:
     SIZE_20M = 20_971_520  # 20 * 1024 * 1024
     SIZE_500M = 524_288_000  # 500 * 1024 * 1024
     SIZE_2G = 2_147_483_648  # 2 * 1024 * 1024 * 1024
+    SIZE_4G = 4_294_967_296  # 4* 1024 * 1024 * 1024
     SIZE_10G = 10_737_418_240  # 10 * 1024 * 1024 * 1024
     SIZE_30G = 32_212_254_720  # 30 * 1024 * 1024 * 1024
     SIZE_50G = 53_687_091_200  # 50 * 1024 * 1024 * 1024
@@ -126,6 +127,9 @@ class CompConst:
     ATB_ACTUATOR_COMP = "ATBActuatorComp"
 
     OM_ACTUATOR_COMP = "OmActuatorComp"
+    OM_WRITER_COMP = "OmWriterComp"
+
+    ACL_DUMPER_COMP = "ACLDumperComp"
 
 
 class CfgConst:

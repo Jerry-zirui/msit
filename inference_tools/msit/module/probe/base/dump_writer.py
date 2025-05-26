@@ -19,7 +19,7 @@ from inspect import stack
 from msit.common.dirs import DirPool
 from msit.common.stat import DataStat
 from msit.utils.constants import CfgConst, DumpConst, PathConst
-from msit.utils.io import save_json, save_npy
+from msit.utils.io import save_bin, save_json, save_npy
 from msit.utils.log import get_current_timestamp, logger
 from msit.utils.path import MsitPath, join_path
 from msit.utils.toolkits import get_valid_name
@@ -61,17 +61,15 @@ class WriterDump(ABC):
         return attr
 
     @staticmethod
-    def _generate_path(tensor_dir, tensor_name):
+    def _generate_path(tensor_dir, tensor_name, suffix=PathConst.SUFFIX_NPY):
         tensor_path = MsitPath(
-            join_path(tensor_dir, tensor_name), PathConst.FILE, "w", size_limitation=None, suffix=PathConst.SUFFIX_NPY
+            join_path(tensor_dir, tensor_name), PathConst.FILE, "w", size_limitation=None, suffix=suffix
         ).check(path_exist=False)
         return tensor_path
 
     @staticmethod
-    def _generate_name(name, in_out, node_id):
-        name = ".".join(
-            [str(get_current_timestamp(False, True)), get_valid_name(name), in_out, str(node_id) + PathConst.SUFFIX_NPY]
-        )
+    def _generate_name(name, in_out, node_id, suffix=PathConst.SUFFIX_NPY):
+        name = ".".join([str(get_current_timestamp(False, True)), get_valid_name(name), in_out, str(node_id) + suffix])
         return name
 
     @staticmethod
@@ -183,3 +181,7 @@ class WriterDump(ABC):
         file_name = self._generate_name(name, in_out, ind)
         self.tensor_path = self._generate_path(DirPool.get_tensor_dir(), file_name)
         save_npy(npy_data, self.tensor_path)
+
+    def _save_bytes_data(self, name, bytes_data):
+        self.tensor_path = self._generate_path(DirPool.get_tensor_dir(), name, suffix="")
+        save_bin(bytes_data, self.tensor_path)

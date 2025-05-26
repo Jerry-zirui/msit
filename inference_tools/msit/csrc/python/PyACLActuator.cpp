@@ -19,6 +19,8 @@
 
 namespace MSIT_C {
 
+static PyObject* pyCallBack = nullptr;
+
 PyDoc_STRVAR(ACLInferfaceModuleDoc,
     "The part of the module acl actuator that is implemented in CXX.\n\
 ...");
@@ -594,6 +596,102 @@ static PyObject *AclApi_AclRtResetDevice(PyObject *module, PyObject *arg)
     return PyLong_FromLong(ret);
 }
 
+static PyObject *AclApi_AclInitDump(PyObject *module)
+{
+    int ret = CALL_ACL_API(AclInitDump);
+    return PyLong_FromLong(ret);
+}
+
+static PyObject *AclApi_AclSetDump(PyObject *module, PyObject *arg)
+{
+    int ret = -1;
+    if (!PyUnicode_Check(arg))
+    {
+        PyErr_SetString(PyExc_TypeError, "\"dump config path\" should be a string.");
+        return PyLong_FromLong(ret);
+    }
+
+    const char *path = PyUnicode_AsUTF8(arg);
+    if (path == nullptr)
+    {
+        return PyLong_FromLong(ret);
+    }
+
+    ret = CALL_ACL_API(AclSetDump, path);
+    return PyLong_FromLong(ret);
+}
+
+static PyObject *AclApi_AclFinalizeDump(PyObject *module)
+{
+    int ret = CALL_ACL_API(AclFinalizeDump);
+    return PyLong_FromLong(ret);
+}
+
+static int32_t CppToPyCallBack(const acldumpChunk* chunk, int32_t len)
+{
+    if (!pyCallBack || !chunk)
+    {
+        return 0;
+    }
+
+    if (!PyCallable_Check(pyCallBack))
+    {
+        PyErr_SetString(PyExc_TypeError, "callback func must can be call.");
+        return 0;
+    }
+    
+    PyObject* pyChunk = PyDict_New();
+    PyDict_SetItemString(pyChunk, "file_name", PyUnicode_FromString(chunk->fileName));
+    PyDict_SetItemString(pyChunk, "buf_len", PyLong_FromUnsignedLong(chunk->bufLen));
+    PyDict_SetItemString(pyChunk, "is_last_chunk", PyLong_FromUnsignedLong(chunk->isLastChunk));
+    PyDict_SetItemString(pyChunk, "offset", PyLong_FromLongLong(chunk->offset));
+    PyDict_SetItemString(pyChunk, "flag", PyLong_FromLong(chunk->flag));
+    PyDict_SetItemString(pyChunk, "data_buf", PyBytes_FromStringAndSize(
+                            reinterpret_cast<const char*>(chunk->dataBuf), chunk->bufLen));
+    
+    PyObject* args = Py_BuildValue("(Oi)", pyChunk, PyLong_FromLong(len));
+    PyObject* result = PyObject_CallObject(pyCallBack, args);
+    
+    Py_XDECREF(args);
+    Py_XDECREF(result);
+    Py_XDECREF(pyChunk);
+    return 0;
+}
+
+static PyObject *AclApi_AclDumpRegCallBack(PyObject *module, PyObject *args)
+{
+    PyObject* callback;
+    int flag;
+    int ret = -1;
+    
+    if (!PyArg_ParseTuple(args, "Oi", &callback, &flag))
+    {
+        Py_RETURN_NONE;
+    }
+
+    if (!PyCallable_Check(callback))
+    {
+        PyErr_SetString(PyExc_TypeError, "callback func must can be call.");
+        Py_RETURN_NONE;
+    }
+    
+    Py_XDECREF(pyCallBack);
+    pyCallBack = callback;
+    Py_INCREF(pyCallBack);
+    
+    ret = CALL_ACL_API(AclDumpRegCallBack, CppToPyCallBack, flag);
+    
+    return PyLong_FromLong(ret);
+}
+
+static PyObject *AclApi_AclDumpUnregCallBack(PyObject *module)
+{
+    CALL_ACL_API(AclDumpUnregCallBack);
+    Py_INCREF(pyCallBack);
+    pyCallBack = nullptr;
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef ACLActuatorMethods[] = {
     {"init", reinterpret_cast<PyCFunction>(AclApi_AclInit), METH_NOARGS, nullptr},
     {"rt_set_device", reinterpret_cast<PyCFunction>(AclApi_AclRtSetDevice), METH_O, nullptr},
@@ -624,6 +722,11 @@ static PyMethodDef ACLActuatorMethods[] = {
     {"destroy_desc", reinterpret_cast<PyCFunction>(AclApi_AclMdlDestroyDesc), METH_VARARGS, nullptr},
     {"rt_destroy_context", reinterpret_cast<PyCFunction>(AclApi_AclRtDestroyContext), METH_VARARGS, nullptr},
     {"rt_reset_device", reinterpret_cast<PyCFunction>(AclApi_AclRtResetDevice), METH_O, nullptr},
+    {"init_dump", reinterpret_cast<PyCFunction>(AclApi_AclInitDump), METH_NOARGS, nullptr},
+    {"set_dump", reinterpret_cast<PyCFunction>(AclApi_AclSetDump), METH_O, nullptr},
+    {"finalize_dump", reinterpret_cast<PyCFunction>(AclApi_AclFinalizeDump), METH_NOARGS, nullptr},
+    {"dump_reg_callback", reinterpret_cast<PyCFunction>(AclApi_AclDumpRegCallBack), METH_VARARGS, nullptr},
+    {"dump_unreg_callback", reinterpret_cast<PyCFunction>(AclApi_AclDumpUnregCallBack), METH_NOARGS, nullptr},
     {nullptr, nullptr, 0, nullptr}};
 
 static struct PyModuleDef g_ACLActuatorModule = {

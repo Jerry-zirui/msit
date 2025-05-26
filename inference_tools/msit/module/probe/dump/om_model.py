@@ -13,9 +13,9 @@
 # limitations under the License.
 
 from msit.lib.msit_c import acl
-from msit.module.probe.base import OfflineModelActuator
-from msit.module.probe.dump.acl_manager import ACLConst, acl_resource_manager
-from msit.utils.constants import MsgConst
+from msit.module.probe.base import OfflineModelActuator, WriterDump
+from msit.module.probe.dump.acl_manager import ACLConst
+from msit.utils.constants import DumpConst, MsgConst
 from msit.utils.exceptions import MsitException
 from msit.utils.io import load_om_model
 from msit.utils.log import logger
@@ -24,10 +24,8 @@ _BUFFER_METHOD_MAP = {"input": acl.get_input_size_by_index, "output": acl.get_ou
 
 
 class OmModelActuator(OfflineModelActuator):
-    def __init__(self, model_path, input_shape, input_path, device_id, **kwargs):
+    def __init__(self, model_path, input_shape, input_path, **kwargs):
         super().__init__(model_path, input_shape, input_path, **kwargs)
-        self.device_id = device_id
-
         self.ptr_model_desc = None
         self.ptr_input_dataset = None
         self.ptr_output_dataset = None
@@ -38,7 +36,6 @@ class OmModelActuator(OfflineModelActuator):
 
         self.input_ptr_size = []
         self.output_ptr_size = []
-        acl_resource_manager.initlize(device_id)
 
     def load_model(self):
         self.model_id = load_om_model(self.model_path)
@@ -69,7 +66,6 @@ class OmModelActuator(OfflineModelActuator):
         self._run()
         self._destroy_data_buffer()
         self._destroy_resource()
-        acl_resource_manager.destroy_resource(self.device_id)
 
     def _run(self):
         ret = acl.execute(self.model_id, self.ptr_input_dataset, self.ptr_output_dataset)
@@ -135,7 +131,8 @@ class OmModelActuator(OfflineModelActuator):
         ret = acl.unload(self.model_id)
         if ret != ACLConst.ACL_SUCCESS:
             logger.error(f"Unload model failed! ErrorCode = {ret}.")
-        logger.info("End to unload model.")
+        else:
+            logger.info("End to unload model.")
 
         if self.ptr_model_desc is not None:
             ret = acl.destroy_desc(self.ptr_model_desc)
@@ -187,3 +184,12 @@ class OmModelActuator(OfflineModelActuator):
             if ret != ACLConst.ACL_SUCCESS:
                 logger.error(f"Memcpy Input data from host to device failed! ErrorCode = {ret}.")
                 return
+
+
+class OmModelDataWriter(WriterDump):
+    def __init__(self, task):
+        super().__init__(task)
+
+    def summ_dump_data(self, dump_file_path, bytes_data):
+        file_name = dump_file_path.split("/")[-1]
+        self._save_bytes_data(file_name, bytes_data)

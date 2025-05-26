@@ -55,6 +55,7 @@ class Service:
 class BaseService(ABC):
     def __init__(self):
         self.comps = []
+        self.scheduler = None
 
     @abstractmethod
     def construct(self):
@@ -72,13 +73,15 @@ class BaseService(ABC):
         self.init_start()
         self.construct()
         for attr in self.__dict__.values():
-            if isinstance(attr, BaseComponent):
+            if isinstance(attr, BaseComponent) and (attr not in self.comps):
                 self.comps.append(attr)
                 self.ignore_actuator(attr)
         self.comps.sort(key=lambda x: x.priority)
-        scheduler = Scheduler()
-        scheduler.add(self.comps)
-        scheduler.remove(self.comps)
+        self.scheduler = Scheduler()
+        self.scheduler.add(self.comps)
+
+    def stop(self, *args, **kwargs):
+        self.scheduler.remove(self.comps)
         self.comps.clear()
         self.finalize_start()
 

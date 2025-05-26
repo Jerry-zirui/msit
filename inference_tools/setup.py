@@ -15,10 +15,10 @@
 __version__ = "8.1.0rc0630"
 
 import os
-import sys
-from configparser import ConfigParser
 import platform
 import subprocess
+import sys
+from configparser import ConfigParser
 
 from setuptools import find_packages, setup
 

@@ -33,6 +33,9 @@ using aclrtContext = void *;
 using aclmdlDesc = struct aclmdlDesc;
 using aclmdlDataset = struct aclmdlDataset;
 using aclDataBuffer = struct aclDataBuffer;
+
+#define ACL_DUMP_MAX_FILE_PATH_LENGTH 4096
+
 typedef enum {
     ACL_DT_UNDEFINED = -1, // 未知数据类型，默认值
     ACL_FLOAT = 0,
@@ -81,6 +84,15 @@ typedef struct aclmdlIODims {
     int64_t dims[ACL_MAX_DIM_CNT];      /**< 维度信息 */
 } aclmdlIODims;
 
+typedef struct acldumpChunk {
+    char fileName[ACL_DUMP_MAX_FILE_PATH_LENGTH]; // 待落盘的Dump数据文件名
+    uint32_t bufLen;                              // dataBuf数据长度，单位Byte
+    uint32_t isLastChunk;                         // 标识Dump数据是否为最后一个分片，0表示不是最后一个分片，1表示最后一个分片
+    int64_t offset;                               // Dump数据文件内容的偏移，其中-1表示文件追加内容
+    int32_t flag;                                 // 预留Dump数据标识，当前数据无标识
+    uint8_t dataBuf[0];                           // Dump数据的内存地址
+} acldumpChunk;
+
 }
 
 namespace MSIT_C {
@@ -88,6 +100,8 @@ typedef struct LoadFileResult {
     uint32_t modelId;
     aclError ret;
 } LoadFileResult;
+
+using AclDumpCallbackFuncType = int32_t (*)(const acldumpChunk*, int32_t);
 
 class AclApi {
 public:
@@ -122,6 +136,12 @@ public:
     aclError ACLAPI_AclMdlDestroyDesc(aclmdlDesc *modelDesc);
     aclError ACLAPI_AclRtDestroyContext(aclrtContext context);
     aclError ACLAPI_AclRtResetDevice(int32_t deviceId);
+
+    aclError ACLAPI_AclInitDump();
+    aclError ACLAPI_AclSetDump(const char *dumpCfgPath);
+    aclError ACLAPI_AclFinalizeDump();
+    aclError ACLAPI_AclDumpRegCallBack(AclDumpCallbackFuncType messageCallback, int32_t flag);
+    void ACLAPI_AclDumpUnregCallBack();
 
 private:
     void LoadAclApi();

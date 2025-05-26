@@ -30,7 +30,7 @@ from msit.utils.io import (
     load_saved_model,
     load_torch_obj,
     load_yaml,
-    save_bin_from_ndarray,
+    save_bin,
     save_csv_by_pandas,
     save_json,
     save_npy,

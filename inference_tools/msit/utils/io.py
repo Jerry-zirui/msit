@@ -198,8 +198,14 @@ def save_npy(npy_data, save_path):
 
 
 @_save_file("w", None, PathConst.SUFFIX_BIN, use_safely_open=False)
-def save_bin_from_ndarray(numpy_data: np.ndarray, save_path):
-    numpy_data.tofile(save_path)
+def save_bin(data, save_path):
+    if isinstance(data, np.ndarray):
+        data.tofile(save_path)
+    elif isinstance(data, bytes):
+        with open(save_path, "wb") as ifs:
+            ifs.write(data)
+    else:
+        raise MsitException(MsgConst.INVALID_DATA_TYPE, f"Unsupported data type: {type(data).__name__}.")
 
 
 @_load_file("r", PathConst.SIZE_10G, PathConst.SUFFIX_BIN, use_safely_open=False)
