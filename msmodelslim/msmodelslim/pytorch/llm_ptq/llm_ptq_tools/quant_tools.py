@@ -230,7 +230,7 @@ class Calibrator(object):
 
         try:
             if self.cfg.model_quant_type == QuantType.W4A4_DYNAMIC:
-                pass
+                self.model = model
             else:
                 self.model = self.quantize(model)
                 if self.calib_data:
