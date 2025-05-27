@@ -104,8 +104,8 @@ class SVDSingleTransMatrix(SingleTransMatrix):
         linear_diag = self.get_diag()
         matrix = self.linear_u.weight @ torch.diag(linear_diag) @ self.linear_v.weight.t()
         matrix_inv_t = self.linear_u.weight @ torch.diag(1 / linear_diag) @ self.linear_v.weight.t()
-        self.matrix = nn.Parameter(matrix, requires_grad=False)
-        self.matrix_inv_t = nn.Parameter(matrix_inv_t, requires_grad=False)
+        self.register_buffer("matrix", matrix)
+        self.register_buffer("matrix_inv_t", matrix_inv_t)
         self._eval_mode = True
         del self.linear_u, self.linear_diag, self.linear_v
 
@@ -134,8 +134,8 @@ class InvSingleTransMatrix(SingleTransMatrix):
         if not self._eval_mode:
             matrix = self.trans_linear.weight
             matrix_inv_t = get_inverse(matrix).T
-            self.matrix = nn.Parameter(matrix, requires_grad=False)
-            self.matrix_inv_t = nn.Parameter(matrix_inv_t, requires_grad=False)
+            self.register_buffer("matrix", matrix)
+            self.register_buffer("matrix_inv_t", matrix_inv_t)
             self._eval_mode = True
             del self.trans_linear
 
