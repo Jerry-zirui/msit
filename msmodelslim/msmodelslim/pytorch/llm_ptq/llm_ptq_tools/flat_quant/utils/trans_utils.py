@@ -79,8 +79,6 @@ class SVDSingleTransMatrix(SingleTransMatrix):
         else:
             self.linear_diag = torch.nn.Parameter(torch.ones(size), requires_grad=True)
             self._diag_relu = None
-        self.matrix = None
-        self.matrix_inv_t = None
 
     def get_diag(self):
         if self._diag_relu is not None:
@@ -116,8 +114,6 @@ class InvSingleTransMatrix(SingleTransMatrix):
         trans_linear = nn.Linear(size, size, bias=False)
         trans_linear.weight.data = get_init_weight(size).to(trans_linear.weight)
         self.trans_linear = trans_linear
-        self.matrix = None
-        self.matrix_inv_t = None
 
     def get_matrix(self, inv_t=False):
         if not self._eval_mode:
