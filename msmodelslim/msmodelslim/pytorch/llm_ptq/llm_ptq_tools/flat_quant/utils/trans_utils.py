@@ -25,8 +25,8 @@ class SingleTransMatrix(nn.Module):
         super(SingleTransMatrix, self).__init__()
         self.size = size
         self._eval_mode = False
-        self.matrix = None
-        self.matrix_inv_t = None
+        self.register_buffer("matrix", torch.empty(0))
+        self.register_buffer("matrix_inv_t", torch.empty(0))
         self.deriction = deriction
 
     def get_matrix(self, inv_t=False):
@@ -102,8 +102,8 @@ class SVDSingleTransMatrix(SingleTransMatrix):
         linear_diag = self.get_diag()
         matrix = self.linear_u.weight @ torch.diag(linear_diag) @ self.linear_v.weight.t()
         matrix_inv_t = self.linear_u.weight @ torch.diag(1 / linear_diag) @ self.linear_v.weight.t()
-        self.register_buffer("matrix", matrix)
-        self.register_buffer("matrix_inv_t", matrix_inv_t)
+        self.matrix = matrix
+        self.matrix_inv_t = matrix_inv_t
         self._eval_mode = True
         del self.linear_u, self.linear_diag, self.linear_v
 
@@ -130,8 +130,8 @@ class InvSingleTransMatrix(SingleTransMatrix):
         if not self._eval_mode:
             matrix = self.trans_linear.weight
             matrix_inv_t = get_inverse(matrix).T
-            self.register_buffer("matrix", matrix)
-            self.register_buffer("matrix_inv_t", matrix_inv_t)
+            self.matrix = matrix
+            self.matrix_inv_t = matrix_inv_t
             self._eval_mode = True
             del self.trans_linear
 
