@@ -142,7 +142,7 @@ class ComplexQuantifier:
         clip_factor_a_max = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_max)
         clip_factor_a_min = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_min)
         from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import asym_quant
-        weight = asym_quant(module.weight, weight_scale, weight_offset, None, True)
+        weight = asym_quant(module.weight, weight_scale, weight_offset, 4, None, True)
         yield name + '.weight', model_quant_type, weight.cpu().to(torch.int8)
         yield name + '.weight_scale', model_quant_type, weight_scale.cpu()
         yield name + '.weight_offset', model_quant_type, weight_offset.cpu()
