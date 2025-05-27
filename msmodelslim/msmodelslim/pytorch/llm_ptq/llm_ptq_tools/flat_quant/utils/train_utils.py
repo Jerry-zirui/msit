@@ -11,12 +11,17 @@ import functools
 from safetensors.torch import save_model, load_model
 from tqdm import tqdm
 from accelerate import dispatch_model
+from contextlib import nullcontext
+
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils import args_utils, data_utils
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.flat_linear import FakeQuantizedLinearConfig
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import FlatQuantQuantizerConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.llama import LlamaStructureBridge
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model, mix_quantize_model
-from contextlib import nullcontext
+
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import LayerRuner
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.args_utils import get_logger
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.eval_utils import eval_model
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import get_trainable_parameters
 
 def empty_cache():
@@ -65,20 +70,15 @@ def get_input_dict(attention_mask, position_ids, position_embeddings):
         input_dict['position_embeddings'] = position_embeddings
     return input_dict
 
-class TrainQuantLayerArgs:
-    def __init__(self, deactive_amp=True, amp_dtype="bfloat16", cali_bsz=4, epochs=15, flat_lr=1e-3, quant_by_quant=False):
-        self.deactive_amp = deactive_amp
-        self.amp_dtype = amp_dtype
-        self.cali_bsz = cali_bsz
-        self.epochs = epochs
-        self.flat_lr = flat_lr
-        self.quant_by_quant = quant_by_quant
-
-def train_quant_layer(model, args, logger, calib_data):
-    # 训练量化模型
-    default_device = get_device_str(0)
-    hf_device_map = getattr(model, "hf_device_map", None)
+def train_flatquant(model, calib_data, args, logger):
+    seed_everything(args.seed)
+    model.eval()
     nsamples = len(calib_data)
+    args.nsamples = nsamples
+    args.cali_bsz = 1
+    default_device = model.device
+    hf_device_map = getattr(model, "hf_device_map", None)
+
     for param in model.parameters():
         param.requires_grad = False
 
@@ -86,6 +86,7 @@ def train_quant_layer(model, args, logger, calib_data):
     model_bridge.analyze_structure()
     runner = LayerRuner(model_bridge)
 
+    calib_data = [[data[0]] for data in calib_data]
     with torch.no_grad():
         calib_data = data_utils.to_device(calib_data, default_device)
         first_layer_data = runner.prepare_first_layer_input(calib_data)
@@ -104,20 +105,25 @@ def train_quant_layer(model, args, logger, calib_data):
         attention_mask_batch = attention_mask
 
     # 量化
-    config = FakeQuantizedLinearConfig(w_bits=4, 
-                                       a_bits=4, 
-                                       w_asym=False, 
-                                       a_asym=True, 
-                                       lwc=True, 
-                                       lac=True, 
-                                       a_groupsize=-1,
-                                       w_autoround=False)
-
-    quantizer = quantize_model(model_bridge, 
-                                config, 
-                                diag_alpha=0.3,
-                                diag_relu=True)
+    config = FlatQuantQuantizerConfig(w_bits=args.w_bits, 
+                                       a_bits=args.a_bits, 
+                                       w_asym=args.w_asym, 
+                                       a_asym=args.a_asym, 
+                                       lwc=args.lwc, 
+                                       lac=args.lac, 
+                                       a_groupsize=args.a_groupsize,
+                                       w_autoround=args.w_autoround,
+                                       add_diag=args.add_diag,
+                                       diag_alpha=args.diag_alpha,
+                                       diag_relu=args.diag_relu,
+                                       tran_type="inv" if args.direct_inv else "svd")
+    if args.mix_quant:
+        quantizer = mix_quantize_model(model_bridge, config)
+    else:
+        quantizer = quantize_model(model_bridge, config)
     model.tie_weights()
+    if args.load_path:
+        load_model(model, args.load_path)
     # 训练量化模型
     if args.deactive_amp:
         dtype = torch.float32
@@ -154,7 +160,7 @@ def train_quant_layer(model, args, logger, calib_data):
         with torch.no_grad():
             layer.float()
             quantizer.to_org_mode()
-            for j in range(nsamples):
+            for j in range(args.nsamples):
                 batch_input = float_layer_input[j:j + 1].to(device)
                 input_dict = get_input_dict(attention_mask, position_ids, position_embeddings)
                 fp_out = layer(batch_input, **input_dict)[0].cpu()
@@ -167,13 +173,17 @@ def train_quant_layer(model, args, logger, calib_data):
         params, trainable_params = get_trainable_parameters(layer, args.flat_lr)
 
         optimizer = torch.optim.AdamW(trainable_params)
-        scheduler_main = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs * (nsamples // args.cali_bsz), eta_min=args.flat_lr * 1e-3)
-        scheduler = scheduler_main
+        scheduler_main = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs * (args.nsamples), eta_min=args.flat_lr * 1e-3)
+        if args.warmup:
+            scheduler_warmup = torch.optim.lr_scheduler.LinearLR(optimizer, start_factor=0.01, total_iters=16)
+            scheduler = torch.optim.lr_scheduler.ChainedScheduler([scheduler_warmup, scheduler_main])
+        else:
+            scheduler = scheduler_main
         for epoch in range(args.epochs):
             mse = 0
             quant_outputs = []
             print_param_state(params)
-            for j in range(nsamples // args.cali_bsz):
+            for j in range(args.nsamples):
                 index = j * args.cali_bsz
                 batch_input = quant_layer_input[index:index+args.cali_bsz].to(device)
                 with traincast():
@@ -202,8 +212,14 @@ def train_quant_layer(model, args, logger, calib_data):
             if name in dtype_dict:
                 param.data = param.to(dtype_dict[name])
         empty_cache()
-
+    if args.save_path:
+        # 确保保存路径的目录存在
+        save_dir = os.path.dirname(args.save_path)
+        if save_dir and not os.path.exists(save_dir):
+            os.makedirs(save_dir, exist_ok=True)
+        save_model(model, args.save_path)
     quantizer.to_eval_mode()
     if hasattr(model, "hf_device_map"):
         dispatch_model(model, model.hf_device_map)
+
     empty_cache()

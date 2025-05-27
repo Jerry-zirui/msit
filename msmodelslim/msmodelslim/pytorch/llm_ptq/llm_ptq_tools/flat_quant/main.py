@@ -12,7 +12,7 @@ from safetensors.torch import save_model, load_model
 from tqdm import tqdm
 from accelerate import dispatch_model
 from flat_quant.utils import args_utils, data_utils
-from flat_quant.utils.flat_linear import FakeQuantizedLinearConfig
+from flat_quant.processors.flat_quant import FlatQuantQuantizerConfig
 from flat_quant.models.llama import LlamaStructureBridge
 from flat_quant.processors.flat_quant import quantize_model, mix_quantize_model
 from contextlib import nullcontext
@@ -124,24 +124,22 @@ def main():
         attention_mask_batch = attention_mask
 
     # 量化
-    config = FakeQuantizedLinearConfig(w_bits=args.w_bits, 
+    config = FlatQuantQuantizerConfig(w_bits=args.w_bits, 
                                        a_bits=args.a_bits, 
                                        w_asym=args.w_asym, 
                                        a_asym=args.a_asym, 
                                        lwc=args.lwc, 
                                        lac=args.lac, 
                                        a_groupsize=args.a_groupsize,
-                                       w_autoround=args.w_autoround)
+                                       w_autoround=args.w_autoround,
+                                       add_diag=args.add_diag,
+                                       diag_alpha=args.diag_alpha,
+                                       diag_relu=args.diag_relu,
+                                       tran_type="inv" if args.direct_inv else "svd")
     if args.mix_quant:
-        quantizer = mix_quantize_model(model_bridge, 
-                               config, 
-                               diag_alpha=args.diag_alpha,
-                               diag_relu=args.diag_relu)
+        quantizer = mix_quantize_model(model_bridge, config)
     else:
-        quantizer = quantize_model(model_bridge, 
-                                    config, 
-                                    diag_alpha=args.diag_alpha,
-                                    diag_relu=args.diag_relu)
+        quantizer = quantize_model(model_bridge, config)
     model.tie_weights()
     if args.load_path:
         load_model(model, args.load_path)

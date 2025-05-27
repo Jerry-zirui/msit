@@ -1,4 +1,4 @@
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import (ModelStructureBridge, 
+from flat_quant.utils.model_utils import (ModelStructureBridge, 
                                             AttnNormLinearPair, 
                                             AttnLinearLinearPair, 
                                             MLPNormLinearPair, 

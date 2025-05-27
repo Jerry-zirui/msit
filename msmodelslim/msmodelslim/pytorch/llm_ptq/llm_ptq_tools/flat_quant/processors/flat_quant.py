@@ -10,8 +10,8 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils impo
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.trans_utils import GeneralMatrixTrans
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.function_utils import get_decompose_dim, get_init_scale
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.quantizer_manager import QuantizerMapper
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.flat_linear import FakeQuantizedLinearConfig
 
-act_stats = {}
 
 def stat_input_hook(m, x, y, name, act_stats):
     if isinstance(x, tuple):
@@ -24,6 +24,7 @@ def stat_tensor(act_stats, name, x):
         act_stats[name]['input_max'] = x.view(-1, x.shape[-1]).abs().max(0)[0].clone().detach().cpu()
     else:
         act_stats[name]['input_max'] = torch.maximum(act_stats[name]['input_max'], x.view(-1, x.shape[-1]).abs().max(0)[0].clone().detach().cpu())
+
 
 class FakeQuantizerVisitor(TransformerStructurePairVisitor): 
     def __init__(self, model, config: FakeQuantizedLinearConfig):
@@ -106,15 +107,38 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
         if quant_weight:
             self.fake_quant_weight(prefix=prefix)
 
+
+class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
+    def __init__(self,  w_bits=16, 
+                        a_bits=16,
+                        w_asym=False, 
+                        a_asym=False, 
+                        lwc=False, 
+                        lac=False, 
+                        a_groupsize=-1, 
+                        a_per_tensor=False, 
+                        w_autoround=True, 
+                        add_diag=True, 
+                        diag_alpha=0.5, 
+                        diag_relu=False, 
+                        tran_type="svd"):
+        super(FlatQuantQuantizerConfig, self).__init__(w_bits, a_bits, w_asym, a_asym, lwc, lac, a_groupsize, a_per_tensor, w_autoround)
+        self.add_diag = add_diag
+        self.diag_alpha = diag_alpha
+        self.diag_relu = diag_relu
+        self.tran_type = tran_type
+
+
 class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
-    def __init__(self, model, config, add_diag=True, diag_alpha=0.5, diag_relu=False):
+    def __init__(self, model, config: FlatQuantQuantizerConfig):
         super(FlatQuantQuantizerMapVisitor, self).__init__(model, config)
         self.decompose_trans_dict = {}
         self.norm_dict = {}
-        self.add_diag = add_diag
+        self.add_diag = config.add_diag
         self.linear_quantizer = FlatQuantizedLinear
-        self.diag_alpha = diag_alpha
-        self.diag_relu = diag_relu
+        self.diag_alpha = config.diag_alpha
+        self.diag_relu = config.diag_relu
+        self.tran_type = config.tran_type
 
     def _visit_norm_linear_pair(self, pair: StructurePair):
         """访问norm和线性层结构对"""
@@ -123,7 +147,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
 
         ln_dim_left, ln_dim_right = get_decompose_dim(norm_module.weight.shape[0])
 
-        ln_trans = GeneralMatrixTrans(ln_dim_left, ln_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu)
+        ln_trans = GeneralMatrixTrans(ln_dim_left, ln_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu, tran_type=self.tran_type)
 
         self.decompose_trans_dict[pair] = ln_trans
         flat_norm = FlatNormWrapper(norm_module, ln_trans)
@@ -146,8 +170,11 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         config = pair.config
         pre_linear_name = pair.source_modules
         pre_linear_module = get_module_by_name(self.model, pre_linear_name)
-        head_dim = config.hidden_size // config.num_attention_heads
-        trans = GeneralMatrixTrans(config.num_attention_heads, head_dim, add_diag=False, diag_relu=self.diag_relu)
+        if hasattr(config, 'head_dim'):
+            head_dim = config.head_dim
+        else:
+            head_dim = config.hidden_size // config.num_attention_heads
+        trans = GeneralMatrixTrans(config.num_attention_heads, head_dim, add_diag=False, diag_relu=self.diag_relu, tran_type=self.tran_type)
         pre_linear_module.set_trans(weight_out_trans=trans.right_trans)
         self.decompose_trans_dict[pair] = trans
 
@@ -166,7 +193,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         pre_linear_name = pair.source_modules
         pre_linear_module = get_module_by_name(self.model, pre_linear_name)
         pre_dim_left, pre_dim_right = get_decompose_dim(pre_linear_module.linear.weight.shape[0])
-        linear_trans = GeneralMatrixTrans(pre_dim_left, pre_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu)
+        linear_trans = GeneralMatrixTrans(pre_dim_left, pre_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu, tran_type=self.tran_type)
         self.decompose_trans_dict[pair] = linear_trans
 
         for linear_name in pair.target_modules:
@@ -257,12 +284,14 @@ def get_trainable_parameters(model, base_lr=3e-5):
     params = {}
     params["linear_u"] = get_n_set_parameters_byname(model, ['linear_u'])
     params["linear_v"] = get_n_set_parameters_byname(model, ['linear_v'])
+    params["trans_linear"] = get_n_set_parameters_byname(model, ['trans_linear'])
     params["linear_diag"] = get_n_set_parameters_byname(model, ['linear_diag'])
     params["diag_scale"] = get_n_set_parameters_byname(model, ['diag_scale'])
     params["clip_factor"] = get_n_set_parameters_byname(model, ['clip_factor'])
     params["round_value"] = get_n_set_parameters_byname(model, ['round_value'])
     trainable_params = [{"params": params["linear_u"], "lr": base_lr}]
     trainable_params.append({"params": params["linear_v"], "lr": base_lr})
+    trainable_params.append({"params": params["trans_linear"], "lr": base_lr})
     trainable_params.append({"params": params["linear_diag"], "lr": base_lr})
     trainable_params.append({"params": params["diag_scale"], "lr": base_lr})
     trainable_params.append({"params": params["clip_factor"], "lr": base_lr * 10})
@@ -306,18 +335,13 @@ def get_trainable_parameters(model, base_lr=3e-5):
 #     return mapper
 
 def quantize_model(model_bridge: ModelStructureBridge, 
-                   config: FakeQuantizedLinearConfig, 
-                   diag_alpha: float=0.5,
-                   diag_relu: bool=False) -> QuantizerMapper:
+                   config: FakeQuantizedLinearConfig) -> QuantizerMapper:
     pairs_dict = model_bridge.get_structure_pairs()
     
 
     mapper = QuantizerMapper()
     
-    flat_quant_visitor = FlatQuantQuantizerMapVisitor(model_bridge.model, 
-                                                      config, 
-                                                      diag_alpha=diag_alpha,
-                                                      diag_relu=diag_relu)
+    flat_quant_visitor = FlatQuantQuantizerMapVisitor(model_bridge.model, config)
     total_layers = len(pairs_dict[AttnNormLinearPair.__name__])
 
     for i in range(total_layers):
@@ -335,24 +359,21 @@ def quantize_model(model_bridge: ModelStructureBridge,
 
 
 def mix_quantize_model( model_bridge: ModelStructureBridge, 
-                        config: FakeQuantizedLinearConfig, 
-                        diag_alpha: float=0.5,
-                        diag_relu: bool=False, 
-                        w8a8_w_autoround: bool=True) -> QuantizerMapper:
+                        config: FlatQuantQuantizerConfig) -> QuantizerMapper:
     pairs_dict = model_bridge.get_structure_pairs()
     
 
     mapper = QuantizerMapper()
     
-    flat_quant_visitor = FlatQuantQuantizerMapVisitor(model_bridge.model, config, diag_alpha=diag_alpha, diag_relu=diag_relu)
+    flat_quant_visitor = FlatQuantQuantizerMapVisitor(model_bridge.model, config)
     mix_config = FakeQuantizedLinearConfig( w_bits=8, 
                                             a_bits=8, 
-                                            w_asym=config.a_asym, 
-                                            a_asym=config.a_asym, 
+                                            w_asym=False, 
+                                            a_asym=True, 
                                             lac=False, 
                                             lwc=False, 
                                             a_per_tensor=False,
-                                            w_autoround=w8a8_w_autoround)
+                                            w_autoround=False)
     quant_visitor = FakeQuantizerVisitor(model_bridge.model, mix_config)
     total_layers = len(pairs_dict[AttnNormLinearPair.__name__])
 

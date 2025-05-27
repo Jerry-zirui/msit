@@ -1,5 +1,10 @@
 import math
 import torch
+try:
+    import torch_npu
+    npu_available = True
+except ImportError:
+    npu_available = False
 import numpy as np
 from scipy.linalg import qr
 from collections import OrderedDict
@@ -34,7 +39,11 @@ def get_init_weight(dim, ):
 
 def get_inverse(matrix):
     dtype = matrix.dtype
-    return matrix.double().inverse().to(dtype)
+    if not npu_available:
+        return matrix.double().inverse().to(dtype)
+    else:
+        device = matrix.device
+        return matrix.cpu().double().inverse().to(device=device, dtype=dtype)
 
 
 def get_n_set_parameters_byname(model, required_names):

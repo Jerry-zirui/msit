@@ -111,17 +111,17 @@ class SVDSingleTransMatrix(SingleTransMatrix):
 
 
 class InvSingleTransMatrix(SingleTransMatrix):
-    def __init__(self, size, deriction="right"):
+    def __init__(self, size, deriction="right", **kwargs):
         super(InvSingleTransMatrix, self).__init__(size, deriction)
-        linear = nn.Linear(size, size, bias=False)
-        linear.weight.data = get_init_weight(size).to(linear.weight)
-        self.linear = linear
+        trans_linear = nn.Linear(size, size, bias=False)
+        trans_linear.weight.data = get_init_weight(size).to(trans_linear.weight)
+        self.trans_linear = trans_linear
         self.matrix = None
         self.matrix_inv_t = None
 
     def get_matrix(self, inv_t=False):
         if not self._eval_mode:
-            matrix = self.linear.weight
+            matrix = self.trans_linear.weight
             if inv_t:
                 matrix = get_inverse(matrix).T
             return matrix
@@ -132,12 +132,12 @@ class InvSingleTransMatrix(SingleTransMatrix):
 
     def reparameterize(self):
         if not self._eval_mode:
-            matrix = self.linear.weight
+            matrix = self.trans_linear.weight
             matrix_inv_t = get_inverse(matrix).T
             self.matrix = nn.Parameter(matrix, requires_grad=False)
             self.matrix_inv_t = nn.Parameter(matrix_inv_t, requires_grad=False)
             self._eval_mode = True
-            del self.linear
+            del self.trans_linear
 
 
 class DiagonalTransMatrix(nn.Module):

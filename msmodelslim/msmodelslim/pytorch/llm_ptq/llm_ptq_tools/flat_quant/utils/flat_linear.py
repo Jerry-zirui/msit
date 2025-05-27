@@ -13,7 +13,15 @@ class ForwardMode(Enum):
 
 
 class FakeQuantizedLinearConfig:
-    def __init__(self, w_bits=16, a_bits=16, w_asym=False, a_asym=False, lwc=False, lac=False, a_groupsize=-1, a_per_tensor=False, w_autoround=True):
+    def __init__(self,  w_bits=16, 
+                        a_bits=16, 
+                        w_asym=False, 
+                        a_asym=False, 
+                        lwc=False, 
+                        lac=False, 
+                        a_groupsize=-1, 
+                        a_per_tensor=False, 
+                        w_autoround=True):
         self.w_bits = w_bits
         self.a_bits = a_bits
         self.w_asym = w_asym

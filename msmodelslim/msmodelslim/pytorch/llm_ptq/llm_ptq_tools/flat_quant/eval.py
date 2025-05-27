@@ -47,7 +47,8 @@ if __name__ == "__main__":
                                        a_asym=args.a_asym, 
                                        lwc=args.lwc, 
                                        lac=args.lac, 
-                                       a_groupsize=args.a_groupsize)
+                                       a_groupsize=args.a_groupsize,
+                                       w_autoround=args.w_autoround)
         if args.mix_quant:
             quantizer = mix_quantize_model(model_bridge, 
                                 config, 

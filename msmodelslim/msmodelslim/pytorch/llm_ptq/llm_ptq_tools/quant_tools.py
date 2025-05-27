@@ -926,9 +926,10 @@ class Calibrator(object):
         return ret
 
     def run_training_mode(self):
-        from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.train_utils import train_quant_layer, TrainQuantLayerArgs
-        args = TrainQuantLayerArgs()
-        train_quant_layer(self.model, self.cfg, self.logger, self.calib_data)
+        from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.train_utils import train_flatquant
+        from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.config import TrainFlatQuantArgs
+        args = TrainFlatQuantArgs()
+        train_flatquant(self.model, self.calib_data, args, self.logger)
  
     def _run(self, calib_amp=5, int_infer=False):
         if not isinstance(calib_amp, int) or calib_amp < 1:
