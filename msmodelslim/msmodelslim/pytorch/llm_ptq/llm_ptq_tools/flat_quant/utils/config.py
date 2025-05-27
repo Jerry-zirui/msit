@@ -1,4 +1,4 @@
-class Config:
+class FlatQuantConfig:
     def __init__(self):
         # General Arguments
         self.seed = 0
