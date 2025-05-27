@@ -94,7 +94,6 @@ def train_flatquant(model, calib_data, args, logger):
 
     fp_inps = first_layer_data['data']
     fp_inps = [inp[0].cpu() for inp in fp_inps]
-    fp_inps = torch.cat(fp_inps, dim=0)
     attention_mask = first_layer_data['attention_mask']
     position_ids = first_layer_data['position_ids']
     position_embeddings = first_layer_data['position_embeddings']
@@ -142,8 +141,8 @@ def train_flatquant(model, calib_data, args, logger):
     loss_fn = torch.nn.MSELoss()
     # loss_fn = mse_loss
     empty_cache()
-    float_layer_input = fp_inps.to(dtype)
-    quant_layer_input = fp_inps.to(dtype)
+    float_layer_input = [fp_inp.to(dtype) for fp_inp in fp_inps]
+    quant_layer_input = [fp_inp.to(dtype) for fp_inp in fp_inps]
     logger.info(model)
     for i in tqdm(range(runner.num_layers)):
         if hf_device_map and f"model.layers.{i}" in hf_device_map:
@@ -161,11 +160,11 @@ def train_flatquant(model, calib_data, args, logger):
             layer.float()
             quantizer.to_org_mode()
             for j in range(args.nsamples):
-                batch_input = float_layer_input[j:j + 1].to(device)
+                batch_input = float_layer_input[j].to(device)
                 input_dict = get_input_dict(attention_mask, position_ids, position_embeddings)
                 fp_out = layer(batch_input, **input_dict)[0].cpu()
                 fp_outs.append(fp_out)
-            fp_outs = torch.cat(fp_outs, dim=0)
+            # fp_outs = torch.cat(fp_outs, dim=0)
 
         empty_cache()
         # 训练量化模型
@@ -185,11 +184,11 @@ def train_flatquant(model, calib_data, args, logger):
             print_param_state(params)
             for j in range(args.nsamples):
                 index = j * args.cali_bsz
-                batch_input = quant_layer_input[index:index+args.cali_bsz].to(device)
+                batch_input = quant_layer_input[index].to(device)
                 with traincast():
                     input_dict = get_input_dict(attention_mask_batch, position_ids, position_embeddings)
                     quant_output = layer(batch_input, **input_dict)[0]
-                    loss = loss_fn(quant_output, fp_outs[index:index+args.cali_bsz].to(quant_output[0]))
+                    loss = loss_fn(quant_output, fp_outs[index].to(quant_output[0]))
                     mse += loss.detach().cpu().item()
                     logger.debug(f"layer {i} iter {epoch}, mse: {mse:.8f}, loss: {loss:.8f}" )
                     loss = loss / loss.clone().detach()
@@ -201,8 +200,8 @@ def train_flatquant(model, calib_data, args, logger):
             cur_lr = optimizer.state_dict()['param_groups'][0]['lr']
             logger.info(f"layer {i} iter {epoch}, lr {cur_lr:.8f}, mse: {mse:.8f}" )
         if args.quant_by_quant:
-            quant_layer_input = torch.cat(quant_outputs, dim=0)
-            float_layer_input = quant_layer_input
+            quant_layer_input = quant_outputs
+            float_layer_input = quant_outputs
         else:
             quant_layer_input = fp_outs
             float_layer_input = fp_outs

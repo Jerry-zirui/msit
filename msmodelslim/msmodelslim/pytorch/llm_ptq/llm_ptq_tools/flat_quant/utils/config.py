@@ -1,23 +1,23 @@
 class FlatQuantConfig:
     def __init__(self):
         # General Arguments
-        self.seed = 0
+        self.seed = 42
         self.layers = 0
         self.save_path = None
         self.load_path = None
         self.quant_by_quant = False
-        self.diag_relu = False
+        self.diag_relu = True
         self.amp_dtype = "bfloat16"
         self.w_autoround = False
         self.mix_quant = False
 
         # Activation Quantization Arguments
-        self.a_bits = 16
+        self.a_bits = 4
         self.a_groupsize = -1
         self.a_asym = False
 
         # Weight Quantization Arguments
-        self.w_bits = 16
+        self.w_bits = 4
         self.w_groupsize = -1
         self.w_asym = False
         self.gptq = False
@@ -31,10 +31,10 @@ class FlatQuantConfig:
         self.nsamples = None
         self.cali_bsz = 1
         self.flat_lr = 1e-5
-        self.cali_trans = False
-        self.add_diag = False
-        self.lwc = False
-        self.lac = False
+        self.cali_trans = True
+        self.add_diag = True
+        self.lwc = True
+        self.lac = True
         self.resume = False
         self.save_matrix = False
         self.reload_matrix = False
