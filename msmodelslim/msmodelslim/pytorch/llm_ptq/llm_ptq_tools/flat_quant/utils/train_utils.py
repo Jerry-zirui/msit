@@ -49,8 +49,7 @@ def get_device_str(device):
         else:
             return device
 
-def print_param_state(params):
-    logger = get_logger()
+def print_param_state(params, logger):
     for name, param_list in params.items():
         for i, param in enumerate(param_list) :
             logger_str = f"{name} {i} sum:{param.float().sum().item():.5f}"
@@ -181,7 +180,6 @@ def train_flatquant(model, calib_data, args, logger):
         for epoch in range(args.epochs):
             mse = 0
             quant_outputs = []
-            print_param_state(params)
             for j in range(args.nsamples):
                 index = j * args.cali_bsz
                 batch_input = quant_layer_input[index].to(device)
