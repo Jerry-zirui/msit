@@ -13,6 +13,8 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.quantizer_m
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.flat_linear import FakeQuantizedLinearConfig
 
 
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.flat_linear import QuantType
+
 def stat_input_hook(m, x, y, name, act_stats):
     if isinstance(x, tuple):
         x = x[0]
