@@ -119,7 +119,7 @@ class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
                         lac=False, 
                         a_groupsize=-1, 
                         a_per_tensor=False, 
-                        w_autoround=True, 
+                        w_autoround=False, 
                         add_diag=True, 
                         diag_alpha=0.5, 
                         diag_relu=False, 

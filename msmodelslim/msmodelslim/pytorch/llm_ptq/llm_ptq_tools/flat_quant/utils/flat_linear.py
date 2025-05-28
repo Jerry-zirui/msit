@@ -21,7 +21,7 @@ class FakeQuantizedLinearConfig:
                         lac=False, 
                         a_groupsize=-1, 
                         a_per_tensor=False, 
-                        w_autoround=True):
+                        w_autoround=False):
         self.w_bits = w_bits
         self.a_bits = a_bits
         self.w_asym = w_asym
