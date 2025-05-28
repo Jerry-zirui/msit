@@ -179,6 +179,8 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
             del self.weight_out_trans
             self.weight_in_trans = None
             self.weight_out_trans = None
+            self.act_quantizer.reparameterize()
+            self.weight_quantizer.reparameterize()
     
 
 
