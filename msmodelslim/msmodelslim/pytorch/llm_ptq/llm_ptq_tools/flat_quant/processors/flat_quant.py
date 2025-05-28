@@ -335,26 +335,26 @@ def full_quantize_model(model_bridge: ModelStructureBridge, config: FakeQuantize
     return mapper
 
 
-def convert_config(quant_config, model):
+def convert_config(quant_config, flat_quant_config, model):
     if quant_config.model_quant_type == QuantType.W4A4_DYNAMIC:
-        config = FlatQuantQuantizerConfig(  w_bits=4,
-                                            a_bits=4,
-                                            w_asym=False,
-                                            a_asym=False,
-                                            lac=True,
-                                            lwc=True,
-                                            a_per_tensor=False,
-                                            w_autoround=False,
-                                            add_diag=True,
-                                            diag_alpha=0.3,
-                                            diag_relu=True,
-                                            tran_type="svd")
+        config = FlatQuantQuantizerConfig(  w_bits=flat_quant_config.w_bits,
+                                            a_bits=flat_quant_config.a_bits,
+                                            w_asym=flat_quant_config.w_asym,
+                                            a_asym=flat_quant_config.a_asym,
+                                            lac=flat_quant_config.lac,
+                                            lwc=flat_quant_config.lwc,
+                                            a_per_tensor=flat_quant_config.a_per_tensor,
+                                            w_autoround=flat_quant_config.w_autoround,
+                                            add_diag=flat_quant_config.add_diag,
+                                            diag_alpha=flat_quant_config.diag_alpha,
+                                            diag_relu=flat_quant_config.diag_relu,
+                                            tran_type=flat_quant_config.tran_type)
         return config, FlatQuantQuantizerMapVisitor(model, config)
     elif quant_config.model_quant_type == QuantType.W8A8_DYNAMIC or quant_config.model_quant_type == QuantType.W8A8:
-        config = FlatQuantQuantizerConfig(  w_bits=8,
-                                            a_bits=8,
-                                            w_asym=False,
-                                            a_asym=True,
+        config = FlatQuantQuantizerConfig(  w_bits=quant_config.w_bit,
+                                            a_bits=quant_config.a_bit,
+                                            w_asym=not quant_config.w_sym,
+                                            a_asym=not quant_config.a_sym,
                                             lac=False,
                                             lwc=False,
                                             a_per_tensor=not quant_config.is_dynamic
@@ -377,9 +377,7 @@ def quantize_model(model_bridge: ModelStructureBridge, layer_map) -> QuantizerMa
             if i < len(pairs_dict[pair_type.__name__]):
                 pairs.append(pairs_dict[pair_type.__name__][i])
 
-        
     mapper = QuantizerMapper()
-    
     
     for pair in pairs:
         quant_config = [quant_config for layer_name, quant_config in layer_map.items() if pair.contain(layer_name)]

@@ -70,8 +70,6 @@ class TrainingConfig:
         self.deactive_amp = args.deactive_amp
         self.amp_dtype = args.amp_dtype
         self.quant_by_quant = args.quant_by_quant
-        self.save_path = args.save_path
-        self.load_path = args.load_path
         
         # 设置训练数据类型和上下文
         if self.deactive_amp:
@@ -129,7 +127,7 @@ class ModelAdapter:
             tran_type="inv" if self.args.direct_inv else "svd"
         )
         
-        quantizer = quantize_model(model_bridge, config)
+        quantizer = quantize_model(model_bridge, layer_map)
             
         return quantizer
         
