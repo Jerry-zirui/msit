@@ -240,11 +240,11 @@ class WeightQuantizer(torch.nn.Module):
     def reparameterize(self):
         if self.lwc:
             clip_factor_w_max = self.clip_factor_w_max
-            clip_factor_w_max = self.clip_factor_w_max
+            clip_factor_w_min = self.clip_factor_w_min
             del self.clip_factor_w_max
-            del self.clip_factor_w_max
+            del self.clip_factor_w_min
             self.register_buffer('clip_factor_w_max', clip_factor_w_max)
-            self.register_buffer('clip_factor_w_max', clip_factor_w_max)
+            self.register_buffer('clip_factor_w_min', clip_factor_w_min)
 
     def __repr__(self):
         res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lwc={self.lwc}, autoround={self.autoround}, is_signed={self.is_signed})"
