@@ -125,8 +125,6 @@ class OnnxGraph:
             deq_scale = np.multiply(np.array(dag_node.weight_scale),
                                     np.array(dag_node.activation_scale)).reshape([-1])
             deq_scale = np.squeeze(deq_scale)
-            if deq_scale == 0:
-                raise ValueError("deq_scale can not be zero, please check.")
             if len(dag_node.params) > 1:  # has bias
                 b_param = dag_node.params[1]
                 bias = b_param.tensor.value

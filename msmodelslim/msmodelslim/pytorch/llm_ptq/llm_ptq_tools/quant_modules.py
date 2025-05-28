@@ -402,8 +402,6 @@ class LinearQuantizer(nn.Module):
         return fp_out.to(ori_dtype)
 
     def _bias_and_dequant_process(self, correction, int_out, fp_scale, x_device, x_dtype):
-        if fp_scale == 0:
-            raise ValueError("fp_scale can not be zero, please check.")
         if self.quant_weight.int_bias:
             # int32 bias, offline calibration
             if self.bias is not None:

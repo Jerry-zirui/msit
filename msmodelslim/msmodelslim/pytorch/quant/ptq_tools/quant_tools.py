@@ -581,8 +581,6 @@ def deqscale_process(input_scale, scale):
     if deq_scale.ndim > 1:
         deq_scale = deq_scale.squeeze(1)
     deq_scale = deq_scale.cpu()
-    if deq_scale == 0:
-        raise ValueError("deq scale can not be zero, please check.")
     return deq_scale
 
 

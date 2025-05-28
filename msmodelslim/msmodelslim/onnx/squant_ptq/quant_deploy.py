@@ -145,8 +145,6 @@ def _convert_quant(quant_param, node_input, weight_name, quant_index):
                                          quant_index)
 
     quant_name = node_name + "_quant" + str(quant_index)
-    if input_scale == 0:
-        raise ValueError("Input scale can not be zero in AscendQuant node.")
     onnx_node_quant = helper.make_node(
         op_type="AscendQuant", inputs=quant_input, name=quant_name,
         outputs=quant_output,
