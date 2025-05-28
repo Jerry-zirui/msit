@@ -181,7 +181,7 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
 
 
 class FlatNormWrapper(nn.Module):
-    def __init__(self, norm: nn.RMSNorm, trans: nn.Module=None):
+    def __init__(self, norm, trans: nn.Module=None):
         super(FlatNormWrapper, self).__init__()
         self.norm = norm
         self.trans = trans
