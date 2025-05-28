@@ -398,8 +398,8 @@ def convert_config(quant_config, model):
     if quant_config.model_quant_type == QuantType.W4A4_DYNAMIC:
         config = FlatQuantQuantizerConfig(  w_bits=4,
                                             a_bits=4,
-                                            w_asym=True,
-                                            a_asym=True,
+                                            w_asym=False,
+                                            a_asym=False,
                                             lac=True,
                                             lwc=True,
                                             a_per_tensor=False,
