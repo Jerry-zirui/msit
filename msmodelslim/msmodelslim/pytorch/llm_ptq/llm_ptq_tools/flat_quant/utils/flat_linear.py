@@ -113,7 +113,7 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
     def _calib_forward(self, hidden_states, weight_in_trans=None, weight_out_trans=None, act_in_trans=None):
         if act_in_trans is not None:
             hidden_states = act_in_trans(hidden_states)
-        weight = self.weight
+        weight = self.weight.data
         # quantization-adaptive transform
         if weight_in_trans is not None:
             weight = weight_in_trans(weight, inv_t=True)
@@ -123,7 +123,7 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
         if weight_out_trans is not None:
             weight = weight_out_trans(weight.T).T
         if weight_out_trans is not None and self.bias is not None:
-            bias = weight_out_trans(self.bias)
+            bias = weight_out_trans(self.bias.data)
         else:
             bias = self.bias
         # quantize
@@ -171,8 +171,8 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
             if weight_out_trans is not None:
                 weight = weight_out_trans(weight.T).T
             if weight_out_trans is not None and self.bias is not None:
-                self.bias = weight_out_trans(self.bias)                
-            self.weight = weight.to(ori_dtype)
+                self.bias.data = weight_out_trans(self.bias.data)                
+            self.weight.data = weight.to(ori_dtype)
             del self.weight_in_trans
             del self.weight_out_trans
             self.weight_in_trans = None
