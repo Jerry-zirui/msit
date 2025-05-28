@@ -139,7 +139,10 @@ class ActivationQuantizer(torch.nn.Module):
     def get_scale_zero(self, x):
         if self.per_tensor:
             if self.scale is None or self.zero is None:
-                x_min, x_max = self.observer.get_min_max(x.device)
+                if x is None:
+                    x_min, x_max = self.observer.get_min_max("cpu")
+                else:
+                    x_min, x_max = self.observer.get_min_max(x.device)
                 self.scale, self.zero = linear_quantization_params(
                     bit=self.bits,
                     x_min=x_min,
