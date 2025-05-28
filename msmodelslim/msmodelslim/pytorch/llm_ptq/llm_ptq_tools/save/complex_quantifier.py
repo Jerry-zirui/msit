@@ -141,14 +141,34 @@ class ComplexQuantifier:
         weight_offset = module.weight_quantizer.zero
         from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import asym_quant
         weight = asym_quant(module.weight, weight_scale, weight_offset, 4, None, True)[0]
-        yield name + '.weight', model_quant_type, weight.cpu().to(torch.int8)
-        yield name + '.weight_scale', model_quant_type, weight_scale.cpu()
-        yield name + '.weight_offset', model_quant_type, weight_offset.cpu()
-        if hasattr(module.act_quantizer, 'clip_factor_a_max'):
-            clip_factor_a_max = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_max)
-            clip_factor_a_min = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_min)
-            yield name + '.clip_factor_a_max', model_quant_type, clip_factor_a_max.cpu()
-            yield name + '.clip_factor_a_min', model_quant_type, clip_factor_a_min.cpu()
+        if model_quant_type == QuantType.W8A8_DYNAMIC:
+            yield name + '.weight', model_quant_type, weight.cpu().to(torch.int8)
+            yield name + '.weight_scale', model_quant_type, weight_scale.cpu()
+            yield name + '.weight_offset', model_quant_type, weight_offset.cpu()
+            if hasattr(module.act_quantizer, 'clip_factor_a_max'):
+                clip_factor_a_max = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_max)
+                clip_factor_a_min = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_min)
+                yield name + '.clip_factor_a_max', model_quant_type, clip_factor_a_max.cpu()
+                yield name + '.clip_factor_a_min', model_quant_type, clip_factor_a_min.cpu()
+        elif model_quant_type == QuantType.W8A8:
+            input_scale = module.act_quantizer.scale
+            input_offset = module.act_quantizer.zero
+            yield name + '.input_scale', model_quant_type, input_scale.cpu()
+            yield name + '.input_offset', model_quant_type, input_offset.cpu()
+
+            input_scale = input_scale.to(device=quant_weight.device)
+            input_offset = input_offset.to(device=quant_weight.device)
+            deq_scale = deqscale_process(input_scale, weight_scale).to(torch.float32)
+            quant_weight = quant_weight.to(torch.float32)
+            input_offset = input_offset.to(torch.float32)
+            correction = (quant_weight.sum(dim=1) * input_offset).cpu()
+            fp_bias = change_bias(fp_weight, module)
+            quant_bias = torch.round(fp_bias / deq_scale - correction)
+            deq_scale = deqscale2int64_by_dtype(deq_scale,
+                                                self.torch_dtype == torch.bfloat16)
+
+            yield name + '.quant_bias', model_quant_type, quant_bias.cpu().to(torch.int32)
+            yield name + '.deq_scale', model_quant_type, deq_scale.cpu()
 
     def generate_weight_of_flat_norm_module(self, name, module, model_quant_type):
         weight = module.norm.weight
