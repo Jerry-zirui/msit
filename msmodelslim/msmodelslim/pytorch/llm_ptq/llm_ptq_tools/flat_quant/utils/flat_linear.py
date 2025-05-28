@@ -189,21 +189,6 @@ class FlatNormWrapper(nn.Module):
         weight = norm.weight
         del  self.norm.weight
         self.norm.register_parameter('weight', weight)
-        if norm.bias is not None:
-            bias = norm.bias
-            del self.norm.bias
-            self.norm.register_parameter('bias', bias)
-        else:
-            self.bias = None
-
-
-    @property
-    def weight(self):
-        return self.norm.weight
-
-    @property
-    def bias(self):
-        return self.norm.bias
 
     def forward(self, hidden_states):
         if self._mode == ForwardMode.ORG:
