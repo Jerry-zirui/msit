@@ -103,7 +103,7 @@ class ActivationQuantizer(torch.nn.Module):
         self.scale, self.zero = None, None
 
     def reparameterize(self):
-        if hasattr(self, 'clip_factor_a_max'):
+        if self.lac:
             clip_factor_a_max = self.clip_factor_a_max
             clip_factor_a_min = self.clip_factor_a_min
             del self.clip_factor_a_max
@@ -238,13 +238,13 @@ class WeightQuantizer(torch.nn.Module):
             torch.nn.init.normal_(self.round_value_B, 0, 0.01)
 
     def reparameterize(self):
-        if hasattr(self, 'clip_factor_a_max'):
-            clip_factor_a_max = self.clip_factor_a_max
-            clip_factor_a_min = self.clip_factor_a_min
-            del self.clip_factor_a_max
-            del self.clip_factor_a_min
-            self.register_buffer('clip_factor_a_max', clip_factor_a_max)
-            self.register_buffer('clip_factor_a_min', clip_factor_a_min)
+        if self.lwc:
+            clip_factor_w_max = self.clip_factor_w_max
+            clip_factor_w_max = self.clip_factor_w_max
+            del self.clip_factor_w_max
+            del self.clip_factor_w_max
+            self.register_buffer('clip_factor_w_max', clip_factor_w_max)
+            self.register_buffer('clip_factor_w_max', clip_factor_w_max)
 
     def __repr__(self):
         res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lwc={self.lwc}, autoround={self.autoround}, is_signed={self.is_signed})"
