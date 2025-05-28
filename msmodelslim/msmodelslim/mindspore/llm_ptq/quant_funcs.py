@@ -15,8 +15,8 @@ def linear_quantize(input_tensor, scale, zero_point):
         zero_point = zero_point.view(-1, 1)
     # mapping single-precision input to integer values
     # with the given scale and zeropoint
-    if np.any(scale == 0):
-        raise ValueError("Scale contains zero values, please check.")
+    if scale == 0:
+        raise ValueError("Scale can not be zero, please check.")
     return input_tensor / scale + zero_point
 
 

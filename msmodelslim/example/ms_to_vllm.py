@@ -22,12 +22,7 @@ AWQ_PACK_ORDER = [0, 2, 4, 6, 1, 3, 5, 7]
 
 
 def awq_pack(iweight: torch.Tensor, w_bit:int, direction: str = "column"):
-    try:
-        pack_num = STORAGE_BITS // w_bit
-    except ZeroDivisionError as ex:
-        logging.error('w_bit can not be zero. %s', str(ex))
-        raise ex
-
+    pack_num = STORAGE_BITS // w_bit
     shifts = torch.arange(0, STORAGE_BITS, w_bit, device=iweight.device)
 
     iweight = iweight.to(torch.int8)
@@ -51,12 +46,7 @@ def apply_order(
     direction: str = "column",
     order: List[int] = None,
 ):
-    try:
-        pack_num = STORAGE_BITS // w_bit
-    except ZeroDivisionError as ex:
-        logging.error('w_bit can not be zero. %s', str(ex))
-        raise ex
-
+    pack_num = STORAGE_BITS // w_bit
     if direction == "column":
         iweight = iweight.view(-1, pack_num)[:, order].view(iweight.shape)
     elif direction == "row":

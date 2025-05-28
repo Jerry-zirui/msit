@@ -304,8 +304,6 @@ class LlavaQuantDecoder(nn.Module):
 
         residual = hidden_states
         hidden_states = self.input_layernorm(hidden_states)
-        if self.cfg.num_attention_heads == 0 or self.cfg.hidden_size == 0:
-            raise ValueError("num_attention_heads or hidden_size can not be zero in model config.")
         if self.cac_migrate_attn:
             msmodelslim_logger.info("current block is LlavaQuantDecoder , layername:`{}` ".format(self.layername))
             weight_list = torch.cat([self.self_attn.q_proj.weight,
