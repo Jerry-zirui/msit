@@ -74,13 +74,16 @@ class ActivationQuantizer(torch.nn.Module):
         A class for quantizing the activations. We only support (both sym. and asym.) per-token quantization
         for the activations.
     '''
-    def __init__(self, bits, sym=False, lac=False, clip_ratio=None, per_tensor=False, is_signed=True):
+    def __init__(self, bits, sym=False, lac=False, groupsize=-1, clip_ratio=None, per_tensor=False, is_signed=True):
         super(ActivationQuantizer, self).__init__()
         self.bits = bits
         self.q_max, self.q_min = get_qmin_qmax(bits, sym)
         self.sym = sym
         self.lac = lac
         self._clip_ratio = clip_ratio
+        self.groupsize = groupsize
+        if self.groupsize > 0:
+            raise NotImplementedError("Not support per-group quantization for activation yet.")
         if self.lac:
             init_value = 4.
             self.sigmoid = torch.nn.Sigmoid()
