@@ -25,6 +25,8 @@ def deqscale_process(input_scale, scale):
     if deq_scale.ndim > 1:
         deq_scale = deq_scale.squeeze(1)
     deq_scale = deq_scale.cpu()
+    if np.any(deq_scale == 0):
+        raise ValueError("deq scale contains zero values, please check.")
     return deq_scale
 
 

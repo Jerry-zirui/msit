@@ -15,6 +15,8 @@ def linear_quantize(input_tensor, scale, zero_point):
         zero_point = zero_point.view(-1, 1)
     # mapping single-precision input to integer values
     # with the given scale and zeropoint
+    if np.any(scale == 0):
+        raise ValueError("Scale contains zero values, please check.")
     return input_tensor / scale + zero_point
 
 
@@ -63,7 +65,12 @@ def linear_quantization_params(
     x_max = P.maximum(x_max, P.zeros_like(x_max))
 
     n = 2 ** bit - 1
-    scale = (x_max - x_min) / n
+    try:
+        scale = (x_max - x_min) / n
+    except ZeroDivisionError as ex:
+        logging.error('bit can not be zero. %s', str(ex))
+        raise ex
+
     scale = P.maximum(scale, eps)
     zero_point = -1 * x_min / scale
     zero_point = zero_point.round()

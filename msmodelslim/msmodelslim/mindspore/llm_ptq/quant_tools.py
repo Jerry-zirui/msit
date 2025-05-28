@@ -193,6 +193,8 @@ class Calibrator(object):
         deq_scale = input_scale * scale
         if deq_scale.ndim > 1:
             deq_scale = deq_scale.squeeze(1)
+        if np.any(deq_scale == 0):
+            raise ValueError("deq_scale contains zero values, please check.")
         return deq_scale
 
 
