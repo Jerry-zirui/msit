@@ -18,9 +18,8 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import QwenStru
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import LayerRuner
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything, to_device
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.eval_utils import eval_model
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import get_trainable_parameters
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
@@ -164,7 +163,7 @@ class DataPreparer:
         calib_data = [[data[0]] for data in calib_data]
         
         with torch.no_grad():
-            calib_data = data_utils.to_device(calib_data, self.model_adapter.default_device)
+            calib_data = to_device(calib_data, self.model_adapter.default_device)
             first_layer_data = runner.prepare_first_layer_input(calib_data)
             
         self.model_adapter.model.cpu()
