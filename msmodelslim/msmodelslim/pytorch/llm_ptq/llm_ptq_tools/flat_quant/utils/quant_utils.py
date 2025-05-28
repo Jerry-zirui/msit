@@ -204,7 +204,7 @@ class WeightQuantizer(torch.nn.Module):
                         grid=100, 
                         maxshrink=.8, 
                         lwc=False, 
-                        autoround=True,
+                        autoround=False,
                         is_signed=True):
         super(WeightQuantizer, self).__init__()
         self.register_buffer('maxq', torch.tensor(0))
