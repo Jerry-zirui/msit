@@ -171,7 +171,7 @@ def train_flatquant(model, calib_data, layer_map, args, logger):
         empty_cache()
         # 训练量化模型
         quantizer.to_calib_mode(prefix=f"model.layers.{i}")
-        params, trainable_params = get_trainable_parameters(layer, args.flat_lr)
+        params, trainable_params, need_train = get_trainable_parameters(layer, args.flat_lr)
 
         optimizer = torch.optim.AdamW(trainable_params)
         scheduler_main = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs * (args.nsamples), eta_min=args.flat_lr * 1e-3)
@@ -180,31 +180,33 @@ def train_flatquant(model, calib_data, layer_map, args, logger):
             scheduler = torch.optim.lr_scheduler.ChainedScheduler([scheduler_warmup, scheduler_main])
         else:
             scheduler = scheduler_main
-        for epoch in range(args.epochs):
-            mse = 0
-            quant_outputs = []
-            for j in range(args.nsamples):
-                index = j * args.cali_bsz
-                batch_input = quant_layer_input[index].to(device)
-                with traincast():
-                    input_dict = get_input_dict(attention_mask_batch, position_ids, position_embeddings)
-                    quant_output = layer(batch_input, **input_dict)[0]
-                    loss = loss_fn(quant_output, fp_outs[index].to(quant_output[0]))
-                    mse += loss.detach().cpu().item()
-                    logger.debug(f"layer {i} iter {epoch}, mse: {mse:.8f}, loss: {loss:.8f}" )
-                    loss = loss / loss.clone().detach()
-                    optimizer.zero_grad()
-                    loss.backward()
-                    optimizer.step()
-                    scheduler.step()
-                    quant_outputs.append(quant_output.detach().cpu())
-            cur_lr = optimizer.state_dict()['param_groups'][0]['lr']
-            logger.info(f"layer {i} iter {epoch}, lr {cur_lr:.8f}, mse: {mse:.8f}" )
-        if args.quant_by_quant:
+        if need_train:
+            for epoch in range(args.epochs):
+                mse = 0
+                quant_outputs = []
+                for j in range(args.nsamples):
+                    index = j * args.cali_bsz
+                    batch_input = quant_layer_input[index].to(device)
+                    with traincast():
+                        input_dict = get_input_dict(attention_mask_batch, position_ids, position_embeddings)
+                        quant_output = layer(batch_input, **input_dict)[0]
+                        loss = loss_fn(quant_output, fp_outs[index].to(quant_output[0]))
+                        mse += loss.detach().cpu().item()
+                        logger.debug(f"layer {i} iter {epoch}, mse: {mse:.8f}, loss: {loss:.8f}" )
+                        loss = loss / loss.clone().detach()
+                        optimizer.zero_grad()
+                        loss.backward()
+                        optimizer.step()
+                        scheduler.step()
+                        quant_outputs.append(quant_output.detach().cpu())
+                cur_lr = optimizer.state_dict()['param_groups'][0]['lr']
+                logger.info(f"layer {i} iter {epoch}, lr {cur_lr:.8f}, mse: {mse:.8f}" )
+        if args.quant_by_quant and need_train:
             quant_layer_input = quant_outputs
             float_layer_input = quant_outputs
         else:
-            quant_layer_input = fp_outs
+            if need_train:
+                quant_layer_input = fp_outs
             float_layer_input = fp_outs
         layer.cpu()
         for name, param in layer.named_parameters():

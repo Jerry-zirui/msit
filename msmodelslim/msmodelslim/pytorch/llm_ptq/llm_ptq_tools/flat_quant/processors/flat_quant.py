@@ -298,7 +298,8 @@ def get_trainable_parameters(model, base_lr=3e-5):
     trainable_params.append({"params": params["diag_scale"], "lr": base_lr})
     trainable_params.append({"params": params["clip_factor"], "lr": base_lr * 10})
     trainable_params.append({"params": params["round_value"], "lr": base_lr * 10}) 
-    return params, trainable_params
+    need_train = any(len(params[key]) > 0 for key in params)
+    return params, trainable_params, need_train
 
 
 # def quantize_model(model_bridge, config, diag_alpha: float=0.5):

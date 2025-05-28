@@ -74,22 +74,19 @@ class ActivationQuantizer(torch.nn.Module):
         A class for quantizing the activations. We only support (both sym. and asym.) per-token quantization
         for the activations.
     '''
-    def __init__(self, bits, sym=False, lac=False, groupsize=-1, clip_ratio=None, per_tensor=False, is_signed=True):
+    def __init__(self, bits, sym=False, lac=False, clip_ratio=None, per_tensor=False, is_signed=True):
         super(ActivationQuantizer, self).__init__()
         self.bits = bits
         self.q_max, self.q_min = get_qmin_qmax(bits, sym)
         self.sym = sym
-        self.groupsize = groupsize
-        if self.groupsize > 0:
-            raise NotImplementedError("Not support per-group quantization for activation yet.")
         self.lac = lac
         self._clip_ratio = clip_ratio
         if self.lac:
             init_value = 4.
             self.sigmoid = torch.nn.Sigmoid()
-            # self.clip_factor = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
-            self.clip_factor_a_max = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
-            self.clip_factor_a_min = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
+            self.clip_factor = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
+            # self.clip_factor_a_max = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
+            # self.clip_factor_a_min = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
         
         self.enable = True
         self.per_tensor = per_tensor
@@ -104,12 +101,15 @@ class ActivationQuantizer(torch.nn.Module):
 
     def reparameterize(self):
         if self.lac:
-            clip_factor_a_max = self.clip_factor_a_max
-            clip_factor_a_min = self.clip_factor_a_min
-            del self.clip_factor_a_max
-            del self.clip_factor_a_min
-            self.register_buffer('clip_factor_a_max', clip_factor_a_max)
-            self.register_buffer('clip_factor_a_min', clip_factor_a_min)
+            # clip_factor_a_max = self.clip_factor_a_max
+            # clip_factor_a_min = self.clip_factor_a_min
+            # del self.clip_factor_a_max
+            # del self.clip_factor_a_min
+            # self.register_buffer('clip_factor_a_max', clip_factor_a_max)
+            # self.register_buffer('clip_factor_a_min', clip_factor_a_min)
+            clip_factor = self.clip_factor
+            del self.clip_factor
+            self.register_buffer('clip_factor', clip_factor)
 
     def __repr__(self):
         res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lac={self.lac}, per_tensor={self.per_tensor}, is_signed={self.is_signed})"
@@ -152,13 +152,10 @@ class ActivationQuantizer(torch.nn.Module):
         xmax, xmin = reshaped_x.amax(1, keepdim=True), reshaped_x.amin(1, keepdim=True)
         tmp = torch.zeros_like(xmax)
         xmax, xmin = torch.maximum(xmax, tmp), torch.minimum(xmin, tmp)
-        # # if self.groupsize > 0:
-        # #     assert x.shape[-1] % self.groupsize == 0
-        # #     x = x.reshape((-1, self.groupsize))
-        # #     # TODO: add padding
+
         if self.lac:
-            xmax = xmax * self.sigmoid(self.clip_factor_a_max)
-            xmin = xmin * self.sigmoid(self.clip_factor_a_min)
+            xmax = xmax * self.sigmoid(self.clip_factor)
+            xmin = xmin * self.sigmoid(self.clip_factor)
         elif self._clip_ratio is not None:
             xmax = xmax * self._clip_ratio
             xmin = xmin * self._clip_ratio
