@@ -427,7 +427,16 @@ def convert_config(quant_config, model):
 def new_mix_quantize_model(model_bridge: ModelStructureBridge, 
                            layer_map) -> QuantizerMapper:
     pairs_dict = model_bridge.get_structure_pairs()
-    pairs = sum(pairs_dict.values(), [])
+    pairs = []
+    support_structure_pairs = [AttnNormLinearPair, AttnLinearLinearPair, MLPNormLinearPair, MLPLinearLinearPair]
+    num = max([len(pairs_dict[pair_type.__name__]) for pair_type in support_structure_pairs])
+    for i in range(num):
+        # to keep the nature order of support_structure_pairs
+        for pair_type in support_structure_pairs:
+            if i < len(pairs_dict[pair_type.__name__]):
+                pairs.append(pairs_dict[pair_type.__name__][i])
+
+        
     mapper = QuantizerMapper()
     
     
