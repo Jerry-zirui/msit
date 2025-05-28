@@ -198,7 +198,7 @@ class Calibrator(object):
             }
 
         # for int8 quantization, we will convert the cfg to w8a8, w8a16, w8a8_dynamic if not in cfg_store
-        if cfg.w_bit == 8:
+        if cfg.w_bit == 8 or (cfg.w_bit == 4 and cfg.a_bit == 4):
             if 'w8a8' not in self.cfg_store:
                 try:
                     new_cfg = LayerConfigManager.convert_to_w8a8(cfg)
