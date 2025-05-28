@@ -194,7 +194,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         super(FlatQuantQuantizerMapVisitor, self).visit_mlp_linear_linear_pair(pair)
         pre_linear_name = pair.source_modules
         pre_linear_module = get_module_by_name(self.model, pre_linear_name)
-        pre_dim_left, pre_dim_right = get_decompose_dim(pre_linear_module.linear.weight.shape[0])
+        pre_dim_left, pre_dim_right = get_decompose_dim(pre_linear_module.weight.shape[0])
         linear_trans = GeneralMatrixTrans(pre_dim_left, pre_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu, tran_type=self.tran_type)
         self.decompose_trans_dict[pair] = linear_trans
 
