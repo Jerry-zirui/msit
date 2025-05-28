@@ -141,8 +141,6 @@ class ModelAdapter:
     def finalize_model(self, quantizer):
         """完成模型设置：绑定权重，设置评估模式，分发模型"""
         self.model.tie_weights()
-        if self.args.load_path:
-            load_model(self.model, self.args.load_path)
         
         quantizer.to_eval_mode()
         if hasattr(self.model, "hf_device_map"):
@@ -395,18 +393,8 @@ class FlatQuantTrainer:
                     param.data = param.to(dtype_dict[name])
             empty_cache()
             
-        # 保存和完成设置
-        self._save_model()
         self.model_adapter.finalize_model(quantizer)
         empty_cache()
-        
-    def _save_model(self):
-        """保存模型"""
-        if self.args.save_path:
-            save_dir = os.path.dirname(self.args.save_path)
-            if save_dir and not os.path.exists(save_dir):
-                os.makedirs(save_dir, exist_ok=True)
-            save_model(self.model_adapter.model, self.args.save_path)
 
 
 def train_flatquant(model, calib_data, layer_map, args, logger):
