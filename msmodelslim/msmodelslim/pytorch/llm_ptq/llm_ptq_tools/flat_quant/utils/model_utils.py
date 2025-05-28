@@ -226,13 +226,13 @@ class LayerRuner:
         self.num_layers = len(self.layers)
 
     def prepare_first_layer_input(self, data_list:List[Any]):
-        first_layer_data = {'data':[], 'attention_mask':None, 'position_ids':None, 'position_embeddings':None}
+        """准备第一层输入，捕获任意参数"""
+        first_layer_data = {'inputs': [], 'kwargs_list': []}
         
-        def hook_fn(module, input, kwargs ):
-            first_layer_data['data'].append(input)
-            first_layer_data['attention_mask'] = kwargs.get('attention_mask', None)
-            first_layer_data['position_ids'] = kwargs.get('position_ids', None)
-            first_layer_data['position_embeddings'] = kwargs.get('position_embeddings', None)
+        def hook_fn(module, args, kwargs):
+            # 捕获位置参数和关键字参数
+            first_layer_data['inputs'].append(args)
+            first_layer_data['kwargs_list'].append(kwargs)
             raise RunnerStopExecution
         
         hook_handle = self.layers[0].register_forward_pre_hook(hook_fn, with_kwargs=True)
@@ -247,13 +247,14 @@ class LayerRuner:
             hook_handle.remove()
             
         return first_layer_data
+
     def load_layer_to_device(self, i, device:torch.device):
         """加载层到指定设备"""
         self.layers[i].to(device)
 
-    def run_layer(self, i, data, **kwargs):
-        """运行下一层"""
+    def run_layer(self, i, *args, **kwargs):
+        """运行指定层"""
         layer = self.layers[i]
-        return layer(data, **kwargs)
+        return layer(*args, **kwargs)
 
 

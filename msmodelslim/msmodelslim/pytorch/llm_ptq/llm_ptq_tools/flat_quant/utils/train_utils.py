@@ -61,167 +61,362 @@ def print_param_state(params, logger):
             logger_str += f" dtype:{param.dtype}"
             logger.debug(logger_str)
 
-def get_input_dict(attention_mask, position_ids, position_embeddings):
-    input_dict = {}
-    if attention_mask is not None:
-        input_dict['attention_mask'] = attention_mask
-    if position_ids is not None:
-        input_dict['position_ids'] = position_ids
-    if position_embeddings is not None:
-        input_dict['position_embeddings'] = position_embeddings
-    return input_dict
 
-
-def train_flatquant(model, calib_data, layer_map, args, logger):
-    seed_everything(args.seed)
-    model.eval()
-    nsamples = len(calib_data)
-    args.nsamples = nsamples
-    args.cali_bsz = 1
-    default_device = model.device
-    hf_device_map = getattr(model, "hf_device_map", None)
-
-    for param in model.parameters():
-        param.requires_grad = False
-
-    model_bridge = LlamaStructureBridge(model)
-    model_bridge.analyze_structure()
-    runner = LayerRuner(model_bridge)
-
-    calib_data = [[data[0]] for data in calib_data]
-    with torch.no_grad():
-        calib_data = data_utils.to_device(calib_data, default_device)
-        first_layer_data = runner.prepare_first_layer_input(calib_data)
-    model.cpu()
-
-    fp_inps = first_layer_data['data']
-    fp_inps = [inp[0].cpu() for inp in fp_inps]
-    attention_mask = first_layer_data['attention_mask']
-    position_ids = first_layer_data['position_ids']
-    position_embeddings = first_layer_data['position_embeddings']
-    del first_layer_data
-    if attention_mask is not None:
-        attention_mask_batch = attention_mask.repeat(args.cali_bsz, 1, 1, 1).float()
-    else:
-        attention_mask_batch = attention_mask
-
-    # 量化
-    config = FlatQuantQuantizerConfig(w_bits=args.w_bits, 
-                                       a_bits=args.a_bits, 
-                                       w_asym=args.w_asym, 
-                                       a_asym=args.a_asym, 
-                                       lwc=args.lwc, 
-                                       lac=args.lac, 
-                                       a_groupsize=args.a_groupsize,
-                                       w_autoround=args.w_autoround,
-                                       add_diag=args.add_diag,
-                                       diag_alpha=args.diag_alpha,
-                                       diag_relu=args.diag_relu,
-                                       tran_type="inv" if args.direct_inv else "svd")
-    if args.mix_quant:
-        quantizer = new_mix_quantize_model(model_bridge, layer_map)
-    else:
-        quantizer = quantize_model(model_bridge, config)
-    model.tie_weights()
-    if args.load_path:
-        load_model(model, args.load_path)
-    # 训练量化模型
-    if args.deactive_amp:
-        dtype = torch.float32
-        traincast = nullcontext
-    else:
-        if args.amp_dtype == "bfloat16":
-            dtype = torch.bfloat16
-        elif args.amp_dtype == "float16":
-            dtype = torch.float16
+class TrainingConfig:
+    """训练配置类，封装所有训练相关的配置"""
+    def __init__(self, args):
+        self.seed = args.seed
+        self.epochs = args.epochs
+        self.flat_lr = args.flat_lr
+        self.warmup = args.warmup
+        self.deactive_amp = args.deactive_amp
+        self.amp_dtype = args.amp_dtype
+        self.quant_by_quant = args.quant_by_quant
+        self.save_path = args.save_path
+        self.load_path = args.load_path
+        
+        # 设置训练数据类型和上下文
+        if self.deactive_amp:
+            self.dtype = torch.float32
+            self.traincast = nullcontext
         else:
-            raise ValueError(f"Invalid AMP dtype: {args.amp_dtype}")
-        if npu_available:
-            traincast = functools.partial(torch.amp.autocast, device_type="npu", dtype=dtype)
-        else:
-            traincast = functools.partial(torch.amp.autocast, device_type="cuda", dtype=dtype)
-    loss_fn = torch.nn.MSELoss()
-    # loss_fn = mse_loss
-    empty_cache()
-    float_layer_input = [fp_inp.to(dtype) for fp_inp in fp_inps]
-    quant_layer_input = [fp_inp.to(dtype) for fp_inp in fp_inps]
-    logger.info(model)
-    for i in tqdm(range(runner.num_layers)):
-        if hf_device_map and f"model.layers.{i}" in hf_device_map:
-            device = get_device_str(hf_device_map[f"model.layers.{i}"])
-        else:
-            device = default_device
-        layer = runner.layers[i].to(device)
-        dtype_dict = {}
-        for name, param in layer.named_parameters():
-            dtype_dict[name] = param.dtype
+            if self.amp_dtype == "bfloat16":
+                self.dtype = torch.bfloat16
+            elif self.amp_dtype == "float16":
+                self.dtype = torch.float16
+            else:
+                raise ValueError(f"Invalid AMP dtype: {self.amp_dtype}")
             
-        # 提取fp模型输出
+            if npu_available:
+                self.traincast = functools.partial(torch.amp.autocast, device_type="npu", dtype=self.dtype)
+            else:
+                self.traincast = functools.partial(torch.amp.autocast, device_type="cuda", dtype=self.dtype)
+
+
+class ModelAdapter:
+    """模型适配器，处理不同模型的差异化操作"""
+    def __init__(self, model, args):
+        self.model = model
+        self.args = args
+        self.default_device = model.device
+        self.hf_device_map = getattr(model, "hf_device_map", None)
+        
+    def prepare_model(self):
+        """准备模型：设置eval模式，禁用梯度"""
+        self.model.eval()
+        for param in self.model.parameters():
+            param.requires_grad = False
+            
+    def create_bridge_and_runner(self):
+        """创建模型桥接器和运行器"""
+        model_bridge = LlamaStructureBridge(self.model)
+        model_bridge.analyze_structure()
+        runner = LayerRuner(model_bridge)
+        return model_bridge, runner
+        
+    def create_quantizer(self, model_bridge, layer_map):
+        """创建量化器"""
+        config = FlatQuantQuantizerConfig(
+            w_bits=self.args.w_bits, 
+            a_bits=self.args.a_bits, 
+            w_asym=self.args.w_asym, 
+            a_asym=self.args.a_asym, 
+            lwc=self.args.lwc, 
+            lac=self.args.lac, 
+            a_groupsize=self.args.a_groupsize,
+            w_autoround=self.args.w_autoround,
+            add_diag=self.args.add_diag,
+            diag_alpha=self.args.diag_alpha,
+            diag_relu=self.args.diag_relu,
+            tran_type="inv" if self.args.direct_inv else "svd"
+        )
+        
+        if self.args.mix_quant:
+            quantizer = new_mix_quantize_model(model_bridge, layer_map)
+        else:
+            quantizer = quantize_model(model_bridge, config)
+            
+        return quantizer
+        
+    def get_layer_device(self, layer_idx):
+        """获取指定层的设备"""
+        if self.hf_device_map and f"model.layers.{layer_idx}" in self.hf_device_map:
+            return get_device_str(self.hf_device_map[f"model.layers.{layer_idx}"])
+        else:
+            return self.default_device
+            
+    def finalize_model(self, quantizer):
+        """完成模型设置：绑定权重，设置评估模式，分发模型"""
+        self.model.tie_weights()
+        if self.args.load_path:
+            load_model(self.model, self.args.load_path)
+        
+        quantizer.to_eval_mode()
+        if hasattr(self.model, "hf_device_map"):
+            dispatch_model(self.model, self.model.hf_device_map)
+
+
+class DataPreparer:
+    """数据准备器，负责处理校准数据"""
+    def __init__(self, model_adapter, training_config):
+        self.model_adapter = model_adapter
+        self.training_config = training_config
+        
+    def prepare_calibration_data(self, calib_data, runner):
+        """准备校准数据"""
+        nsamples = len(calib_data)
+        calib_data = [[data[0]] for data in calib_data]
+        
+        with torch.no_grad():
+            calib_data = data_utils.to_device(calib_data, self.model_adapter.default_device)
+            first_layer_data = runner.prepare_first_layer_input(calib_data)
+            
+        self.model_adapter.model.cpu()
+        
+        # 提取输入参数，转换为CPU并设置正确的数据类型
+        layer_inputs = []
+        layer_kwargs_list = []
+        
+        for i, (args, kwargs) in enumerate(zip(first_layer_data['inputs'], first_layer_data['kwargs_list'])):
+            # 处理位置参数
+            cpu_args = []
+            for arg in args:
+                if isinstance(arg, torch.Tensor):
+                    cpu_args.append(arg.cpu())
+                else:
+                    cpu_args.append(arg)
+            layer_inputs.append(cpu_args)
+            
+            # 处理关键字参数
+            cpu_kwargs = {}
+            for key, value in kwargs.items():
+                if isinstance(value, torch.Tensor):
+                    cpu_kwargs[key] = value.cpu()
+                else:
+                    cpu_kwargs[key] = value
+            layer_kwargs_list.append(cpu_kwargs)
+            
+        return {
+            'nsamples': nsamples,
+            'layer_inputs': layer_inputs,
+            'layer_kwargs_list': layer_kwargs_list
+        }
+
+
+class LayerTrainer:
+    """单层训练器，负责单个层的量化训练"""
+    def __init__(self, training_config):
+        self.config = training_config
+        self.loss_fn = torch.nn.MSELoss()
+        
+    def extract_fp_outputs(self, layer, layer_inputs, data_info, device):
+        """提取FP模型输出"""
         fp_outs = []
         with torch.no_grad():
             layer.float()
-            quantizer.to_org_mode()
-            for j in range(args.nsamples):
-                batch_input = float_layer_input[j].to(device)
-                input_dict = get_input_dict(attention_mask, position_ids, position_embeddings)
-                fp_out = layer(batch_input, **input_dict)[0].cpu()
+            for j in range(data_info['nsamples']):
+                # 移动位置参数到设备
+                device_args = []
+                for arg in layer_inputs[j]:
+                    if isinstance(arg, torch.Tensor):
+                        device_args.append(arg.to(device))
+                    else:
+                        device_args.append(arg)
+                
+                # 移动关键字参数到设备
+                device_kwargs = {}
+                for key, value in data_info['layer_kwargs_list'][j].items():
+                    if isinstance(value, torch.Tensor):
+                        device_kwargs[key] = value.to(device)
+                    else:
+                        device_kwargs[key] = value
+                
+                fp_out = layer(*device_args, **device_kwargs)[0].cpu()
                 fp_outs.append(fp_out)
-            # fp_outs = torch.cat(fp_outs, dim=0)
-
-        empty_cache()
-        # 训练量化模型
-        quantizer.to_calib_mode(prefix=f"model.layers.{i}")
-        params, trainable_params, need_train = get_trainable_parameters(layer, args.flat_lr)
-
+        return fp_outs
+        
+    def setup_optimizer(self, trainable_params, data_info):
+        """设置优化器和学习率调度器"""
         optimizer = torch.optim.AdamW(trainable_params)
-        scheduler_main = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs * (args.nsamples), eta_min=args.flat_lr * 1e-3)
-        if args.warmup:
-            scheduler_warmup = torch.optim.lr_scheduler.LinearLR(optimizer, start_factor=0.01, total_iters=16)
+        scheduler_main = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, 
+            T_max=self.config.epochs * data_info['nsamples'], 
+            eta_min=self.config.flat_lr * 1e-3
+        )
+        
+        if self.config.warmup:
+            scheduler_warmup = torch.optim.lr_scheduler.LinearLR(
+                optimizer, start_factor=0.01, total_iters=16
+            )
             scheduler = torch.optim.lr_scheduler.ChainedScheduler([scheduler_warmup, scheduler_main])
         else:
             scheduler = scheduler_main
-        if need_train:
-            for epoch in range(args.epochs):
-                mse = 0
-                quant_outputs = []
-                for j in range(args.nsamples):
-                    index = j * args.cali_bsz
-                    batch_input = quant_layer_input[index].to(device)
-                    with traincast():
-                        input_dict = get_input_dict(attention_mask_batch, position_ids, position_embeddings)
-                        quant_output = layer(batch_input, **input_dict)[0]
-                        loss = loss_fn(quant_output, fp_outs[index].to(quant_output[0]))
-                        mse += loss.detach().cpu().item()
-                        logger.debug(f"layer {i} iter {epoch}, mse: {mse:.8f}, loss: {loss:.8f}" )
-                        loss = loss / loss.clone().detach()
-                        optimizer.zero_grad()
-                        loss.backward()
-                        optimizer.step()
-                        scheduler.step()
-                        quant_outputs.append(quant_output.detach().cpu())
-                cur_lr = optimizer.state_dict()['param_groups'][0]['lr']
-                logger.info(f"layer {i} iter {epoch}, lr {cur_lr:.8f}, mse: {mse:.8f}" )
-        if args.quant_by_quant and need_train:
-            quant_layer_input = quant_outputs
-            float_layer_input = quant_outputs
+            
+        return optimizer, scheduler
+        
+    def train_layer(self, layer, layer_inputs, fp_outs, data_info, device, quantizer, layer_idx, logger):
+        """训练单个层"""
+        params, trainable_params, need_train = get_trainable_parameters(layer, self.config.flat_lr)
+        
+        if not need_train:
+            return self._convert_outputs_to_inputs(fp_outs)
+            
+        optimizer, scheduler = self.setup_optimizer(trainable_params, data_info)
+        quant_outputs = []
+        
+        for epoch in range(self.config.epochs):
+            mse = 0
+            epoch_outputs = []
+            
+            for j in range(data_info['nsamples']):
+                # 移动位置参数到设备
+                device_args = []
+                for arg in layer_inputs[j]:
+                    if isinstance(arg, torch.Tensor):
+                        device_args.append(arg.to(device))
+                    else:
+                        device_args.append(arg)
+                
+                # 移动关键字参数到设备
+                device_kwargs = {}
+                for key, value in data_info['layer_kwargs_list'][j].items():
+                    if isinstance(value, torch.Tensor):
+                        device_kwargs[key] = value.to(device)
+                    else:
+                        device_kwargs[key] = value
+                
+                with self.config.traincast():
+                    quant_output = layer(*device_args, **device_kwargs)[0]
+                    loss = self.loss_fn(quant_output, fp_outs[j].to(quant_output.device))
+                    mse += loss.detach().cpu().item()
+                    
+                    logger.debug(f"layer {layer_idx} iter {epoch}, mse: {mse:.8f}, loss: {loss:.8f}")
+                    
+                    loss = loss / loss.clone().detach()
+                    optimizer.zero_grad()
+                    loss.backward()
+                    optimizer.step()
+                    scheduler.step()
+                    epoch_outputs.append(quant_output.detach().cpu())
+                    
+            cur_lr = optimizer.state_dict()['param_groups'][0]['lr']
+            logger.info(f"layer {layer_idx} iter {epoch}, lr {cur_lr:.8f}, mse: {mse:.8f}")
+            quant_outputs = epoch_outputs
+            
+        if self.config.quant_by_quant:
+            return self._convert_outputs_to_inputs(quant_outputs)
         else:
-            if need_train:
-                quant_layer_input = fp_outs
-            float_layer_input = fp_outs
-        layer.cpu()
-        for name, param in layer.named_parameters():
-            param.requires_grad = False
-            if name in dtype_dict:
-                param.data = param.to(dtype_dict[name])
-        empty_cache()
-    if args.save_path:
-        # 确保保存路径的目录存在
-        save_dir = os.path.dirname(args.save_path)
-        if save_dir and not os.path.exists(save_dir):
-            os.makedirs(save_dir, exist_ok=True)
-        save_model(model, args.save_path)
-    quantizer.to_eval_mode()
-    if hasattr(model, "hf_device_map"):
-        dispatch_model(model, model.hf_device_map)
+            return self._convert_outputs_to_inputs(fp_outs)
+    
+    def _convert_outputs_to_inputs(self, outputs):
+        """将层输出转换为下一层的输入格式"""
+        # 将输出转换为下一层输入的格式 (args, kwargs)
+        converted_inputs = []
+        for output in outputs:
+            # 通常第一个位置参数是主要的hidden_states
+            converted_inputs.append([output])
+        return converted_inputs
 
-    empty_cache()
+
+class FlatQuantTrainer:
+    """FlatQuant训练器主类"""
+    def __init__(self, model, args, logger):
+        self.model_adapter = ModelAdapter(model, args)
+        self.training_config = TrainingConfig(args)
+        self.layer_trainer = LayerTrainer(self.training_config)
+        self.data_preparer = DataPreparer(self.model_adapter, self.training_config)
+        self.logger = logger
+        self.args = args
+        
+    def train(self, calib_data, layer_map):
+        """主训练流程"""
+        seed_everything(self.training_config.seed)
+        
+        # 准备模型
+        self.model_adapter.prepare_model()
+        model_bridge, runner = self.model_adapter.create_bridge_and_runner()
+        
+        # 准备数据
+        data_info = self.data_preparer.prepare_calibration_data(calib_data, runner)
+        
+        # 创建量化器
+        quantizer = self.model_adapter.create_quantizer(model_bridge, layer_map)
+        
+        # 准备训练数据
+        empty_cache()
+        
+        # 转换输入数据类型
+        float_layer_inputs = []
+        quant_layer_inputs = []
+        
+        for args in data_info['layer_inputs']:
+            float_args = []
+            quant_args = []
+            for arg in args:
+                if isinstance(arg, torch.Tensor):
+                    float_args.append(arg.to(self.training_config.dtype))
+                    quant_args.append(arg.to(self.training_config.dtype))
+                else:
+                    float_args.append(arg)
+                    quant_args.append(arg)
+            float_layer_inputs.append(float_args)
+            quant_layer_inputs.append(quant_args)
+        
+        self.logger.info(self.model_adapter.model)
+        
+        # 逐层训练
+        for i in tqdm(range(runner.num_layers)):
+            device = self.model_adapter.get_layer_device(i)
+            layer = runner.layers[i].to(device)
+            
+            # 保存原始数据类型
+            dtype_dict = {name: param.dtype for name, param in layer.named_parameters()}
+            
+            # 提取FP输出
+            quantizer.to_org_mode()
+            fp_outs = self.layer_trainer.extract_fp_outputs(layer, float_layer_inputs, data_info, device)
+            empty_cache()
+            
+            # 训练量化模型
+            quantizer.to_calib_mode(prefix=f"model.layers.{i}")
+            output_data = self.layer_trainer.train_layer(
+                layer, quant_layer_inputs, fp_outs, data_info, device, quantizer, i, self.logger
+            )
+            
+            # 更新输入数据
+            if self.training_config.quant_by_quant and output_data != fp_outs:
+                quant_layer_inputs = output_data
+                float_layer_inputs = output_data
+            else:
+                # 如果没有训练或不使用quant_by_quant，使用FP输出作为下一层输入
+                fp_inputs = self.layer_trainer._convert_outputs_to_inputs(fp_outs)
+                if output_data != fp_outs:
+                    quant_layer_inputs = fp_inputs
+                float_layer_inputs = fp_inputs
+                
+            # 恢复层状态
+            layer.cpu()
+            for name, param in layer.named_parameters():
+                param.requires_grad = False
+                if name in dtype_dict:
+                    param.data = param.to(dtype_dict[name])
+            empty_cache()
+            
+        # 保存和完成设置
+        self._save_model()
+        self.model_adapter.finalize_model(quantizer)
+        empty_cache()
+        
+    def _save_model(self):
+        """保存模型"""
+        if self.args.save_path:
+            save_dir = os.path.dirname(self.args.save_path)
+            if save_dir and not os.path.exists(save_dir):
+                os.makedirs(save_dir, exist_ok=True)
+            save_model(self.model_adapter.model, self.args.save_path)
+
+
+def train_flatquant(model, calib_data, layer_map, args, logger):
+    """重构后的训练函数，现在只是FlatQuantTrainer的包装器"""
+    trainer = FlatQuantTrainer(model, args, logger)
+    trainer.train(calib_data, layer_map)
