@@ -139,7 +139,7 @@ class ComplexQuantifier:
     def generate_weight_of_flat_linear_module(self, name, module, model_quant_type):
         weight_scale, weight_offset = module.weight_quantizer.get_scale_zero(module.weight)
         from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import asym_quant
-        quant_weight = asym_quant(module.weight, weight_scale, weight_offset, self.weight_quantizer.bits, None, True)[0]
+        quant_weight = asym_quant(module.weight, weight_scale, weight_offset, module.weight_quantizer.bits, None, True)[0]
         yield name + '.weight', model_quant_type, quant_weight.cpu().to(torch.int8)
         if hasattr(module, 'bias') and module.bias is not None:
             yield name + '.bias', QuantType.FLOAT, module.bias
