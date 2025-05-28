@@ -37,10 +37,10 @@ class FakeQuantizedLinear(nn.Module):
     def __init__(self, config, linear: nn.Linear):
         super(FakeQuantizedLinear, self).__init__()
         self.config = config
-        weight = linear.weight.data
+        weight = linear.weight
         self.register_parameter('weight', weight)
         if linear.bias is not None:
-            bias = linear.bias.data
+            bias = linear.bias
             self.register_parameter('bias', bias)
         else:
             self.bias = None
@@ -186,11 +186,11 @@ class FlatNormWrapper(nn.Module):
         self.norm = norm
         self.trans = trans
         self._mode = ForwardMode.ORG
-        weight = norm.weight.data
+        weight = norm.weight
         del  self.norm.weight
         self.norm.register_parameter('weight', weight)
         if norm.bias is not None:
-            bias = norm.bias.data
+            bias = norm.bias
             del self.norm.bias
             self.norm.register_parameter('bias', bias)
         else:
