@@ -19,6 +19,9 @@ class StructurePair:
         """接受访问者模式"""
         return visitor.visit(self)
         
+    def contain(self, name: str) -> bool:
+        return any(name == target for target in self.target_modules)
+
     def __str__(self) -> str:
         return self.name
 

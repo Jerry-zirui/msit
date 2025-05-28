@@ -16,13 +16,15 @@ from contextlib import nullcontext
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils import args_utils, data_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import FlatQuantQuantizerConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.llama import LlamaStructureBridge
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model, mix_quantize_model
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model, mix_quantize_model, new_mix_quantize_model
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import LayerRuner
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.args_utils import get_logger
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.eval_utils import eval_model
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import get_trainable_parameters
+
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 
 def empty_cache():
     if npu_available:
@@ -69,7 +71,8 @@ def get_input_dict(attention_mask, position_ids, position_embeddings):
         input_dict['position_embeddings'] = position_embeddings
     return input_dict
 
-def train_flatquant(model, calib_data, args, logger):
+
+def train_flatquant(model, calib_data, layer_map, args, logger):
     seed_everything(args.seed)
     model.eval()
     nsamples = len(calib_data)
@@ -116,7 +119,7 @@ def train_flatquant(model, calib_data, args, logger):
                                        diag_relu=args.diag_relu,
                                        tran_type="inv" if args.direct_inv else "svd")
     if args.mix_quant:
-        quantizer = mix_quantize_model(model_bridge, config)
+        quantizer = new_mix_quantize_model(model_bridge, layer_map)
     else:
         quantizer = quantize_model(model_bridge, config)
     model.tie_weights()

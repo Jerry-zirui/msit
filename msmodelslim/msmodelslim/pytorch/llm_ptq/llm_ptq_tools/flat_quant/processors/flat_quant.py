@@ -390,3 +390,53 @@ def mix_quantize_model( model_bridge: ModelStructureBridge,
     mapper.apply_quantizer(pairs_dict)
     
     return mapper
+
+
+def convert_config(quant_config, model):
+    if quant_config.model_quant_type == QuantType.W4A4_DYNAMIC:
+        config = FlatQuantQuantizerConfig(  w_bits=4,
+                                            a_bits=4,
+                                            w_asym=True,
+                                            a_asym=True,
+                                            lac=True,
+                                            lwc=True,
+                                            a_per_tensor=False,
+                                            w_autoround=False,
+                                            add_diag=True,
+                                            diag_alpha=0.3,
+                                            diag_relu=True,
+                                            tran_type="svd")
+        return config, FlatQuantQuantizerMapVisitor(model, config)
+    elif quant_config.model_quant_type == QuantType.W8A8_DYNAMIC or quant_config.model_quant_type == QuantType.W8A8:
+        config = FlatQuantQuantizerConfig(  w_bits=8,
+                                            a_bits=8,
+                                            w_asym=False,
+                                            a_asym=True,
+                                            lac=False,
+                                            lwc=False,
+                                            a_per_tensor=not quant_config.is_dynamic
+                                            )
+        return config, FakeQuantizerVisitor(model, config)
+    else:
+        raise ValueError(f"Invalid mix quant_config when quantizing W4A4: {quant_config.model_quant_type}")
+    return config
+
+
+def new_mix_quantize_model(model_bridge: ModelStructureBridge, 
+                           layer_map) -> QuantizerMapper:
+    pairs_dict = model_bridge.get_structure_pairs()
+    pairs = sum(pairs_dict.values(), [])
+    mapper = QuantizerMapper()
+    
+    
+    for pair in pairs:
+        quant_config = [quant_config for layer_name, quant_config in layer_map.items() if pair.contain(layer_name)]
+        quant_type = set([quant_config.model_quant_type for quant_config in quant_config])
+        if len(quant_config) > 0:
+            if len(quant_type) > 1:
+                raise ValueError(f"Find different quant type in structure {pair.name}, please check your mix-quant or rollback config")
+            config, quant_visitor = convert_config(quant_config[0], model_bridge.model)
+            mapper.register_pattern(pair.name, quant_visitor)
+    mapper.apply_quantizer(pairs_dict)
+    return mapper
+
