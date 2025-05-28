@@ -139,9 +139,9 @@ class ComplexQuantifier:
     def generate_weight_of_flat_linear_module(self, name, module, model_quant_type):
         weight_scale, weight_offset = module.weight_quantizer.get_scale_zero(module.weight)
         from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import asym_quant
-        weight = asym_quant(module.weight, weight_scale, weight_offset, 4, None, True)[0]
+        quant_weight = asym_quant(module.weight, weight_scale, weight_offset, 4, None, True)[0]
         if model_quant_type == QuantType.W8A8_DYNAMIC:
-            yield name + '.weight', model_quant_type, weight.cpu().to(torch.int8)
+            yield name + '.weight', model_quant_type, quant_weight.cpu().to(torch.int8)
             yield name + '.weight_scale', model_quant_type, weight_scale.cpu()
             yield name + '.weight_offset', model_quant_type, weight_offset.cpu()
             if hasattr(module.act_quantizer, 'clip_factor_a_max'):
@@ -160,7 +160,7 @@ class ComplexQuantifier:
             quant_weight = quant_weight.to(torch.float32)
             input_offset = input_offset.to(torch.float32)
             correction = (quant_weight.sum(dim=1) * input_offset).cpu()
-            fp_bias = change_bias(fp_weight, module)
+            fp_bias = change_bias(module.weight, module)
             quant_bias = torch.round(fp_bias / deq_scale - correction)
             deq_scale = deqscale2int64_by_dtype(deq_scale,
                                                 self.torch_dtype == torch.bfloat16)
