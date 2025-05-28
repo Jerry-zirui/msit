@@ -127,7 +127,7 @@ class ModelAdapter:
             tran_type="inv" if self.args.direct_inv else "svd"
         )
         
-        quantizer = quantize_model(model_bridge, layer_map)
+        quantizer = quantize_model(model_bridge, layer_map, config)
             
         return quantizer
         

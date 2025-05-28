@@ -337,19 +337,7 @@ def full_quantize_model(model_bridge: ModelStructureBridge, config: FakeQuantize
 
 def convert_config(quant_config, flat_quant_config, model):
     if quant_config.model_quant_type == QuantType.W4A4_DYNAMIC:
-        config = FlatQuantQuantizerConfig(  w_bits=flat_quant_config.w_bits,
-                                            a_bits=flat_quant_config.a_bits,
-                                            w_asym=flat_quant_config.w_asym,
-                                            a_asym=flat_quant_config.a_asym,
-                                            lac=flat_quant_config.lac,
-                                            lwc=flat_quant_config.lwc,
-                                            a_per_tensor=flat_quant_config.a_per_tensor,
-                                            w_autoround=flat_quant_config.w_autoround,
-                                            add_diag=flat_quant_config.add_diag,
-                                            diag_alpha=flat_quant_config.diag_alpha,
-                                            diag_relu=flat_quant_config.diag_relu,
-                                            tran_type=flat_quant_config.tran_type)
-        return config, FlatQuantQuantizerMapVisitor(model, config)
+        return flat_quant_config, FlatQuantQuantizerMapVisitor(model, flat_quant_config)
     elif quant_config.model_quant_type == QuantType.W8A8_DYNAMIC or quant_config.model_quant_type == QuantType.W8A8:
         config = FlatQuantQuantizerConfig(  w_bits=quant_config.w_bit,
                                             a_bits=quant_config.a_bit,
@@ -366,7 +354,7 @@ def convert_config(quant_config, flat_quant_config, model):
         raise ValueError(f"Invalid mix quant_config when quantizing W4A4: {quant_config.model_quant_type}")
 
 
-def quantize_model(model_bridge: ModelStructureBridge, layer_map) -> QuantizerMapper:
+def quantize_model(model_bridge: ModelStructureBridge, layer_map, flat_quant_config: FlatQuantQuantizerConfig) -> QuantizerMapper:
     pairs_dict = model_bridge.get_structure_pairs()
     pairs = []
     support_structure_pairs = [AttnNormLinearPair, AttnLinearLinearPair, MLPNormLinearPair, MLPLinearLinearPair]
@@ -385,7 +373,7 @@ def quantize_model(model_bridge: ModelStructureBridge, layer_map) -> QuantizerMa
         if len(quant_config) > 0:
             if len(quant_type) > 1:
                 raise ValueError(f"Find different quant type in structure {pair.name}, please check your mix-quant or rollback config")
-            config, quant_visitor = convert_config(quant_config[0], model_bridge.model)
+            config, quant_visitor = convert_config(quant_config[0], flat_quant_config, model_bridge.model)
             if quant_visitor is not None:
                 mapper.register_pattern(pair.name, quant_visitor)
     mapper.apply_quantizer(pairs_dict)
