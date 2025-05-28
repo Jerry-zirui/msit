@@ -44,7 +44,8 @@ class FakeQuantizedLinear(nn.Module):
             self.register_buffer('bias', bias)
         else:
             self.bias = None
-        self.weight_quantizer = WeightQuantizer(in_size=linear.weight.shape[1], 
+        self.weight_quantizer = WeightQuantizer(bits=config.w_bits,
+                                                in_size=linear.weight.shape[1], 
                                                 out_size=linear.weight.shape[0], 
                                                 perchannel=True, 
                                                 sym=not(config.w_asym), 
@@ -83,7 +84,8 @@ class FakeQuantizedLinear(nn.Module):
         self._mode = ForwardMode.CALIB
    
     def reparameterize(self, quant_weight=False):
-        pass
+        self.weight_quantizer.reparameterize()
+        self.act_quantizer.reparameterize()
 
     def to_eval_mode(self):
         if not self._mode == ForwardMode.EVAL:

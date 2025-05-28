@@ -102,6 +102,14 @@ class ActivationQuantizer(torch.nn.Module):
         self.is_signed = is_signed
         self.scale, self.zero = None, None
 
+    def reparameterize(self):
+        clip_factor_a_max = self.clip_factor_a_max
+        clip_factor_a_min = self.clip_factor_a_min
+        del self.clip_factor_a_max
+        del self.clip_factor_a_min
+        self.register_buffer('clip_factor_a_max', clip_factor_a_max)
+        self.register_buffer('clip_factor_a_min', clip_factor_a_min)
+
     def __repr__(self):
         res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lac={self.lac}, per_tensor={self.per_tensor}, is_signed={self.is_signed})"
         return res
@@ -227,7 +235,15 @@ class WeightQuantizer(torch.nn.Module):
             self.round_value_A = torch.nn.Parameter(torch.ones((out_size, 32))*0, requires_grad=True)
             self.round_value_B = torch.nn.Parameter(torch.ones((32, in_size))*0, requires_grad=True)
             torch.nn.init.normal_(self.round_value_B, 0, 0.01)
-        
+
+    def reparameterize(self):
+        clip_factor_a_max = self.clip_factor_a_max
+        clip_factor_a_min = self.clip_factor_a_min
+        del self.clip_factor_a_max
+        del self.clip_factor_a_min
+        self.register_buffer('clip_factor_a_max', clip_factor_a_max)
+        self.register_buffer('clip_factor_a_min', clip_factor_a_min)
+
     def __repr__(self):
         res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lwc={self.lwc}, autoround={self.autoround}, is_signed={self.is_signed})"
         return res
