@@ -13,8 +13,9 @@ from tqdm import tqdm
 from accelerate import dispatch_model
 from contextlib import nullcontext
 
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils import args_utils, data_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import FlatQuantQuantizerConfig
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import QwenStructureBridge
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import get_model_bridge
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import LayerRuner
@@ -105,7 +106,7 @@ class ModelAdapter:
             
     def create_bridge_and_runner(self):
         """创建模型桥接器和运行器"""
-        model_bridge = QwenStructureBridge(self.model)
+        model_bridge = get_model_bridge(self.model)
         model_bridge.analyze_structure()
         runner = LayerRuner(model_bridge)
         return model_bridge, runner
