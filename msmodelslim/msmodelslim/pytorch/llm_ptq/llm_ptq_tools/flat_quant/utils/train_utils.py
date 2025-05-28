@@ -13,7 +13,6 @@ from tqdm import tqdm
 from accelerate import dispatch_model
 from contextlib import nullcontext
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils import args_utils, data_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import FlatQuantQuantizerConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import get_model_bridge
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model
