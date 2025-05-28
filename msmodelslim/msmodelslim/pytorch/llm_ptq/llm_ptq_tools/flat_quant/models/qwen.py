@@ -5,10 +5,10 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils impo
                                             MLPLinearLinearPair)
 
 
-class LlamaStructureBridge(ModelStructureBridge):
-    """Llama模型结构桥接器"""
+class QwenStructureBridge(ModelStructureBridge):
+    """Qwen模型结构桥接器"""
     def analyze_structure(self):
-        # 分析Llama模型结构，添加所有相关结构对
+        # 分析Qwen模型结构，添加所有相关结构对
         attn_norm_linear_names = ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj"]
         attn_linear_linear_names = ["self_attn.o_proj"]
         mlp_norm_linear_names = ["mlp.gate_proj", "mlp.up_proj"]

@@ -15,8 +15,8 @@ from contextlib import nullcontext
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils import args_utils, data_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import FlatQuantQuantizerConfig
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.llama import LlamaStructureBridge
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model, mix_quantize_model, new_mix_quantize_model
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import get_model_bridge
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import LayerRuner
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything
@@ -109,7 +109,7 @@ class ModelAdapter:
             
     def create_bridge_and_runner(self):
         """创建模型桥接器和运行器"""
-        model_bridge = LlamaStructureBridge(self.model)
+        model_bridge = get_model_bridge(self.model)
         model_bridge.analyze_structure()
         runner = LayerRuner(model_bridge)
         return model_bridge, runner
@@ -131,10 +131,7 @@ class ModelAdapter:
             tran_type="inv" if self.args.direct_inv else "svd"
         )
         
-        if self.args.mix_quant:
-            quantizer = new_mix_quantize_model(model_bridge, layer_map)
-        else:
-            quantizer = quantize_model(model_bridge, config)
+        quantizer = quantize_model(model_bridge, config)
             
         return quantizer
         

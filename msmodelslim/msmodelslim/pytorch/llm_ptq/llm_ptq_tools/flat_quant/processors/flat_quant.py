@@ -176,7 +176,11 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
             head_dim = config.head_dim
         else:
             head_dim = config.hidden_size // config.num_attention_heads
-        trans = GeneralMatrixTrans(config.num_attention_heads, head_dim, add_diag=False, diag_relu=self.diag_relu, tran_type=self.tran_type)
+        trans = GeneralMatrixTrans( config.num_attention_heads, 
+                                    head_dim, 
+                                    add_diag=False, 
+                                    diag_relu=self.diag_relu, 
+                                    tran_type=self.tran_type)
         pre_linear_module.set_trans(weight_out_trans=trans.right_trans)
         self.decompose_trans_dict[pair] = trans
 
@@ -195,7 +199,11 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         pre_linear_name = pair.source_modules
         pre_linear_module = get_module_by_name(self.model, pre_linear_name)
         pre_dim_left, pre_dim_right = get_decompose_dim(pre_linear_module.weight.shape[0])
-        linear_trans = GeneralMatrixTrans(pre_dim_left, pre_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu, tran_type=self.tran_type)
+        linear_trans = GeneralMatrixTrans(  pre_dim_left, 
+                                            pre_dim_right, 
+                                            add_diag=self.add_diag, 
+                                            diag_relu=self.diag_relu, 
+                                            tran_type=self.tran_type)
         self.decompose_trans_dict[pair] = linear_trans
 
         for linear_name in pair.target_modules:
@@ -224,6 +232,19 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
             input_max = input_max.to(trans.diag_trans.diag_scale)
             trans.diag_trans.diag_scale.data = get_init_scale(weights_max, input_max, diag_alpha)
 
+    def _reparameterize_act_diag_scale(self, trans: GeneralMatrixTrans, pair: StructurePair):
+        if trans.diag_trans is not None:
+            pre_linear_name = pair.source_modules
+            pre_linear_module = get_module_by_name(self.model, pre_linear_name)
+            weight = pre_linear_module.weight.data
+            ori_dtype = weight.dtype
+            if weight.dim() == 2:
+                weight = weight.to(torch.float64) * trans.diag_trans.diag_scale.data.to(torch.float64).unsqueeze(1)
+            elif weight.dim() == 1:
+                weight = weight.to(torch.float64) * trans.diag_trans.diag_scale.data.to(torch.float64)
+            else:
+                raise ValueError(f"weight dim is not supported: {weight.dim()}")
+            pre_linear_module.weight.data = weight.to(ori_dtype)
 
     def to_org_mode(self, prefix: str=""):
         """设置模型为原始模式"""
@@ -254,18 +275,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         for pair, trans in self.decompose_trans_dict.items():
             if prefix and not str(pair).startswith(prefix):
                 continue
-            if trans.diag_trans is not None:
-                pre_linear_name = pair.source_modules
-                pre_linear_module = get_module_by_name(self.model, pre_linear_name)
-                weight = pre_linear_module.weight.data
-                ori_dtype = weight.dtype
-                if weight.dim() == 2:
-                    weight = weight.to(torch.float64) * trans.diag_trans.diag_scale.data.to(torch.float64).unsqueeze(1)
-                elif weight.dim() == 1:
-                    weight = weight.to(torch.float64) * trans.diag_trans.diag_scale.data.to(torch.float64)
-                else:
-                    raise ValueError(f"weight dim is not supported: {weight.dim()}")
-                pre_linear_module.weight.data = weight.to(ori_dtype)
+            self._reparameterize_act_diag_scale(trans, pair)
             trans.to_eval_mode()
         if quant_weight:
             self.fake_quant_weight(prefix=prefix)
@@ -302,43 +312,7 @@ def get_trainable_parameters(model, base_lr=3e-5):
     return params, trainable_params, need_train
 
 
-# def quantize_model(model_bridge, config, diag_alpha: float=0.5):
-#     """量化模型"""
-#     pairs_dict = model_bridge.get_structure_pairs()
-#     quantizer = FlatQuantQuantizerMapVisitor(model_bridge.model, config, diag_alpha=diag_alpha)
-#     total_layers = len(pairs_dict[AttnNormLinearPair.__name__])
-#     for i in range(total_layers):
-#         pairs_dict[AttnNormLinearPair.__name__][i].accept(quantizer)
-#         pairs_dict[AttnLinearLinearPair.__name__][i].accept(quantizer)
-#         pairs_dict[MLPNormLinearPair.__name__][i].accept(quantizer)
-#         # pairs_dict[MLPLinearLinearPair.__name__][i].accept(quantizer)
-#     return quantizer
-
-# def quantize_model(model_bridge: ModelStructureBridge, config: FakeQuantizedLinearConfig, diag_alpha: float=0.5) -> QuantizerMapper:
-#     pairs_dict = model_bridge.get_structure_pairs()
-    
-
-#     mapper = QuantizerMapper()
-    
-#     flat_quant_visitor = FlatQuantQuantizerMapVisitor(model_bridge.model, config, diag_alpha=diag_alpha)
-    
-#     # 使用正则表达式注册需要量化的模块
-#     # 匹配所有layers中的qkv_proj, o_proj, gate_up_proj模块
-
-#     attention_qkv = re.compile(r'.*layers\.\d+\..*?(qkv_proj).*')
-#     attention_o = re.compile(r'.*layers\.\d+\..*?(o_proj).*')
-#     mlp_gate_up = re.compile(r'.*layers\.\d+\..*?(gate_up_proj).*')
-
-#     mapper.register_pattern(attention_qkv, flat_quant_visitor)
-#     mapper.register_pattern(attention_o, flat_quant_visitor)
-#     mapper.register_pattern(mlp_gate_up, flat_quant_visitor)
-
-#     mapper.apply_quantizer(pairs_dict)
-    
-#     return mapper
-
-def quantize_model(model_bridge: ModelStructureBridge, 
-                   config: FakeQuantizedLinearConfig) -> QuantizerMapper:
+def full_quantize_model(model_bridge: ModelStructureBridge, config: FakeQuantizedLinearConfig) -> QuantizerMapper:
     pairs_dict = model_bridge.get_structure_pairs()
     
 
@@ -353,43 +327,9 @@ def quantize_model(model_bridge: ModelStructureBridge,
         mlp_gate_up = "model.layers." + str(i) + ".mlp.gate_up_proj"
         mlp_down = "model.layers." + str(i) + ".mlp.down_proj"
         mapper.register_pattern(attention_qkv, flat_quant_visitor)
-        # mapper.register_pattern(attention_o, flat_quant_visitor)
+        mapper.register_pattern(attention_o, flat_quant_visitor)
         mapper.register_pattern(mlp_gate_up, flat_quant_visitor)
-        # mapper.register_pattern(mlp_down, flat_quant_visitor)
-    mapper.apply_quantizer(pairs_dict)
-    
-    return mapper
-
-
-def mix_quantize_model( model_bridge: ModelStructureBridge, 
-                        config: FlatQuantQuantizerConfig) -> QuantizerMapper:
-    pairs_dict = model_bridge.get_structure_pairs()
-    
-
-    mapper = QuantizerMapper()
-    
-    flat_quant_visitor = FlatQuantQuantizerMapVisitor(model_bridge.model, config)
-    mix_config = FakeQuantizedLinearConfig( w_bits=8, 
-                                            a_bits=8, 
-                                            w_asym=False, 
-                                            a_asym=True, 
-                                            lac=False, 
-                                            lwc=False, 
-                                            a_per_tensor=False,
-                                            w_autoround=False)
-    quant_visitor = FakeQuantizerVisitor(model_bridge.model, mix_config)
-    total_layers = len(pairs_dict[AttnNormLinearPair.__name__])
-
-    for i in range(total_layers):
-        attention_qkv = "model.layers." + str(i) + ".self_attn.qkv_proj"
-        attention_o = "model.layers." + str(i) + ".self_attn.o_proj"
-        mlp_gate_up = "model.layers." + str(i) + ".mlp.gate_up_proj"
-        mlp_down = "model.layers." + str(i) + ".mlp.down_proj"
-
-        mapper.register_pattern(attention_qkv, flat_quant_visitor)
-        mapper.register_pattern(attention_o, quant_visitor)
-        mapper.register_pattern(mlp_gate_up, flat_quant_visitor)
-        mapper.register_pattern(mlp_down, quant_visitor)
+        mapper.register_pattern(mlp_down, flat_quant_visitor)
     mapper.apply_quantizer(pairs_dict)
     
     return mapper
@@ -426,8 +366,7 @@ def convert_config(quant_config, model):
         raise ValueError(f"Invalid mix quant_config when quantizing W4A4: {quant_config.model_quant_type}")
 
 
-def new_mix_quantize_model(model_bridge: ModelStructureBridge, 
-                           layer_map) -> QuantizerMapper:
+def quantize_model(model_bridge: ModelStructureBridge, layer_map) -> QuantizerMapper:
     pairs_dict = model_bridge.get_structure_pairs()
     pairs = []
     support_structure_pairs = [AttnNormLinearPair, AttnLinearLinearPair, MLPNormLinearPair, MLPLinearLinearPair]
