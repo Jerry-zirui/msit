@@ -141,6 +141,8 @@ class ComplexQuantifier:
         from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import asym_quant
         quant_weight = asym_quant(module.weight, weight_scale, weight_offset, 4, None, True)[0]
         yield name + '.weight', model_quant_type, quant_weight.cpu().to(torch.int8)
+        if hasattr(module, 'bias') and module.bias is not None:
+            yield name + '.bias', QuantType.FLOAT, module.bias
         if model_quant_type == QuantType.W8A8_DYNAMIC:
             yield name + '.weight_scale', model_quant_type, weight_scale.cpu()
             yield name + '.weight_offset', model_quant_type, weight_offset.cpu()
