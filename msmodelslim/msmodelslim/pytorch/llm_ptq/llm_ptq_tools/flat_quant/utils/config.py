@@ -1,7 +1,7 @@
 class FlatQuantConfig:
     def __init__(self):
         # General Arguments
-        self.seed = 42
+        self.seed = 0
         self.layers = 0
         self.save_path = None
         self.load_path = None
@@ -9,7 +9,7 @@ class FlatQuantConfig:
         self.diag_relu = True
         self.amp_dtype = "bfloat16"
         self.w_autoround = False
-        self.mix_quant = False
+        self.mix_quant = True
 
         # Activation Quantization Arguments
         self.a_bits = 4
@@ -30,7 +30,7 @@ class FlatQuantConfig:
         self.cali_dataset = 'wikitext2'
         self.nsamples = None
         self.cali_bsz = 1
-        self.flat_lr = 1e-5
+        self.flat_lr = 5e-3
         self.cali_trans = True
         self.add_diag = True
         self.lwc = True
