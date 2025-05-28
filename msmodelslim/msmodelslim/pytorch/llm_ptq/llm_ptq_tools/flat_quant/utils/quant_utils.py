@@ -274,6 +274,11 @@ class WeightQuantizer(torch.nn.Module):
         self.maxshrink = maxshrink
         self.maxq = get_maxq(self.bits, self.sym)
 
+    def get_scale_zero(self, x):
+        if self.scale is None or self.zero is None:
+            self.find_params(x)
+        return self.scale, self.zero
+
     def find_params(self, x):
         if self.bits == 16 or (not self.enable):
             return

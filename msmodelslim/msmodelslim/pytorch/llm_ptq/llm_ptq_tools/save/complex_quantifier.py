@@ -137,8 +137,7 @@ class ComplexQuantifier:
                 yield key, QuantType.FLOAT, param
     
     def generate_weight_of_flat_linear_module(self, name, module, model_quant_type):
-        weight_scale =  module.weight_quantizer.scale
-        weight_offset = module.weight_quantizer.zero
+        weight_scale, weight_offset = module.weight_quantizer.get_scale_zero(module.weight)
         from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import asym_quant
         weight = asym_quant(module.weight, weight_scale, weight_offset, 4, None, True)[0]
         if model_quant_type == QuantType.W8A8_DYNAMIC:
@@ -151,8 +150,7 @@ class ComplexQuantifier:
                 yield name + '.clip_factor_a_max', model_quant_type, clip_factor_a_max.cpu()
                 yield name + '.clip_factor_a_min', model_quant_type, clip_factor_a_min.cpu()
         elif model_quant_type == QuantType.W8A8:
-            input_scale = module.act_quantizer.scale
-            input_offset = module.act_quantizer.zero
+            input_scale, input_offset = module.act_quantizer.get_scale_zero(None)
             yield name + '.input_scale', model_quant_type, input_scale.cpu()
             yield name + '.input_offset', model_quant_type, input_offset.cpu()
 
