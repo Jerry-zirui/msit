@@ -12,7 +12,7 @@ import torch_npu
 from tqdm import tqdm
 
 from convert_fp8_to_bf16 import auto_convert_model_fp8_to_bf16, OpsType
-from add_safetensors import add_safetensors
+from add_safetensors import add_safetensors, AddTensorsConfig
 
 current_directory = os.path.dirname(os.path.abspath(__file__))
 parent_directory = os.path.abspath(os.path.join(current_directory, '..', ".."))
@@ -39,15 +39,22 @@ def parse_args():
     parser.add_argument('--from_fp8', action='store_true', help="Origin model is of fp8")
     parser.add_argument('--from_bf16', action='store_true', help="Origin model is of bf16")
     parser.add_argument('--fa_quant', action="store_true", help="Enable fa quant")
-    parser.add_argument('--mindie_format', action="store_true", help="Compatible with quantization formats \
-                        supported by before 2.1.RC1 version of MindIE")
+    parser.add_argument('--mindie_format', action="store_true", help="Enable only mindie config save")
+    # parser.add_argument('--dynamic', action='store_true', help="Dynamic Quantization")
+    parser.add_argument('--disable_anti', action='store_true', help="No AntiOutlier")
+    parser.add_argument('--quant_mtp', action='store_true', help="MTP W8A8DYNAMIC Quantization")
     return parser.parse_args()
 
 
-def custom_hook(model_config):
-    model_config["mla_quantize"] = "w8a8"
-    model_config["quantize"] = "w8a8_dynamic"
-    model_config["model_type"] = "deepseekv2"
+def create_custom_hook(quant_mtp):
+    def custom_hook(model_config):
+        model_config["mla_quantize"] = "w8a8"
+        if quant_mtp:
+            model_config["mtp_quantize"] = "w8a8_dynamic"
+        model_config["quantize"] = "w8a8_dynamic"
+        model_config["model_type"] = "deepseekv2"
+
+    return custom_hook
 
 
 def get_calib_dataset_batch(model_tokenizer, calib_list, batch_size, device="npu"):
@@ -93,8 +100,8 @@ def main():
     check_number(batch_size, int, 1, 16, "batch_size")
 
     safe_generator = SafeGenerator()
- 
-    config = safe_generator.get_config_from_pretrained(model_path=model_path, 
+
+    config = safe_generator.get_config_from_pretrained(model_path=model_path,
                                                        trust_remote_code=True)
     num_layer = config.num_hidden_layers
     if args.layer_count < 0 or args.layer_count > num_layer:
@@ -143,14 +150,15 @@ def main():
     anti_dataset = get_calib_dataset_batch(tokenizer, anti_prompt, batch_size, model.device)
     dataset_calib = get_calib_dataset_batch(tokenizer, calib_prompt, batch_size, model.device)
 
-    with torch.no_grad():
-        anti_config = AntiOutlierConfig(w_bit=8,
-                                        a_bit=8,
-                                        anti_method='m4',
-                                        dev_type='npu',
-                                        dev_id=model.device.index)
-        anti_outlier = AntiOutlier(model, calib_data=anti_dataset, cfg=anti_config)
-        anti_outlier.process()
+    if not args.disable_anti:
+        with torch.no_grad():
+            anti_config = AntiOutlierConfig(w_bit=8,
+                                            a_bit=8,
+                                            anti_method='m4',
+                                            dev_type='npu',
+                                            dev_id=model.device.index)
+            anti_outlier = AntiOutlier(model, calib_data=anti_dataset, cfg=anti_config)
+            anti_outlier.process()
     pbar.update(1)
 
     disable_names = []
@@ -178,6 +186,7 @@ def main():
         pr=1.0,
         w_sym=True,
         mm_tensor=False,
+        # is_dynamic=args.dynamic,
     )
 
     if args.fa_quant:
@@ -196,14 +205,21 @@ def main():
                     save_type=["safe_tensor"],
                     part_file_size=4)
 
+    custom_hook_instance = create_custom_hook(args.quant_mtp)
     custom_hooks = {
-        'config.json': functools.partial(modify_config_json, custom_hook=custom_hook)
+        'config.json': functools.partial(modify_config_json, custom_hook=custom_hook_instance)
     }
     copy_config_files(input_path=model_path, output_path=save_path, quant_config=quant_config,
                       mindie_format=args.mindie_format, custom_hooks=custom_hooks)
     pbar.update(1)
-    add_safetensors(org_paths=model_path, target_dir=save_path, safetensors_prefix="mtp_float",
-                    max_file_size_gb=5, prefix="model.layers.61.")
+    add_safetensors(AddTensorsConfig(
+        org_paths=model_path,
+        target_dir=save_path,
+        safetensors_prefix="mtp",
+        max_file_size_gb=5,
+        tensor_prefix="model.layers.61.",
+        should_quant=args.quant_mtp
+    ))
     pbar.update(1)
 
 
