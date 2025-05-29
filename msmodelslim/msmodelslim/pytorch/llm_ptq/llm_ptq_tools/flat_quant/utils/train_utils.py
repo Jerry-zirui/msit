@@ -12,6 +12,10 @@ from safetensors.torch import save_model, load_model
 from tqdm import tqdm
 from accelerate import dispatch_model
 from contextlib import nullcontext
+import gc
+import logging
+import re
+from typing import List, Any
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import FlatQuantQuantizerConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import get_model_bridge
@@ -23,6 +27,10 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import see
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import get_trainable_parameters
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
+
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_bridge_registry import get_model_bridge
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import (get_module_by_name, 
+                                                                                      RunnerStopExecution)
 
 def empty_cache():
     if npu_available:
@@ -90,26 +98,75 @@ class TrainingConfig:
 
 
 class ModelAdapter:
-    """模型适配器，处理不同模型的差异化操作"""
+    """模型适配器，处理不同模型的差异化操作，包含原LayerRuner的功能"""
     def __init__(self, model, args):
         self.model = model
         self.args = args
         self.default_device = model.device
         self.hf_device_map = getattr(model, "hf_device_map", None)
-        
-    def prepare_model(self):
+        self._prepare_model()
+        self.model_bridge = self._create_bridge()
+        # 合并LayerRuner的功能
+        self._init_layers()
+
+    def _prepare_model(self):
         """准备模型：设置eval模式，禁用梯度"""
         self.model.eval()
         for param in self.model.parameters():
             param.requires_grad = False
             
-    def create_bridge_and_runner(self):
-        """创建模型桥接器和运行器"""
+    def _create_bridge(self):
+        """创建模型桥接器"""
         model_bridge = get_model_bridge(self.model)
         model_bridge.analyze_structure()
-        runner = LayerRuner(model_bridge)
-        return model_bridge, runner
+        return model_bridge
+    
+    def _init_layers(self):
+        """初始化层相关属性，原LayerRuner的功能"""
+        layers_name = self.model_bridge.get_layers()
+        self.layers = get_module_by_name(self.model, layers_name)
+        self.num_layers = len(self.layers)
+
+    def get_model_bridge(self):
+        """获取模型桥接器"""
+        return self.model_bridge
+
+    def prepare_first_layer_input(self, data_list):
+        """准备第一层输入，捕获任意参数，原LayerRuner的功能"""
+        first_layer_data = {'inputs': [], 'kwargs_list': []}
         
+        def hook_fn(module, args, kwargs):
+            # 捕获位置参数和关键字参数
+            first_layer_data['inputs'].append(args)
+            first_layer_data['kwargs_list'].append(kwargs)
+            raise RunnerStopExecution
+        
+        hook_handle = self.layers[0].register_forward_pre_hook(hook_fn, with_kwargs=True)
+        
+        try:
+            for data in data_list:
+                try:
+                    self._run_calibration(data)
+                except RunnerStopExecution:
+                    pass
+        finally:
+            hook_handle.remove()
+            
+        return first_layer_data
+
+    def _run_calibration(self, input_data):
+        """运行校准前向传播"""
+        if isinstance(input_data, tuple) or isinstance(input_data, list):
+            with torch.no_grad():
+                self.model(*input_data)
+        elif isinstance(input_data, dict):
+            with torch.no_grad():
+                self.model(**input_data)
+
+    def get_layer_by_index(self, index):
+        """获取指定层的名称"""
+        return self.model_bridge.get_layer_by_index(index)
+
     def create_quantizer(self, model_bridge, layer_map):
         """创建量化器"""
         config = FlatQuantQuantizerConfig(
@@ -133,11 +190,13 @@ class ModelAdapter:
         
     def get_layer_device(self, layer_idx):
         """获取指定层的设备"""
-        if self.hf_device_map and f"model.layers.{layer_idx}" in self.hf_device_map:
-            return get_device_str(self.hf_device_map[f"model.layers.{layer_idx}"])
-        else:
-            return self.default_device
-            
+        if self.hf_device_map is not None:
+            # 多设备情况，从device_map获取
+            layer_name = f"model.layers.{layer_idx}"
+            if layer_name in self.hf_device_map:
+                return self.hf_device_map[layer_name]
+        return self.default_device
+
     def finalize_model(self, quantizer):
         """完成模型设置：绑定权重，设置评估模式，分发模型"""
         self.model.tie_weights()
@@ -153,45 +212,23 @@ class DataPreparer:
         self.model_adapter = model_adapter
         self.training_config = training_config
         
-    def prepare_calibration_data(self, calib_data, runner):
+    def prepare_calibration_data(self, calib_data, model_adapter):
         """准备校准数据"""
-        nsamples = len(calib_data)
-        calib_data = [[data[0]] for data in calib_data]
+        # 获取第一层输入
+        first_layer_data = model_adapter.prepare_first_layer_input(calib_data)
         
-        with torch.no_grad():
-            calib_data = to_device(calib_data, self.model_adapter.default_device)
-            first_layer_data = runner.prepare_first_layer_input(calib_data)
-            
-        self.model_adapter.model.cpu()
+        layer_inputs = first_layer_data['inputs']
+        layer_kwargs_list = first_layer_data['kwargs_list']
+        nsamples = len(layer_inputs)
         
-        # 提取输入参数，转换为CPU并设置正确的数据类型
-        layer_inputs = []
-        layer_kwargs_list = []
-        
-        for i, (args, kwargs) in enumerate(zip(first_layer_data['inputs'], first_layer_data['kwargs_list'])):
-            # 处理位置参数
-            cpu_args = []
-            for arg in args:
-                if isinstance(arg, torch.Tensor):
-                    cpu_args.append(arg.cpu())
-                else:
-                    cpu_args.append(arg)
-            layer_inputs.append(cpu_args)
-            
-            # 处理关键字参数
-            cpu_kwargs = {}
-            for key, value in kwargs.items():
-                if isinstance(value, torch.Tensor):
-                    cpu_kwargs[key] = value.cpu()
-                else:
-                    cpu_kwargs[key] = value
-            layer_kwargs_list.append(cpu_kwargs)
-            
-        return {
-            'nsamples': nsamples,
+        # 数据信息
+        data_info = {
             'layer_inputs': layer_inputs,
-            'layer_kwargs_list': layer_kwargs_list
+            'layer_kwargs_list': layer_kwargs_list,
+            'nsamples': nsamples
         }
+
+        return data_info
 
 
 class LayerTrainer:
@@ -324,11 +361,10 @@ class FlatQuantTrainer:
         seed_everything(self.training_config.seed)
         
         # 准备模型
-        self.model_adapter.prepare_model()
-        model_bridge, runner = self.model_adapter.create_bridge_and_runner()
+        model_bridge = self.model_adapter.get_model_bridge()
         
         # 准备数据
-        data_info = self.data_preparer.prepare_calibration_data(calib_data, runner)
+        data_info = self.data_preparer.prepare_calibration_data(calib_data, self.model_adapter)
         
         # 创建量化器
         quantizer = self.model_adapter.create_quantizer(model_bridge, layer_map)
@@ -356,9 +392,9 @@ class FlatQuantTrainer:
         self.logger.info(self.model_adapter.model)
         
         # 逐层训练
-        for i in tqdm(range(runner.num_layers)):
+        for i in tqdm(range(self.model_adapter.num_layers)):
             device = self.model_adapter.get_layer_device(i)
-            layer = runner.layers[i].to(device)
+            layer = self.model_adapter.layers[i].to(device)
             
             # 保存原始数据类型
             dtype_dict = {name: param.dtype for name, param in layer.named_parameters()}
@@ -369,7 +405,7 @@ class FlatQuantTrainer:
             empty_cache()
             
             # 训练量化模型
-            quantizer.to_calib_mode(prefix=f"model.layers.{i}")
+            quantizer.to_calib_mode(prefix=self.model_adapter.get_layer_by_index(i))
             output_data = self.layer_trainer.train_layer(
                 layer, quant_layer_inputs, fp_outs, data_info, device, quantizer, i, self.logger
             )

@@ -57,19 +57,22 @@ class ModelStructureBridge:
         """获取所有transformers层"""
         return self._layers_name
 
+    def get_layer_by_index(self, index: int) -> str:
+        """获取指定层"""
+        return self._layers_name + f".{index}"
+
     def analyze_structure(self):
         """分析模型结构，由子类实现"""
         raise NotImplementedError
 
-    def run_calibration(self, input_data):
-        """运行校准前向传播"""
-        for data in tqdm(input_data):
-            if isinstance(data, tuple) or isinstance(data, list):
-                with torch.no_grad():
-                    self.model(*data)
-            elif isinstance(data, dict):
-                with torch.no_grad():
-                    self.model(**data)
+def run_calibration(model, input_data):
+    """运行校准前向传播"""
+    if isinstance(data, tuple) or isinstance(data, list):
+        with torch.no_grad():
+            model(*data)
+    elif isinstance(data, dict):
+        with torch.no_grad():
+            model(**data)
 
 
 class AttnNormLinearPair(StructurePair):
@@ -189,72 +192,7 @@ class TransformerStructurePairVisitor:
         pass
 
 
-class ModuleWrapper(Module):
-    def __init__(self, _wrapped, pre_process=None, post_process=None):
-        self.__dict__["__wrapped"] = _wrapped
-        self.__dict__["__pre_process"] = pre_process
-        self.__dict__["__post_process"] = post_process
-
-    def __getattr__(self, name):
-        return getattr(self._wrapped, name)
-
-    def __setattr__(self, name, value):
-        if name in ('_wrapped', '__pre_process', '__post_process'):
-            self.__dict__[name] = value
-        else:
-            setattr(self._wrapped, name, value)
-
-    def __call__(self, *args, **kwargs):
-        if self.pre_trans:
-            args = self.pre_trans(*args, **kwargs)
-        args = self._wrapped(*args, **kwargs)
-        if self.post_trans:
-            args = self.post_trans(*args)
-        return args
-
-
 class RunnerStopExecution(Exception):
     """停止执行"""
     pass
-
-
-class LayerRuner:
-    def __init__(self, model_bridge:ModelStructureBridge):
-        self.model_bridge = model_bridge
-        layers_name = model_bridge.get_layers()
-        self.layers = get_module_by_name(model_bridge.model, layers_name)
-        self.num_layers = len(self.layers)
-
-    def prepare_first_layer_input(self, data_list:List[Any]):
-        """准备第一层输入，捕获任意参数"""
-        first_layer_data = {'inputs': [], 'kwargs_list': []}
-        
-        def hook_fn(module, args, kwargs):
-            # 捕获位置参数和关键字参数
-            first_layer_data['inputs'].append(args)
-            first_layer_data['kwargs_list'].append(kwargs)
-            raise RunnerStopExecution
-        
-        hook_handle = self.layers[0].register_forward_pre_hook(hook_fn, with_kwargs=True)
-        
-        try:
-            for data in data_list:
-                try:
-                    self.model_bridge.model(*data)
-                except RunnerStopExecution:
-                    pass
-        finally:
-            hook_handle.remove()
-            
-        return first_layer_data
-
-    def load_layer_to_device(self, i, device:torch.device):
-        """加载层到指定设备"""
-        self.layers[i].to(device)
-
-    def run_layer(self, i, *args, **kwargs):
-        """运行指定层"""
-        layer = self.layers[i]
-        return layer(*args, **kwargs)
-
 
