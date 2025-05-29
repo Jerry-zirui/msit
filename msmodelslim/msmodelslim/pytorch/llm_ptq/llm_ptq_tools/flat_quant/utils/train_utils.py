@@ -150,7 +150,7 @@ class ModelAdapter:
                     pass
         finally:
             hook_handle.remove()
-            
+        self.model.cpu()
         return first_layer_data
 
     def _run_calibration(self, input_data):
