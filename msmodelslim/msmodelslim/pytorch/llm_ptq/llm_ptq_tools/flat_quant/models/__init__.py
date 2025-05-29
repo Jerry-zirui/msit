@@ -4,7 +4,7 @@ from .llama import LlamaStructureBridge
 from .default import DefaultStructureBridge
 
 # 导出注册器相关功能
-from ..utils.model_bridge_registry import (
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_bridge_registry import (
     model_bridge_registry,
     get_model_bridge,
     register_model_bridge,

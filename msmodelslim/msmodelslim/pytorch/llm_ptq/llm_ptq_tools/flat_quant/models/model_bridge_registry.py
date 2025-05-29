@@ -3,7 +3,7 @@ import re
 from abc import ABC, abstractmethod
 from torch.nn import Module
 
-from .model_utils import ModelStructureBridge
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import ModelStructureBridge
 
 
 class ModelMatcher(ABC):

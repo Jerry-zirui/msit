@@ -136,6 +136,12 @@ class ActivationQuantizer(torch.nn.Module):
         else:
             return asym_quant_dequant(x, scale, zero, self.bits, is_signed=self.is_signed).to(x_dtype)  # TODO
 
+    def get_clip_ratio(self):
+        if self.lac:
+            return self.sigmoid(self.clip_factor)
+        else:
+            return self._clip_ratio
+
     def get_scale_zero(self, x):
         if self.per_tensor:
             if self.scale is None or self.zero is None:

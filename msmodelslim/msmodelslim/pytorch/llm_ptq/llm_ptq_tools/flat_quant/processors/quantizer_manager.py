@@ -1,7 +1,7 @@
 import re
 from typing import Dict, List, Union, Type, Pattern, Tuple
 from collections import OrderedDict
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import StructurePair, TransformerStructurePairVisitor
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import StructurePair, TransformerStructurePairVisitor
 
 
 class QuantizerMapper:

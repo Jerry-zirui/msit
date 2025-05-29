@@ -146,11 +146,9 @@ class ComplexQuantifier:
         if model_quant_type == QuantType.W8A8_DYNAMIC:
             yield name + '.weight_scale', model_quant_type, weight_scale.cpu()
             yield name + '.weight_offset', model_quant_type, weight_offset.cpu()
-            if hasattr(module.act_quantizer, 'clip_factor_a_max'):
-                clip_factor_a_max = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_max)
-                clip_factor_a_min = module.act_quantizer.sigmoid(module.act_quantizer.clip_factor_a_min)
-                yield name + '.clip_factor_a_max', model_quant_type, clip_factor_a_max.cpu()
-                yield name + '.clip_factor_a_min', model_quant_type, clip_factor_a_min.cpu()
+            clip_ratio = module.act_quantizer.get_clip_ratio()
+            if clip_ratio is not None:
+                yield name + '.clip_ratio', model_quant_type, clip_ratio.cpu()
         elif model_quant_type == QuantType.W8A8:
             input_scale, input_offset = module.act_quantizer.get_scale_zero(None)
             yield name + '.input_scale', model_quant_type, input_scale.cpu()

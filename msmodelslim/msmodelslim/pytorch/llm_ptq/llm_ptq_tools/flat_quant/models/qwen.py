@@ -1,9 +1,9 @@
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_utils import (ModelStructureBridge, 
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import (ModelStructureBridge, 
                                             AttnNormLinearPair, 
                                             AttnLinearLinearPair, 
                                             MLPNormLinearPair, 
                                             MLPLinearLinearPair)
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.model_bridge_registry import (
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_bridge_registry import (
     ConfigMatcher, 
     CompositeMatcher, 
     ModuleNameMatcher,
