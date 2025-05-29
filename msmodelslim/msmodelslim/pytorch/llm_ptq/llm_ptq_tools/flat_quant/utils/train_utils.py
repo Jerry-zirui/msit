@@ -21,7 +21,6 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import get_model_bridge
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import quantize_model
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import LayerRuner
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything, to_device
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import get_trainable_parameters
