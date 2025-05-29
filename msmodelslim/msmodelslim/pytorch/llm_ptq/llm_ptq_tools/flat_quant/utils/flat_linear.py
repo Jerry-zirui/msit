@@ -59,6 +59,9 @@ class FakeQuantizedLinear(nn.Module):
                                                  per_tensor=config.a_per_tensor)
         self._mode = ForwardMode.ORG
 
+    def extra_repr(self):
+        return f"weight shape: {tuple(self.weight.shape)}, bias={self.bias is not None}"
+
     def _ori_forward(self, hidden_states):
         hidden_states = self.act_quantizer(hidden_states, quantize=False)
         weight = self.weight_quantizer(self.weight, quantize=False)
