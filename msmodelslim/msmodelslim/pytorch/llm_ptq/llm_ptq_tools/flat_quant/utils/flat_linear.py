@@ -62,6 +62,10 @@ class FakeQuantizedLinear(nn.Module):
     def extra_repr(self):
         return f"weight shape: {tuple(self.weight.shape)}, bias={self.bias is not None}"
 
+    def set_act_clip_factor(self, clip_factor):
+        if self.act_quantizer.lac:
+            self.act_quantizer.clip_factor = clip_factor
+
     def _ori_forward(self, hidden_states):
         hidden_states = self.act_quantizer(hidden_states, quantize=False)
         weight = self.weight_quantizer(self.weight, quantize=False)

@@ -55,12 +55,14 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
     def _visit_linear_pair(self, pair: StructurePair):
         """访问norm和线性层结构对"""
         linear_names = pair.target_modules
+        clip_factor = nn.Parameter(torch.ones((1, ))*1.0, requires_grad=True)
         for linear_name in linear_names:
             linear_module = get_module_by_name(self.model, linear_name)
             flat_linear = self.linear_quantizer(self.config, linear_module)
             self.register_forward_hook(flat_linear, linear_name)
             set_module_by_name(self.model, linear_name, flat_linear)
             self.quantizer_dict[linear_name] = flat_linear
+            flat_linear.set_act_clip_factor(clip_factor)
 
     def visit_attn_norm_linear_pair(self, pair: AttnNormLinearPair):
         """访问注意力层norm和线性层结构对"""
