@@ -38,10 +38,10 @@ class FakeQuantizedLinear(nn.Module):
         super(FakeQuantizedLinear, self).__init__()
         self.config = config
         weight = linear.weight
-        self.register_buffer('weight', weight)
+        self.weight = weight
         if linear.bias is not None:
             bias = linear.bias
-            self.register_buffer('bias', bias)
+            self.bias = bias
         else:
             self.bias = None
         self.weight_quantizer = WeightQuantizer(bits=config.w_bits,
