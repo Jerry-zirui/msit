@@ -200,10 +200,9 @@ class ModelAdapter:
         """完成模型设置：绑定权重，设置评估模式，分发模型"""
         self.model.tie_weights()
         
-        quantizer.to_eval_mode()
         if hasattr(self.model, "hf_device_map"):
             dispatch_model(self.model, self.model.hf_device_map)
-
+        quantizer.to_eval_mode()
 
 class DataPreparer:
     """数据准备器，负责处理校准数据"""
