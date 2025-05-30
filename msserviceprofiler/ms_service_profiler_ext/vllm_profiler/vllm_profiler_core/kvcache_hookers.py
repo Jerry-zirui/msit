@@ -18,12 +18,12 @@ from .vllm_hooker_base import VLLMHookerBase
 
 class KVCacheManagerHook(VLLMHookerBase):
     vllm_version = ("0.6.3", "0.8.4")
-    
+
     def init(self):
         from vllm.core.block_manager import SelfAttnBlockSpaceManager
         from vllm.engine.llm_engine import LLMEngine
         self.request_dict = {}
-        
+
         def allocate_maker(ori_func):
             def allocate(this, seq_group, *args, **kwargs):
                 profiler = Profiler(Level.INFO)
@@ -42,6 +42,8 @@ class KVCacheManagerHook(VLLMHookerBase):
                         request_id = k
                         break
                 new_cows = ori_func(this, seq, num_lookahead_slots, *args, **kwargs)
+                print(f">>>> {this.block_tables = }, {seq.seq_id = }, {this.block_tables.get(seq.seq_id) = }")
+                print(f">>>> {this.block_tables.get(seq.seq_id)._blocks = }")
                 profiler.domain("KVCache").res(request_id).metric(
                     "deviceBlock", len(this.block_tables)).event("AppendSlot")
                 return new_cows
@@ -82,6 +84,7 @@ class KVCacheManagerHook(VLLMHookerBase):
             def get_stats(this, *args, **kwargs):
                 profiler = Profiler(Level.INFO)
                 stats = ori_func(this, *args, **kwargs)
+                print(f">>>> {stats = }")
                 profiler.domain("KVCache").attr(
                     "cpuHitCache", stats.cpu_cache_usage_sys).attr(
                     "hitCache", stats.gpu_cache_usage_sys).event("GetCacheHitRate")
@@ -94,7 +97,6 @@ class KVCacheManagerHook(VLLMHookerBase):
         self.do_hook([SelfAttnBlockSpaceManager.swap_out], swap_out_maker)
         self.do_hook([SelfAttnBlockSpaceManager.free], free_maker)
         self.do_hook([LLMEngine._get_stats], get_stats_maker)
-        
-        
+
+
 kvcache_hookers = [KVCacheManagerHook]
-        

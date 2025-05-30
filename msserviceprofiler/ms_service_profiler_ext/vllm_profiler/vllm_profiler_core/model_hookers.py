@@ -16,6 +16,33 @@ from ms_service_profiler import Profiler, Level
 from .vllm_hooker_base import VLLMHookerBase
 
 
+class ExecutorBaseExecuteModelHook(VLLMHookerBase):
+    vllm_version = ("0.6.3", "0.8.4")
+
+    def __init__(self):
+        super().__init__()
+        self.is_model_first_run = True
+
+    def init(self):
+        from vllm.executor.executor_base import ExecutorBase
+
+        def execute_model_maker(ori_func):
+            def execute_model(this, execute_model_req, *args, **kwargs):
+                if self.is_model_first_run:
+                    self.is_model_first_run = False
+                    return ori_func(this, execute_model_req, *args, **kwargs)
+
+                prof = Profiler(Level.INFO)
+                prof.span_start("modelExec")
+                ret = ori_func(this, execute_model_req, *args, **kwargs)
+                prof.span_end()
+                return ret
+
+            return execute_model
+
+        self.do_hook([ExecutorBase.execute_model], execute_model_maker)
+
+
 class ModelRunnerExecuteHook(VLLMHookerBase):
     vllm_version = ("0.6.3", "0.8.4")
 
@@ -92,4 +119,4 @@ class ModelForwardHook(VLLMHookerBase):
         self.do_hook([CommonAttentionState.begin_forward], begin_forward_maker)
 
 
-model_hookers = [ModelRunnerExecuteHook, ModelForwardHook]
+model_hookers = [ModelRunnerExecuteHook, ModelForwardHook, ExecutorBaseExecuteModelHook]

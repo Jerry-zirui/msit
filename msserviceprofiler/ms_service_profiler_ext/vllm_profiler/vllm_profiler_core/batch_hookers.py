@@ -32,7 +32,7 @@ def queue_profiler(before_queue, after_queue, queue_name):
     if len(rid_list) > 0:
         Profiler(Level.INFO).res(rid_list).metric("QueueSize", len(after_queue)).\
             metric_scope(queue_name).event("Dequeue")
-    
+
     # 队列元素增加
     add_queue = compare_deques(after_queue, before_queue)
     rid_list.clear()
@@ -74,7 +74,7 @@ class SchedulerHook(VLLMHookerBase):
                 Profiler(Level.INFO).res(request_id).metric_inc('FINISHED_ABORTED', 1).event("ReqState")
                 ori_func(this, request_id, *args, **kwargs)
             return abort_seq_group
-        
+
         self.do_hook([Scheduler.abort_seq_group], abort_seq_group_maker)
 
         def allocate_and_set_running_maker(ori_func):
@@ -83,7 +83,7 @@ class SchedulerHook(VLLMHookerBase):
                     metric_inc('WAITING', -1).event("ReqState")
                 ori_func(this, seq_group, *args, **kwargs)
             return _allocate_and_set_running
-        
+
         self.do_hook([Scheduler._allocate_and_set_running], allocate_and_set_running_maker)
 
         def preempt_by_recompute_maker(ori_func):
@@ -94,7 +94,7 @@ class SchedulerHook(VLLMHookerBase):
                         metric_inc('WAITING', 1).event("ReqState")
                 ori_func(this, seq_group, *args, **kwargs)
             return _preempt_by_recompute
-        
+
         self.do_hook([Scheduler._preempt_by_recompute], preempt_by_recompute_maker)
 
         def swap_in_maker(ori_func):
@@ -103,7 +103,7 @@ class SchedulerHook(VLLMHookerBase):
                     metric_inc('SWAPPED', -1).event("ReqState")
                 ori_func(this, seq_group, *args, **kwargs)
             return _swap_in
-        
+
         self.do_hook([Scheduler._swap_in], swap_in_maker)
 
         def swap_out_maker(ori_func):
@@ -113,7 +113,7 @@ class SchedulerHook(VLLMHookerBase):
                         metric_inc('SWAPPED', 1).event("ReqState")
                 ori_func(this, seq_group, *args, **kwargs)
             return _swap_out
-        
+
         self.do_hook([Scheduler._swap_out], swap_out_maker)
 
         def free_finished_seq_groups_maker(ori_func):
@@ -126,7 +126,7 @@ class SchedulerHook(VLLMHookerBase):
                 queue_profiler(before_running_queue, this.running, "running")
 
             return free_finished_seq_groups
-        
+
         self.do_hook([Scheduler.free_finished_seq_groups], free_finished_seq_groups_maker)
 
         def add_seq_group_to_running_maker(ori_func):
@@ -134,7 +134,7 @@ class SchedulerHook(VLLMHookerBase):
                 ori_func(this, seq_group, *args, **kwargs)
                 Profiler(Level.INFO).res([seq_group.request_id]).metric("QueueSize", len(this.running)).\
                     metric_scope('running').event("Enqueue")
-            
+
             return _add_seq_group_to_running
 
         self.do_hook([Scheduler._add_seq_group_to_running], add_seq_group_to_running_maker)
@@ -147,9 +147,9 @@ class SchedulerHook(VLLMHookerBase):
                 queue_profiler(before_waiting_queue, this.waiting, "waiting")
                 queue_profiler(before_running_queue, this.running, "running")
                 return force_preemption_count
-            
+
             return _schedule_priority_preemption
-        
+
         self.do_hook([Scheduler._schedule_priority_preemption], schedule_priority_preemption_maker)
 
         def schedule_default_maker(ori_func):
@@ -162,9 +162,9 @@ class SchedulerHook(VLLMHookerBase):
                 queue_profiler(before_running_queue, this.running, "running")
                 queue_profiler(before_waiting_queue, this.waiting, "waiting")
                 return scheduler_outputs
-            
+
             return _schedule_default
-        
+
         self.do_hook([Scheduler._schedule_default], schedule_default_maker)
 
         def schedule_chunked_prefill_maker(ori_func):
@@ -177,9 +177,9 @@ class SchedulerHook(VLLMHookerBase):
                 queue_profiler(before_waiting_queue, this.waiting, "waiting")
                 queue_profiler(before_swapped_queue, this.swapped, "swapped")
                 return scheduler_outputs
-            
+
             return _schedule_chunked_prefill
-        
+
         self.do_hook([Scheduler._schedule_chunked_prefill], schedule_chunked_prefill_maker)
 
         def add_seq_group_maker(ori_func):
@@ -187,9 +187,9 @@ class SchedulerHook(VLLMHookerBase):
                 ori_func(this, seq_group, *args, **kwargs)
                 Profiler(Level.INFO).res([seq_group.request_id]).metric("QueueSize", len(this.waiting)).\
                     metric_scope('waiting').event("Enqueue")
-                
+
             return add_seq_group
-        
+
         self.do_hook([Scheduler.add_seq_group], add_seq_group_maker)
 
         def add_seq_group_to_swapped_maker(ori_func):
@@ -199,9 +199,8 @@ class SchedulerHook(VLLMHookerBase):
                     metric_scope('swapped').event("Enqueue")
 
             return _add_seq_group_to_swapped
-        
+
         self.do_hook([Scheduler._add_seq_group_to_swapped], add_seq_group_to_swapped_maker)
-                
 
 
 class LLMEngineHook(VLLMHookerBase):
@@ -216,8 +215,43 @@ class LLMEngineHook(VLLMHookerBase):
                 Profiler(Level.INFO).res(request_id).metric_inc('WAITING', 1).event("ReqState")
 
             return _add_processed_request
-        
+
+
+        def process_model_outputs_maker(ori_func):
+            def process_model_outputs(this, ctx, request_id=None, *args, **kwargs):
+                prof = Profiler(Level.INFO)
+                prof.span_start("processModelOutputs")
+                ret = ori_func(this, ctx, request_id, *args, **kwargs)
+                prof.span_end()
+                return ret
+            return process_model_outputs
+
         self.do_hook([LLMEngine._add_processed_request], add_processed_request_maker)
+        self.do_hook([LLMEngine._process_model_outputs], process_model_outputs_maker)
 
 
-batch_hookers = [SchedulerHook, LLMEngineHook]
+class InputPreprocessorPreprocessHook(VLLMHookerBase):
+    vllm_version = ("0.6.3", "0.8.4")
+
+    def init(self):
+        from vllm.inputs.preprocess import InputPreprocessor
+
+        def preprocess_maker(ori_func):
+            def preprocess(this, request_id, *args, **kwargs):
+                Profiler(Level.INFO).res(request_id).metric_inc('WAITING', 1).event("ReqState")
+                return ori_func(this, request_id, *args, **kwargs)
+
+            return preprocess
+
+        def async_preprocess_maker(ori_func):
+            async def preprocess(this, request_id, *args, **kwargs):
+                Profiler(Level.INFO).res(request_id).metric_inc('WAITING', 1).event("ReqState")
+                return ori_func(this, request_id, *args, **kwargs)
+
+            return preprocess
+
+        self.do_hook([InputPreprocessor.preprocess], preprocess_maker)
+        self.do_hook([InputPreprocessor.preprocess_async], async_preprocess_maker)
+
+
+batch_hookers = [SchedulerHook, LLMEngineHook, InputPreprocessorPreprocessHook]
