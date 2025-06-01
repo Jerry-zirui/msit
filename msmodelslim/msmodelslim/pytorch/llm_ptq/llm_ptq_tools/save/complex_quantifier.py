@@ -168,7 +168,7 @@ class ComplexQuantifier:
             yield name + '.quant_bias', model_quant_type, quant_bias.cpu().to(torch.int32)
             yield name + '.deq_scale', model_quant_type, deq_scale.cpu()
         if model_quant_type == QuantType.W4A4_DYNAMIC:
-            if hasattr(module, "save_trans"):
+            if hasattr(module, "save_trans") and module.save_trans is not None:
                 save_trans = module.save_trans.get_save_params()
                 for key, param in save_trans.items():
                     yield key, model_quant_type, param.cpu()
