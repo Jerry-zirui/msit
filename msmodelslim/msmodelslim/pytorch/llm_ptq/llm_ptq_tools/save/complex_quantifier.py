@@ -171,11 +171,11 @@ class ComplexQuantifier:
             if hasattr(module, "save_trans") and module.save_trans is not None:
                 save_trans = module.save_trans.get_save_params()
                 for key, param in save_trans.items():
-                    yield key, model_quant_type, param.cpu()
+                    yield name + "." + key, model_quant_type, param.cpu()
 
     def generate_weight_of_flat_norm_module(self, name, module, model_quant_type):
         weight = module.norm.weight
-        yield name + '.weight', model_quant_type, weight.cpu()
+        yield name + '.weight', QuantType.FLOAT, weight.cpu()
 
     def generate_weight_of_tp_module(self, name, module, model_quant_type):
         quant_param, _ = module.get_quant_param()
