@@ -202,5 +202,6 @@ class GeneralMatrixTrans(nn.Module):
             self.diag_trans.to_eval_mode()
 
     def get_save_params(self):
-        save_dict = {**self.left_trans.get_save_params(), 
-                     **self.right_trans.get_save_params()}
+        return  {   **self.left_trans.get_save_params(), 
+                    **self.right_trans.get_save_params()}
+        
