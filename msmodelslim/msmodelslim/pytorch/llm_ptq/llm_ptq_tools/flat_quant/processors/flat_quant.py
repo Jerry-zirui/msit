@@ -161,7 +161,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         linear_names = pair.target_modules
         for linear_name in linear_names:
             linear_module = get_module_by_name(self.model, linear_name)
-            linear_module.set_trans(weight_in_trans=ln_trans)
+            linear_module.set_trans(weight_in_trans=ln_trans, save_trans=ln_trans)
 
     """FlatQuant量化器访问者"""
     def visit_attn_norm_linear_pair(self, pair: AttnNormLinearPair):
@@ -189,7 +189,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
 
         for linear_name in pair.target_modules:
             linear_module = get_module_by_name(self.model, linear_name)
-            linear_module.set_trans(weight_in_trans=trans, act_in_trans=trans.left_trans)
+            linear_module.set_trans(weight_in_trans=trans, act_in_trans=trans.left_trans, save_trans=trans.left_trans)
 
     def visit_mlp_norm_linear_pair(self, pair: MLPNormLinearPair):
         """访问MLP层norm和线性层结构对"""
@@ -211,7 +211,9 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
 
         for linear_name in pair.target_modules:
             linear_module = get_module_by_name(self.model, linear_name)
-            linear_module.set_trans(weight_in_trans=linear_trans, act_in_trans=linear_trans)
+            linear_module.set_trans(weight_in_trans=linear_trans, 
+                                    act_in_trans=linear_trans,
+                                    save_trans=linear_trans)
 
 
     def _init_diag_scale(self, prefix: str="", diag_alpha: float=0.5):

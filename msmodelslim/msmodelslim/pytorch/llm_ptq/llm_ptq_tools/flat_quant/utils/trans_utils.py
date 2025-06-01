@@ -61,6 +61,8 @@ class SingleTransMatrix(nn.Module):
         else:
             raise ValueError(f"Invalid deriction")
 
+    def get_save_params(self):
+        return {self.deriction+"_trans": self.get_matrix()}
 
 class SVDSingleTransMatrix(SingleTransMatrix):
     def __init__(self, size, deriction="right", diag_relu=False):
@@ -163,7 +165,8 @@ class DiagonalTransMatrix(nn.Module):
     def __repr__(self):
         res = f"{self.__class__.__name__}(size={self.size})"
         return res
-
+    def get_save_params(self):
+        return {}
 
 class GeneralMatrixTrans(nn.Module):
     def __init__(self, left_size, 
@@ -197,3 +200,7 @@ class GeneralMatrixTrans(nn.Module):
         self.right_trans.to_eval_mode()
         if self.diag_trans is not None:
             self.diag_trans.to_eval_mode()
+
+    def get_save_params(self):
+        save_dict = {**self.left_trans.get_save_params(), 
+                     **self.right_trans.get_save_params()}

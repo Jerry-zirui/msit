@@ -110,14 +110,20 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
         self.weight_in_trans = None
         self.weight_out_trans = None
         self.act_in_trans = None
+        self.save_trans = None
 
-    def set_trans(self, weight_in_trans=None, weight_out_trans=None, act_in_trans=None):
+    def set_trans(self, weight_in_trans=None, 
+                  weight_out_trans=None, 
+                  act_in_trans=None,
+                  save_trans=None):
         if weight_in_trans is not None:
             self.weight_in_trans = weight_in_trans
         if weight_out_trans is not None:
             self.weight_out_trans = weight_out_trans
         if act_in_trans is not None:
             self.act_in_trans = act_in_trans
+        if save_trans is not None:
+            self.save_trans = save_trans
 
     def _calib_forward(self, hidden_states, weight_in_trans=None, weight_out_trans=None, act_in_trans=None):
         if act_in_trans is not None:
@@ -198,9 +204,12 @@ class FlatNormWrapper(nn.Module):
         self.trans = trans
         self._mode = ForwardMode.ORG
         weight = norm.weight
-        del  self.norm.weight
+        del self.norm.weight
         self.norm.register_buffer('weight', weight)
-    
+        if hasattr(self.norm, "bias") and self.norm.bias is not None:
+            bias = norm.bias
+            self.norm.register_buffer('bias', bias)
+
     @property
     def weight(self):
         return self.norm.weight
