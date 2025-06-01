@@ -15,7 +15,6 @@ from ms_service_profiler import Profiler, Level
 
 from .vllm_hooker_base import VLLMHookerBase
 
-
 class KVCacheManagerHook(VLLMHookerBase):
     vllm_version = ("0.6.3", "0.8.4")
 
@@ -42,10 +41,11 @@ class KVCacheManagerHook(VLLMHookerBase):
                         request_id = k
                         break
                 new_cows = ori_func(this, seq, num_lookahead_slots, *args, **kwargs)
-                print(f">>>> {this.block_tables = }, {seq.seq_id = }, {this.block_tables.get(seq.seq_id) = }")
-                print(f">>>> {this.block_tables.get(seq.seq_id)._blocks = }")
+                num_blocks = len(getattr(this.block_tables.get(seq.seq_id), "_blocks", []))
                 profiler.domain("KVCache").res(request_id).metric(
                     "deviceBlock", len(this.block_tables)).event("AppendSlot")
+                # This is called for every decoder process, recording current blocks
+                profiler.domain("KVCache").res(request_id).metric("deviceBlock", num_blocks).event("blocks")
                 return new_cows
             return append_slots
 
@@ -84,10 +84,11 @@ class KVCacheManagerHook(VLLMHookerBase):
             def get_stats(this, *args, **kwargs):
                 profiler = Profiler(Level.INFO)
                 stats = ori_func(this, *args, **kwargs)
-                print(f">>>> {stats = }")
+                num_free_gpu = sum(scheduler.block_manager.get_num_free_gpu_blocks() for scheduler in this.scheduler)
                 profiler.domain("KVCache").attr(
                     "cpuHitCache", stats.cpu_cache_usage_sys).attr(
                     "hitCache", stats.gpu_cache_usage_sys).event("GetCacheHitRate")
+                profiler.domain("KVCache").attr("deviceFreeBlock", num_free_gpu).event("GetCacheHitRate")
                 return stats
             return get_stats
 
