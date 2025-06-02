@@ -396,7 +396,7 @@ class FlatQuantTrainer:
             
             # 保存原始数据类型
             dtype_dict = {name: param.dtype for name, param in layer.named_parameters()}
-            
+            dtype_dict.update({name: buf.dtype for name, buf in layer.named_buffers()})
             # 提取FP输出
             quantizer.to_org_mode()
             fp_outs = self.layer_trainer.extract_fp_outputs(layer, float_layer_inputs, data_info, device)
@@ -425,6 +425,9 @@ class FlatQuantTrainer:
                 param.requires_grad = False
                 if name in dtype_dict:
                     param.data = param.to(dtype_dict[name])
+            for name, buf in layer.named_buffers():
+                if name in dtype_dict:
+                    buf.data = buf.to(dtype_dict[name])
             empty_cache()
             
         self.model_adapter.finalize_model(quantizer)
