@@ -361,7 +361,7 @@ class PrecisionTest:
                 prompts = [prpt.encode().decode(encoding="utf8") for prpt in prompt]
                 inputs = self.tokenizer(prompts, padding=True, return_tensors=TENSOR_TYPE_PYTORCH, truncation=True,
                                         return_token_type_ids=self.tokenizer_return_type_id).to(self.device)
-                outputs = self.model.generate(**inputs, do_sample=False, max_new_tokens=20)
+                outputs = self.model.generate(**inputs, do_sample=False, max_new_tokens=1)
                 answers = []
                 for idx in range(len(outputs)):
                     output = outputs.tolist()[idx][len(inputs["input_ids"][idx]):]
