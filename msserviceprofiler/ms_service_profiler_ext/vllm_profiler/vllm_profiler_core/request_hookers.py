@@ -19,9 +19,9 @@ from .vllm_hooker_base import VLLMHookerBase
 
 def prof_add_request(request_id, prompt, *args, **kwargs):
     # 记录请求进入系统的时间
-    profiler = Profiler(Level.INFO)
-    profiler.domain("Request").res(request_id).event("httpReq")
-    profiler.domain("Request").res(request_id).event("encode")
+    # profiler = Profiler(Level.INFO)
+    Profiler(Level.INFO).domain("Request").res(request_id).event("httpReq")
+    Profiler(Level.INFO).domain("Request").res(request_id).event("encode")
 
 
 # generate -> add_request -> schedule -> execute_model

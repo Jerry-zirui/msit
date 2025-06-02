@@ -35,6 +35,7 @@ class ExecutorBaseExecuteModelHook(VLLMHookerBase):
                 prof.attr("batch_type", "prefill" if is_prefill else "decode")
                 prof.span_start("modelExec")
                 prof.attr("batch_size", len(execute_model_req.seq_group_metadata_list))
+                Profiler(Level.INFO).domain("ModelExecute").res(request_id_list).event("preprocess")
 
                 ret = ori_func(this, execute_model_req, *args, **kwargs)
                 prof.span_end()
@@ -135,7 +136,7 @@ class ModelForwardHook(VLLMHookerBase):
                     self.is_forward_first_run = False
                     return ret
 
-                request_id_list = [request_id for request_id, _ in model_input.request_ids_to_seq_ids.items()]
+                request_id_list = [{"rid": request_id} for request_id, _ in model_input.request_ids_to_seq_ids.items()]
                 prof = Profiler(Level.INFO).domain("ModelExecute").res(request_id_list)
                 GLOBAL_FORWARD_PROF.append(prof)
                 return ret
