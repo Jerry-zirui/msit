@@ -90,8 +90,12 @@ class SVDSingleTransMatrix(SingleTransMatrix):
 
     def get_matrix(self, inv_t=False):
         if not self._eval_mode:
+            self.linear_u.cpu()
+            self.linear_v.cpu()
             orthog_u, orthog_v = self.linear_u.weight, self.linear_v.weight
             linear_diag = self.get_diag()
+            orthog_u = orthog_u.to(linear_diag)
+            orthog_v = orthog_v.to(linear_diag)
             if inv_t:
                 linear_diag = 1 / linear_diag
             return orthog_u @ torch.diag(linear_diag) @ orthog_v.t()
