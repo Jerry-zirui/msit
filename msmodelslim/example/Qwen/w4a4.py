@@ -26,7 +26,7 @@ def parse_args():
     parser.add_argument('--model_path', type=str, help="The path of float model and tokenizer"),
     parser.add_argument('--save_path', type=str, help="The path to save quant model"),
     parser.add_argument('--layer_count', type=int, default=0, help="Layer count when loading model")
-    parser.add_argument('--calib_dataset', type=str, default="../common/wiki.json",
+    parser.add_argument('--calib_dataset', type=str, default="../common/wiki.jsonl",
                         help="The calib data for calibration")
     parser.add_argument('--batch_size', type=int, default=4, help="Batch size for anti and calibration")
     parser.add_argument('--mindie_format', action="store_true", help="Compatible with quantization formats \
