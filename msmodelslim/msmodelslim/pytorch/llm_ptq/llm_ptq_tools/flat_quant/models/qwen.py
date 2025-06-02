@@ -12,35 +12,36 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_bridge_re
 
 
 class QwenStructureBridge(ModelStructureBridge):
-    """Qwen模型结构桥接器"""
+    """Structure bridge for Qwen models."""
     
     @classmethod
     def create_matcher(cls):
-        """创建Qwen模型的匹配器"""
-        # 基于配置的匹配器
+        """Creates a matcher for Qwen models."""
+        # Matcher based on configuration
         config_matcher = ConfigMatcher({
-            "model_type": "qwen2?",  # 支持qwen和qwen2
-            "architectures": ["Qwen2ForCausalLM", "QwenLMHeadModel", "Qwen2LMHeadModel"]
+            "model_type": r"^qwen(?:\d{1,2}(?:\.\d{1,2})?)?$",  # Limit number length, add boundaries
+            "architectures": ["Qwen2ForCausalLM", "QwenLMHeadModel", "Qwen2LMHeadModel", "Qwen3ForCausalLM"]
         })
         
-        # 基于模块名称的匹配器，检查是否包含qwen特有的模块结构
+        # Matcher based on module names, using safer patterns
+        # Limit character classes to reasonable ranges, avoid greedy matching
         module_matcher = ModuleNameMatcher([
-            r".*input_layernorm.*",
-            r".*post_attention_layernorm.*", 
-            r".*self_attn\.q_proj.*",
-            r".*self_attn\.k_proj.*",
-            r".*self_attn\.v_proj.*",
-            r".*self_attn\.o_proj.*",
-            r".*mlp\.gate_proj.*",
-            r".*mlp\.up_proj.*",
-            r".*mlp\.down_proj.*"
-        ], match_all=False)  # 只要匹配一部分即可
+            r"^[a-zA-Z0-9_.]{0,100}input_layernorm[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}post_attention_layernorm[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}self_attn\.q_proj[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}self_attn\.k_proj[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}self_attn\.v_proj[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}self_attn\.o_proj[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}mlp\.gate_proj[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}mlp\.up_proj[a-zA-Z0-9_.]{0,50}$",
+            r"^[a-zA-Z0-9_.]{0,100}mlp\.down_proj[a-zA-Z0-9_.]{0,50}$"
+        ], match_all=True)  # Must match all
         
-        # 组合匹配器：配置匹配或模块匹配
+        # Composite matcher: config match OR module match
         return CompositeMatcher([config_matcher, module_matcher], logic="OR")
     
     def analyze_structure(self):
-        # 分析Qwen模型结构，添加所有相关结构对
+        """Analyzes the Qwen model structure and registers all relevant structure pairs."""
         attn_norm_linear_names = ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj"]
         attn_linear_linear_names = ["self_attn.o_proj"]
         mlp_norm_linear_names = ["mlp.gate_proj", "mlp.up_proj"]
@@ -73,9 +74,9 @@ class QwenStructureBridge(ModelStructureBridge):
         self._layers_name = "model.layers"
 
 
-# 自动注册QwenStructureBridge
+# Auto-register QwenStructureBridge
 model_bridge_registry.register(
     QwenStructureBridge, 
     QwenStructureBridge.create_matcher(),
-    priority=100  # 设置较高优先级
+    priority=100
 )

@@ -5,8 +5,9 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.function_utils i
 
 
 def kronecker_matmul(x, hadL, hadR):
-    """equivalent to
-    
+    """
+    Performs Kronecker product matrix multiplication.
+    Equivalent to:
         had = torch.kron(hadL, hadR)
         x = x.reshape(-1, had.shape[0])
         x = x.matmul(had).reshape(init_shape)
@@ -17,11 +18,21 @@ def kronecker_matmul(x, hadL, hadR):
     x = torch.matmul(hadL.T, x)
     return x.reshape(init_shape)
 
-# ---------- transformation version of singular value decomposition ----------
-
 
 class SingleTransMatrix(nn.Module):
+    """
+    Base class for a single transformation matrix.
+    This matrix can be applied from the left or right to an input tensor.
+    """
     def __init__(self, size, deriction="right"):
+        """
+        Initializes the SingleTransMatrix.
+
+        Args:
+            size (int): The size of the square transformation matrix.
+            deriction (str, optional): The direction of multiplication, "right" or "left".
+                                      Defaults to "right".
+        """
         super(SingleTransMatrix, self).__init__()
         self.size = size
         self._eval_mode = False
@@ -30,12 +41,33 @@ class SingleTransMatrix(nn.Module):
         self.deriction = deriction
 
     def get_matrix(self, inv_t=False):
+        """
+        Returns the transformation matrix.
+
+        Args:
+            inv_t (bool, optional): If True, returns the inverse transpose of the matrix.
+                                   Defaults to False.
+        
+        Raises:
+            NotImplementedError: This method should be implemented by subclasses.
+        """
         raise NotImplementedError
 
     def reparameterize(self):
+        """
+        Reparameterizes the matrix, typically for evaluation mode.
+        This might involve pre-computing the matrix if it's defined by learnable parameters.
+
+        Raises:
+            NotImplementedError: This method should be implemented by subclasses.
+        """
         raise NotImplementedError
 
     def to_eval_mode(self):
+        """
+        Switches the module to evaluation mode.
+        This typically involves reparameterizing the matrix.
+        """
         if not self._eval_mode:
             with torch.no_grad():
                 self.reparameterize()
@@ -47,6 +79,17 @@ class SingleTransMatrix(nn.Module):
         return res
 
     def forward(self, inp, inv_t=False):
+        """
+        Applies the transformation matrix to the input tensor.
+
+        Args:
+            inp (torch.Tensor): The input tensor.
+            inv_t (bool, optional): If True, applies the inverse transpose of the matrix.
+                                   Defaults to False.
+
+        Returns:
+            torch.Tensor: The transformed tensor.
+        """
         if self.deriction == "right":
             init_shape = inp.shape
             matirx = self.get_matrix(inv_t=inv_t).to(inp)
@@ -62,10 +105,27 @@ class SingleTransMatrix(nn.Module):
             raise ValueError(f"Invalid deriction")
 
     def get_save_params(self):
+        """
+        Returns parameters to be saved.
+        """
         return {self.deriction+"_trans": self.get_matrix()}
 
 class SVDSingleTransMatrix(SingleTransMatrix):
+    """
+    A single transformation matrix parameterized by Singular Value Decomposition (SVD).
+    The matrix is represented as U @ diag(S) @ V.T, where U and V are orthogonal matrices
+    and S is a vector of singular values.
+    """
     def __init__(self, size, deriction="right", diag_relu=False):
+        """
+        Initializes the SVDSingleTransMatrix.
+
+        Args:
+            size (int): The size of the square transformation matrix.
+            deriction (str, optional): The direction of multiplication. Defaults to "right".
+            diag_relu (bool, optional): If True, applies a Softplus activation to the diagonal elements (singular values)
+                                       to ensure they are positive. Defaults to False.
+        """
         super(SVDSingleTransMatrix, self).__init__(size, deriction)
         self.linear_u = nn.Linear(size, size, bias=False)
         self.linear_u.weight.data = get_init_weight(size).to(self.linear_u.weight)
@@ -114,7 +174,18 @@ class SVDSingleTransMatrix(SingleTransMatrix):
 
 
 class InvSingleTransMatrix(SingleTransMatrix):
+    """
+    A single transformation matrix that is directly learnable and invertible.
+    The matrix itself is a parameter.
+    """
     def __init__(self, size, deriction="right", **kwargs):
+        """
+        Initializes the InvSingleTransMatrix.
+
+        Args:
+            size (int): The size of the square transformation matrix.
+            deriction (str, optional): The direction of multiplication. Defaults to "right".
+        """
         super(InvSingleTransMatrix, self).__init__(size, deriction)
         trans_linear = nn.Linear(size, size, bias=False)
         trans_linear.weight.data = get_init_weight(size).to(trans_linear.weight)
@@ -142,7 +213,19 @@ class InvSingleTransMatrix(SingleTransMatrix):
 
 
 class DiagonalTransMatrix(nn.Module):
+    """
+    A transformation matrix that is purely diagonal.
+    It scales the input element-wise.
+    """
     def __init__(self, size, init_para=None):
+        """
+        Initializes the DiagonalTransMatrix.
+
+        Args:
+            size (int): The number of diagonal elements.
+            init_para (torch.Tensor, optional): Initial values for the diagonal elements.
+                                               If None, defaults to ones.
+        """
         super(DiagonalTransMatrix, self).__init__()
         self.size = size
         if init_para is None:
@@ -172,6 +255,11 @@ class DiagonalTransMatrix(nn.Module):
         return {}
 
 class GeneralMatrixTrans(nn.Module):
+    """
+    A general matrix transformation module that applies left and right transformations,
+    and optionally a diagonal transformation.
+    The transformation is of the form: L @ (diag_trans(X)) @ R.
+    """
     def __init__(self, left_size, 
                  right_size, 
                  add_diag=False, 

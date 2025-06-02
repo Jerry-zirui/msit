@@ -5,7 +5,6 @@ class FlatQuantConfig:
         self.quant_by_quant = False
         self.diag_relu = True
         self.amp_dtype = "bfloat16"
-        self.w_autoround = False
 
         # Activation Quantization Arguments
         self.a_bits = 4

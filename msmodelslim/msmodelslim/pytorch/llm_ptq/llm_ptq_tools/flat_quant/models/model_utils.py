@@ -65,15 +65,6 @@ class ModelStructureBridge:
         """分析模型结构，由子类实现"""
         raise NotImplementedError
 
-def run_calibration(model, input_data):
-    """运行校准前向传播"""
-    if isinstance(data, tuple) or isinstance(data, list):
-        with torch.no_grad():
-            model(*data)
-    elif isinstance(data, dict):
-        with torch.no_grad():
-            model(**data)
-
 
 class AttnNormLinearPair(StructurePair):
     _name = "self_attn.qkv_proj"

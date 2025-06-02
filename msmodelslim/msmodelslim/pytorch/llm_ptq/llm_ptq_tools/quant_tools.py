@@ -76,6 +76,9 @@ from msmodelslim.pytorch.llm_ptq.accelerate_adapter.utils import judge_model_wit
 import msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.timestep_utils as timestep_utils
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.quantizer import LinearQuantizerTimestep
 
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant import flat_quant_train
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant import FlatQuantConfig
+
 HF_HOOK = "_hf_hook"
 STATE_DICT_COPY_DIR = "copy"
 ALLOWED_MIX_TYPES = {"w8a8", "w8a16", "w8a8_dynamic", "float", "w4a8_dynamic"}
@@ -926,10 +929,8 @@ class Calibrator(object):
         return ret
 
     def run_training_mode(self):
-        from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.train_utils import train_flatquant
-        from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.config import FlatQuantConfig
         args = FlatQuantConfig()
-        train_flatquant(self.model, self.calib_data, self.layer_cfg_manager.layer_cfg, args, self.logger)
+        flat_quant_train(self.model, self.calib_data, self.layer_cfg_manager.layer_cfg, args, self.logger)
  
     def _run(self, calib_amp=5, int_infer=False):
         if not isinstance(calib_amp, int) or calib_amp < 1:

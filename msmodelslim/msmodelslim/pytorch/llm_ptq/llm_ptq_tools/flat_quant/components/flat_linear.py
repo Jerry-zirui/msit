@@ -3,8 +3,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.quant_utils import WeightQuantizer, ActivationQuantizer
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.trans_utils import kronecker_matmul
+from msmodelslim.msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.quant_utils import WeightQuantizer, ActivationQuantizer
+
 
 class ForwardMode(Enum):
     ORG = "org"
@@ -20,8 +20,7 @@ class FakeQuantizedLinearConfig:
                         lwc=False, 
                         lac=False, 
                         a_groupsize=-1, 
-                        a_per_tensor=False, 
-                        w_autoround=False):
+                        a_per_tensor=False):
         self.w_bits = w_bits
         self.a_bits = a_bits
         self.w_asym = w_asym
@@ -30,7 +29,6 @@ class FakeQuantizedLinearConfig:
         self.lac = lac
         self.a_groupsize = a_groupsize
         self.a_per_tensor = a_per_tensor
-        self.w_autoround = w_autoround
 
 
 class FakeQuantizedLinear(nn.Module):
@@ -50,8 +48,8 @@ class FakeQuantizedLinear(nn.Module):
                                                 perchannel=True, 
                                                 sym=not(config.w_asym), 
                                                 mse=False, 
-                                                lwc=config.lwc,
-                                                autoround=config.w_autoround)
+                                                lwc=config.lwc
+                                                )
         self.act_quantizer = ActivationQuantizer(bits=config.a_bits, 
                                                  sym=not(config.a_asym), 
                                                  lac=config.lac, 

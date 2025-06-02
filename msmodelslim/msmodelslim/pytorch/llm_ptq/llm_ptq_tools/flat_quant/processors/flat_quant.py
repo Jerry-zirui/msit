@@ -122,12 +122,11 @@ class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
                         lac=False, 
                         a_groupsize=-1, 
                         a_per_tensor=False, 
-                        w_autoround=False, 
                         add_diag=True, 
                         diag_alpha=0.5, 
                         diag_relu=False, 
                         tran_type="svd"):
-        super(FlatQuantQuantizerConfig, self).__init__(w_bits, a_bits, w_asym, a_asym, lwc, lac, a_groupsize, a_per_tensor, w_autoround)
+        super(FlatQuantQuantizerConfig, self).__init__(w_bits, a_bits, w_asym, a_asym, lwc, lac, a_groupsize, a_per_tensor)
         self.add_diag = add_diag
         self.diag_alpha = diag_alpha
         self.diag_relu = diag_relu
@@ -285,6 +284,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         if quant_weight:
             self.fake_quant_weight(prefix=prefix)
 
+
 def get_n_set_parameters_byname(model, required_names):
     params = []
     for r_name in required_names:
@@ -317,30 +317,7 @@ def get_trainable_parameters(model, base_lr=3e-5):
     return params, trainable_params, need_train
 
 
-def full_quantize_model(model_bridge: ModelStructureBridge, config: FakeQuantizedLinearConfig) -> QuantizerMapper:
-    pairs_dict = model_bridge.get_structure_pairs()
-    
-
-    mapper = QuantizerMapper()
-    
-    flat_quant_visitor = FlatQuantQuantizerMapVisitor(model_bridge.model, config)
-    total_layers = len(pairs_dict[AttnNormLinearPair.__name__])
-
-    for i in range(total_layers):
-        attention_qkv = "model.layers." + str(i) + ".self_attn.qkv_proj"
-        attention_o = "model.layers." + str(i) + ".self_attn.o_proj"
-        mlp_gate_up = "model.layers." + str(i) + ".mlp.gate_up_proj"
-        mlp_down = "model.layers." + str(i) + ".mlp.down_proj"
-        mapper.register_pattern(attention_qkv, flat_quant_visitor)
-        mapper.register_pattern(attention_o, flat_quant_visitor)
-        mapper.register_pattern(mlp_gate_up, flat_quant_visitor)
-        mapper.register_pattern(mlp_down, flat_quant_visitor)
-    mapper.apply_quantizer(pairs_dict)
-    
-    return mapper
-
-
-def convert_config(quant_config, flat_quant_config, model):
+def _convert_config(quant_config, flat_quant_config, model):
     if quant_config.model_quant_type == QuantType.W4A4_DYNAMIC:
         return flat_quant_config, FlatQuantQuantizerMapVisitor(model, flat_quant_config)
     elif quant_config.model_quant_type == QuantType.W8A8_DYNAMIC or quant_config.model_quant_type == QuantType.W8A8:
@@ -378,7 +355,7 @@ def quantize_model(model_bridge: ModelStructureBridge, layer_map, flat_quant_con
         if len(quant_config) > 0:
             if len(quant_type) > 1:
                 raise ValueError(f"Find different quant type in structure {pair.name}, please check your mix-quant or rollback config")
-            config, quant_visitor = convert_config(quant_config[0], flat_quant_config, model_bridge.model)
+            config, quant_visitor = _convert_config(quant_config[0], flat_quant_config, model_bridge.model)
             if quant_visitor is not None:
                 mapper.register_pattern(pair.name, quant_visitor)
     mapper.apply_quantizer(pairs_dict)

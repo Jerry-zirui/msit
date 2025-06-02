@@ -213,7 +213,6 @@ class WeightQuantizer(torch.nn.Module):
                         grid=100, 
                         maxshrink=.8, 
                         lwc=False, 
-                        autoround=False,
                         is_signed=True):
         super(WeightQuantizer, self).__init__()
         self.register_buffer('maxq', torch.tensor(0))
@@ -232,19 +231,13 @@ class WeightQuantizer(torch.nn.Module):
         self.maxshrink = maxshrink
         self.maxq = get_maxq(self.bits, self.sym)
         self.lwc = lwc
-        self.autoround = autoround
         self.is_signed = is_signed
 
         if self.lwc:
             init_value = 4.
             self.clip_factor_w_max = torch.nn.Parameter(torch.ones((out_size, 1))*init_value, requires_grad=True)
             self.clip_factor_w_min = torch.nn.Parameter(torch.ones((out_size, 1))*init_value, requires_grad=True)
-        if self.lwc or self.autoround:
             self.sigmoid = torch.nn.Sigmoid()
-        if autoround:
-            self.round_value_A = torch.nn.Parameter(torch.ones((out_size, 32))*0, requires_grad=True)
-            self.round_value_B = torch.nn.Parameter(torch.ones((32, in_size))*0, requires_grad=True)
-            torch.nn.init.normal_(self.round_value_B, 0, 0.01)
 
     def reparameterize(self):
         if self.lwc:
@@ -256,7 +249,7 @@ class WeightQuantizer(torch.nn.Module):
             self.register_buffer('clip_factor_w_min', clip_factor_w_min)
 
     def __repr__(self):
-        res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lwc={self.lwc}, autoround={self.autoround}, is_signed={self.is_signed})"
+        res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lwc={self.lwc}, is_signed={self.is_signed})"
         return res
 
     def apply_wclip(self, weight):
@@ -360,14 +353,10 @@ class WeightQuantizer(torch.nn.Module):
                 self.find_params(x)
             if not self.ready():
                 raise ValueError("WeightQuantizer is not ready, please call find_params first.")
-            if self.autoround:
-                round_value = self.round_value_A @ self.round_value_B
-                round_value = self.sigmoid(round_value) - 0.5
-            else:
-                round_value = None
+            round_value = None
             if self.sym:
-                return sym_quant_dequant(x, self.scale, self.bits, round_value, self.is_signed).to(x_dtype)
-            return asym_quant_dequant(x, self.scale, self.zero, self.bits, round_value, self.is_signed).to(x_dtype)
+                return sym_quant_dequant(x, self.scale, self.bits, None, self.is_signed).to(x_dtype)
+            return asym_quant_dequant(x, self.scale, self.zero, self.bits, None, self.is_signed).to(x_dtype)
         return x
     
     def forward(self, x, y=None, quantize=True):
@@ -385,9 +374,6 @@ class WeightQuantizer(torch.nn.Module):
     def get_fake_quant_weight(self, x):
         x = self.quantize(x)
         self.enable = False
-        if self.autoround:
-            del self.round_value_A
-            del self.round_value_B
         return x
 
 def set_quantizer_state(model, enable=True):
