@@ -165,12 +165,12 @@ def main():
         model.config.use_cache = True
         import lm_eval
         from lm_eval.models.huggingface import HFLM
-        hflm = HFLM(model, tokenizer=tokenizer, batch_size=32)
+        hflm = HFLM(model, tokenizer=tokenizer, batch_size=100)
         results = lm_eval.simple_evaluate(hflm, 
                                           tasks=["gsm8k"], 
                                           num_fewshot=0, 
                                           log_samples=True,
-                                          batch_size=32,
+                                          batch_size=100,
                                           gen_kwargs="max_gen_toks=512")
         print(results)
 if __name__ == "__main__":
