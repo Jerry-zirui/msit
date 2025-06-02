@@ -4,9 +4,10 @@ from .model_utils import (
     RunnerStopExecution,
     ModelStructureBridge
 )
-
+from .qwen import QwenStructureBridge
 
 __all__ = ['get_model_bridge', 
            'get_module_by_name', 
            'RunnerStopExecution',
-           'ModelStructureBridge']
+           'ModelStructureBridge',
+           'QwenStructureBridge']
