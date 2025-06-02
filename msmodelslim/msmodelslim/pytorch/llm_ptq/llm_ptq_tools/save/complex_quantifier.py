@@ -19,7 +19,11 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.fa_quant import (
     is_attn_module_and_then_check_quantizer
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.simulate_tp import ParallelLinearCol
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components import FakeQuantizedLinear, FlatNormWrapper
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components import (
+    FakeQuantizedLinear, 
+    FlatNormWrapper, 
+    asym_quant
+)
 
 def deqscale_process(input_scale, scale):
     deq_scale = input_scale * scale
@@ -138,7 +142,6 @@ class ComplexQuantifier:
     
     def generate_weight_of_flat_linear_module(self, name, module, model_quant_type):
         weight_scale, weight_offset = module.weight_quantizer.get_scale_zero(module.weight)
-        from msmodelslim.msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.quantizer import asym_quant
         quant_weight = asym_quant(module.weight, weight_scale, weight_offset, module.weight_quantizer.bits, None, True)[0]
         yield name + '.weight', model_quant_type, quant_weight.cpu().to(torch.int8)
         if hasattr(module, 'bias') and module.bias is not None:

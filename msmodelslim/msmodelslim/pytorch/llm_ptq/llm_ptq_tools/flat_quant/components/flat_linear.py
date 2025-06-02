@@ -3,7 +3,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from msmodelslim.msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.quantizer import WeightQuantizer, ActivationQuantizer
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components import WeightQuantizer, ActivationQuantizer
 
 
 class ForwardMode(Enum):

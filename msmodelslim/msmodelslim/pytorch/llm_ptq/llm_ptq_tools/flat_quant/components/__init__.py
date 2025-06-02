@@ -7,7 +7,9 @@ from .flat_linear import (
 )
 from .quantizer import (
     WeightQuantizer,
-    ActivationQuantizer
+    ActivationQuantizer,
+    asym_quant,
+    asym_dequant
 )
 from .trans import (
     GeneralMatrixTrans,
@@ -25,6 +27,8 @@ __all__ = [
     'FakeQuantizedLinearConfig',
     'WeightQuantizer',
     'ActivationQuantizer',
+    'asym_quant',
+    'asym_dequant',
     'GeneralMatrixTrans',
     'SVDSingleTransMatrix',
     'InvSingleTransMatrix',
