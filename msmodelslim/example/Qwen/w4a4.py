@@ -151,11 +151,11 @@ def main():
                     save_type=["safe_tensor"],
                     part_file_size=4)
 
-    custom_hooks = {
-        'config.json': functools.partial(modify_config_json, custom_hook=custom_hook)
-    }
-    copy_config_files(input_path=model_path, output_path=save_path, quant_config=quant_config,
-                      mindie_format=args.mindie_format, custom_hooks=custom_hooks)
+    # custom_hooks = {
+    #     'config.json': functools.partial(modify_config_json, custom_hook=custom_hook)
+    # }
+    # copy_config_files(input_path=model_path, output_path=save_path, quant_config=quant_config,
+    #                   mindie_format=args.mindie_format, custom_hooks=custom_hooks)
     if args.eval:
         from precision_tool import PrecisionTest
         tester = PrecisionTest(model, tokenizer, "boolq", 1, "npu")
