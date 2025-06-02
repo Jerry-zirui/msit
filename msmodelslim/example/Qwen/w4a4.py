@@ -167,7 +167,7 @@ def main():
         from lm_eval.models.huggingface import HFLM
         hflm = HFLM(model, tokenizer=tokenizer, batch_size=32)
         results = lm_eval.simple_evaluate(hflm, 
-                                          tesks=["gsm8k"], 
+                                          tasks=["gsm8k"], 
                                           num_fewshot=0, 
                                           log_samples=True,
                                           batch_size=32,
