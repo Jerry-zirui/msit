@@ -4,15 +4,11 @@ import sys
 import argparse
 import functools
 import json
-from unittest.mock import patch
+
 
 import torch
 import torch_npu
 
-from tqdm import tqdm
-
-from convert_fp8_to_bf16 import auto_convert_model_fp8_to_bf16, OpsType
-from add_safetensors import add_safetensors
 
 current_directory = os.path.dirname(os.path.abspath(__file__))
 parent_directory = os.path.abspath(os.path.join(current_directory, '..', ".."))
@@ -159,8 +155,6 @@ def main():
     }
     copy_config_files(input_path=model_path, output_path=save_path, quant_config=quant_config,
                       mindie_format=args.mindie_format, custom_hooks=custom_hooks)
-    add_safetensors(org_paths=model_path, target_dir=save_path, safetensors_prefix="mtp_float",
-                    max_file_size_gb=5, prefix="model.layers.61.")
 
 
 if __name__ == "__main__":
