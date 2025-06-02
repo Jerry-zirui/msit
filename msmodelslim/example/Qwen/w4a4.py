@@ -31,6 +31,7 @@ def parse_args():
     parser.add_argument('--batch_size', type=int, default=4, help="Batch size for anti and calibration")
     parser.add_argument('--mindie_format', action="store_true", help="Compatible with quantization formats \
                         supported by before 2.1.RC1 version of MindIE")
+    parser.add_argument('--eval', action="store_true")
     return parser.parse_args()
 
 
@@ -155,7 +156,22 @@ def main():
     }
     copy_config_files(input_path=model_path, output_path=save_path, quant_config=quant_config,
                       mindie_format=args.mindie_format, custom_hooks=custom_hooks)
-
+    if args.eval:
+        from precision_tool import PrecisionTest
+        tester = PrecisionTest(model, tokenizer, "boolq", 1, "npu")
+        tester.test()
+        tester = PrecisionTest(model, tokenizer, "ceval_5_shot", 1, "npu")
+        tester.test()
+        model.config.use_cache = True
+        import lm_eval
+        from lm_eval.models.huggingface import HFLM
+        hflm = HFLM(model, tokenizer=tokenizer, batch_size=32)
+        results = lm_eval.simple_evaluate(hflm, 
+                                          tesks=["gsm8k"], 
+                                          num_fewshot=0, 
+                                          log_samples=True,
+                                          batch_size=32,
+                                          gen_kwargs="max_gen_toks=512")
 
 if __name__ == "__main__":
     main()
