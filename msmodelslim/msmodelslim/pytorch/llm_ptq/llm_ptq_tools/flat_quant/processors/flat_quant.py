@@ -244,9 +244,9 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
             weight = pre_linear_module.weight.data
             ori_dtype = weight.dtype
             if weight.dim() == 2:
-                weight = weight.to(torch.float64) * trans.diag_trans.diag_scale.data.to(torch.float64).unsqueeze(1)
+                weight = weight.to(torch.float32) * trans.diag_trans.diag_scale.data.to(torch.float32).unsqueeze(1)
             elif weight.dim() == 1:
-                weight = weight.to(torch.float64) * trans.diag_trans.diag_scale.data.to(torch.float64)
+                weight = weight.to(torch.float32) * trans.diag_trans.diag_scale.data.to(torch.float32)
             else:
                 raise ValueError(f"weight dim is not supported: {weight.dim()}")
             pre_linear_module.weight.data = weight.to(ori_dtype)
