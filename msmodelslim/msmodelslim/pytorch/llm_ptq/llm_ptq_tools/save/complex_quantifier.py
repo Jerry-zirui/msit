@@ -19,7 +19,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.fa_quant import (
     is_attn_module_and_then_check_quantizer
 )
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.simulate_tp import ParallelLinearCol
-from msmodelslim.msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.flat_linear import FakeQuantizedLinear, FlatNormWrapper
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components import FakeQuantizedLinear, FlatNormWrapper
 
 def deqscale_process(input_scale, scale):
     deq_scale = input_scale * scale
