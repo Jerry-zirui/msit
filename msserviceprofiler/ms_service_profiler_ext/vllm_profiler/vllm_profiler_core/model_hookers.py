@@ -22,6 +22,7 @@ class ExecutorBaseExecuteModelHook(VLLMHookerBase):
 
     def init(self):
         from vllm.executor.executor_base import ExecutorBase
+        from vllm.executor.executor_base import DistributedExecutorBase
 
         def execute_model_maker(ori_func):
             def execute_model(this, execute_model_req, *args, **kwargs):
@@ -44,7 +45,7 @@ class ExecutorBaseExecuteModelHook(VLLMHookerBase):
             return execute_model
 
         self.do_hook([ExecutorBase.execute_model], execute_model_maker)
-
+        self.do_hook([DistributedExecutorBase.execute_model], execute_model_maker)
 
 class ModelRunnerExecuteHook(VLLMHookerBase):
     vllm_version = ("0.6.3", "0.8.4")
