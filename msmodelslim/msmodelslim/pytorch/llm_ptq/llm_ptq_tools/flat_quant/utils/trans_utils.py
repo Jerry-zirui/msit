@@ -105,9 +105,8 @@ class SVDSingleTransMatrix(SingleTransMatrix):
             return self.matrix
 
     def reparameterize(self):
-        linear_diag = self.get_diag()
-        matrix = self.linear_u.weight @ torch.diag(linear_diag) @ self.linear_v.weight.t()
-        matrix_inv_t = self.linear_u.weight @ torch.diag(1 / linear_diag) @ self.linear_v.weight.t()
+        matrix = self.get_matrix()
+        matrix_inv_t = self.get_matrix(inv_t=True)
         self.matrix = matrix
         self.matrix_inv_t = matrix_inv_t
         self._eval_mode = True
