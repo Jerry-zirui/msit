@@ -7,11 +7,11 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils imp
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import get_module_by_name, set_module_by_name
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import StructurePair, AttnNormLinearPair, AttnLinearLinearPair, MLPNormLinearPair, MLPLinearLinearPair, ModelStructureBridge
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.flat_linear import FlatQuantizedLinear, FlatNormWrapper, FakeQuantizedLinearConfig, FakeQuantizedLinear
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.trans_utils import GeneralMatrixTrans
+from msmodelslim.msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.flat_linear import FlatQuantizedLinear, FlatNormWrapper, FakeQuantizedLinearConfig, FakeQuantizedLinear
+from msmodelslim.msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.trans import GeneralMatrixTrans
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.function_utils import get_decompose_dim, get_init_scale
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.quantizer_manager import QuantizerMapper
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.flat_linear import FakeQuantizedLinearConfig
+from msmodelslim.msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.flat_linear import FakeQuantizedLinearConfig
 
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
