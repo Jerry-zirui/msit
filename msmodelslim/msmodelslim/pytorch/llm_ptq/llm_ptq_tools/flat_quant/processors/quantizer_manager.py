@@ -31,7 +31,11 @@ class QuantizerMapper:
 
     def apply_quantizer(self, pairs_dict: Dict[str, List[StructurePair]]):
         self.pair_quantizer_map.clear()
-        pairs_list = [pair for pairs in pairs_dict.values() for pair in pairs]
+        pairs_list = []
+        for pairs in pairs_dict.values():
+            for pair in pairs:
+                pairs_list.append(pair)
+
         for pattern, visitor in self.pattern_map.items():
             for pair in pairs_list:
                 pair_str = str(pair)

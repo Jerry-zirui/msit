@@ -234,7 +234,7 @@ class ModelBridgeRegistry:
         Returns:
             Optional[Type[ModelStructureBridge]]: The matching bridge class, or None if not found.
         """
-        for priority, matcher, bridge_class in self._priority_registry:
+        for _, matcher, bridge_class in self._priority_registry:
             if matcher.match(model):
                 return bridge_class
         return None

@@ -388,7 +388,7 @@ def quantize_model(model_bridge: ModelStructureBridge, layer_map, flat_quant_con
             if len(quant_type) > 1:
                 raise ValueError(f"Find different quant type in structure {pair.name},"
                                     "please check your mix-quant or rollback config")
-            config, quant_visitor = convert_config(quant_config[0], flat_quant_config, model_bridge.model)
+            _, quant_visitor = convert_config(quant_config[0], flat_quant_config, model_bridge.model)
             if quant_visitor is not None:
                 mapper.register_pattern(pair.name, quant_visitor)
     mapper.apply_quantizer(pairs_dict)

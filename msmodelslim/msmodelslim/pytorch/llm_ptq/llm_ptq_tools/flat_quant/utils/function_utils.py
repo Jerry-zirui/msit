@@ -2,13 +2,17 @@
 import math
 from collections import OrderedDict
 import torch
-try:
-    import torch_npu
-    npu_available = True
-except ImportError:
-    npu_available = False
+
 import numpy as np
 from scipy.linalg import qr
+
+npu_available = False
+try:
+    import torch_npu
+except ImportError:
+    pass
+else:
+    npu_available = True
 
 
 def get_init_scale(w_smax, x_smax, alpha=0.5):

@@ -221,6 +221,10 @@ class WeightQuantizer(torch.nn.Module):
             self.clip_factor_w_min = torch.nn.Parameter(torch.ones((out_size, 1)) * init_value, requires_grad=True)
             self.sigmoid = torch.nn.Sigmoid()
 
+    def __repr__(self):
+        res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lwc={self.lwc}, is_signed={self.is_signed})"
+        return res
+
     def reparameterize(self):
         if self.lwc:
             clip_factor_w_max = self.clip_factor_w_max
@@ -229,10 +233,6 @@ class WeightQuantizer(torch.nn.Module):
             del self.clip_factor_w_min
             self.register_buffer('clip_factor_w_max', clip_factor_w_max)
             self.register_buffer('clip_factor_w_min', clip_factor_w_min)
-
-    def __repr__(self):
-        res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lwc={self.lwc}, is_signed={self.is_signed})"
-        return res
 
     def apply_wclip(self, weight):
         wmin, wmax = weight.min(1, keepdim=True)[0], weight.max(1, keepdim=True)[0]
