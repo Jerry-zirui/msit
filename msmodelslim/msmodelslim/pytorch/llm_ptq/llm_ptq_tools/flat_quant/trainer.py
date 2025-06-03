@@ -1,6 +1,8 @@
 # Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import functools
 from contextlib import nullcontext
+from dataclasses import dataclass
+from typing import List, Dict, Any
 
 import torch
 
@@ -28,6 +30,17 @@ except ImportError:
     pass
 else:
     npu_available = True
+
+
+@dataclass
+class LayerTrainingData:
+    """Layer training data container."""
+    layer: torch.nn.Module
+    layer_inputs: List[List[Any]]
+    fp_outs: List[torch.Tensor]
+    data_info: Dict[str, Any]
+    device: torch.device
+    layer_idx: int
 
 
 def empty_cache():
@@ -272,50 +285,41 @@ class LayerTrainer:
             
         return optimizer, scheduler
         
-    def train_layer(self, train_layer_dict, logger):
+    def train_layer(self, training_data: LayerTrainingData, logger):
         """Train a single layer."""
-        layer = train_layer_dict['layer']
-        layer_inputs = train_layer_dict['layer_inputs']
-        fp_outs = train_layer_dict['fp_outs']
-        data_info = train_layer_dict['data_info']
-        device = train_layer_dict['device']
-        layer_idx = train_layer_dict['layer_idx']
-        params, trainable_params, need_train = get_trainable_parameters(layer, self.config.flat_lr)
+        params, trainable_params, need_train = get_trainable_parameters(training_data.layer, self.config.flat_lr)
         
         if not need_train:
-            return convert_outputs_to_inputs(fp_outs)
+            return convert_outputs_to_inputs(training_data.fp_outs)
             
-        optimizer, scheduler = self.setup_optimizer(trainable_params, data_info)
+        optimizer, scheduler = self.setup_optimizer(trainable_params, training_data.data_info)
         quant_outputs = []
         
         for epoch in range(self.config.epochs):
             mse = 0
             epoch_outputs = []
             
-            for j in range(data_info['nsamples']):
+            for j in range(training_data.data_info['nsamples']):
                 # Move positional arguments to device
                 device_args = []
-                for arg in layer_inputs[j]:
+                for arg in training_data.layer_inputs[j]:
                     if isinstance(arg, torch.Tensor):
-                        device_args.append(arg.to(device))
+                        device_args.append(arg.to(training_data.device))
                     else:
                         device_args.append(arg)
                 
                 # Move keyword arguments to device
                 device_kwargs = {}
-                for key, value in data_info['layer_kwargs_list'][j].items():
+                for key, value in training_data.data_info['layer_kwargs_list'][j].items():
                     if isinstance(value, torch.Tensor):
-                        device_kwargs[key] = value.to(device)
+                        device_kwargs[key] = value.to(training_data.device)
                     else:
                         device_kwargs[key] = value
                 
                 with self.config.traincast():
-                    quant_output = layer(*device_args, **device_kwargs)[0]
-                    loss = self.loss_fn(quant_output, fp_outs[j].to(quant_output.device))
+                    quant_output = training_data.layer(*device_args, **device_kwargs)[0]
+                    loss = self.loss_fn(quant_output, training_data.fp_outs[j].to(quant_output.device))
                     mse += loss.detach().cpu().item()
-                    
-                    logger.debug(f"layer {layer_idx} iter {epoch}, mse: {mse:.8f}, loss: {loss:.8f}")
-                    
                     loss = loss / loss.clone().detach()
                     optimizer.zero_grad()
                     loss.backward()
@@ -324,13 +328,13 @@ class LayerTrainer:
                     epoch_outputs.append(quant_output.detach().cpu())
                     
             cur_lr = optimizer.state_dict()['param_groups'][0]['lr']
-            logger.info(f"layer {layer_idx} iter {epoch}, lr {cur_lr:.8f}, mse: {mse:.8f}")
+            logger.info(f"layer {training_data.layer_idx} epoch {epoch}, lr {cur_lr:.8f}, MSE loss: {mse:.8f}")
             quant_outputs = epoch_outputs
             
         if self.config.quant_by_quant:
             return convert_outputs_to_inputs(quant_outputs)
         else:
-            return convert_outputs_to_inputs(fp_outs)
+            return convert_outputs_to_inputs(training_data.fp_outs)
     
 
 class FlatQuantTrainer:
@@ -391,17 +395,15 @@ class FlatQuantTrainer:
             
             # Train quantized model
             quantizer.to_calib_mode(prefix=self.model_adapter.get_layer_by_index(i))
-            train_layer_dict = {
-                'layer': layer,
-                'layer_inputs': quant_layer_inputs,
-                'fp_outs': fp_outs,
-                'data_info': data_info,
-                'device': device,
-                'layer_idx': i
-            }
-            output_data = self.layer_trainer.train_layer(
-                train_layer_dict, self.logger
+            training_data = LayerTrainingData(
+                layer=layer,
+                layer_inputs=quant_layer_inputs,
+                fp_outs=fp_outs,
+                data_info=data_info,
+                device=device,
+                layer_idx=i
             )
+            output_data = self.layer_trainer.train_layer(training_data, self.logger)
             
 
             if self.training_config.quant_by_quant and output_data != fp_outs:
