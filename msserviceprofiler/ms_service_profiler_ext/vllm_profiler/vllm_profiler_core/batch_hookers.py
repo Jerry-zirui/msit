@@ -52,7 +52,7 @@ class SchedulerHook(VLLMHookerBase):
 
         def schedule_maker(ori_func):
             def schedule(this, *args, **kwargs):
-                prof = Profiler(Level.INFO).domain("BatchSchedule").span_start("BatchSchedule")
+                prof = Profiler(Level.INFO).domain("BatchSchedule").span_start("batchFrameworkProcessing")
                 seq_group_metadata_list, scheduler_outputs, allow_async_output_proc = ori_func(this, *args, **kwargs)
 
                 iter_size_map, is_prefill = {}, False
@@ -63,7 +63,8 @@ class SchedulerHook(VLLMHookerBase):
                     generated_len = len(seq_group.seqs[0].get_token_ids()) - prompt_len
                     iter_size_map[seq_group.request_id] = generated_len
                     is_prefill = is_prefill or (generated_len == 0)
-                prof.attr("batch_type", "prefill" if is_prefill else "decode")
+                prof.attr("batch_type", "Prefill" if is_prefill else "Decode")
+                print(f">>>> schedule {iter_size_map = }")
 
                 rid_list = []
                 for seq_group_metadata in seq_group_metadata_list:
