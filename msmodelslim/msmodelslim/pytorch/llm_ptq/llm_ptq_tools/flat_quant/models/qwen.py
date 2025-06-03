@@ -3,7 +3,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils imp
                                             AttnNormLinearPair, 
                                             AttnLinearLinearPair, 
                                             MLPNormLinearPair, 
-                                            MLPLinearLinearPair，
+                                            MLPLinearLinearPair,
                                             remove_after_substring)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_bridge_registry import (
     ConfigMatcher, 
