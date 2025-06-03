@@ -928,7 +928,7 @@ class Calibrator(object):
         ret = fp_weight, device, scale, offset, round_opt
         return ret
 
-     def _run_training_mode(self):
+    def _run_training_mode(self):
         args = FlatQuantConfig()
         flat_quant_train(self.model, self.calib_data, self.layer_cfg_manager.layer_cfg, args, self.logger)
 
