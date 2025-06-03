@@ -212,6 +212,7 @@ class FlatNormWrapper(nn.Module):
         self.norm.register_buffer('weight', weight)
         if hasattr(self.norm, "bias") and self.norm.bias is not None:
             bias = norm.bias
+            del self.norm.bias
             self.norm.register_buffer('bias', bias)
 
     @property
