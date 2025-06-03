@@ -17,18 +17,18 @@ class StructurePair:
         self.target_modules = targets
         self.name = prefix_name + '.' + self._name
 
+    def __str__(self) -> str:
+        return self.name
+
+    def __repr__(self) -> str:
+        return self.name
+
     def accept(self, visitor) -> Any:
         """接受访问者模式"""
         return visitor.visit(self)
         
     def contain(self, name: str) -> bool:
         return any(name == target for target in self.target_modules)
-
-    def __str__(self) -> str:
-        return self.name
-
-    def __repr__(self) -> str:
-        return self.name
 
 
 class ModelStructureBridge:
@@ -142,20 +142,20 @@ def set_module_by_name(model: Module, submodule_key: str, module: Module, clone_
         
         # 复制前向传播钩子
         if hasattr(old_module, '_forward_pre_hooks'):
-            for hook_id, hook_fn in old_module._forward_pre_hooks.items():
+            for _, hook_fn in old_module._forward_pre_hooks.items():
                 module.register_forward_pre_hook(hook_fn)
                 
         if hasattr(old_module, '_forward_hooks'):
-            for hook_id, hook_fn in old_module._forward_hooks.items():
+            for _, hook_fn in old_module._forward_hooks.items():
                 module.register_forward_hook(hook_fn)
         
         # 复制后向传播钩子（如果存在）
         if hasattr(old_module, '_backward_pre_hooks'):
-            for hook_id, hook_fn in old_module._backward_pre_hooks.items():
+            for _, hook_fn in old_module._backward_pre_hooks.items():
                 module.register_backward_pre_hook(hook_fn)
                 
         if hasattr(old_module, '_backward_hooks'):
-            for hook_id, hook_fn in old_module._backward_hooks.items():
+            for _, hook_fn in old_module._backward_hooks.items():
                 module.register_backward_hook(hook_fn)
     
     # 设置新模块

@@ -7,6 +7,11 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils imp
     TransformerStructurePairVisitor
 )
 
+def match_pattern(pair_name: str, pattern: Union[str, Pattern]):
+    if isinstance(pattern, str):
+        return pair_name.startswith(pattern)
+    else: 
+        return pattern.match(pair_name)
 
 class QuantizerMapper:
     """
@@ -22,19 +27,13 @@ class QuantizerMapper:
         self.pattern_map[pattern] = visitor
         return self
 
-    def match_pattern(self, pair_name: str, pattern: Union[str, Pattern]):
-        if isinstance(pattern, str):
-            return pair_name.startswith(pattern)
-        else: 
-            return pattern.match(pair_name)
-
     def apply_quantizer(self, pairs_dict: Dict[str, List[StructurePair]]):
         self.pair_quantizer_map.clear()
         pairs_list = [pair for pairs in pairs_dict.values() for pair in pairs]
         for pattern, visitor in self.pattern_map.items():
             for pair in pairs_list:
                 pair_str = str(pair)
-                if self.match_pattern(pair_str, pattern):
+                if match_pattern(pair_str, pattern):
                     self.pair_quantizer_map[pair_str] = visitor
                     pair.accept(visitor)
     

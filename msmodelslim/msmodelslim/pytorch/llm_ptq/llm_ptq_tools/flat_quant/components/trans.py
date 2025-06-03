@@ -94,7 +94,7 @@ class SingleTransMatrix(nn.Module):
         """
         Returns parameters to be saved.
         """
-        return {self.deriction+"_trans": self.get_matrix()}
+        return {self.deriction + "_trans": self.get_matrix()}
 
 
 class SVDSingleTransMatrix(SingleTransMatrix):

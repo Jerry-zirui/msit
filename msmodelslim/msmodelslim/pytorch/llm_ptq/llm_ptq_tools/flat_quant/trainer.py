@@ -201,10 +201,10 @@ class DataPreparer:
         self.model_adapter = model_adapter
         self.training_config = training_config
         
-    def prepare_calibration_data(self, calib_data, model_adapter):
+    def prepare_calibration_data(self, calib_data):
         """Prepare calibration data."""
         # Get the input of the first layer
-        first_layer_data = model_adapter.prepare_first_layer_input(calib_data)
+        first_layer_data = self.model_adapter.prepare_first_layer_input(calib_data)
         
         layer_inputs = first_layer_data['inputs']
         layer_kwargs_list = first_layer_data['kwargs_list']
@@ -272,8 +272,14 @@ class LayerTrainer:
             
         return optimizer, scheduler
         
-    def train_layer(self, layer, layer_inputs, fp_outs, data_info, device, quantizer, layer_idx, logger):
+    def train_layer(self, train_layer_dict, logger):
         """Train a single layer."""
+        layer = train_layer_dict['layer']
+        layer_inputs = train_layer_dict['layer_inputs']
+        fp_outs = train_layer_dict['fp_outs']
+        data_info = train_layer_dict['data_info']
+        device = train_layer_dict['device']
+        
         params, trainable_params, need_train = get_trainable_parameters(layer, self.config.flat_lr)
         
         if not need_train:
@@ -344,7 +350,7 @@ class FlatQuantTrainer:
         model_bridge = self.model_adapter.get_model_bridge()
         
         # Prepare data
-        data_info = self.data_preparer.prepare_calibration_data(calib_data, self.model_adapter)
+        data_info = self.data_preparer.prepare_calibration_data(calib_data)
         
         # Create quantizer
         quantizer = self.model_adapter.create_quantizer(model_bridge, layer_map)
@@ -385,8 +391,15 @@ class FlatQuantTrainer:
             
             # Train quantized model
             quantizer.to_calib_mode(prefix=self.model_adapter.get_layer_by_index(i))
+            train_layer_dict = {
+                'layer': layer,
+                'layer_inputs': quant_layer_inputs,
+                'fp_outs': fp_outs,
+                'data_info': data_info,
+                'device': device,
+            }
             output_data = self.layer_trainer.train_layer(
-                layer, quant_layer_inputs, fp_outs, data_info, device, quantizer, i, self.logger
+                train_layer_dict, self.logger
             )
             
 

@@ -47,7 +47,7 @@ class QwenStructureBridge(ModelStructureBridge):
         attn_linear_linear_names = ["self_attn.o_proj"]
         mlp_norm_linear_names = ["mlp.gate_proj", "mlp.up_proj"]
         mlp_linear_linear_names = ["mlp.down_proj"]
-        for name, module in self.model.named_modules():
+        for name, _ in self.model.named_modules():
             if "input_layernorm" in name:
                 linears = []
                 for linear_name in attn_norm_linear_names:

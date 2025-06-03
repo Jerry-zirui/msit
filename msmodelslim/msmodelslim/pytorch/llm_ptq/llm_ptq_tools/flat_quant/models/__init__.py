@@ -1,3 +1,4 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 __all__ = ['get_model_bridge', 
            'get_module_by_name', 
            'RunnerStopExecution',

@@ -24,34 +24,7 @@ class DefaultStructureBridge(ModelStructureBridge):
             r"^[a-zA-Z0-9_.]{0,100}feed_forward[a-zA-Z0-9_.]{0,50}$",
             r"^[a-zA-Z0-9_.]{0,100}ffn[a-zA-Z0-9_.]{0,50}$"
         ], match_all=False)
-    
-    def _get_attention_patterns(self):
-        return {
-            "norm_names": ["input_layernorm", "ln_1", "attention_norm", "self_attn_layer_norm"],
-            "qkv_names": ["q_proj", "k_proj", "v_proj", "query", "key", "value"],
-            "output_names": ["o_proj", "out_proj", "dense", "output"],
-        }
-    
-    def _get_mlp_patterns(self):
-        """Returns naming patterns for MLP layers. Subclasses can override this."""
-        return {
-            "norm_names": ["post_attention_layernorm", "ln_2", "ffn_norm", "final_layer_norm"],
-            "gate_up_names": ["gate_proj", "up_proj", "fc1", "wi_0", "wi_1", "c_fc"],
-            "down_names": ["down_proj", "fc2", "wo", "c_proj"],
-        }
-    
-    def _find_layers_pattern(self):
-        """Finds the pattern for the main transformer layers block."""
-        for name, module in self.model.named_modules():
-            if hasattr(module, '__iter__') and len(name.split('.')) <= 3:
-                # Check if it is a layer container
-                if len(list(module)) > 1:  # Contains multiple sub-layers
-                    # Check if submodules contain attention or mlp
-                    for sub_name, sub_module in module.named_modules():
-                        if any(pattern in sub_name.lower() for pattern in ['attn', 'mlp', 'attention']):
-                            return name
-        return "layers"  # Default value
-    
+
     def analyze_structure(self):
         """Analyzes the default model structure."""
         attn_patterns = self._get_attention_patterns()
@@ -157,6 +130,32 @@ class DefaultStructureBridge(ModelStructureBridge):
                         self.register_structure_pair(MLPLinearLinearPair(self.config, name, down_linears, prefix_name))
                     break
 
+    def _get_attention_patterns(self):
+        return {
+            "norm_names": ["input_layernorm", "ln_1", "attention_norm", "self_attn_layer_norm"],
+            "qkv_names": ["q_proj", "k_proj", "v_proj", "query", "key", "value"],
+            "output_names": ["o_proj", "out_proj", "dense", "output"],
+        }
+    
+    def _get_mlp_patterns(self):
+        """Returns naming patterns for MLP layers. Subclasses can override this."""
+        return {
+            "norm_names": ["post_attention_layernorm", "ln_2", "ffn_norm", "final_layer_norm"],
+            "gate_up_names": ["gate_proj", "up_proj", "fc1", "wi_0", "wi_1", "c_fc"],
+            "down_names": ["down_proj", "fc2", "wo", "c_proj"],
+        }
+    
+    def _find_layers_pattern(self):
+        """Finds the pattern for the main transformer layers block."""
+        for name, module in self.model.named_modules():
+            if hasattr(module, '__iter__') and len(name.split('.')) <= 3:
+                # Check if it is a layer container
+                if len(list(module)) > 1:  # Contains multiple sub-layers
+                    # Check if submodules contain attention or mlp
+                    for sub_name, _ in module.named_modules():
+                        if any(pattern in sub_name.lower() for pattern in ['attn', 'mlp', 'attention']):
+                            return name
+        return "layers"  # Default value
 
 # Register the default bridge with the lowest priority
 model_bridge_registry.register(

@@ -27,16 +27,15 @@ def get_maxq(bits, sym):
         return torch.tensor(2 ** bits - 1)
 
 
-def sym_quant(x, scale, bits, round_value=None, is_signed=True):
+def sym_quant(x, scale, bits, is_signed=True):
     scale = scale.to(x.device)
     if is_signed:
         q_min, q_max = - 2 ** (bits - 1), 2 ** (bits - 1) - 1
     else:
         q_min, q_max = 0, 2 ** bits - 1
-    if round_value is None:
-        q = torch.clamp(round_ste(x / scale), q_min, q_max)
-    else:
-        q = torch.clamp(round_ste(x / scale + round_value), q_min, q_max)
+
+    q = torch.clamp(round_ste(x / scale), q_min, q_max)
+
     return q, scale
 
 
@@ -44,21 +43,20 @@ def sym_dequant(q, scale):
     return scale * q
 
 
-def sym_quant_dequant(x, scale, bits, round_value=None, is_signed=True):
-    return sym_dequant(*sym_quant(x, scale, bits, round_value, is_signed))
+def sym_quant_dequant(x, scale, bits, is_signed=True):
+    return sym_dequant(*sym_quant(x, scale, bits, is_signed))
 
 
-def asym_quant(x, scale, zero, bits, round_value=None, is_signed=True):
+def asym_quant(x, scale, zero, bits, is_signed=True):
     scale = scale.to(x.device)
     zero = zero.to(x.device)
     if is_signed:
         q_min, q_max = - 2 ** (bits - 1), 2 ** (bits - 1) - 1
     else:
         q_min, q_max = 0, 2 ** bits - 1
-    if round_value is None:
-        q = torch.clamp(round_ste(x / scale) + zero, q_min, q_max)
-    else:
-        q = torch.clamp(round_ste(x / scale + round_value) + zero, q_min, q_max)
+
+    q = torch.clamp(round_ste(x / scale) + zero, q_min, q_max)
+
     return q, scale, zero
 
 
@@ -66,8 +64,8 @@ def asym_dequant(q, scale, zero):
     return scale * (q - zero)
 
 
-def asym_quant_dequant(x, scale, zero, bits, round_value=None, is_signed=True):
-    return asym_dequant(*asym_quant(x, scale, zero, bits, round_value, is_signed))
+def asym_quant_dequant(x, scale, zero, bits, is_signed=True):
+    return asym_dequant(*asym_quant(x, scale, zero, bits, is_signed))
 
 
 class ActivationQuantizer(torch.nn.Module):
@@ -88,7 +86,7 @@ class ActivationQuantizer(torch.nn.Module):
         if self.lac:
             init_value = 4.
             self.sigmoid = torch.nn.Sigmoid()
-            self.clip_factor = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
+            self.clip_factor = torch.nn.Parameter(torch.ones((1, )) * init_value, requires_grad=True)
         
         self.enable = True
         self.per_tensor = per_tensor
@@ -101,12 +99,6 @@ class ActivationQuantizer(torch.nn.Module):
         self.is_signed = is_signed
         self.scale, self.zero = None, None
 
-    def reparameterize(self):
-        if self.lac:
-            clip_factor = self.clip_factor
-            del self.clip_factor
-            self.register_buffer('clip_factor', clip_factor)
-
     def __repr__(self):
         res = f"{self.__class__.__name__}(bits={self.bits}, "
         res += f"sym={self.sym}, "
@@ -114,6 +106,12 @@ class ActivationQuantizer(torch.nn.Module):
         res += f"per_tensor={self.per_tensor}, "
         res += f"is_signed={self.is_signed})"
         return res
+
+    def reparameterize(self):
+        if self.lac:
+            clip_factor = self.clip_factor
+            del self.clip_factor
+            self.register_buffer('clip_factor', clip_factor)
 
     def forward(self, x, quantize=True):
         if self.bits == 16 or (not self.enable):
@@ -219,8 +217,8 @@ class WeightQuantizer(torch.nn.Module):
 
         if self.lwc:
             init_value = 4.
-            self.clip_factor_w_max = torch.nn.Parameter(torch.ones((out_size, 1))*init_value, requires_grad=True)
-            self.clip_factor_w_min = torch.nn.Parameter(torch.ones((out_size, 1))*init_value, requires_grad=True)
+            self.clip_factor_w_max = torch.nn.Parameter(torch.ones((out_size, 1)) * init_value, requires_grad=True)
+            self.clip_factor_w_min = torch.nn.Parameter(torch.ones((out_size, 1)) * init_value, requires_grad=True)
             self.sigmoid = torch.nn.Sigmoid()
 
     def reparameterize(self):
@@ -245,20 +243,6 @@ class WeightQuantizer(torch.nn.Module):
 
     def enable_find_params(self, enable=True):
         self.enable_find = enable
-
-    def configure(
-        self,
-        bits, perchannel=False, sym=True,
-        mse=False, norm=2.4, grid=100, maxshrink=.8
-    ):
-        self.bits = bits
-        self.perchannel = perchannel
-        self.sym = sym
-        self.mse = mse
-        self.norm = norm
-        self.grid = grid
-        self.maxshrink = maxshrink
-        self.maxq = get_maxq(self.bits, self.sym)
 
     def get_scale_zero(self, x):
         if self.scale is None or self.zero is None:
@@ -337,10 +321,9 @@ class WeightQuantizer(torch.nn.Module):
                 self.find_params(x)
             if not self.ready():
                 raise ValueError("WeightQuantizer is not ready, please call find_params first.")
-            round_value = None
             if self.sym:
-                return sym_quant_dequant(x, self.scale, self.bits, None, self.is_signed).to(x_dtype)
-            return asym_quant_dequant(x, self.scale, self.zero, self.bits, None, self.is_signed).to(x_dtype)
+                return sym_quant_dequant(x, self.scale, self.bits, self.is_signed).to(x_dtype)
+            return asym_quant_dequant(x, self.scale, self.zero, self.bits, self.is_signed).to(x_dtype)
         return x
     
     def forward(self, x, y=None, quantize=True):
@@ -359,6 +342,7 @@ class WeightQuantizer(torch.nn.Module):
         x = self.quantize(x)
         self.enable = False
         return x
+
 
 def set_quantizer_state(model, enable=True):
     for m in model.modules():

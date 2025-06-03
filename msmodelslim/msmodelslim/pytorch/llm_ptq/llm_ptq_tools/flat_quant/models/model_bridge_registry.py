@@ -218,7 +218,7 @@ class ModelBridgeRegistry:
             ValueError: When no matching bridge is found.
         """
         # Find matching bridge in priority order
-        for priority, matcher, bridge_class in self._priority_registry:
+        for _, matcher, bridge_class in self._priority_registry:
             if matcher.match(model):
                 return bridge_class(model, config)
         
