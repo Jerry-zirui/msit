@@ -279,7 +279,7 @@ class LayerTrainer:
         fp_outs = train_layer_dict['fp_outs']
         data_info = train_layer_dict['data_info']
         device = train_layer_dict['device']
-        
+        layer_idx = train_layer_dict['layer_idx']
         params, trainable_params, need_train = get_trainable_parameters(layer, self.config.flat_lr)
         
         if not need_train:
@@ -397,6 +397,7 @@ class FlatQuantTrainer:
                 'fp_outs': fp_outs,
                 'data_info': data_info,
                 'device': device,
+                'layer_idx': i
             }
             output_data = self.layer_trainer.train_layer(
                 train_layer_dict, self.logger
