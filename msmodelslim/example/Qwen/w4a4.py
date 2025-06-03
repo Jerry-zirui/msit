@@ -3,10 +3,11 @@ import os
 import sys
 import argparse
 import functools
+import random
 import json
 
 import numpy as np
-import random
+
 import torch
 import torch_npu
 
