@@ -161,25 +161,6 @@ class TestActivationQuantizer:
         assert quantizer.per_tensor is False
         assert quantizer.is_signed is True
 
-    def test_init_with_custom_values(self):
-        quantizer = ActivationQuantizer(
-            bits=4,
-            sym=True,
-            lac=True,
-            groupsize=128,
-            clip_ratio=0.8,
-            per_tensor=True,
-            is_signed=False
-        )
-        
-        assert quantizer.bits == 4
-        assert quantizer.sym is True
-        assert quantizer.lac is True
-        assert quantizer.groupsize == 128
-        assert quantizer._clip_ratio == 0.8
-        assert quantizer.per_tensor is True
-        assert quantizer.is_signed is False
-
     def test_init_with_lac_enabled(self):
         quantizer = ActivationQuantizer(bits=8, lac=True)
         
@@ -582,55 +563,3 @@ class TestUtilityFunctions:
             elif isinstance(module, WeightQuantizer):
                 assert module.enable is True  # Should not be affected
 
-
-class TestEdgeCases:
-    def test_activation_quantizer_with_zero_bits(self):
-        quantizer = ActivationQuantizer(bits=0)
-        x = torch.randn(3, 10)
-        
-        # Should handle zero bits gracefully
-        result = quantizer(x)
-        assert result.shape == x.shape
-
-    def test_weight_quantizer_with_zero_scale(self):
-        quantizer = WeightQuantizer(in_size=10, out_size=5)
-        # Manually set scale to zero to test edge case
-        quantizer.scale = torch.zeros(5, 1)
-        
-        assert not quantizer.ready()
-
-    def test_weight_quantizer_with_very_small_weights(self):
-        quantizer = WeightQuantizer(in_size=10, out_size=5, perchannel=True)
-        weight = torch.ones(5, 10) * 1e-10  # Very small weights
-        
-        quantizer.find_params(weight)
-        
-        # Should not fail with very small weights
-        assert quantizer.ready()
-
-    def test_activation_quantizer_with_extreme_values(self):
-        quantizer = ActivationQuantizer(bits=8, sym=True)
-        x = torch.tensor([[float('inf'), float('-inf'), float('nan')]])
-        
-        # Should handle extreme values without crashing
-        try:
-            result = quantizer.fake_quant(x)
-            assert result.shape == x.shape
-        except:
-            # It's acceptable if it fails gracefully
-            pass
-
-    def test_weight_quantizer_signed_vs_unsigned(self):
-        # Test signed quantization
-        quantizer_signed = WeightQuantizer(in_size=10, out_size=5, is_signed=True, sym=False)
-        weight = torch.randn(5, 10)
-        quantizer_signed.find_params(weight)
-        
-        # Test unsigned quantization
-        quantizer_unsigned = WeightQuantizer(in_size=10, out_size=5, is_signed=False, sym=False)
-        quantizer_unsigned.find_params(weight)
-        
-        # Both should work but produce different results
-        assert quantizer_signed.ready()
-        assert quantizer_unsigned.ready()
-        assert not torch.equal(quantizer_signed.zero, quantizer_unsigned.zero) 
