@@ -152,6 +152,6 @@ def main():
                                           log_samples=True,
                                           batch_size=100,
                                           gen_kwargs="max_gen_toks=512")
-        print(results)
+
 if __name__ == "__main__":
     main()

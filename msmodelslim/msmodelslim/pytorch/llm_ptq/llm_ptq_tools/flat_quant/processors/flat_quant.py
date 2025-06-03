@@ -189,7 +189,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
             head_dim = config.head_dim
         else:
             head_dim = config.hidden_size // config.num_attention_heads
-        trans = GeneralMatrixTrans( config.num_attention_heads, 
+        trans = GeneralMatrixTrans(config.num_attention_heads, 
                                     head_dim, 
                                     add_diag=False, 
                                     diag_relu=self.diag_relu, 
@@ -212,7 +212,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         pre_linear_name = pair.source_modules
         pre_linear_module = get_module_by_name(self.model, pre_linear_name)
         pre_dim_left, pre_dim_right = get_decompose_dim(pre_linear_module.weight.shape[0])
-        linear_trans = GeneralMatrixTrans(  pre_dim_left, 
+        linear_trans = GeneralMatrixTrans(pre_dim_left, 
                                             pre_dim_right, 
                                             add_diag=self.add_diag, 
                                             diag_relu=self.diag_relu, 
@@ -225,7 +225,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
                                     act_in_trans=linear_trans,
                                     save_trans=linear_trans)
 
-    def to_org_mode(self, prefix: str=""):
+    def to_org_mode(self, prefix=""):
         """设置模型为原始模式"""
         super(FlatQuantQuantizerMapVisitor, self).to_org_mode(prefix)
         for name, quantizer in self.norm_dict.items():
@@ -234,7 +234,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
             quantizer.to_org_mode()
 
 
-    def to_calib_mode(self, prefix: str=""):
+    def to_calib_mode(self, prefix=""):
         """设置模型为校准模式"""
         super(FlatQuantQuantizerMapVisitor, self).to_calib_mode(prefix)
         for name, quantizer in self.norm_dict.items():
@@ -244,7 +244,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         self._init_diag_scale(prefix, diag_alpha=self.diag_alpha)
 
 
-    def to_eval_mode(self, prefix: str="", quant_weight=True):
+    def to_eval_mode(self, prefix="", quant_weight=True):
         """设置模型为评估模式"""
         super(FlatQuantQuantizerMapVisitor, self).to_eval_mode(prefix, quant_weight=False)
         for name, quantizer in self.norm_dict.items():
@@ -259,7 +259,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         if quant_weight:
             self.fake_quant_weight(prefix=prefix)
 
-    def _init_diag_scale(self, prefix: str="", diag_alpha: float=0.5):
+    def _init_diag_scale(self, prefix="", diag_alpha=0.5):
         """初始化对角线尺度"""
         for pair, trans in self.decompose_trans_dict.items():
             if trans.diag_trans is None:
@@ -301,7 +301,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
 
         ln_dim_left, ln_dim_right = get_decompose_dim(norm_module.weight.shape[0])
 
-        ln_trans = GeneralMatrixTrans(  ln_dim_left, 
+        ln_trans = GeneralMatrixTrans(ln_dim_left, 
                                         ln_dim_right, 
                                         add_diag=self.add_diag, 
                                         diag_relu=self.diag_relu, 
@@ -345,7 +345,7 @@ def get_trainable_parameters(model, base_lr=3e-5):
     trainable_params.append({"params": params["diag_scale"], "lr": base_lr})
     trainable_params.append({"params": params["clip_factor"], "lr": base_lr * 10})
     trainable_params.append({"params": params["round_value"], "lr": base_lr * 10}) 
-    need_train = any(len(params[key]) > 0 for key in params)
+    need_train = any(len(value) > 0 for value in params.values())
     return params, trainable_params, need_train
 
 
@@ -353,7 +353,7 @@ def convert_config(quant_config, flat_quant_config, model):
     if quant_config.model_quant_type == QuantType.W4A4_DYNAMIC:
         return flat_quant_config, FlatQuantQuantizerMapVisitor(model, flat_quant_config)
     elif quant_config.model_quant_type == QuantType.W8A8_DYNAMIC or quant_config.model_quant_type == QuantType.W8A8:
-        config = FlatQuantQuantizerConfig(  w_bits=quant_config.w_bit,
+        config = FlatQuantQuantizerConfig(w_bits=quant_config.w_bit,
                                             a_bits=quant_config.a_bit,
                                             w_asym=not quant_config.w_sym,
                                             a_asym=not quant_config.a_sym,

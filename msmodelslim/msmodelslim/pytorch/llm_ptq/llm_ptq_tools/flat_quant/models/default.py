@@ -116,7 +116,8 @@ class DefaultStructureBridge(ModelStructureBridge):
         # Process MLP output layers
         for name in module_names:
             for gate_up_pattern in mlp_patterns["gate_up_names"]:
-                if gate_up_pattern in name and ("up_proj" in name or "wi_1" in name or "fc1" in name):
+                has_up_pattern = ("up_proj" in name or "wi_1" in name or "fc1" in name)
+                if gate_up_pattern in name and has_up_pattern:
                     # Find corresponding down layer
                     base_path = name.replace(gate_up_pattern, "")
                     down_linears = []
