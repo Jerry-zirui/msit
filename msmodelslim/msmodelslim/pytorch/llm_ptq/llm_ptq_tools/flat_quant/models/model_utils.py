@@ -139,27 +139,32 @@ def set_module_by_name(model: Module, submodule_key: str, module: Module, clone_
     # 保存原始模块的引用
     if clone_hooks:
         old_module = getattr(cur_mod, tokens[-1])
-        
-        # 复制前向传播钩子
-        if hasattr(old_module, '_forward_pre_hooks'):
-            for _, hook_fn in old_module._forward_pre_hooks.items():
-                module.register_forward_pre_hook(hook_fn)
-                
-        if hasattr(old_module, '_forward_hooks'):
-            for _, hook_fn in old_module._forward_hooks.items():
-                module.register_forward_hook(hook_fn)
-        
-        # 复制后向传播钩子（如果存在）
-        if hasattr(old_module, '_backward_pre_hooks'):
-            for _, hook_fn in old_module._backward_pre_hooks.items():
-                module.register_backward_pre_hook(hook_fn)
-                
-        if hasattr(old_module, '_backward_hooks'):
-            for _, hook_fn in old_module._backward_hooks.items():
-                module.register_backward_hook(hook_fn)
+        clone_module_hooks(old_module, module)
     
     # 设置新模块
     setattr(cur_mod, tokens[-1], module)
+
+
+def clone_module_hooks(source_module: Module, target_module: Module):
+    hook_types = [
+        ('_forward_pre_hooks', 'register_forward_pre_hook'),
+        ('_forward_hooks', 'register_forward_hook'),
+        ('_backward_pre_hooks', 'register_backward_pre_hook'), 
+        ('_backward_hooks', 'register_backward_hook')
+    ]
+    
+    for hook_attr, register_method in hook_types:
+        if hasattr(source_module, hook_attr):
+            hooks_dict = getattr(source_module, hook_attr, {})
+            if hooks_dict:
+                register_func = getattr(target_module, register_method, None)
+                if register_func:
+                    for hook_fn in hooks_dict.values():
+                        try:
+                            register_func(hook_fn)
+                        except (TypeError, AttributeError):
+                            # 某些钩子可能不兼容，静默跳过
+                            continue
 
 
 class TransformerStructurePairVisitor:
