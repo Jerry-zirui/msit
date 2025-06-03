@@ -19,3 +19,4 @@ from .base import ModelAdapter, ModelAdapterRegistry
 from .deepseek_v2 import DeepseekV2Adapter
 from .hunyuan import HunyuanLargeAdapter
 from .qwen3 import Qwen3Adapter
+from .flux import FluxAdapter
