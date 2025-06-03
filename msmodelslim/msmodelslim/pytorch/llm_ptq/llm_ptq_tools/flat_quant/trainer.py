@@ -1,11 +1,15 @@
 import functools
 
 import torch
+
+npu_available = False
 try:
     import torch_npu
+except ImportError:
+    pass
+else:
     npu_available = True
-except:
-    npu_available = False
+
 
 from tqdm import tqdm
 from accelerate import dispatch_model
@@ -89,24 +93,6 @@ class ModelAdapter:
         # Merge the functionality of LayerRunner
         self._init_layers()
 
-    def _prepare_model(self):
-        """Prepare the model: set to eval mode, disable gradients."""
-        self.model.eval()
-        for param in self.model.parameters():
-            param.requires_grad = False
-            
-    def _create_bridge(self):
-        """Create a model bridge."""
-        model_bridge = get_model_bridge(self.model)
-        model_bridge.analyze_structure()
-        return model_bridge
-    
-    def _init_layers(self):
-        """Initialize layer-related attributes, original LayerRunner functionality."""
-        layers_name = self.model_bridge.get_layers()
-        self.layers = get_module_by_name(self.model, layers_name)
-        self.num_layers = len(self.layers)
-
     def get_model_bridge(self):
         """Get the model bridge."""
         return self.model_bridge
@@ -133,15 +119,6 @@ class ModelAdapter:
             hook_handle.remove()
         self.model.cpu()
         return first_layer_data
-
-    def _run_calibration(self, input_data):
-        """Run calibration forward propagation."""
-        if isinstance(input_data, tuple) or isinstance(input_data, list):
-            with torch.no_grad():
-                self.model(*input_data)
-        elif isinstance(input_data, dict):
-            with torch.no_grad():
-                self.model(**input_data)
 
     def get_layer_by_index(self, index):
         """Get the name of the specified layer."""
@@ -184,6 +161,32 @@ class ModelAdapter:
             dispatch_model(self.model, self.model.hf_device_map)
         quantizer.to_eval_mode()
 
+    def _prepare_model(self):
+        """Prepare the model: set to eval mode, disable gradients."""
+        self.model.eval()
+        for param in self.model.parameters():
+            param.requires_grad = False
+            
+    def _create_bridge(self):
+        """Create a model bridge."""
+        model_bridge = get_model_bridge(self.model)
+        model_bridge.analyze_structure()
+        return model_bridge
+    
+    def _init_layers(self):
+        """Initialize layer-related attributes, original LayerRunner functionality."""
+        layers_name = self.model_bridge.get_layers()
+        self.layers = get_module_by_name(self.model, layers_name)
+        self.num_layers = len(self.layers)
+
+    def _run_calibration(self, input_data):
+        """Run calibration forward propagation."""
+        if isinstance(input_data, tuple) or isinstance(input_data, list):
+            with torch.no_grad():
+                self.model(*input_data)
+        elif isinstance(input_data, dict):
+            with torch.no_grad():
+                self.model(**input_data)
 
 class DataPreparer:
     """Data preparer, responsible for handling calibration data."""

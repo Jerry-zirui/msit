@@ -40,6 +40,11 @@ class SingleTransMatrix(nn.Module):
         self.register_buffer("matrix_inv_t", torch.empty(0))
         self.deriction = deriction
 
+    def __repr__(self):
+        res = f"{self.__class__.__name__}(eval_mode={self._eval_mode}"
+        res += f", matrix.shape={self.size})"
+        return res
+
     def get_matrix(self, inv_t=False):
         """
         Returns the transformation matrix.
@@ -73,11 +78,6 @@ class SingleTransMatrix(nn.Module):
                 self.reparameterize()
             self._eval_mode = True
 
-    def __repr__(self):
-        res = f"{self.__class__.__name__}(eval_mode={self._eval_mode}"
-        res += f", matrix.shape={self.size})"
-        return res
-
     def forward(self, inp, inv_t=False):
         """
         Applies the transformation matrix to the input tensor.
@@ -109,6 +109,7 @@ class SingleTransMatrix(nn.Module):
         Returns parameters to be saved.
         """
         return {self.deriction+"_trans": self.get_matrix()}
+
 
 class SVDSingleTransMatrix(SingleTransMatrix):
     """
@@ -233,6 +234,10 @@ class DiagonalTransMatrix(nn.Module):
         else:
             self.diag_scale = torch.nn.Parameter(init_para, requires_grad=True)
 
+    def __repr__(self):
+        res = f"{self.__class__.__name__}(size={self.size})"
+        return res
+
     def forward(self, inp, inv_t=False):
         if self.diag_scale is None:
             return inp
@@ -248,11 +253,9 @@ class DiagonalTransMatrix(nn.Module):
     def to_eval_mode(self):
         self.reparameterize()
 
-    def __repr__(self):
-        res = f"{self.__class__.__name__}(size={self.size})"
-        return res
     def get_save_params(self):
         return {}
+
 
 class GeneralMatrixTrans(nn.Module):
     """

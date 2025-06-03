@@ -44,14 +44,11 @@ class DefaultStructureBridge(ModelStructureBridge):
         for name, module in self.model.named_modules():
             if hasattr(module, '__iter__') and len(name.split('.')) <= 3:
                 # Check if it is a layer container
-                try:
-                    if len(list(module)) > 1:  # Contains multiple sub-layers
-                        # Check if submodules contain attention or mlp
-                        for sub_name, sub_module in module.named_modules():
-                            if any(pattern in sub_name.lower() for pattern in ['attn', 'mlp', 'attention']):
-                                return name
-                except:
-                    continue
+                if len(list(module)) > 1:  # Contains multiple sub-layers
+                    # Check if submodules contain attention or mlp
+                    for sub_name, sub_module in module.named_modules():
+                        if any(pattern in sub_name.lower() for pattern in ['attn', 'mlp', 'attention']):
+                            return name
         return "layers"  # Default value
     
     def analyze_structure(self):

@@ -52,18 +52,6 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
     def set_quant_config(self, config: FakeQuantizedLinearConfig):
         self.config = config
 
-    def _visit_linear_pair(self, pair: StructurePair):
-        """访问norm和线性层结构对"""
-        linear_names = pair.target_modules
-        clip_factor = nn.Parameter(torch.ones((1, ))*1.0, requires_grad=True)
-        for linear_name in linear_names:
-            linear_module = get_module_by_name(self.model, linear_name)
-            flat_linear = self.linear_quantizer(self.config, linear_module)
-            self.register_forward_hook(flat_linear, linear_name)
-            set_module_by_name(self.model, linear_name, flat_linear)
-            self.quantizer_dict[linear_name] = flat_linear
-            flat_linear.set_act_clip_factor(clip_factor)
-
     def visit_attn_norm_linear_pair(self, pair: AttnNormLinearPair):
         """访问注意力层norm和线性层结构对"""
         self._visit_linear_pair(pair)
@@ -112,6 +100,17 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
         if quant_weight:
             self.fake_quant_weight(prefix=prefix)
 
+    def _visit_linear_pair(self, pair: StructurePair):
+        """访问norm和线性层结构对"""
+        linear_names = pair.target_modules
+        clip_factor = nn.Parameter(torch.ones((1, ))*1.0, requires_grad=True)
+        for linear_name in linear_names:
+            linear_module = get_module_by_name(self.model, linear_name)
+            flat_linear = self.linear_quantizer(self.config, linear_module)
+            self.register_forward_hook(flat_linear, linear_name)
+            set_module_by_name(self.model, linear_name, flat_linear)
+            self.quantizer_dict[linear_name] = flat_linear
+            flat_linear.set_act_clip_factor(clip_factor)
 
 class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
     def __init__(self,  w_bits=16, 
@@ -143,24 +142,6 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         self.diag_alpha = config.diag_alpha
         self.diag_relu = config.diag_relu
         self.tran_type = config.tran_type
-
-    def _visit_norm_linear_pair(self, pair: StructurePair):
-        """访问norm和线性层结构对"""
-        norm_name = pair.source_modules
-        norm_module = get_module_by_name(self.model, norm_name)
-
-        ln_dim_left, ln_dim_right = get_decompose_dim(norm_module.weight.shape[0])
-
-        ln_trans = GeneralMatrixTrans(ln_dim_left, ln_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu, tran_type=self.tran_type)
-
-        self.decompose_trans_dict[pair] = ln_trans
-        flat_norm = FlatNormWrapper(norm_module, ln_trans)
-        set_module_by_name(self.model, norm_name, flat_norm)
-        self.norm_dict[norm_name] = flat_norm
-        linear_names = pair.target_modules
-        for linear_name in linear_names:
-            linear_module = get_module_by_name(self.model, linear_name)
-            linear_module.set_trans(weight_in_trans=ln_trans, save_trans=ln_trans)
 
     """FlatQuant量化器访问者"""
     def visit_attn_norm_linear_pair(self, pair: AttnNormLinearPair):
@@ -214,6 +195,39 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
                                     act_in_trans=linear_trans,
                                     save_trans=linear_trans)
 
+    def to_org_mode(self, prefix: str=""):
+        """设置模型为原始模式"""
+        super(FlatQuantQuantizerMapVisitor, self).to_org_mode(prefix)
+        for name, quantizer in self.norm_dict.items():
+            if prefix and not name.startswith(prefix):
+                continue
+            quantizer.to_org_mode()
+
+
+    def to_calib_mode(self, prefix: str=""):
+        """设置模型为校准模式"""
+        super(FlatQuantQuantizerMapVisitor, self).to_calib_mode(prefix)
+        for name, quantizer in self.norm_dict.items():
+            if prefix and not name.startswith(prefix):
+                continue
+            quantizer.to_calib_mode()   
+        self._init_diag_scale(prefix, diag_alpha=self.diag_alpha)
+
+
+    def to_eval_mode(self, prefix: str="", quant_weight=True):
+        """设置模型为评估模式"""
+        super(FlatQuantQuantizerMapVisitor, self).to_eval_mode(prefix, quant_weight=False)
+        for name, quantizer in self.norm_dict.items():
+            if prefix and not name.startswith(prefix):
+                continue
+            quantizer.to_eval_mode()
+        for pair, trans in self.decompose_trans_dict.items():
+            if prefix and not str(pair).startswith(prefix):
+                continue
+            self._reparameterize_act_diag_scale(trans, pair)
+            trans.to_eval_mode()
+        if quant_weight:
+            self.fake_quant_weight(prefix=prefix)
 
     def _init_diag_scale(self, prefix: str="", diag_alpha: float=0.5):
         """初始化对角线尺度"""
@@ -250,40 +264,23 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
                 raise ValueError(f"weight dim is not supported: {weight.dim()}")
             pre_linear_module.weight.data = weight.to(ori_dtype)
 
-    def to_org_mode(self, prefix: str=""):
-        """设置模型为原始模式"""
-        super(FlatQuantQuantizerMapVisitor, self).to_org_mode(prefix)
-        for name, quantizer in self.norm_dict.items():
-            if prefix and not name.startswith(prefix):
-                continue
-            quantizer.to_org_mode()
+    def _visit_norm_linear_pair(self, pair: StructurePair):
+        """访问norm和线性层结构对"""
+        norm_name = pair.source_modules
+        norm_module = get_module_by_name(self.model, norm_name)
 
+        ln_dim_left, ln_dim_right = get_decompose_dim(norm_module.weight.shape[0])
 
-    def to_calib_mode(self, prefix: str=""):
-        """设置模型为校准模式"""
-        super(FlatQuantQuantizerMapVisitor, self).to_calib_mode(prefix)
-        for name, quantizer in self.norm_dict.items():
-            if prefix and not name.startswith(prefix):
-                continue
-            quantizer.to_calib_mode()   
-        self._init_diag_scale(prefix, diag_alpha=self.diag_alpha)
+        ln_trans = GeneralMatrixTrans(ln_dim_left, ln_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu, tran_type=self.tran_type)
 
-
-    def to_eval_mode(self, prefix: str="", quant_weight=True):
-        """设置模型为评估模式"""
-        super(FlatQuantQuantizerMapVisitor, self).to_eval_mode(prefix, quant_weight=False)
-        for name, quantizer in self.norm_dict.items():
-            if prefix and not name.startswith(prefix):
-                continue
-            quantizer.to_eval_mode()
-        for pair, trans in self.decompose_trans_dict.items():
-            if prefix and not str(pair).startswith(prefix):
-                continue
-            self._reparameterize_act_diag_scale(trans, pair)
-            trans.to_eval_mode()
-        if quant_weight:
-            self.fake_quant_weight(prefix=prefix)
-
+        self.decompose_trans_dict[pair] = ln_trans
+        flat_norm = FlatNormWrapper(norm_module, ln_trans)
+        set_module_by_name(self.model, norm_name, flat_norm)
+        self.norm_dict[norm_name] = flat_norm
+        linear_names = pair.target_modules
+        for linear_name in linear_names:
+            linear_module = get_module_by_name(self.model, linear_name)
+            linear_module.set_trans(weight_in_trans=ln_trans, save_trans=ln_trans)
 
 def get_n_set_parameters_byname(model, required_names):
     params = []
@@ -317,7 +314,7 @@ def get_trainable_parameters(model, base_lr=3e-5):
     return params, trainable_params, need_train
 
 
-def _convert_config(quant_config, flat_quant_config, model):
+def convert_config(quant_config, flat_quant_config, model):
     if quant_config.model_quant_type == QuantType.W4A4_DYNAMIC:
         return flat_quant_config, FlatQuantQuantizerMapVisitor(model, flat_quant_config)
     elif quant_config.model_quant_type == QuantType.W8A8_DYNAMIC or quant_config.model_quant_type == QuantType.W8A8:
@@ -355,7 +352,7 @@ def quantize_model(model_bridge: ModelStructureBridge, layer_map, flat_quant_con
         if len(quant_config) > 0:
             if len(quant_type) > 1:
                 raise ValueError(f"Find different quant type in structure {pair.name}, please check your mix-quant or rollback config")
-            config, quant_visitor = _convert_config(quant_config[0], flat_quant_config, model_bridge.model)
+            config, quant_visitor = convert_config(quant_config[0], flat_quant_config, model_bridge.model)
             if quant_visitor is not None:
                 mapper.register_pattern(pair.name, quant_visitor)
     mapper.apply_quantizer(pairs_dict)

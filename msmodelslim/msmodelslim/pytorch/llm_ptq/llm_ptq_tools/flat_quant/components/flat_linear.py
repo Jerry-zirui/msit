@@ -63,16 +63,6 @@ class FakeQuantizedLinear(nn.Module):
     def set_act_clip_factor(self, clip_factor):
         if self.act_quantizer.lac:
             self.act_quantizer.clip_factor = clip_factor
-
-    def _ori_forward(self, hidden_states):
-        hidden_states = self.act_quantizer(hidden_states, quantize=False)
-        weight = self.weight_quantizer(self.weight, quantize=False)
-        return F.linear(hidden_states, weight, self.bias)
-    
-    def _fake_quant_forward(self, hidden_states, weight, bias):
-        hidden_states = self.act_quantizer(hidden_states)
-        weight = self.weight_quantizer(weight)
-        return F.linear(hidden_states, weight, bias)
     
     def forward(self, hidden_states):
         weight = self.weight
@@ -101,6 +91,15 @@ class FakeQuantizedLinear(nn.Module):
     def fake_quant_weight(self):
         self.weight.data = self.weight_quantizer.get_fake_quant_weight(self.weight.data)
 
+    def _ori_forward(self, hidden_states):
+        hidden_states = self.act_quantizer(hidden_states, quantize=False)
+        weight = self.weight_quantizer(self.weight, quantize=False)
+        return F.linear(hidden_states, weight, self.bias)
+    
+    def _fake_quant_forward(self, hidden_states, weight, bias):
+        hidden_states = self.act_quantizer(hidden_states)
+        weight = self.weight_quantizer(weight)
+        return F.linear(hidden_states, weight, bias)
 
 class FlatQuantizedLinear(FakeQuantizedLinear):
     def __init__(self, args, linear: nn.Linear):
@@ -122,35 +121,6 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
             self.act_in_trans = act_in_trans
         if save_trans is not None:
             self.save_trans = save_trans
-
-    def _calib_forward(self, hidden_states, weight_in_trans=None, weight_out_trans=None, act_in_trans=None):
-        if act_in_trans is not None:
-            hidden_states = act_in_trans(hidden_states)
-        weight = self.weight.data
-        # quantization-adaptive transform
-        if weight_in_trans is not None:
-            weight = weight_in_trans(weight, inv_t=True)
-        if self.weight_quantizer.lwc:
-            weight = self.weight_quantizer.apply_wclip(weight)
-        # learnable weight clipping 
-        if weight_out_trans is not None:
-            weight = weight_out_trans(weight.T).T
-        if weight_out_trans is not None and self.bias is not None:
-            bias = weight_out_trans(self.bias.data)
-        else:
-            bias = self.bias
-        # quantize
-        output = self._fake_quant_forward(hidden_states, weight, bias)
-        return output
-
-    def _eval_forward(self, hidden_states, act_in_trans=None):
-        if act_in_trans is not None:
-            hidden_states = act_in_trans(hidden_states)
-        weight = self.weight
-        bias = self.bias
-        # quantize
-        output = self._fake_quant_forward(hidden_states, weight, bias)
-        return output
 
     def forward(self, hidden_states):
         weight_in_trans = self.weight_in_trans
@@ -193,7 +163,34 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
             self.act_quantizer.reparameterize()
             self.weight_quantizer.reparameterize()
     
+    def _calib_forward(self, hidden_states, weight_in_trans=None, weight_out_trans=None, act_in_trans=None):
+        if act_in_trans is not None:
+            hidden_states = act_in_trans(hidden_states)
+        weight = self.weight.data
+        # quantization-adaptive transform
+        if weight_in_trans is not None:
+            weight = weight_in_trans(weight, inv_t=True)
+        if self.weight_quantizer.lwc:
+            weight = self.weight_quantizer.apply_wclip(weight)
+        # learnable weight clipping 
+        if weight_out_trans is not None:
+            weight = weight_out_trans(weight.T).T
+        if weight_out_trans is not None and self.bias is not None:
+            bias = weight_out_trans(self.bias.data)
+        else:
+            bias = self.bias
+        # quantize
+        output = self._fake_quant_forward(hidden_states, weight, bias)
+        return output
 
+    def _eval_forward(self, hidden_states, act_in_trans=None):
+        if act_in_trans is not None:
+            hidden_states = act_in_trans(hidden_states)
+        weight = self.weight
+        bias = self.bias
+        # quantize
+        output = self._fake_quant_forward(hidden_states, weight, bias)
+        return output
 
 class FlatNormWrapper(nn.Module):
     def __init__(self, norm, trans: nn.Module=None):
@@ -221,16 +218,7 @@ class FlatNormWrapper(nn.Module):
             return self._ori_forward(hidden_states)
         else:
             return self._calib_eval_forward(hidden_states)
-    
-    def _ori_forward(self, hidden_states):
-        return self.norm(hidden_states)
-    
-    def _calib_eval_forward(self, hidden_states):
-        hidden_states = self.norm(hidden_states)
-        if self.trans is not None:
-            hidden_states = self.trans(hidden_states)
-        return hidden_states
-    
+        
     def to_org_mode(self):
         self._mode = ForwardMode.ORG
 
@@ -243,7 +231,13 @@ class FlatNormWrapper(nn.Module):
 
     def reparameterize(self):
         if not self._mode == ForwardMode.EVAL:
-            # if self.trans is not None and self.trans.diag_trans is not None:
-            #     diag_scale = self.trans.diag_trans.diag_scale.data
-            #     self.norm.weight.data = (self.norm.weight.data * diag_scale).to(self.norm.weight.data)
             self._mode = ForwardMode.EVAL
+
+    def _ori_forward(self, hidden_states):
+        return self.norm(hidden_states)
+    
+    def _calib_eval_forward(self, hidden_states):
+        hidden_states = self.norm(hidden_states)
+        if self.trans is not None:
+            hidden_states = self.trans(hidden_states)
+        return hidden_states

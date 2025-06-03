@@ -88,8 +88,6 @@ class ActivationQuantizer(torch.nn.Module):
             init_value = 4.
             self.sigmoid = torch.nn.Sigmoid()
             self.clip_factor = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
-            # self.clip_factor_a_max = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
-            # self.clip_factor_a_min = torch.nn.Parameter(torch.ones((1, ))*init_value, requires_grad=True)
         
         self.enable = True
         self.per_tensor = per_tensor
@@ -104,12 +102,6 @@ class ActivationQuantizer(torch.nn.Module):
 
     def reparameterize(self):
         if self.lac:
-            # clip_factor_a_max = self.clip_factor_a_max
-            # clip_factor_a_min = self.clip_factor_a_min
-            # del self.clip_factor_a_max
-            # del self.clip_factor_a_min
-            # self.register_buffer('clip_factor_a_max', clip_factor_a_max)
-            # self.register_buffer('clip_factor_a_min', clip_factor_a_min)
             clip_factor = self.clip_factor
             del self.clip_factor
             self.register_buffer('clip_factor', clip_factor)
@@ -173,29 +165,18 @@ class ActivationQuantizer(torch.nn.Module):
             xmin = xmin * self._clip_ratio
         if self.sym:
             xmax = torch.maximum(torch.abs(xmin), xmax)
-            # tmp = xmax == 0
             scale = (xmax / q_max)
-            # scale[tmp] = 1
             scale = scale.repeat(1, reshaped_x.shape[-1]).reshape(init_shape)
 
-            # don't use broadcast scale, it has precision issue for backward
-            # scale = scale.reshape(*init_shape[:-1], 1)
             
             zero = torch.zeros_like(scale)
         else:
-            # tmp = (xmin == 0) & (xmax == 0)
-            # xmin[tmp] = -1
-            # xmax[tmp] = +1
             scale = (xmax - xmin) / q_max
             zero = torch.round(-xmin / scale)
             if self.is_signed:
                 zero = zero - 2 ** (self.bits - 1)
             scale = scale.repeat(1, reshaped_x.shape[-1]).reshape(init_shape)   
             zero = zero.repeat(1, reshaped_x.shape[-1]).reshape(init_shape)
-            
-            # don't use broadcast scale and zero, it has precision issue for backward
-            # scale = scale.reshape(*init_shape[:-1], 1)
-            # zero = zero.reshape(*init_shape[:-1], 1)
 
         return scale, zero
 

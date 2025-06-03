@@ -928,10 +928,10 @@ class Calibrator(object):
         ret = fp_weight, device, scale, offset, round_opt
         return ret
 
-    def run_training_mode(self):
+     def _run_training_mode(self):
         args = FlatQuantConfig()
         flat_quant_train(self.model, self.calib_data, self.layer_cfg_manager.layer_cfg, args, self.logger)
- 
+
     def _run(self, calib_amp=5, int_infer=False):
         if not isinstance(calib_amp, int) or calib_amp < 1:
             raise TypeError("`calib_amp` should be an integer greater than 0 and not exceeding the "
@@ -942,7 +942,7 @@ class Calibrator(object):
         if self.calib_data:
             if self.cfg.model_quant_type == QuantType.W4A4_DYNAMIC:
                 with torch.enable_grad():
-                    self.run_training_mode()
+                    self._run_training_mode()
                 return
             elif self.cfg.calib_mode == 0:
                 with torch.no_grad():
