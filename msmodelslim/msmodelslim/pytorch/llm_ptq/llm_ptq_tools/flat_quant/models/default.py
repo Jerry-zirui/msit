@@ -1,4 +1,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+from collections.abc import Iterable
+
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import (ModelStructureBridge, 
                                             AttnNormLinearPair, 
                                             AttnLinearLinearPair, 
@@ -79,7 +81,7 @@ class DefaultStructureBridge(ModelStructureBridge):
                     
                     if output_linears:
                         prefix_name = '.'.join(name.split('.')[:3])
-                        self.register_structure_pair(AttnLinearLinearPair(  self.config, 
+                        self.register_structure_pair(AttnLinearLinearPair(self.config, 
                                                                             name, 
                                                                             output_linears, 
                                                                             prefix_name))
@@ -148,7 +150,7 @@ class DefaultStructureBridge(ModelStructureBridge):
     def _find_layers_pattern(self):
         """Finds the pattern for the main transformer layers block."""
         for name, module in self.model.named_modules():
-            if hasattr(module, '__iter__') and len(name.split('.')) <= 3:
+            if isinstance(module, Iterable) and len(name.split('.')) <= 3:
                 # Check if it is a layer container
                 if len(list(module)) > 1:  # Contains multiple sub-layers
                     # Check if submodules contain attention or mlp

@@ -7,11 +7,13 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils imp
     TransformerStructurePairVisitor
 )
 
+
 def match_pattern(pair_name: str, pattern: Union[str, Pattern]):
     if isinstance(pattern, str):
         return pair_name.startswith(pattern)
     else: 
         return pattern.match(pair_name)
+
 
 class QuantizerMapper:
     """
@@ -41,11 +43,11 @@ class QuantizerMapper:
         pair_str = str(pair)
         return self.pair_quantizer_map.get(pair_str)
     
-    def to_org_mode(self, prefix: str=""):
+    def to_org_mode(self, prefix=""):
         for visitor in set(self.pair_quantizer_map.values()):
             visitor.to_org_mode(prefix)
     
-    def to_calib_mode(self, prefix: str="", alpha: float=0.5):
+    def to_calib_mode(self, prefix="", alpha=0.5):
         for visitor in set(self.pair_quantizer_map.values()):
             if hasattr(visitor, 'to_calib_mode'):
                 if 'alpha' in visitor.to_calib_mode.__code__.co_varnames:
@@ -53,7 +55,7 @@ class QuantizerMapper:
                 else:
                     visitor.to_calib_mode(prefix)
     
-    def to_eval_mode(self, prefix: str="", quant_weight: bool=True):
+    def to_eval_mode(self, prefix="", quant_weight=True):
         for visitor in set(self.pair_quantizer_map.values()):
             if hasattr(visitor, 'to_eval_mode'):
                 visitor.to_eval_mode(prefix=prefix, quant_weight=quant_weight) 

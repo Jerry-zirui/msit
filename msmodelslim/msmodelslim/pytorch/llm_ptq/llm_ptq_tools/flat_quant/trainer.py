@@ -1,10 +1,12 @@
 # Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import functools
+from contextlib import nullcontext
+
 import torch
 
 from tqdm import tqdm
 from accelerate import dispatch_model
-from contextlib import nullcontext
+
 
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.flat_quant import (
@@ -87,8 +89,6 @@ class TrainingConfig:
 
 
 class ModelAdapter:
-    """Model adapter to handle differential operations of different models, 
-        including the functionality of the original LayerRunner."""
     def __init__(self, model, args):
         self.model = model
         self.args = args

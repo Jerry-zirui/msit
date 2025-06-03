@@ -129,7 +129,7 @@ class ActivationQuantizer(torch.nn.Module):
         if self.sym:
             return sym_quant_dequant(x, scale, self.bits, is_signed=self.is_signed).to(x_dtype)
         else:
-            return asym_quant_dequant(x, scale, zero, self.bits, is_signed=self.is_signed).to(x_dtype)  # TODO
+            return asym_quant_dequant(x, scale, zero, self.bits, is_signed=self.is_signed).to(x_dtype)
 
     def get_clip_ratio(self):
         if self.lac:
@@ -185,7 +185,7 @@ class ActivationQuantizer(torch.nn.Module):
 
 
 class WeightQuantizer(torch.nn.Module):
-    def __init__(self,  in_size, 
+    def __init__(self, in_size, 
                         out_size, 
                         bits=8, 
                         perchannel=False, 
@@ -270,9 +270,6 @@ class WeightQuantizer(torch.nn.Module):
             self.scale = xmax / self.maxq
             self.zero = torch.zeros_like(self.scale)
         else:
-            # tmp = (xmin == 0) & (xmax == 0)
-            # xmin[tmp] = -1
-            # xmax[tmp] = +1
             self.scale = (xmax - xmin).clamp(min=1e-5) / self.maxq
             self.zero = torch.round(-xmin / self.scale)
             if self.is_signed:

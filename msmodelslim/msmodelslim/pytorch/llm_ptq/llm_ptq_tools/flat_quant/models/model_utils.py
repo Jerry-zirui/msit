@@ -33,7 +33,7 @@ class StructurePair:
 
 class ModelStructureBridge:
     """模型结构桥接器基类"""
-    def __init__(self, model: Module, config: dict=None):
+    def __init__(self, model, config=None):
         self.model = model
         if config:
             self.config = config
@@ -79,7 +79,7 @@ class AttnNormLinearPair(StructurePair):
         return visitor.visit_attn_norm_linear_pair(self)
 
 
-class  AttnLinearLinearPair(StructurePair):
+class AttnLinearLinearPair(StructurePair):
     _name = "self_attn.o_proj"
     """注意力层线性层和线性层结构对"""
     def __init__(self, config, pre_linear_name, post_linear_name, prefix_name: str):
@@ -101,7 +101,7 @@ class MLPNormLinearPair(StructurePair):
         return visitor.visit_mlp_norm_linear_pair(self)
 
 
-class  MLPLinearLinearPair(StructurePair):
+class MLPLinearLinearPair(StructurePair):
     _name = "mlp.down_proj"
     """线性层和线性层结构对"""
     def __init__(self, config, pre_linear_name, post_linear_name, prefix_name: str):

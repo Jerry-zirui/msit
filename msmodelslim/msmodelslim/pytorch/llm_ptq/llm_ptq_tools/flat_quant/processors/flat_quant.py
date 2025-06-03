@@ -61,11 +61,11 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
     def register_forward_hook(self, mod, name):
         self.act_stats[name] = {}
         self.act_stats[name]['input_max'] = torch.full([mod.weight.shape[1]], 1e-5, dtype=mod.weight.dtype)
-        self.hooks[name] = mod.register_forward_hook(functools.partial( stat_input_hook, 
+        self.hooks[name] = mod.register_forward_hook(functools.partial(stat_input_hook, 
                                                                         name=name, 
                                                                         act_stats=self.act_stats))
 
-    def remove_forward_hook(self, prefix: str=""):
+    def remove_forward_hook(self, prefix=""):
         for name, hook in self.hooks.items():
             if prefix and not name.startswith(prefix):
                 continue
@@ -90,14 +90,14 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
         """访问MLP层线性层和线性层结构对"""
         self._visit_linear_pair(pair)
 
-    def to_org_mode(self, prefix: str=""):
+    def to_org_mode(self, prefix=""):
         """设置模型为原始模式"""
         for name, quantizer in self.quantizer_dict.items():
             if prefix and not name.startswith(prefix):
                 continue
             quantizer.to_org_mode()
 
-    def to_calib_mode(self, prefix: str=""):
+    def to_calib_mode(self, prefix=""):
         """设置模型为训练模式"""
         self.remove_forward_hook(prefix)
         for name, quantizer in self.quantizer_dict.items():
@@ -105,14 +105,14 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
                 continue
             quantizer.to_calib_mode()
 
-    def fake_quant_weight(self, prefix: str=""):
+    def fake_quant_weight(self, prefix=""):
         """量化权重"""
         for name, quantizer in self.quantizer_dict.items():
             if prefix and not name.startswith(prefix):
                 continue
             quantizer.fake_quant_weight()
 
-    def to_eval_mode(self, prefix: str="", quant_weight=True):
+    def to_eval_mode(self, prefix="", quant_weight=True):
         """设置模型为评估模式"""
         self.remove_forward_hook(prefix)
         for name, quantizer in self.quantizer_dict.items():
@@ -136,7 +136,7 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
 
 
 class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
-    def __init__(self,  w_bits=16, 
+    def __init__(self, w_bits=16, 
                         a_bits=16,
                         w_asym=False, 
                         a_asym=False, 
@@ -148,7 +148,7 @@ class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
                         diag_alpha=0.5, 
                         diag_relu=False, 
                         tran_type="svd"):
-        super(FlatQuantQuantizerConfig, self).__init__( w_bits, 
+        super(FlatQuantQuantizerConfig, self).__init__(w_bits, 
                                                         a_bits, 
                                                         w_asym, 
                                                         a_asym, 

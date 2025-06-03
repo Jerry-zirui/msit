@@ -17,7 +17,7 @@ class ForwardMode(Enum):
 
 
 class FakeQuantizedLinearConfig:
-    def __init__(self,  w_bits=16,
+    def __init__(self, w_bits=16,
                         a_bits=16,
                         w_asym=False,
                         a_asym=False,
@@ -105,6 +105,7 @@ class FakeQuantizedLinear(nn.Module):
         weight = self.weight_quantizer(weight)
         return F.linear(hidden_states, weight, bias)
 
+
 class FlatQuantizedLinear(FakeQuantizedLinear):
     def __init__(self, args, linear: nn.Linear):
         super(FlatQuantizedLinear, self).__init__(args, linear)
@@ -133,7 +134,7 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
         if self._mode == ForwardMode.ORG:
             return self._ori_forward(hidden_states)
         elif self._mode == ForwardMode.CALIB:
-            return self._calib_forward( hidden_states, 
+            return self._calib_forward(hidden_states, 
                                         weight_in_trans=weight_in_trans, 
                                         weight_out_trans=weight_out_trans, 
                                         act_in_trans=act_in_trans)
@@ -199,8 +200,9 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
         output = self._fake_quant_forward(hidden_states, weight, bias)
         return output
 
+
 class FlatNormWrapper(nn.Module):
-    def __init__(self, norm, trans: nn.Module=None):
+    def __init__(self, norm, trans=None):
         super(FlatNormWrapper, self).__init__()
         self.norm = norm
         self.trans = trans

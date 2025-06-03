@@ -1,5 +1,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import math
+from collections import OrderedDict
 import torch
 try:
     import torch_npu
@@ -8,7 +9,6 @@ except ImportError:
     npu_available = False
 import numpy as np
 from scipy.linalg import qr
-from collections import OrderedDict
 
 
 def get_init_scale(w_smax, x_smax, alpha=0.5):

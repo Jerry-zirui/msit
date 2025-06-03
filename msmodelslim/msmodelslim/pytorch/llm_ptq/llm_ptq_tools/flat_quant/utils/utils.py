@@ -2,9 +2,10 @@
 import random
 import numpy as np
 import torch
-npu_available = False
 
 import transformers
+
+npu_available = False
 try:
     import torch_npu
 except ImportError:
