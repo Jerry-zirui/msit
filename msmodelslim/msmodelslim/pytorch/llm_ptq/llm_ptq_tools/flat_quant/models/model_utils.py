@@ -167,6 +167,13 @@ def clone_module_hooks(source_module: Module, target_module: Module):
                             continue
 
 
+def remove_after_substring(text, substring):
+    index = text.find(substring)
+    if index != -1:
+        return text[:index + len(substring)]
+    return text
+
+
 class TransformerStructurePairVisitor:
     """访问者抽象基类"""
     def visit(self, pair: StructurePair) -> Any:

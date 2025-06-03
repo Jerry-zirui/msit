@@ -3,7 +3,8 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils imp
                                             AttnNormLinearPair, 
                                             AttnLinearLinearPair, 
                                             MLPNormLinearPair, 
-                                            MLPLinearLinearPair)
+                                            MLPLinearLinearPair，
+                                            remove_after_substring)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_bridge_registry import (
     ConfigMatcher, 
     CompositeMatcher, 
@@ -50,24 +51,28 @@ class QwenStructureBridge(ModelStructureBridge):
         for name, _ in self.model.named_modules():
             if "input_layernorm" in name:
                 linears = []
+                remove_after_substring(name, "input_layernorm")
                 for linear_name in attn_norm_linear_names:
                     linears.append(name.replace("input_layernorm", linear_name))
                 prefix_name = '.'.join(name.split('.')[:3])
                 self.register_structure_pair(AttnNormLinearPair(self.config, name, linears, prefix_name))
             if "self_attn.v_proj" in name:
                 linears = []
+                remove_after_substring(name, "self_attn.v_proj")
                 for linear_name in attn_linear_linear_names:
                     linears.append(name.replace("self_attn.v_proj", linear_name))
                 prefix_name = '.'.join(name.split('.')[:3])
                 self.register_structure_pair(AttnLinearLinearPair(self.config, name, linears, prefix_name))
             if "post_attention_layernorm" in name:
                 linears = []
+                remove_after_substring(name, "post_attention_layernorm")
                 for linear_name in mlp_norm_linear_names:
                     linears.append(name.replace("post_attention_layernorm", linear_name))
                 prefix_name = '.'.join(name.split('.')[:3])
                 self.register_structure_pair(MLPNormLinearPair(self.config, name, linears, prefix_name))
             if "mlp.up_proj" in name:
                 linears = []
+                remove_after_substring(name, "mlp.up_proj")
                 for linear_name in mlp_linear_linear_names:
                     linears.append(name.replace("mlp.up_proj", linear_name))
                 prefix_name = '.'.join(name.split('.')[:3])
