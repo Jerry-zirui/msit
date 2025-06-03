@@ -1,3 +1,4 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import torch
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import StatMinMaxObserver, linear_quantization_params
@@ -13,7 +14,7 @@ def round_ste(x: torch.Tensor):
 def get_qmin_qmax(bits, sym):
     if sym:
         q_max = torch.tensor(2 ** (bits - 1) - 1)
-        q_min = -q_max -1
+        q_min = - q_max - 1
     else:
         q_max, q_min = torch.tensor(2 ** bits - 1), 0
     return q_max, q_min
@@ -107,7 +108,11 @@ class ActivationQuantizer(torch.nn.Module):
             self.register_buffer('clip_factor', clip_factor)
 
     def __repr__(self):
-        res = f"{self.__class__.__name__}(bits={self.bits}, sym={self.sym}, lac={self.lac}, per_tensor={self.per_tensor}, is_signed={self.is_signed})"
+        res = f"{self.__class__.__name__}(bits={self.bits}, "
+        res += f"sym={self.sym}, "
+        res += f"lac={self.lac}, "
+        res += f"per_tensor={self.per_tensor}, "
+        res += f"is_signed={self.is_signed})"
         return res
 
     def forward(self, x, quantize=True):
@@ -182,8 +187,6 @@ class ActivationQuantizer(torch.nn.Module):
 
 
 class WeightQuantizer(torch.nn.Module):
-    '''From GPTQ Repo'''
-
     def __init__(self,  in_size, 
                         out_size, 
                         bits=8, 

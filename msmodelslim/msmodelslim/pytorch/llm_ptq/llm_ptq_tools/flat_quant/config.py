@@ -1,3 +1,6 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+
+
 class FlatQuantConfig:
     def __init__(self):
         # General Arguments

@@ -1,3 +1,4 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import math
 import torch
 try:
@@ -27,10 +28,10 @@ def get_decompose_dim(n):
 
 
 def get_random_orthg(size):
-    H = np.random.randn(size, size)
-    Q, R = qr(H)
-    Q_modified = Q @ np.diag(np.sign(np.diag(R)))
-    return torch.from_numpy(Q_modified)
+    h = np.random.randn(size, size)
+    q, r = qr(h)
+    q_modified = q @ np.diag(np.sign(np.diag(r)))
+    return torch.from_numpy(q_modified)
 
 
 def get_init_weight(dim, ):
@@ -71,19 +72,6 @@ def check_params_grad(model):
     for name, param in model.named_parameters():
         print(name, ':{}'.format(param.requires_grad))
     return
-
-
-def print_trainable_parameters(model):
-    """
-    Prints the number of trainable parameters in the model.
-    """
-    trainable_params = 0
-    all_param = 0
-    for _, param in model.named_parameters():
-        all_param += param.numel()
-        if param.requires_grad:
-            trainable_params += param.numel()
-    print(f"trainable params: {trainable_params} || all params: {all_param} || trainable: {100 * trainable_params / all_param:.2f}%")
 
 
 def set_require_grad_all(model, requires_grad):

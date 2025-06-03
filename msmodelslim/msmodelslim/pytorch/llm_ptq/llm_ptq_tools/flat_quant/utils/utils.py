@@ -1,15 +1,16 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import random
 import numpy as np
 import torch
 npu_available = False
+
+import transformers
 try:
     import torch_npu
 except ImportError:
     pass
 else:
     npu_available = True
-import transformers
-
 
 def seed_everything(seed=0) -> None:
     """Set random seeds for reproducibility."""

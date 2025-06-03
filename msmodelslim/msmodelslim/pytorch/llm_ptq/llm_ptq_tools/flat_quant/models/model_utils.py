@@ -1,3 +1,4 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 from typing import List, Dict, Any
 
 import torch
@@ -51,7 +52,6 @@ class ModelStructureBridge:
     def get_structure_pairs(self) -> List[StructurePair]:
         """获取所有结构对"""
         return self._structure_pair_registry
-        # return [pair for pairs in self._structure_pair_registry.values() for pair in pairs]
 
     def get_layers(self) -> str:
         """获取所有transformers层"""

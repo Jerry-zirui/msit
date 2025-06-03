@@ -1,9 +1,13 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 from enum import Enum
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.quantizer import WeightQuantizer, ActivationQuantizer
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.quantizer import (
+    WeightQuantizer, 
+    ActivationQuantizer
+)
 
 
 class ForwardMode(Enum):
@@ -13,13 +17,13 @@ class ForwardMode(Enum):
 
 
 class FakeQuantizedLinearConfig:
-    def __init__(self,  w_bits=16, 
-                        a_bits=16, 
-                        w_asym=False, 
-                        a_asym=False, 
-                        lwc=False, 
-                        lac=False, 
-                        a_groupsize=-1, 
+    def __init__(self,  w_bits=16,
+                        a_bits=16,
+                        w_asym=False,
+                        a_asym=False,
+                        lwc=False,
+                        lac=False,
+                        a_groupsize=-1,
                         a_per_tensor=False):
         self.w_bits = w_bits
         self.a_bits = a_bits
@@ -129,7 +133,10 @@ class FlatQuantizedLinear(FakeQuantizedLinear):
         if self._mode == ForwardMode.ORG:
             return self._ori_forward(hidden_states)
         elif self._mode == ForwardMode.CALIB:
-            return self._calib_forward(hidden_states, weight_in_trans=weight_in_trans, weight_out_trans=weight_out_trans, act_in_trans=act_in_trans)
+            return self._calib_forward( hidden_states, 
+                                        weight_in_trans=weight_in_trans, 
+                                        weight_out_trans=weight_out_trans, 
+                                        act_in_trans=act_in_trans)
         else:
             return self._eval_forward(hidden_states, act_in_trans=act_in_trans)
 

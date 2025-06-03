@@ -1,22 +1,8 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import torch
 import torch.nn as nn
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.function_utils import get_init_weight, get_inverse
-
-
-def kronecker_matmul(x, hadL, hadR):
-    """
-    Performs Kronecker product matrix multiplication.
-    Equivalent to:
-        had = torch.kron(hadL, hadR)
-        x = x.reshape(-1, had.shape[0])
-        x = x.matmul(had).reshape(init_shape)
-    """
-    init_shape = x.shape
-    x = x.reshape(-1, hadL.shape[0], hadR.shape[0])
-    x = torch.matmul(x, hadR)
-    x = torch.matmul(hadL.T, x)
-    return x.reshape(init_shape)
 
 
 class SingleTransMatrix(nn.Module):
@@ -124,16 +110,21 @@ class SVDSingleTransMatrix(SingleTransMatrix):
         Args:
             size (int): The size of the square transformation matrix.
             deriction (str, optional): The direction of multiplication. Defaults to "right".
-            diag_relu (bool, optional): If True, applies a Softplus activation to the diagonal elements (singular values)
-                                       to ensure they are positive. Defaults to False.
+            diag_relu (bool, optional): If True, applies a Softplus activation 
+                                        to the diagonal elements (singular values)
+                                        to ensure they are positive. Defaults to False.
         """
         super(SVDSingleTransMatrix, self).__init__(size, deriction)
         self.linear_u = nn.Linear(size, size, bias=False)
         self.linear_u.weight.data = get_init_weight(size).to(self.linear_u.weight)
-        self.linear_u = nn.utils.parametrizations.orthogonal(self.linear_u, orthogonal_map="cayley", use_trivialization=False)
+        self.linear_u = nn.utils.parametrizations.orthogonal(self.linear_u, 
+                                                            orthogonal_map="cayley", 
+                                                            use_trivialization=False)
         self.linear_v = nn.Linear(size, size, bias=False)
         self.linear_v.weight.data = get_init_weight(size).to(self.linear_v.weight)
-        self.linear_v = nn.utils.parametrizations.orthogonal(self.linear_v, orthogonal_map="cayley", use_trivialization=False)
+        self.linear_v = nn.utils.parametrizations.orthogonal(self.linear_v, 
+                                                            orthogonal_map="cayley", 
+                                                            use_trivialization=False)
         if diag_relu:
             beta = 1
             init_diag = torch.log(torch.exp(torch.tensor(beta)) - 1.0) / beta
@@ -296,6 +287,5 @@ class GeneralMatrixTrans(nn.Module):
             self.diag_trans.to_eval_mode()
 
     def get_save_params(self):
-        return  {   **self.left_trans.get_save_params(), 
-                    **self.right_trans.get_save_params()}
+        return  {**self.left_trans.get_save_params(), **self.right_trans.get_save_params()}
         

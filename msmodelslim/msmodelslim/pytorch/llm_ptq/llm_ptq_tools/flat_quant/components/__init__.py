@@ -1,3 +1,20 @@
+__all__ = [
+    'FakeQuantizedLinear',
+    'FlatQuantizedLinear',
+    'FlatNormWrapper',
+    'ForwardMode',
+    'FakeQuantizedLinearConfig',
+    'WeightQuantizer',
+    'ActivationQuantizer',
+    'asym_quant',
+    'asym_dequant',
+    'GeneralMatrixTrans',
+    'SVDSingleTransMatrix',
+    'InvSingleTransMatrix',
+    'DiagonalTransMatrix'
+]
+
+
 from .flat_linear import (
     FakeQuantizedLinear,
     FlatQuantizedLinear,
@@ -18,19 +35,3 @@ from .trans import (
     DiagonalTransMatrix
 )
 
-
-__all__ = [
-    'FakeQuantizedLinear',
-    'FlatQuantizedLinear',
-    'FlatNormWrapper',
-    'ForwardMode',
-    'FakeQuantizedLinearConfig',
-    'WeightQuantizer',
-    'ActivationQuantizer',
-    'asym_quant',
-    'asym_dequant',
-    'GeneralMatrixTrans',
-    'SVDSingleTransMatrix',
-    'InvSingleTransMatrix',
-    'DiagonalTransMatrix'
-]

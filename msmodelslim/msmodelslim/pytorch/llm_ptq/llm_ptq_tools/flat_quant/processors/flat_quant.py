@@ -1,15 +1,33 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import functools
 import re
 
 import torch
 import torch.nn as nn
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import TransformerStructurePairVisitor
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import get_module_by_name, set_module_by_name
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import StructurePair, AttnNormLinearPair, AttnLinearLinearPair, MLPNormLinearPair, MLPLinearLinearPair, ModelStructureBridge
-
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.flat_linear import FlatQuantizedLinear, FlatNormWrapper, FakeQuantizedLinearConfig, FakeQuantizedLinear
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import (
+    TransformerStructurePairVisitor, 
+    get_module_by_name, 
+    set_module_by_name
+)
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import (
+    StructurePair, 
+    AttnNormLinearPair, 
+    AttnLinearLinearPair, 
+    MLPNormLinearPair, 
+    MLPLinearLinearPair, 
+    ModelStructureBridge
+)
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.flat_linear import (
+    FlatQuantizedLinear, 
+    FlatNormWrapper, 
+    FakeQuantizedLinearConfig, 
+    FakeQuantizedLinear
+)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.trans import GeneralMatrixTrans
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.function_utils import get_decompose_dim, get_init_scale
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.function_utils import (
+    get_decompose_dim, 
+    get_init_scale
+)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.processors.quantizer_manager import QuantizerMapper
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.flat_linear import FakeQuantizedLinearConfig
 
@@ -26,7 +44,8 @@ def stat_tensor(act_stats, name, x):
     if 'input_max' not in act_stats[name]:
         act_stats[name]['input_max'] = x.view(-1, x.shape[-1]).abs().max(0)[0].clone().detach().cpu()
     else:
-        act_stats[name]['input_max'] = torch.maximum(act_stats[name]['input_max'], x.view(-1, x.shape[-1]).abs().max(0)[0].clone().detach().cpu())
+        tmp = x.view(-1, x.shape[-1]).abs().max(0)[0].clone().detach().cpu()
+        act_stats[name]['input_max'] = torch.maximum(act_stats[name]['input_max'], tmp)
 
 
 class FakeQuantizerVisitor(TransformerStructurePairVisitor): 
@@ -41,7 +60,9 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
     def register_forward_hook(self, mod, name):
         self.act_stats[name] = {}
         self.act_stats[name]['input_max'] = torch.full([mod.weight.shape[1]], 1e-5, dtype=mod.weight.dtype)
-        self.hooks[name] = mod.register_forward_hook(functools.partial(stat_input_hook, name=name, act_stats=self.act_stats))
+        self.hooks[name] = mod.register_forward_hook(functools.partial( stat_input_hook, 
+                                                                        name=name, 
+                                                                        act_stats=self.act_stats))
 
     def remove_forward_hook(self, prefix: str=""):
         for name, hook in self.hooks.items():
@@ -125,7 +146,14 @@ class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
                         diag_alpha=0.5, 
                         diag_relu=False, 
                         tran_type="svd"):
-        super(FlatQuantQuantizerConfig, self).__init__(w_bits, a_bits, w_asym, a_asym, lwc, lac, a_groupsize, a_per_tensor)
+        super(FlatQuantQuantizerConfig, self).__init__( w_bits, 
+                                                        a_bits, 
+                                                        w_asym, 
+                                                        a_asym, 
+                                                        lwc, 
+                                                        lac, 
+                                                        a_groupsize, 
+                                                        a_per_tensor)
         self.add_diag = add_diag
         self.diag_alpha = diag_alpha
         self.diag_relu = diag_relu
@@ -271,7 +299,11 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
 
         ln_dim_left, ln_dim_right = get_decompose_dim(norm_module.weight.shape[0])
 
-        ln_trans = GeneralMatrixTrans(ln_dim_left, ln_dim_right, add_diag=self.add_diag, diag_relu=self.diag_relu, tran_type=self.tran_type)
+        ln_trans = GeneralMatrixTrans(  ln_dim_left, 
+                                        ln_dim_right, 
+                                        add_diag=self.add_diag, 
+                                        diag_relu=self.diag_relu, 
+                                        tran_type=self.tran_type)
 
         self.decompose_trans_dict[pair] = ln_trans
         flat_norm = FlatNormWrapper(norm_module, ln_trans)
@@ -333,7 +365,7 @@ def convert_config(quant_config, flat_quant_config, model):
         raise ValueError(f"Invalid mix quant_config when quantizing W4A4: {quant_config.model_quant_type}")
 
 
-def quantize_model(model_bridge: ModelStructureBridge, layer_map, flat_quant_config: FlatQuantQuantizerConfig) -> QuantizerMapper:
+def quantize_model(model_bridge: ModelStructureBridge, layer_map, flat_quant_config: FlatQuantQuantizerConfig):
     pairs_dict = model_bridge.get_structure_pairs()
     pairs = []
     support_structure_pairs = [AttnNormLinearPair, AttnLinearLinearPair, MLPNormLinearPair, MLPLinearLinearPair]
@@ -351,7 +383,8 @@ def quantize_model(model_bridge: ModelStructureBridge, layer_map, flat_quant_con
         quant_type = set([quant_config.model_quant_type for quant_config in quant_config])
         if len(quant_config) > 0:
             if len(quant_type) > 1:
-                raise ValueError(f"Find different quant type in structure {pair.name}, please check your mix-quant or rollback config")
+                raise ValueError(f"Find different quant type in structure {pair.name},"
+                                    "please check your mix-quant or rollback config")
             config, quant_visitor = convert_config(quant_config[0], flat_quant_config, model_bridge.model)
             if quant_visitor is not None:
                 mapper.register_pattern(pair.name, quant_visitor)

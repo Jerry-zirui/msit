@@ -1,7 +1,11 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import re
 from typing import Dict, List, Union, Type, Pattern, Tuple
 from collections import OrderedDict
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import StructurePair, TransformerStructurePairVisitor
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import (
+    StructurePair, 
+    TransformerStructurePairVisitor
+)
 
 
 class QuantizerMapper:
@@ -18,7 +22,7 @@ class QuantizerMapper:
         self.pattern_map[pattern] = visitor
         return self
 
-    def match_pattern(self, pair_name: str, pattern: Union[str, Pattern]) -> Union[TransformerStructurePairVisitor, None]:
+    def match_pattern(self, pair_name: str, pattern: Union[str, Pattern]):
         if isinstance(pattern, str):
             return pair_name.startswith(pattern)
         else: 

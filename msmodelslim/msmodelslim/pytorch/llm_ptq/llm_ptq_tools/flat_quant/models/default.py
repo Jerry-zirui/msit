@@ -1,3 +1,4 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models.model_utils import (ModelStructureBridge, 
                                             AttnNormLinearPair, 
                                             AttnLinearLinearPair, 
@@ -105,7 +106,10 @@ class DefaultStructureBridge(ModelStructureBridge):
                     
                     if output_linears:
                         prefix_name = '.'.join(name.split('.')[:3])
-                        self.register_structure_pair(AttnLinearLinearPair(self.config, name, output_linears, prefix_name))
+                        self.register_structure_pair(AttnLinearLinearPair(  self.config, 
+                                                                            name, 
+                                                                            output_linears, 
+                                                                            prefix_name))
                     break
         
         # Process MLP layers

@@ -1,15 +1,6 @@
+# Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import functools
-
 import torch
-
-npu_available = False
-try:
-    import torch_npu
-except ImportError:
-    pass
-else:
-    npu_available = True
-
 
 from tqdm import tqdm
 from accelerate import dispatch_model
@@ -29,6 +20,13 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import (
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything
 
+npu_available = False
+try:
+    import torch_npu
+except ImportError:
+    pass
+else:
+    npu_available = True
 
 def empty_cache():
     if npu_available:
@@ -82,7 +80,8 @@ class TrainingConfig:
 
 
 class ModelAdapter:
-    """Model adapter to handle differential operations of different models, including the functionality of the original LayerRunner."""
+    """Model adapter to handle differential operations of different models, 
+        including the functionality of the original LayerRunner."""
     def __init__(self, model, args):
         self.model = model
         self.args = args
