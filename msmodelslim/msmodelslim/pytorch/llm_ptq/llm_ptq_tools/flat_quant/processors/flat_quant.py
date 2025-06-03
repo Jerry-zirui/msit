@@ -34,6 +34,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components.flat_linear
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 
+
 def stat_input_hook(m, x, y, name, act_stats):
     if isinstance(x, tuple):
         x = x[0]
@@ -132,6 +133,7 @@ class FakeQuantizerVisitor(TransformerStructurePairVisitor):
             set_module_by_name(self.model, linear_name, flat_linear)
             self.quantizer_dict[linear_name] = flat_linear
             flat_linear.set_act_clip_factor(clip_factor)
+
 
 class FlatQuantQuantizerConfig(FakeQuantizedLinearConfig):
     def __init__(self,  w_bits=16, 
@@ -313,6 +315,7 @@ class FlatQuantQuantizerMapVisitor(FakeQuantizerVisitor):
         for linear_name in linear_names:
             linear_module = get_module_by_name(self.model, linear_name)
             linear_module.set_trans(weight_in_trans=ln_trans, save_trans=ln_trans)
+
 
 def get_n_set_parameters_byname(model, required_names):
     params = []

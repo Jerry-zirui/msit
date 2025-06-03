@@ -5,6 +5,7 @@ import torch
 from torch.nn import Module
 from tqdm import tqdm
 
+
 class StructurePair:
     """负责管理模块对"""
     def __init__(self, sources: str, targets: List[str], prefix_name: str):
@@ -28,6 +29,7 @@ class StructurePair:
 
     def __repr__(self) -> str:
         return self.name
+
 
 class ModelStructureBridge:
     """模型结构桥接器基类"""

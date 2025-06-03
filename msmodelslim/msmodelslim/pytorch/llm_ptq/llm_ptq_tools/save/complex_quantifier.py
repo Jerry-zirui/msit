@@ -25,6 +25,7 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.components import (
     asym_quant
 )
 
+
 def deqscale_process(input_scale, scale):
     deq_scale = input_scale * scale
     if deq_scale.ndim > 1:

@@ -12,19 +12,6 @@ except ImportError:
 else:
     npu_available = True
 
-def seed_everything(seed=0) -> None:
-    """Set random seeds for reproducibility."""
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = True
-    transformers.set_seed(seed)
-    if npu_available:
-        torch_npu.npu.manual_seed(seed)
-        torch_npu.npu.manual_seed_all(seed)
 
 def process_item(item, device):
     if isinstance(item, torch.Tensor):
@@ -35,6 +22,7 @@ def process_item(item, device):
         return {k: process_item(v, device) for k, v in item.items()}
     else:
         return item
+
 
 def to_device(data, device):
     device = torch.device(device)

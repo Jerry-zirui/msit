@@ -18,7 +18,6 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.models import (
     RunnerStopExecution
 )
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.flat_quant.utils.utils import seed_everything
 
 npu_available = False
 try:
@@ -27,6 +26,7 @@ except ImportError:
     pass
 else:
     npu_available = True
+
 
 def empty_cache():
     if npu_available:
@@ -48,6 +48,13 @@ def get_device_str(device):
             return "cuda:" + device
         else:
             return device
+
+
+def convert_outputs_to_inputs(outputs):
+    converted_inputs = []
+    for output in outputs:
+        converted_inputs.append([output])
+    return converted_inputs
 
 
 class TrainingConfig:
@@ -187,6 +194,7 @@ class ModelAdapter:
             with torch.no_grad():
                 self.model(**input_data)
 
+
 class DataPreparer:
     """Data preparer, responsible for handling calibration data."""
     def __init__(self, model_adapter, training_config):
@@ -217,8 +225,9 @@ class LayerTrainer:
     def __init__(self, training_config):
         self.config = training_config
         self.loss_fn = torch.nn.MSELoss()
-        
-    def extract_fp_outputs(self, layer, layer_inputs, data_info, device):
+    
+    @staticmethod
+    def extract_fp_outputs(layer, layer_inputs, data_info, device):
         """Extract FP model outputs."""
         fp_outs = []
         with torch.no_grad():
@@ -268,7 +277,7 @@ class LayerTrainer:
         params, trainable_params, need_train = get_trainable_parameters(layer, self.config.flat_lr)
         
         if not need_train:
-            return self._convert_outputs_to_inputs(fp_outs)
+            return convert_outputs_to_inputs(fp_outs)
             
         optimizer, scheduler = self.setup_optimizer(trainable_params, data_info)
         quant_outputs = []
@@ -313,19 +322,10 @@ class LayerTrainer:
             quant_outputs = epoch_outputs
             
         if self.config.quant_by_quant:
-            return self._convert_outputs_to_inputs(quant_outputs)
+            return convert_outputs_to_inputs(quant_outputs)
         else:
-            return self._convert_outputs_to_inputs(fp_outs)
+            return convert_outputs_to_inputs(fp_outs)
     
-    def _convert_outputs_to_inputs(self, outputs):
-        """Convert layer outputs to the input format for the next layer."""
-        # Convert outputs to the input format of the next layer (args, kwargs)
-        converted_inputs = []
-        for output in outputs:
-            # Usually the first positional argument is the main hidden_states
-            converted_inputs.append([output])
-        return converted_inputs
-
 
 class FlatQuantTrainer:
     """Main class for FlatQuant trainer."""
@@ -339,7 +339,6 @@ class FlatQuantTrainer:
         
     def train(self, calib_data, layer_map):
         """Main training process."""
-        seed_everything(self.training_config.seed)
         
         # Prepare model
         model_bridge = self.model_adapter.get_model_bridge()
@@ -396,7 +395,7 @@ class FlatQuantTrainer:
                 float_layer_inputs = output_data
             else:
                 # If not trained or not using quant_by_quant, use FP output as input for the next layer
-                fp_inputs = self.layer_trainer._convert_outputs_to_inputs(fp_outs)
+                fp_inputs = convert_outputs_to_inputs(fp_outs)
                 if output_data != fp_outs:
                     quant_layer_inputs = fp_inputs
                 float_layer_inputs = fp_inputs
