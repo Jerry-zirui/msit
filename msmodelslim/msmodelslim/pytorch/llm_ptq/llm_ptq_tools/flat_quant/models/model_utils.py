@@ -49,7 +49,10 @@ class ModelStructureBridge:
         if pair.__class__.__name__ not in self._structure_pair_registry:
             self._structure_pair_registry[pair.__class__.__name__] = [pair]
         else:
-            self._structure_pair_registry[pair.__class__.__name__].append(pair)
+            pair_list = self._structure_pair_registry[pair.__class__.__name__]
+            contains_target = any(str(pair) == str(obj) for obj in pair_list)
+            if not contains_target:
+                pair_list.append(pair)
         
     def get_structure_pairs(self) -> List[StructurePair]:
         """获取所有结构对"""
