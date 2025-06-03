@@ -19,12 +19,6 @@ class QwenStructureBridge(ModelStructureBridge):
     @classmethod
     def create_matcher(cls):
         """Creates a matcher for Qwen models."""
-        # Matcher based on configuration
-        config_matcher = ConfigMatcher({
-            "model_type": r"^qwen(?:\d{1,2}(?:\.\d{1,2})?)?$",  # Limit number length, add boundaries
-            "architectures": ["Qwen2ForCausalLM", "QwenLMHeadModel", "Qwen2LMHeadModel", "Qwen3ForCausalLM"]
-        })
-        
         # Matcher based on module names, using safer patterns
         # Limit character classes to reasonable ranges, avoid greedy matching
         module_matcher = ModuleNameMatcher([
@@ -40,7 +34,7 @@ class QwenStructureBridge(ModelStructureBridge):
         ], match_all=True)  # Must match all
         
         # Composite matcher: config match OR module match
-        return CompositeMatcher([config_matcher, module_matcher], logic="OR")
+        return CompositeMatcher([module_matcher])
     
     def analyze_structure(self):
         """Analyzes the Qwen model structure and registers all relevant structure pairs."""
