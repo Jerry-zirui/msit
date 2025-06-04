@@ -49,8 +49,6 @@
     - 源码使用
       ```sh
       git clone https://gitee.com/ascend/msit.git
-      # 安装依赖
-      pip install -r msit.master/msprechecker/requirements.txt
       # 将项目源码加入到 python 环境变量
       export PYTHONPATH=$PWD/msit/msprechecker:$PYTHONPATH
       # 验证是否可用

@@ -14,10 +14,7 @@
 import os
 import typing
 from collections import namedtuple
-
-import yaml
-
-from msprechecker.prechecker.utils import get_dict_value_by_pos, logger, get_npu_info
+from msprechecker.prechecker.utils import get_dict_value_by_pos, logger, get_npu_info, yaml_safe_load
 
 """
 Yaml 配置模板：
@@ -87,7 +84,7 @@ def get_default_suggestions():
     logger.info(f"Using preset yaml file: {suggestion_file}, current npu_type: {inner_npu_type}")
     
     with open(suggestion_file, "r") as ff:
-        suggestion_content = yaml.safe_load(ff)
+        suggestion_content = yaml_safe_load(ff)
     return suggestion_content
 
 

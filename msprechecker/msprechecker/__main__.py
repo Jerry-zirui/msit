@@ -21,7 +21,7 @@ from collections import namedtuple
 from glob import glob
 
 from msprechecker.prechecker import CHECKERS, CHECKER_INFOS_STR
-from msprechecker.prechecker.utils import str_ignore_case, logger, set_log_level
+from msprechecker.prechecker.utils import str_ignore_case, logger, set_log_level, yaml_safe_load
 from msprechecker.prechecker.utils import LOG_LEVELS, RUN_MODES, CHECKER_TYPES
 from msprechecker.prechecker.utils import MIES_INSTALL_PATH, MINDIE_SERVICE_DEFAULT_PATH, RANKTABLEFILE
 from msprechecker.prechecker.utils import deep_compare_dict, get_next_dict_item
@@ -106,14 +106,12 @@ def print_contents():
 
 
 def load_yaml(yaml_file_path):
-    import yaml
-
     if not yaml_file_path:
         return None
     if not os.path.exists(yaml_file_path):
         return None
     with open(yaml_file_path) as ff:
-        contents = yaml.safe_load(ff)
+        contents = yaml_safe_load(ff)
     return contents
 
 

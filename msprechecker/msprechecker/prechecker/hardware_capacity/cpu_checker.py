@@ -14,24 +14,29 @@
 import os
 import time
 
-import torch
-import yaml
-
 from msprechecker.prechecker.register import PrecheckerBase, show_check_result, CheckResult
-from msprechecker.prechecker.utils import logger, SimpleProgressBar
+from msprechecker.prechecker.utils import logger, SimpleProgressBar, yaml_safe_load
 from msprechecker.prechecker.hardware_capacity.time_analyze import TimeAnalyze
 
+try:
+    import torch
+except ImportError:
+    logger.warning("torch not available, skipping CPUChecker")
+    torch = None
 
 class CPUChecker(PrecheckerBase):
     CHECK_TYPE = "cpu"
 
     @classmethod
     def cpu_matmul(cls, cpu_id):
+        if torch is None:
+            return
+
         # 读取矩阵参数
         env_check_dir = os.path.dirname(__file__)
         yaml_file = os.path.join(env_check_dir, "matmul_shape.yaml")
         with open(yaml_file, "r") as f:
-            shape_dict = yaml.safe_load(f)
+            shape_dict = yaml_safe_load(f)
         batch_size = shape_dict["cpu_check"]["batch_size"]
         seq_len = shape_dict["cpu_check"]["seq_len"]
         hidden_size = shape_dict["cpu_check"]["hidden_size"]
@@ -45,10 +50,12 @@ class CPUChecker(PrecheckerBase):
             torch.addbmm(mat_c, mat_a, mat_b)
 
     def collect_env(self, **kwargs):
+        output = {}
+        if torch is None:
+            return output
+
         cpu_ids = os.cpu_count()
         torch.set_num_threads(cpu_ids)
-
-        output = {}
         for cpu_id in SimpleProgressBar(range(cpu_ids)):
             # 创建事件对象，用于记录运算的开始和结束时间
             
