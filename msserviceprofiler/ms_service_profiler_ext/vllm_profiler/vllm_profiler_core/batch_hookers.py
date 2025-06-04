@@ -64,7 +64,6 @@ class SchedulerHook(VLLMHookerBase):
                     iter_size_map[seq_group.request_id] = generated_len
                     is_prefill = is_prefill or (generated_len == 0)
                 prof.attr("batch_type", "Prefill" if is_prefill else "Decode")
-                print(f">>>> schedule {iter_size_map = }")
 
                 rid_list = []
                 for seq_group_metadata in seq_group_metadata_list:

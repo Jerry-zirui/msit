@@ -27,23 +27,25 @@ class ExecutorBaseExecuteModelHook(VLLMHookerBase):
         def execute_model_maker(ori_func):
             def execute_model(this, execute_model_req, *args, **kwargs):
                 prof = Profiler(Level.INFO).domain("ModelExecute")
-                is_prefill, request_id_list = False, []
+                is_prefill, request_id_list, request_id_with_iter_list = False, [], []
                 for seq_metadata in execute_model_req.seq_group_metadata_list:
-                    print(f"{seq_metadata.seq_data = }")
                     if len(seq_metadata.seq_data) > 0:
                         cur_seq_data = list(seq_metadata.seq_data.values())[0]
                         iter_size = cur_seq_data.get_len() - len(cur_seq_data.prompt_token_ids)
                     else:
                         iter_size = 0
-                    print(f">>>> execute_model {seq_metadata.request_id = }, {iter_size = }")
-                    request_id_list.append({"rid": seq_metadata.request_id, "iter_size": iter_size})
+                    request_id_list.append({"rid": seq_metadata.request_id})
+                    request_id_with_iter_list.append({"rid": seq_metadata.request_id, "iter_size": iter_size})
                     is_prefill = is_prefill or seq_metadata.is_prompt
 
-                prof.res(request_id_list)
+                prof.res(request_id_with_iter_list)
                 prof.attr("batch_type", "Prefill" if is_prefill else "Decode")
                 prof.span_start("modelExec")
                 prof.attr("batch_size", len(execute_model_req.seq_group_metadata_list))
-                Profiler(Level.INFO).domain("ModelExecute").res(request_id_list).event("preprocess")
+
+                preprocess_prof = Profiler(Level.INFO).domain("ModelExecute").res(request_id_list)
+                preprocess_prof.span_start("preprocess")
+                preprocess_prof.span_end()
 
                 ret = ori_func(this, execute_model_req, *args, **kwargs)
                 prof.span_end()
