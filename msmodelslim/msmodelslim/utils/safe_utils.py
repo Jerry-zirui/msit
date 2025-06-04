@@ -147,14 +147,14 @@ class SafeGenerator:
         dest_config_filepath = os.path.join(dest_dir, 'config.json')
         logger.info("Path of config.json is %r", dest_config_filepath)
         json_safe_dump(data, dest_config_filepath, 4)
-        logger.info("Save config.json successfully.")
+        logger.info("Save config.json success!")
         os.remove(dest_quant_description_filepath)
         new_dest_quant_description_filepath = os.path.join(dest_dir, f"quant_model_description.json")
         new_dest_quant_description_filepath = get_valid_write_path(new_dest_quant_description_filepath, \
                                                                     is_dir=False)
         logger.info("Path of quant_model_description.json is %r", new_dest_quant_description_filepath)
         json_safe_dump(quant_description_data, new_dest_quant_description_filepath, 4)
-        logger.info("Save quant_model_description.json successfully.")
+        logger.info("Save quant_model_description.json success!")
 
 
     @staticmethod
