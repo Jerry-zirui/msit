@@ -89,8 +89,8 @@ def check_dynamic_config(config):
     if config.is_dynamic:
         if config.w_bit not in [4, 8]:
             raise ValueError("w_bit must be 4 or 8 when running dynamic quantization.")
-        if config.a_bit != 8:
-            raise ValueError("a_bit must be 8 when running dynamic quantization.")
+        if config.a_bit == 16:
+            raise ValueError("a_bit must be 4 or 8 when running dynamic quantization.")
 
 
 def check_sparse_config(config):
