@@ -54,6 +54,7 @@ class QuantConfig:
                  is_dynamic: bool = False,
                  group_size: int = 64,
                  percdamp: float = 0.01,
+                 **kwargs,
                  ):
         """
         Args:
