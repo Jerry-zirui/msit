@@ -44,7 +44,7 @@ msmodelslim quant --model_path {模型路径} --save_path {量化权重保存路
 |--------|--------|
 |Qwen2.5-7B-Instruct|w8a8|
 |Qwen2.5-32B-Instruct|w8a8|
-|Qwen2.5-72B-Instruct|w8a8, w8a8c8|
+|Qwen2.5-72B-Instruct|w8a8（对应 FA 量化）, w8a8c8|
 |Qwen2.5-Coder-7B-Instruct|w8a8s|
 |Qwen-QwQ-32B|w8a8, w8a8s|
 
