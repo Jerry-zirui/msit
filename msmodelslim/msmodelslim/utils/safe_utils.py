@@ -9,6 +9,7 @@ from typing import Any, Dict, Union
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig
 from ascend_utils.common.security import json_safe_load, json_safe_dump
 from ascend_utils.common.security.path import get_valid_read_path, get_valid_write_path
+from msmodelslim import logger
 
 
 MAX_KEY_LENGTH = 256
@@ -99,7 +100,9 @@ class SafeGenerator:
             if need_move:
                 src_filepath = os.path.join(model_dir, filename)
                 dest_filepath = os.path.join(dest_dir, filename)
+                logger.info("Path of %r is %r", filename, dest_filepath)
                 shutil.copyfile(src_filepath, dest_filepath)
+                logger.info("Save %r success!", filename)
 
     @staticmethod
     def modify_config(model_dir, dest_dir, torch_dtype, quantize_type, **kwargs):
@@ -142,12 +145,16 @@ class SafeGenerator:
             quant_description_data.update(quantization_config)
 
         dest_config_filepath = os.path.join(dest_dir, 'config.json')
+        logger.info("Path of config.json is %r", dest_config_filepath)
         json_safe_dump(data, dest_config_filepath, 4)
+        logger.info("Save config.json successfully.")
         os.remove(dest_quant_description_filepath)
         new_dest_quant_description_filepath = os.path.join(dest_dir, f"quant_model_description.json")
         new_dest_quant_description_filepath = get_valid_write_path(new_dest_quant_description_filepath, \
                                                                     is_dir=False)
+        logger.info("Path of quant_model_description.json is %r", new_dest_quant_description_filepath)
         json_safe_dump(quant_description_data, new_dest_quant_description_filepath, 4)
+        logger.info("Save quant_model_description.json successfully.")
 
 
     @staticmethod
