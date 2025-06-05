@@ -163,31 +163,20 @@ def _w4a8_pack_int4(save_quant_weight):
     @param save_quant_weight: torch.Tensor, int4 weight
     @return: torch.Tensor, int8 weight
     """
-    weight = save_quant_weight.transpose(0, 1).contiguous()
+    weight = save_quant_weight.transpose(-1, -2).contiguous()
     packed_weight_tensor = _pack_int4(weight)
-    packed_weight_tensor = packed_weight_tensor.transpose(0, 1).contiguous()
+    packed_weight_tensor = packed_weight_tensor.transpose(-1, -2).contiguous()
     return packed_weight_tensor
 
 
-def process_scale(name, weight: torch.Tensor, first_scale, second_scale, group_size, tp_num=16):
+def process_scale(name, bias, tp_num):
     """
     Pack int4 weight to int8 weight
     @param name: 输入tensor名
-    @param weight: 量化后的tensor
-    @param first_scale: bf16-int8的缩放因子
-    @param second_scale: int8-int4的缩放因子
-    @param group_size: 量化per group的group size
-    @param tp_num: 推理tp切分数量, 默认16
+    @param bias: sum 前bias
+    @param tp_num: 推理时tp数
     @return: bias, fp32格式gmm算子所需的偏置量
     """
-    ori_shape = weight.shape
-    weight = weight.to(torch.float32)
-    second_scale = second_scale.reshape(-1, 1)
-    first_deq_weight = weight.reshape(-1, group_size).to(torch.float32)
-    first_deq_weight = (first_deq_weight * second_scale).reshape(ori_shape)
-    second_deq_weight = first_deq_weight * first_scale
-    bias = 8 * second_deq_weight
-    
     if 'up_proj' in name or 'gate_proj' in name:
         up_bias = bias
         up_bias = up_bias.sum(dim=1, keepdim=True)
@@ -327,9 +316,12 @@ class ComplexQuantifier:
             save_quant_weight = _w4a16_pack_int4(save_quant_weight, trans_flag)
         
         if self.is_new_version and model_quant_type in [QuantType.W4A8_DYNAMIC]:
-            scale_bias = self.process_scale(
-                name, save_quant_weight, weight_scale[0], weight_scale[1], module.cfg.group_size, 16
-                )
+            weight = save_quant_weight.reshape(-1, module.cfg.group_size).to(torch.float32)
+            second_scale = weight_scale[1].reshape(-1, 1)
+            first_deq_weight = (weight * second_scale).reshape(ori_shape)
+            second_deq_weight = first_deq_weight * weight_scale[0]
+            bias = 8 * second_deq_weight
+            scale_bias = process_scale(name, bias, 16)
             save_quant_weight = _w4a8_pack_int4(save_quant_weight)
 
         yield name + '.weight', model_quant_type, save_quant_weight
