@@ -37,7 +37,8 @@ def get_ge_dump_config(dump_path="msit_ge_dump", dump_mode="all", fusion_switch_
 
     config = CompilerConfig()
     check_output_path_legality(dump_path)
-    dump_path = os.path.join(dump_path, "dump_" + time.strftime('%Y%m%d_%H%M%S'))  # Timestamp like '20240222_095519'
+    # dump_path = os.path.join(dump_path, "dump_" + time.strftime('%Y%m%d_%H%M%S'))  # Timestamp like '20240222_095519'
+    dump_path = os.path.join(dump_path, "dump_ge_" + time.strftime('%Y%m%d'))  # Timestamp like '20240222_095519'
     if not os.path.exists(dump_path):
         ms_makedirs(dump_path, mode=0o750)
 
@@ -68,7 +69,7 @@ def get_ge_dump_config(dump_path="msit_ge_dump", dump_mode="all", fusion_switch_
     return config
 
 
-def get_fx_dump_config():
+def get_fx_dump_config(dump_path='msit_fx_dump'):
     try_import_torchair()
 
     from torchair.configs.compiler_config import CompilerConfig
@@ -76,4 +77,8 @@ def get_fx_dump_config():
     config = CompilerConfig()
     # Enable FX dump
     config.debug.data_dump.type = "npy"
+
+    if hasattr(config.debug, "data_dump") and hasattr(config.debug.data_dump, "path"):
+        config.debug.data_dump.path = os.path.join(dump_path, "dump_fx_" + time.strftime('%Y%m%d'))
+
     return config
