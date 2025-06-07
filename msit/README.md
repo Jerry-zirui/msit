@@ -73,7 +73,7 @@ msit llm dump <options>
 
 [compare快速入门指南](./docs/debug/compare/README.md)
 
-[融合pass比对](./debug/compare/融合算子匹配对应pass使用说明.md)
+[融合pass比对](./docs/debug/compare/融合算子匹配对应pass使用说明.md)
 
 #### 2.3 opcheck
 提供了传统小模型场景下精度预检功能，支持对经过GE推理后 dump 落盘数据进行算子精度预检，检测kernel级别的算子精度是否达标。\
@@ -89,7 +89,7 @@ msit llm dump <options>
 ### 3. analyze
 提供模型从其他平台迁移至昇腾平台的支持度分析功能，分析算子支持情况、算子定义是否符合约束条件和算子输入是否为空。
 
-[analyze快速入门指南](./components/analyze/README.md) 
+[analyze快速入门指南](./docs/analyze/README.md) 
 
 ### 4. convert
 提供将ONNX、TensorFlow、Caffe、MindSpore等框架的模型文件转化为OM类型文件的功能，并支持调优。
