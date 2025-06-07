@@ -7,3 +7,4 @@ tqdm
 libclang >= 14.0.1
 safetensors
 tabulate
+protobuf <= 3.20.2

@@ -13,8 +13,8 @@
 # limitations under the License.
 
 from collections import OrderedDict
+from multiprocessing import cpu_count, Pool
 import os
-import sys
 import re
 
 import numpy as np
@@ -613,68 +613,79 @@ def acc_compare(golden_path, my_path, output_path=".", ge_graph_path=None, rank_
     else:
         compared_ranks = [-1]
 
-    for rank in compared_ranks:
-        if new_version:
-            subdirs = []
-            for subdir in os.listdir(ori_golden_path):
-                if os.path.isdir(os.path.join(ori_golden_path, subdir)) and subdir.endswith(f'rank{rank}'):
-                    subdirs.append(subdir)
-            if not subdirs:
-                raise Exception(f'Can not get golden data in rank {rank}')
-            golden_path = os.path.join(ori_golden_path, subdirs[-1])
+    args = []
+    for rank_id in compared_ranks:
+        args.append((ori_golden_path, ori_my_path, output_path, ge_graph_path, rank_id))
+    processes_pool = Pool(min(len(compared_ranks), int(cpu_count() * 1.3)))
+    processes_pool.map(acc_compare_once, args)
+    processes_pool.close()
+    processes_pool.join()
 
-            subdirs = []
-            for subdir in os.listdir(ori_my_path):
-                if os.path.isdir(os.path.join(ori_my_path, subdir)) and subdir.endswith(f'rank{rank}'):
-                    subdirs.append(subdir)
-            if not subdirs:
-                raise Exception(f'Can not get my data in rank {rank}')
-            ge_graph_path = get_torchair_ge_graph_path(ori_my_path, rank)
-            my_path = os.path.join(ori_my_path, subdirs[-1])
-
-        logger.info(f"[compare_torchair], golden_path: {golden_path}, "
-                    f"my_path: {my_path}, ge_graph_path: {ge_graph_path}")
-
-        if ge_graph_path is None:
-            ge_graph_path = get_torchair_ge_graph_path(my_path)
-        if not ge_graph_path:
-            raise Exception("Can not get ge graph, Please check whether the input path contains graph.")
-        graph_map_list = []
-        for path in ge_graph_path:
-            graph_map_list.append(parse_pbtxt_to_dict(path))
-
-        my_dump_data_list = init_ge_dump_data_from_bin_path(my_path)
-
-        is_golden_fx = get_torchair_ge_graph_path(golden_path) is None
-        if is_golden_fx:
-            logger.info("Comparing GE with FX")
-            golden_dump_data_list = init_fx_dump_data_from_path(golden_path, new_version)
-        else:
-            logger.info("Comparing GE with GE")
-            golden_dump_data_list = init_ge_dump_data_from_bin_path(golden_path)
-
-        graph_map_list_len = len(graph_map_list)
-        for i in range(graph_map_list_len):
-            logger.info(f"All token ids in my_dump_data: {my_dump_data_list[i].keys()}")
-            logger.info(f"All token ids in golden_dump_data: {golden_dump_data_list[i].keys()}")
-            graph_map = graph_map_list[i]
-            my_dump_data = my_dump_data_list[i]
-            golden_dump_data = golden_dump_data_list[i]
-
-            gathered_row_data = []
-            for token_id in my_dump_data:
-                if token_id not in golden_dump_data:
-                    logger.warning(f"My token_id {token_id} not found in golden dump data")
-                    continue
-                logger.info(f"Comparing token_id: {token_id}")
-                if is_golden_fx:
-                    row_data = compare_ge_with_fx(graph_map, my_dump_data[token_id], golden_dump_data[token_id], token_id)
-                else:
-                    row_data = compare_ge_with_ge(graph_map, my_dump_data[token_id], golden_dump_data[token_id], token_id)
-                gathered_row_data.extend(row_data)
-            sorted_gathered_row_data = sort_by_timestamp(gathered_row_data)
-            if new_version:
-                save_compare_reault_to_csv(sorted_gathered_row_data, output_path, rank_id=rank)
-            else:
-                save_compare_reault_to_csv(sorted_gathered_row_data, output_path)
     return output_path
+
+
+def acc_compare_once(*args):
+    dir_of_golden_path, dir_of_my_path, output_path, ge_graph_path, rank_id = args[0]
+    if rank_id != -1:
+        subdirs = []
+        for subdir in os.listdir(dir_of_golden_path):
+            if os.path.isdir(os.path.join(dir_of_golden_path, subdir)) and subdir.endswith(f'rank{rank_id}'):
+                subdirs.append(subdir)
+        if not subdirs:
+            raise Exception(f'Can not get golden data in rank {rank_id}')
+        golden_path = os.path.join(dir_of_golden_path, subdirs[-1])
+
+        subdirs = []
+        for subdir in os.listdir(dir_of_my_path):
+            if os.path.isdir(os.path.join(dir_of_my_path, subdir)) and subdir.endswith(f'rank{rank_id}'):
+                subdirs.append(subdir)
+        if not subdirs:
+            raise Exception(f'Can not get my data in rank {rank_id}')
+        ge_graph_path = get_torchair_ge_graph_path(dir_of_my_path, rank_id)
+        my_path = os.path.join(dir_of_my_path, subdirs[-1])
+
+    logger.info(f"[compare_torchair], golden_path: {golden_path}, "
+                f"my_path: {my_path}, ge_graph_path: {ge_graph_path}")
+
+    if ge_graph_path is None:
+        ge_graph_path = get_torchair_ge_graph_path(my_path)
+    if not ge_graph_path:
+        raise Exception("Can not get ge graph, Please check whether the input path contains graph.")
+    graph_map_list = []
+    for path in ge_graph_path:
+        graph_map_list.append(parse_pbtxt_to_dict(path))
+
+    my_dump_data_list = init_ge_dump_data_from_bin_path(my_path)
+
+    is_golden_fx = get_torchair_ge_graph_path(golden_path) is None
+    if is_golden_fx:
+        logger.info("Comparing GE with FX")
+        golden_dump_data_list = init_fx_dump_data_from_path(golden_path, rank_id != -1)
+    else:
+        logger.info("Comparing GE with GE")
+        golden_dump_data_list = init_ge_dump_data_from_bin_path(golden_path)
+
+    graph_map_list_len = len(graph_map_list)
+    for i in range(graph_map_list_len):
+        logger.info(f"All token ids in my_dump_data: {my_dump_data_list[i].keys()}")
+        logger.info(f"All token ids in golden_dump_data: {golden_dump_data_list[i].keys()}")
+        graph_map = graph_map_list[i]
+        my_dump_data = my_dump_data_list[i]
+        golden_dump_data = golden_dump_data_list[i]
+
+        gathered_row_data = []
+        for token_id in my_dump_data:
+            if token_id not in golden_dump_data:
+                logger.warning(f"My token_id {token_id} not found in golden dump data")
+                continue
+            logger.info(f"Comparing token_id: {token_id}")
+            if is_golden_fx:
+                row_data = compare_ge_with_fx(graph_map, my_dump_data[token_id], golden_dump_data[token_id], token_id)
+            else:
+                row_data = compare_ge_with_ge(graph_map, my_dump_data[token_id], golden_dump_data[token_id], token_id)
+            gathered_row_data.extend(row_data)
+        sorted_gathered_row_data = sort_by_timestamp(gathered_row_data)
+        if rank_id != -1:
+            save_compare_reault_to_csv(sorted_gathered_row_data, output_path, rank_id=rank_id)
+        else:
+            save_compare_reault_to_csv(sorted_gathered_row_data, output_path)
