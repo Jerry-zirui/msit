@@ -5,7 +5,7 @@ metadata:
   verified_model_types:
     - Qwen-QwQ-32B
   label:
-    w_bit: 4
+    w_bit: 8
     a_bit: 8
     is_sparse: True
     kv_cache: False
