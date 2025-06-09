@@ -16,14 +16,17 @@
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
 import torch
+import torch.distributed as dist
 from torch import nn
 
-from testing_utils.dist import distributed_test
+from testing_utils.dist import run_distributed_test
 from testing_utils.mock import mock_kia_library, mock_security_library
 
 mock_kia_library()
@@ -47,6 +50,62 @@ class SimpleModel(nn.Module):
                                                     weight=torch.tensor([1.0]))
 
 
+def _test_distributed_save(temp_dir):
+    # 创建模型
+    model = SimpleModel()
+
+    # 配置保存参数
+    save_cfg = SaverProcessorConfig(
+        save_output_path=temp_dir,
+        safetensors_name="model.safetensors",
+        json_name="model.json",
+        save_type="safe_tensor",
+        part_file_size=1024
+    )
+
+    # 创建saver backend
+    saver = MindIESaverBackend(model, save_cfg)
+
+    # 执行保存
+    saver.pre_process()
+    saver.save("", model)
+    saver.post_process()
+
+    # 同步所有进程
+    torch.distributed.barrier()
+
+    # 只在rank 0进程验证文件
+    if dist.get_rank() == 0:
+        # 验证文件是否被正确保存
+        safetensors_path_1 = Path(temp_dir) / "model-00001-of-00002.safetensors"
+        safetensors_path_2 = Path(temp_dir) / "model-00002-of-00002.safetensors"
+        index_json_path = Path(temp_dir) / "model.safetensors.index.json"
+        json_path = Path(temp_dir) / "model.json"
+
+        assert safetensors_path_1.exists()
+        assert safetensors_path_2.exists()
+        assert index_json_path.exists()
+        assert json_path.exists()
+
+        with open(json_path, "r") as f:
+            config_data = json.load(f)
+
+        expected_config_data = {
+            "model_quant_type": "W8A8",
+            "linear1.weight": "FLOAT",
+            "linear1.bias": "FLOAT",
+            "linear2.weight": "FLOAT",
+            "linear2.bias": "FLOAT",
+            "quant_linear.weight": "W8A8",
+            "quant_linear.input_scale": "W8A8",
+            "quant_linear.input_offset": "W8A8",
+            "quant_linear.deq_scale": "W8A8",
+            "quant_linear.quant_bias": "W8A8"
+        }
+
+        assert config_data.keys() == expected_config_data.keys()
+
+
 class TestMindIESaverBackend(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp()
@@ -56,61 +115,9 @@ class TestMindIESaverBackend(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.temp_dir)
 
-    @distributed_test(world_size=2)
-    def test_distributed_save(self, rank, world_size):
-        # 创建模型
-        model = SimpleModel()
-
-        # 配置保存参数
-        save_cfg = SaverProcessorConfig(
-            save_output_path=self.temp_dir,
-            safetensors_name="model.safetensors",
-            json_name="model.json",
-            save_type="safe_tensor",
-            part_file_size=1024
-        )
-
-        # 创建saver backend
-        saver = MindIESaverBackend(model, save_cfg)
-
-        # 执行保存
-        saver.pre_process()
-        saver.save("", model)
-        saver.post_process()
-
-        # 同步所有进程
-        torch.distributed.barrier()
-
-        # 只在rank 0进程验证文件
-        if rank == 0:
-            # 验证文件是否被正确保存
-            safetensors_path_1 = Path(self.temp_dir) / "model-00001-of-00002.safetensors"
-            safetensors_path_2 = Path(self.temp_dir) / "model-00002-of-00002.safetensors"
-            index_json_path = Path(self.temp_dir) / "model.safetensors.index.json"
-            json_path = Path(self.temp_dir) / "model.json"
-
-            self.assertTrue(safetensors_path_1.exists())
-            self.assertTrue(safetensors_path_2.exists())
-            self.assertTrue(index_json_path.exists())
-            self.assertTrue(json_path.exists())
-
-            with open(json_path, "r") as f:
-                config_data = json.load(f)
-
-            expected_config_data = {
-                "model_quant_type": "W8A8",
-                "linear1.weight": "FLOAT",
-                "linear1.bias": "FLOAT",
-                "linear2.weight": "FLOAT",
-                "linear2.bias": "FLOAT",
-                "quant_linear.weight": "W8A8",
-                "quant_linear.input_scale": "W8A8",
-                "quant_linear.input_offset": "W8A8",
-                "quant_linear.deq_scale": "W8A8",
-                "quant_linear.quant_bias": "W8A8"
-            }
-
-            self.assertEqual(config_data.keys(), expected_config_data.keys())
+    @pytest.mark.skipif(sys.platform == "win32", reason="分布式测试在Windows上不支持")
+    def test_distributed_save(self):
+        run_distributed_test(_test_distributed_save, world_size=2, temp_dir=self.temp_dir)
 
     def test_single_process_save(self):
         # 创建模型

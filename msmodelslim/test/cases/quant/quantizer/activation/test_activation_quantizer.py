@@ -6,22 +6,19 @@ import torch
 from msmodelslim.quant.quantizer.activation.base import (
     ActQuantConfig,
     ActQuantBaseConfig,
-    ActQuantMethodConfig,
-    ActQuantScopeConfig
 )
+
+from msmodelslim.quant.quantizer.activation.minmax import ActMinMaxConfig
+from msmodelslim.quant.quantizer.activation.observer import PerTensorConfig
 from msmodelslim.quant.quantizer.activation.quantizer import ActivationQuantizer
-from msmodelslim.quant.quantizer.base.const import (
-    QuantMethod,
-    QuantScope
-)
 
 
 class TestActivationQuantizer(unittest.TestCase):
     def setUp(self):
         self.config = ActQuantConfig(
             base=ActQuantBaseConfig(bits=8),
-            method=ActQuantMethodConfig(type=QuantMethod.MINMAX),
-            scope=ActQuantScopeConfig(type=QuantScope.PER_TENSOR)
+            method=ActMinMaxConfig(),
+            scope=PerTensorConfig()
         )
         self.quantizer = ActivationQuantizer(config=self.config)
 

@@ -13,8 +13,9 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from pydantic import BaseModel
+from pydantic import BaseModel, InstanceOf
 
+from msmodelslim.utils.registry import Registry
 from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantMethod, QuantScope
 
@@ -26,18 +27,24 @@ class WeightQuantBaseConfig(BaseModel):
 
 
 class WeightQuantMethodConfig(BaseModel):
-    type: QuantMethod = QuantMethod.MINMAX
-
+    
+    def __init_subclass__(cls, type: QuantMethod, *args, **kwargs):
+        super().__init_subclass__(*args, **kwargs)
+        QUANT_METHOD_CONFIG_REGISTRY.register(cls, type.value)
 
 class WeightQuantScopeConfig(BaseModel):
-    type: QuantScope = QuantScope.PER_CHANNEL
+    def __new__(cls, type: QuantScope, *args, **kwargs):
+        return QUANT_SCOPE_CONFIG_REGISTRY.get_by_name(type.value)(*args, **kwargs)
 
 
 class WeightQuantConfig(BaseModel):
-    base: WeightQuantBaseConfig
-    scope: WeightQuantScopeConfig
-    method: WeightQuantMethodConfig
+    base: InstanceOf[WeightQuantBaseConfig]
+    scope: InstanceOf[WeightQuantScopeConfig]
+    method: InstanceOf[WeightQuantMethodConfig]
 
+
+QUANT_METHOD_CONFIG_REGISTRY = Registry[WeightQuantMethodConfig]
+QUANT_SCOPE_CONFIG_REGISTRY = Registry[WeightQuantScopeConfig]
 
 class LinearQuantConfig(BaseModel):
     a_cfg: ActQuantConfig

@@ -26,7 +26,7 @@ from msmodelslim.utils.registry import Registry
 
 class ActQuantMethodConfig(BaseModel):
     type: QuantMethod
-
+    
 
 class ActQuantScopeConfig(BaseModel):
     type: QuantScope
@@ -51,6 +51,10 @@ class ObserverStrategy(ABC):
     统计策略用于收集和处理张量数据的统计信息，如均值、方差等。
     所有具体的统计策略实现都应该继承此类并实现抽象方法。
     """
+
+    @staticmethod
+    def from_act_quant_config(config: ActQuantConfig) -> 'ObserverStrategy':
+        raise NotImplementedError(f"{config.method.type.value} does not support from_config method.")
 
     @abstractmethod
     def update(self, x: torch.Tensor):
@@ -83,7 +87,7 @@ class ObserverStrategy(ABC):
         """
         pass
 
-    def update_with_group(self, x: torch.Tensor, group: dist.ProcessGroup):
+    def update_with_group(self, x: torch.Tensor, group: Optional[dist.ProcessGroup] = None):
         """
         分布式量化时，在指定进程组中更新统计值。
 
@@ -109,6 +113,10 @@ class BaseObserver:
     观察者负责根据指定的统计策略，收集和处理张量数据的统计信息。
     所有具体的观察者实现都应该继承此类并实现抽象方法。
     """
+    
+    @staticmethod
+    def from_act_quant_config(config: ActQuantConfig) -> 'BaseObserver':
+        raise NotImplementedError(f"{config.scope.type.value} does not support from_config method.")
 
     def __init__(self):
         """

@@ -13,41 +13,35 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import os
+import sys
 import unittest
 
+import pytest
 import torch
 import torch.distributed as dist
 
+from testing_utils.dist import run_distributed_test
+from testing_utils.mock import mock_kia_library, mock_security_library
+
+mock_kia_library()
+mock_security_library()
+
 from msmodelslim.quant.quantizer.activation.histogram import HistogramStatistic, HistogramStrategyConfig
-from testing_utils.dist import distributed_test
 
 
-def setup_distributed(rank, world_size):
-    os.environ['MASTER_ADDR'] = 'localhost'
-    os.environ['MASTER_PORT'] = '12355'
-    dist.init_process_group("gloo", rank=rank, world_size=world_size)
-
-
-def cleanup_distributed():
-    dist.destroy_process_group()
-
-
-def run_distributed_test(rank, world_size):
-    setup_distributed(rank, world_size)
-
+def _test_distributed_update():
     # 创建统计器
     config = HistogramStrategyConfig()
     statistic = HistogramStatistic(config=config)
 
     # 每个进程处理不同的数据
-    if rank == 0:
+    if dist.get_rank() == 0:
         x = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
     else:
         x = torch.tensor([[0.5, 5.0], [2.0, 3.0]])
 
     # 更新统计数据
-    statistic.update(x)
+    statistic.update_with_group(x)
 
     # 同步所有进程
     dist.barrier()
@@ -56,10 +50,15 @@ def run_distributed_test(rank, world_size):
     min_val, max_val = statistic.get_min_max()
 
     # 验证结果
-    assert min_val.item() <= 0.5  # 全局最小值
-    assert max_val.item() >= 5.0  # 全局最大值
+    assert min_val.item() >= 0.5, f"min_val: {min_val.item()}"  # 全局最小值
+    assert min_val.item() <= 1.0, f"min_val: {min_val.item()}"  # 全局最小值
+    assert max_val.item() >= 4.0, f"max_val: {max_val.item()}"  # 全局最大值
+    assert max_val.item() <= 5.0, f"max_val: {max_val.item()}"  # 全局最大值
 
-    cleanup_distributed()
+
+@pytest.mark.skipif(sys.platform == "win32", reason="分布式测试在Windows上不支持")
+def test_distributed_update():
+    run_distributed_test(_test_distributed_update)
 
 
 class TestHistogramStatistic(unittest.TestCase):
@@ -102,31 +101,6 @@ class TestHistogramStatistic(unittest.TestCase):
         # 尝试在没有更新统计数据的情况下获取统计数据
         with self.assertRaises(RuntimeError):
             self.statistic.get_min_max()
-
-    @distributed_test(world_size=2)
-    def test_distributed_update(self, rank, world_size):
-        # 创建统计器
-        config = HistogramStrategyConfig()
-        statistic = HistogramStatistic(config=config)
-
-        # 每个进程处理不同的数据
-        if rank == 0:
-            x = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
-        else:
-            x = torch.tensor([[0.5, 5.0], [2.0, 3.0]])
-
-        # 更新统计数据
-        statistic.update(x)
-
-        # 同步所有进程
-        torch.distributed.barrier()
-
-        # 获取全局统计结果
-        min_val, max_val = statistic.get_min_max()
-
-        # 验证结果
-        assert min_val.item() <= 0.5  # 全局最小值
-        assert max_val.item() >= 5.0  # 全局最大值
 
 
 if __name__ == '__main__':

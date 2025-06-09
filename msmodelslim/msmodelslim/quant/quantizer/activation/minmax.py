@@ -13,13 +13,13 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Tuple
+from typing import Tuple, Optional
 
 import torch
 from torch import distributed as dist
 
 from msmodelslim.quant.quantizer.activation.base import ObserverStrategy, OBSERVER_STRATEGY_REGISTRY, \
-    ActQuantMethodConfig
+    ActQuantMethodConfig, ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantMethod
 
 
@@ -29,6 +29,12 @@ class ActMinMaxConfig(ActQuantMethodConfig):
 
 @OBSERVER_STRATEGY_REGISTRY.register(QuantMethod.MINMAX.value)
 class MinMaxStrategy(ObserverStrategy):
+
+    @staticmethod
+    def from_act_quant_config(config: ActQuantConfig) -> 'MinMaxStrategy':
+        if not isinstance(config.method, ActMinMaxConfig):
+            raise ValueError(f"config.method must be a ActMinMaxConfig, but got {type(config.method)}")
+        return MinMaxStrategy(config.method)
 
     def __init__(self, config: ActMinMaxConfig = ActMinMaxConfig()):
         self.config = config
@@ -47,7 +53,7 @@ class MinMaxStrategy(ObserverStrategy):
         else:
             self.max_val = torch.max(self.max_val, torch.max(x))
 
-    def update_with_group(self, x: torch.Tensor, group: dist.ProcessGroup):
+    def update_with_group(self, x: torch.Tensor, group: Optional[dist.ProcessGroup] = None):
         self.update(x)
 
         if not dist.is_initialized():

@@ -12,11 +12,12 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 from typing import Tuple, Optional
 
 import torch
-from torch import nn as nn
 from torch import distributed as dist
+from torch import nn as nn
 
 from msmodelslim.quant.kia.utils import linear_quantization_params, fake_quantize
 from msmodelslim.quant.quantizer.activation.base import ActQuantConfig, OBSERVER_REGISTRY, \
@@ -34,8 +35,8 @@ class ActivationQuantizer(nn.Module):
         self.sync = sync
         self.group = group
         self.config = config
-        self.observer = OBSERVER_REGISTRY.get_by_name(config.scope.type.value)(config)
-        self.strategy = OBSERVER_STRATEGY_REGISTRY.get_by_name(config.method.type.value)(config)
+        self.observer = OBSERVER_REGISTRY.get_by_name(config.scope.type.value).from_act_quant_config(config)
+        self.strategy = OBSERVER_STRATEGY_REGISTRY.get_by_name(config.method.type.value).from_act_quant_config(config)
         self.observer.set_strategy(self.strategy)
 
     def get_scale_offset(self) -> Tuple[torch.Tensor, torch.Tensor]:

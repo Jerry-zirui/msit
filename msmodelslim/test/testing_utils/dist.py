@@ -13,11 +13,9 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import functools
 import os
-import sys
+from functools import partial
 
-import pytest
 import torch.distributed as dist
 import torch.multiprocessing as mp
 
@@ -34,35 +32,30 @@ def cleanup_distributed():
     dist.destroy_process_group()
 
 
-def distributed_test(world_size=2):
+def _distributed_worker(rank, world_size, test_func):
+    setup_distributed(rank, world_size)
+    try:
+        test_func()
+    finally:
+        cleanup_distributed()
+
+
+def run_distributed_test(test_func, world_size=2, *args, **kwargs):
     """
     分布式测试装饰器
     
     Args:
+        test_func (function): 需要分布式测试的函数
         world_size (int): 分布式进程数量，默认为2
-        
-    Returns:
-        decorator: 装饰器函数
+        *args: 传递给测试函数的参数
+        **kwargs: 传递给测试函数的关键字参数
     """
+    # 使用 partial 创建一个新的函数，预先绑定所有参数
+    bound_test_func = partial(test_func, *args, **kwargs)
 
-    def decorator(test_func):
-        @functools.wraps(test_func)
-        def wrapper(*args, **kwargs):
-            @pytest.mark.skipif(sys.platform == "win32", reason="分布式测试在Windows上不支持")
-            def run_distributed_test(rank, world_size):
-                setup_distributed(rank, world_size)
-                try:
-                    test_func(rank, world_size, *args, **kwargs)
-                finally:
-                    cleanup_distributed()
-
-            mp.spawn(
-                run_distributed_test,
-                args=(world_size,),
-                nprocs=world_size,
-                join=True
-            )
-
-        return wrapper
-
-    return decorator
+    mp.spawn(
+        _distributed_worker,
+        args=(world_size, bound_test_func),
+        nprocs=world_size,
+        join=True
+    )

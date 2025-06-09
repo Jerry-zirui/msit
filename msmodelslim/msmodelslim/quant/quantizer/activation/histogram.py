@@ -13,14 +13,16 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Tuple, List
+
+from typing import Tuple, List, Optional
 
 import torch
-from pydantic import BaseModel
+from pydantic import Field, ConfigDict
 from torch import distributed as dist
 from torch.ao.quantization.observer import HistogramObserver
 
-from msmodelslim.quant.quantizer.activation.base import ObserverStrategy, OBSERVER_STRATEGY_REGISTRY
+from msmodelslim.quant.quantizer.activation.base import ObserverStrategy, OBSERVER_STRATEGY_REGISTRY, \
+    ActQuantMethodConfig, ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantMethod
 
 
@@ -32,7 +34,7 @@ def _upscale_histogram(
         update_min: torch.Tensor,
         update_max: torch.Tensor,
         bins: int = 2048,
-        upsample_rate: int = (16,),
+        upsample_rate: int = 16,
 ):
     # this turns the histogram into a more fine-coarsed histogram to reduce
     # bin quantization errors
@@ -83,18 +85,32 @@ def _merge_histogram(
     return new_histogram, new_min_val, new_max_val
 
 
-class HistogramStrategyConfig(BaseModel):
+class HistogramStrategyConfig(ActQuantMethodConfig):
     type: QuantMethod = QuantMethod.HISTOGRAM
+    dtype: torch.dtype = Field(default=torch.qint8, exclude=True)
+    qscheme: torch.qscheme = Field(default=torch.per_tensor_affine, exclude=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
 
 @OBSERVER_STRATEGY_REGISTRY.register(QuantMethod.HISTOGRAM.value)
 class HistogramStatistic(ObserverStrategy):
 
+    @staticmethod
+    def from_act_quant_config(config: ActQuantConfig) -> 'HistogramStatistic':
+        if not isinstance(config.method, HistogramStrategyConfig):
+            raise ValueError(f"config.method must be a HistogramStrategyConfig, but got {type(config.method)}")
+        config.method.dtype = torch.qint8 if config.base.signed else torch.quint8
+        config.method.qscheme = torch.per_tensor_symmetric if config.base.symmetric else torch.per_tensor_affine
+        return HistogramStatistic(config.method)
+
     def __init__(self, config: HistogramStrategyConfig):
         self.config = config
         self.min_val = torch.tensor(float('-inf'))
         self.max_val = torch.tensor(float('inf'))
-        self.torch_observer = HistogramObserver()
+        self.torch_observer = HistogramObserver(
+            dtype=self.config.dtype,
+            qscheme=self.config.qscheme
+        )
         self.upsample_rate = (
             16  # used to reduce quantization errors when up scaling histogram
         )
@@ -103,7 +119,8 @@ class HistogramStatistic(ObserverStrategy):
         self.torch_observer.forward(x)
         self.min_val, self.max_val = self.torch_observer._non_linear_param_search()
 
-    def update_with_group(self, x: torch.Tensor, group: dist.ProcessGroup):
+    def update_with_group(self, x: torch.Tensor, group: Optional[dist.ProcessGroup] = None):
+        self.torch_observer.forward(x)
         histogram_list = [torch.zeros(self.torch_observer.histogram.shape) for _ in range(dist.get_world_size(group))]
         min_val_list = [torch.zeros(self.torch_observer.min_val.shape) for _ in range(dist.get_world_size(group))]
         max_val_list = [torch.zeros(self.torch_observer.max_val.shape) for _ in range(dist.get_world_size(group))]
