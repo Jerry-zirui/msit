@@ -19,6 +19,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import pytest
 import torch
 import torch.nn as nn
 from safetensors.torch import safe_open
@@ -46,7 +47,7 @@ class SimpleModel(nn.Module):
         x = self.ln2(x)
         return x
 
-
+@pytest.mark.smoke
 class TestM1Processor(unittest.TestCase):
     """测试M1处理器通过quant_model函数的功能"""
 

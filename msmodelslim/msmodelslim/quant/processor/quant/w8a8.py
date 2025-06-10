@@ -24,14 +24,11 @@ from torch.nn import functional as F
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
-from msmodelslim.quant.quantizer.activation.base import ActQuantConfig, ActQuantBaseConfig
-from msmodelslim.quant.quantizer.activation.minmax import ActMinMaxConfig
-from msmodelslim.quant.quantizer.activation.observer import PerTensorConfig
+from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
 from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer, LINEAR_QUANTIZER_REGISTRY
-from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig, WeightQuantBaseConfig, \
-    WeightQuantMethodConfig, WeightQuantScopeConfig
+from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
 from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
 from msmodelslim.utils.config_map import ConfigMap, ConfigSet
 
@@ -99,17 +96,15 @@ class W8A8QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
 
     a_cfg: ActQuantConfig = Field(
         default=ActQuantConfig(
-            base=ActQuantBaseConfig(),
-            method=ActMinMaxConfig(),
-            scope=PerTensorConfig()
+            method={"type": QuantMethod.MINMAX},
+            scope={"type": QuantScope.PER_TENSOR}
         )
     )
 
     w_cfg: WeightQuantConfig = Field(
         default=WeightQuantConfig(
-            base=WeightQuantBaseConfig(bits=8),
-            method=WeightQuantMethodConfig(type=QuantMethod.MINMAX),
-            scope=WeightQuantScopeConfig(type=QuantScope.PER_CHANNEL)
+            method={"type": QuantMethod.MINMAX},
+            scope={"type": QuantScope.PER_CHANNEL}
         )
     )
 

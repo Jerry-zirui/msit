@@ -14,7 +14,7 @@
 #  limitations under the License.
 
 from abc import ABC, abstractmethod
-from typing import Tuple, Optional
+from typing import Tuple, Optional, final
 
 import torch
 from pydantic import BaseModel
@@ -26,12 +26,13 @@ from msmodelslim.utils.registry import Registry
 
 class ActQuantMethodConfig(BaseModel):
     type: QuantMethod
-    
+
 
 class ActQuantScopeConfig(BaseModel):
     type: QuantScope
 
 
+@final
 class ActQuantBaseConfig(BaseModel):
     bits: int = 8
     signed: bool = True
@@ -39,7 +40,7 @@ class ActQuantBaseConfig(BaseModel):
 
 
 class ActQuantConfig(BaseModel):
-    base: ActQuantBaseConfig
+    base: ActQuantBaseConfig = ActQuantBaseConfig()
     scope: ActQuantScopeConfig
     method: ActQuantMethodConfig
 
@@ -113,7 +114,7 @@ class BaseObserver:
     观察者负责根据指定的统计策略，收集和处理张量数据的统计信息。
     所有具体的观察者实现都应该继承此类并实现抽象方法。
     """
-    
+
     @staticmethod
     def from_act_quant_config(config: ActQuantConfig) -> 'BaseObserver':
         raise NotImplementedError(f"{config.scope.type.value} does not support from_config method.")

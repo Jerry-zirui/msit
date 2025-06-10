@@ -57,6 +57,16 @@ class BaseWeightQuantizer(nn.Module):
         raise NotImplementedError()
 
     @abc.abstractmethod
+    def get_scale_offset(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        """
+        获取量化参数
+        
+        返回:
+            Tuple[torch.Tensor, torch.Tensor]: 量化参数
+        """
+        raise NotImplementedError()
+
+    @abc.abstractmethod
     def forward(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None, x: Optional[torch.Tensor] = None) -> \
             Tuple[torch.Tensor, torch.Tensor]:
         """

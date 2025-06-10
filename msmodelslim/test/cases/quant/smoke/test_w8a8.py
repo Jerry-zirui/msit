@@ -18,18 +18,20 @@ import os
 import tempfile
 import unittest
 
+import pytest
 import torch
 import torch.nn as nn
 from safetensors import safe_open
 
-from msmodelslim.quant.processor.quant.w8a8_dynamic import W8A8DynamicProcessorConfig, W8A8DynamicLinearFakeQuantizer
-from msmodelslim.quant.processor.quant.w8a8_dynamic import W8A8DynamicQuantConfig
+from msmodelslim.quant.processor.quant.w8a8 import W8A8ProcessorConfig, W8A8LinearFakeQuantizer
+from msmodelslim.quant.processor.quant.w8a8 import W8A8QuantConfig
 from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
 from msmodelslim.quant.session.session import quant_model, SessionConfig
 
 
-class TestW8A8DynamicQuantization(unittest.TestCase):
-    """测试W8A8动态量化功能的单元测试类"""
+@pytest.mark.smoke
+class TestW8A8Quantization(unittest.TestCase):
+    """测试W8A8量化功能的单元测试类"""
 
     def setUp(self):
         """测试前的准备工作"""
@@ -42,26 +44,26 @@ class TestW8A8DynamicQuantization(unittest.TestCase):
         self.model = nn.Sequential(
             nn.Linear(10, 20, dtype=torch.float32),
             nn.LayerNorm([20]),
-            nn.Linear(20, 5, dtype=torch.float32, bias=True)
+            nn.Linear(20, 5, dtype=torch.float32)
         )
 
-        # 创建W8A8动态量化配置
-        self.w8a8_dynamic_config = W8A8DynamicQuantConfig()
+        # 创建W8A8量化配置
+        self.w8a8_config = W8A8QuantConfig()
 
-        W8A8DynamicQuantConfig.model_validate(self.w8a8_dynamic_config)
+        W8A8QuantConfig.model_validate(self.w8a8_config)
 
         # 创建会话配置
         self.session_config = SessionConfig(
             processor_cfg_map={
-                "w8a8_dynamic": W8A8DynamicProcessorConfig(
+                "w8a8": W8A8ProcessorConfig(
                     cfg_map={
-                        "*": self.w8a8_dynamic_config
+                        "*": self.w8a8_config
                     }
                 ),
                 "save": SaverProcessorConfig(
                     save_output_path=self.temp_dir,
-                    safetensors_name="w8a8_dynamic_model.safetensors",
-                    json_name="w8a8_dynamic_config.json",
+                    safetensors_name="w8a8_model.safetensors",
+                    json_name="w8a8_config.json",
                     save_type="safe_tensor"
                 )
             },
@@ -79,8 +81,8 @@ class TestW8A8DynamicQuantization(unittest.TestCase):
         pass
         # shutil.rmtree(self.temp_dir)
 
-    def test_w8a8_dynamic_quantization_basic(self):
-        """测试基本的W8A8动态量化功能"""
+    def test_w8a8_quantization_basic(self):
+        """测试基本的W8A8量化功能"""
         # 记录原始模型的权重
         original_weights = []
         for name, module in self.model.named_modules():
@@ -92,34 +94,35 @@ class TestW8A8DynamicQuantization(unittest.TestCase):
 
         # 检查伪量化成功部署
         for name, _ in original_weights:
-            self.assertIsInstance(self.model.get_submodule(name), W8A8DynamicLinearFakeQuantizer)
+            self.assertIsInstance(self.model.get_submodule(name), W8A8LinearFakeQuantizer)
 
         # 检查伪量化推理
-        with self.assertRaises(NotImplementedError):
-            for data in self.session_config.calib_data:
-                self.model(data)
+        for data in self.session_config.calib_data:
+            self.model(data)
 
         # 验证模型文件是否被保存
         import os
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "w8a8_dynamic_model-00001-of-00001.safetensors")))
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "w8a8_dynamic_config.json")))
+        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "w8a8_model-00001-of-00001.safetensors")))
+        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "w8a8_config.json")))
 
         # 检查json内容
-        with open(os.path.join(self.temp_dir, "w8a8_dynamic_config.json"), "r") as f:
+        with open(os.path.join(self.temp_dir, "w8a8_config.json"), "r") as f:
             config_data = json.load(f)
 
         expected_config_data = {
             "model_quant_type": "W8A8",
-            "0.weight": "W8A8_DYNAMIC",
-            "0.weight_scale": "W8A8_DYNAMIC",
-            "0.weight_offset": "W8A8_DYNAMIC",
-            "0.bias": "W8A8_DYNAMIC",
+            "0.weight": "W8A8",
+            "0.input_scale": "W8A8",
+            "0.input_offset": "W8A8",
+            "0.deq_scale": "W8A8",
+            "0.quant_bias": "W8A8",
             "1.weight": "FLOAT",
             "1.bias": "FLOAT",
-            "2.weight": "W8A8_DYNAMIC",
-            "2.weight_scale": "W8A8_DYNAMIC",
-            "2.weight_offset": "W8A8_DYNAMIC",
-            "2.bias": "W8A8_DYNAMIC"
+            "2.weight": "W8A8",
+            "2.input_scale": "W8A8",
+            "2.input_offset": "W8A8",
+            "2.deq_scale": "W8A8",
+            "2.quant_bias": "W8A8"
         }
 
         self.assertEqual(config_data.keys(), expected_config_data.keys())
@@ -129,23 +132,27 @@ class TestW8A8DynamicQuantization(unittest.TestCase):
 
         dtype_check = {
             "[02].weight": torch.int8,
-            "[02].weight_scale": torch.float32,
-            "[02].weight_offset": torch.float32,
+            "[02].input_scale": torch.float32,
+            "[02].input_offset": torch.float32,
+            "[02].deq_scale": torch.float32,
+            "[02].quant_bias": torch.int32
         }
 
         shape_check = {
             "0.weight": (20, 10),
-            "0.weight_scale": (20, 1),
-            "0.weight_offset": (20, 1),
+            "0.input_scale": (1,),
+            "0.input_offset": (1,),
+            "0.deq_scale": (20,),
+            "0.quant_bias": (20,),
             "2.weight": (5, 20),
-            "2.weight_scale": (5, 1),
-            "2.weight_offset": (5, 1),
-            "2.bias": (5,)
+            "2.input_scale": (1,),
+            "2.input_offset": (1,),
+            "2.deq_scale": (5,),
+            "2.quant_bias": (5,)
         }
 
         # 检查safetensor中的tensor数据类型
-        with safe_open(os.path.join(self.temp_dir, "w8a8_dynamic_model-00001-of-00001.safetensors"),
-                       framework="pt") as f:
+        with safe_open(os.path.join(self.temp_dir, "w8a8_model-00001-of-00001.safetensors"), framework="pt") as f:
             for key in f.keys():
                 tensor = f.get_tensor(key)
                 # 根据key的模式匹配对应的dtype

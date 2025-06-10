@@ -19,9 +19,13 @@ from typing import Tuple, Optional
 import torch
 
 from msmodelslim.quant.kia.utils import fake_quantize, init_weight_quant_normal
-from msmodelslim.quant.quantizer.base.const import QuantScope
+from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
 from msmodelslim.quant.quantizer.linear.base import BaseWeightQuantizer
-from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig
+from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, WeightQuantMethodConfig
+
+
+class MinmaxWeightConfig(WeightQuantMethodConfig):
+    type: QuantMethod = QuantMethod.MINMAX
 
 
 class MinMaxWeightQuantizer(BaseWeightQuantizer):
