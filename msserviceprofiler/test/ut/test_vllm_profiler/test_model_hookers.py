@@ -18,9 +18,101 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from msserviceprofiler.vllm_profiler.vllm_profiler_core.model_hookers import (
+    ExecutorBaseExecuteModelHook,
     ModelRunnerExecuteHook,
     ModelForwardHook,
+    SetForwardContextHook,
 )
+
+
+def test_executor_base_init():
+    fake_executor_base = MagicMock()
+    fake_executor_base.execute_model = MagicMock()
+    fake_dist_executor_base = MagicMock()
+    fake_dist_executor_base.execute_model = MagicMock()
+
+    vllm_executor_executor_base = MagicMock(
+        ExecutorBase=fake_executor_base,
+        DistributedExecutorBase=fake_dist_executor_base
+    )
+
+    sys.modules["vllm.executor.executor_base"] = vllm_executor_executor_base
+
+    hooker = ExecutorBaseExecuteModelHook()
+
+    with patch.object(hooker, "do_hook") as mock_do_hook:
+        hooker.init()
+
+        assert mock_do_hook.call_count == 2
+        # Check first call for ExecutorBase
+        hook_points1, profiler_func_maker1 = mock_do_hook.call_args_list[0][0]
+        assert hook_points1 == [fake_executor_base.execute_model]
+        assert callable(profiler_func_maker1)
+        
+        # Check second call for DistributedExecutorBase
+        hook_points2, profiler_func_maker2 = mock_do_hook.call_args_list[1][0]
+        assert hook_points2 == [fake_dist_executor_base.execute_model]
+        assert callable(profiler_func_maker2)
+
+
+def test_executor_base_execute_model_maker():
+    mock_ori_func = MagicMock(return_value="Result")
+
+    mock_this = MagicMock()
+    mock_execute_model_req = MagicMock()
+    
+    # Setup mock sequence group metadata
+    mock_seq_metadata1 = MagicMock()
+    mock_seq_metadata1.request_id = "req1"
+    mock_seq_metadata1.is_prompt = True
+    mock_seq_data1 = MagicMock()
+    mock_seq_data1.get_len.return_value = 10
+    mock_seq_data1.prompt_token_ids = [1, 2, 3]
+    mock_seq_metadata1.seq_data = {"seq1": mock_seq_data1}
+    
+    mock_seq_metadata2 = MagicMock()
+    mock_seq_metadata2.request_id = "req2"
+    mock_seq_metadata2.is_prompt = False
+    mock_seq_data2 = MagicMock()
+    mock_seq_data2.get_len.return_value = 5
+    mock_seq_data2.prompt_token_ids = [1, 2]
+    mock_seq_metadata2.seq_data = {"seq2": mock_seq_data2}
+    
+    mock_execute_model_req.seq_group_metadata_list = [mock_seq_metadata1, mock_seq_metadata2]
+
+    hooker = ExecutorBaseExecuteModelHook()
+    with patch.object(hooker, "do_hook") as mock_do_hook:
+        hooker.init()
+
+        mock_do_hook.assert_called()
+        _, execute_model_maker = mock_do_hook.call_args_list[0][0]
+        execute_model = execute_model_maker(mock_ori_func)
+
+        # Mock Profiler methods
+        with patch('ms_service_profiler.Profiler') as mock_profiler:
+            mock_profiler_instance = MagicMock()
+            mock_profiler.return_value = mock_profiler_instance
+            
+            result = execute_model(mock_this, mock_execute_model_req)
+            
+            # Verify Profiler was called correctly
+            mock_profiler.assert_called_with(Level.INFO)
+            mock_profiler_instance.domain.assert_called_with("ModelExecute")
+            mock_profiler_instance.res.assert_called_with([
+                {"rid": "req1", "iter_size": 7},  # 10 - 3
+                {"rid": "req2", "iter_size": 3}    # 5 - 2
+            ])
+            mock_profiler_instance.attr.assert_any_call("batch_type", "Prefill")
+            mock_profiler_instance.attr.assert_any_call("batch_size", 2)
+            mock_profiler_instance.span_start.assert_called_with("modelExec")
+            mock_profiler_instance.span_end.assert_called_once()
+            
+            # Verify preprocess profiler
+            assert mock_profiler.call_count == 2  # main profiler and preprocess profiler
+            
+            # Verify original function was called
+            mock_ori_func.assert_called_once()
+            assert result == "Result"
 
 
 def test_execute_init():
@@ -113,3 +205,58 @@ def test_begin_forward_maker():
         # 第二次执行，进入profiler逻辑
         result = begin_forward(mock_this, mock_model_input)
         assert result == "SecondResult"
+
+
+def test_set_forward_context_init():
+    fake_forward_context = MagicMock()
+    fake_forward_context.set_forward_context = MagicMock()
+
+    sys.modules["vllm.forward_context"] = fake_forward_context
+
+    hooker = SetForwardContextHook()
+
+    with patch.object(hooker, "do_hook") as mock_do_hook:
+        hooker.init()
+
+        mock_do_hook.assert_called_once()
+        hook_points, profiler_func_maker = mock_do_hook.call_args[0]
+        assert hook_points == [fake_forward_context.set_forward_context]
+        assert callable(profiler_func_maker)
+
+
+def test_set_forward_context_maker():
+    mock_ori_func = MagicMock()
+    mock_context = MagicMock()
+    mock_ori_func.return_value = mock_context
+    
+    # Setup global forward profiler
+    global GLOBAL_FORWARD_PROF
+    original_global = GLOBAL_FORWARD_PROF.copy()
+    
+    try:
+        mock_profiler = MagicMock()
+        GLOBAL_FORWARD_PROF = [mock_profiler]
+        
+        hooker = SetForwardContextHook()
+        with patch.object(hooker, "do_hook") as mock_do_hook:
+            hooker.init()
+            
+            mock_do_hook.assert_called_once()
+            _, set_forward_context_maker = mock_do_hook.call_args[0]
+            set_forward_context = set_forward_context_maker(mock_ori_func)
+            
+            # Test with profiler available
+            with set_forward_context():
+                mock_ori_func.assert_called_once()
+                mock_profiler.span_start.assert_called_with("forward")
+                mock_profiler.span_end.assert_not_called()
+            
+            mock_profiler.span_end.assert_called_once()
+            
+            # Test without profiler available
+            GLOBAL_FORWARD_PROF = []
+            with set_forward_context():
+                pass
+            
+    finally:
+        GLOBAL_FORWARD_PROF = original_global
