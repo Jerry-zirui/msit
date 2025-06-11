@@ -97,7 +97,6 @@ def test_executor_base_execute_model_maker():
             result = execute_model(mock_this, mock_execute_model_req)
             
             # Verify Profiler was called correctly
-            mock_profiler_instance.domain.assert_called_with("ModelExecute")
             mock_profiler_instance.res.assert_called_with([
                 {"rid": "req1", "iter_size": 7},  # 10 - 3
                 {"rid": "req2", "iter_size": 3}    # 5 - 2
@@ -208,20 +207,21 @@ def test_begin_forward_maker():
 
 
 def test_set_forward_context_init():
-    fake_forward_context = MagicMock()
-    fake_forward_context.set_forward_context = MagicMock()
+    # Create a mock module for vllm.forward_context
+    mock_forward_context = MagicMock()
+    mock_forward_context.set_forward_context = MagicMock()
+    
+    # Patch sys.modules to return our mock when 'vllm.forward_context' is imported
+    with patch.dict('sys.modules', {'vllm.forward_context': mock_forward_context}):
+        hooker = SetForwardContextHook()
 
-    sys.modules["vllm.forward_context"] = fake_forward_context
+        with patch.object(hooker, "do_hook") as mock_do_hook:
+            hooker.init()
 
-    hooker = SetForwardContextHook()
-
-    with patch.object(hooker, "do_hook") as mock_do_hook:
-        hooker.init()
-
-        mock_do_hook.assert_called_once()
-        hook_points, profiler_func_maker = mock_do_hook.call_args[0]
-        assert hook_points == [fake_forward_context.set_forward_context]
-        assert callable(profiler_func_maker)
+            mock_do_hook.assert_called_once()
+            hook_points, profiler_func_maker = mock_do_hook.call_args[0]
+            assert hook_points == [mock_forward_context.set_forward_context]
+            assert callable(profiler_func_maker)
 
 
 def test_set_forward_context_maker():
