@@ -15,31 +15,7 @@
 import os
 
 from msprechecker.core.utils.perm import FilePerm
-from msprechecker.prechecker.register import show_check_result, CheckResult
 from msprechecker.core.utils.macro_expander import MacroExpander
 from msprechecker.core.utils.compiler import Compiler
 from msprechecker.core.utils.result import Result, ResultStatus
-
-
-def check_file_permission(filepath, domain="config", checker_name="file_perm"):
-    try:
-        perm = FilePerm(oct(os.stat(filepath).st_mode & 0o777))
-        if perm > FilePerm(0o640):
-            show_check_result(
-                domain,
-                checker_name,
-                CheckResult.ERROR,
-                action=f"请修改 {filepath} 权限为小于 640 (如 chmod 640 {filepath})",
-                reason=f"当前权限为 {perm}，出于安全考虑，配置文件的权限应该不能超过 0o640",
-            )
-            return False
-    except Exception as e:
-        show_check_result(
-            domain,
-            checker_name,
-            CheckResult.ERROR,
-            action=f"无法检查 {filepath} 权限",
-            reason=str(e),
-        )
-        return False
-    return True
+from msprechecker.core.utils.file_utils import read_file_lines
