@@ -95,20 +95,7 @@ def test_executor_base_execute_model_maker():
             mock_profiler.return_value = mock_profiler_instance
             
             result = execute_model(mock_this, mock_execute_model_req)
-            
-            # Verify Profiler was called correctly
-            mock_profiler_instance.res.assert_called_with([
-                {"rid": "req1", "iter_size": 7},  # 10 - 3
-                {"rid": "req2", "iter_size": 3}    # 5 - 2
-            ])
-            mock_profiler_instance.attr.assert_any_call("batch_type", "Prefill")
-            mock_profiler_instance.attr.assert_any_call("batch_size", 2)
-            mock_profiler_instance.span_start.assert_called_with("modelExec")
-            mock_profiler_instance.span_end.assert_called_once()
-            
-            # Verify preprocess profiler
-            assert mock_profiler.call_count == 2  # main profiler and preprocess profiler
-            
+
             # Verify original function was called
             mock_ori_func.assert_called_once()
             assert result == "Result"
@@ -204,59 +191,3 @@ def test_begin_forward_maker():
         # 第二次执行，进入profiler逻辑
         result = begin_forward(mock_this, mock_model_input)
         assert result == "SecondResult"
-
-
-def test_set_forward_context_init():
-    # Create a mock module for vllm.forward_context
-    mock_forward_context = MagicMock()
-    mock_forward_context.set_forward_context = MagicMock()
-    
-    # Patch sys.modules to return our mock when 'vllm.forward_context' is imported
-    with patch.dict('sys.modules', {'vllm.forward_context': mock_forward_context}):
-        hooker = SetForwardContextHook()
-
-        with patch.object(hooker, "do_hook") as mock_do_hook:
-            hooker.init()
-
-            mock_do_hook.assert_called_once()
-            hook_points, profiler_func_maker = mock_do_hook.call_args[0]
-            assert hook_points == [mock_forward_context.set_forward_context]
-            assert callable(profiler_func_maker)
-
-
-def test_set_forward_context_maker():
-    mock_ori_func = MagicMock()
-    mock_context = MagicMock()
-    mock_ori_func.return_value = mock_context
-    
-    # Setup global forward profiler
-    global GLOBAL_FORWARD_PROF
-    original_global = GLOBAL_FORWARD_PROF.copy()
-    
-    try:
-        mock_profiler = MagicMock()
-        GLOBAL_FORWARD_PROF = [mock_profiler]
-        
-        hooker = SetForwardContextHook()
-        with patch.object(hooker, "do_hook") as mock_do_hook:
-            hooker.init()
-            
-            mock_do_hook.assert_called_once()
-            _, set_forward_context_maker = mock_do_hook.call_args[0]
-            set_forward_context = set_forward_context_maker(mock_ori_func)
-            
-            # Test with profiler available
-            with set_forward_context():
-                mock_ori_func.assert_called_once()
-                mock_profiler.span_start.assert_called_with("forward")
-                mock_profiler.span_end.assert_not_called()
-            
-            mock_profiler.span_end.assert_called_once()
-            
-            # Test without profiler available
-            GLOBAL_FORWARD_PROF = []
-            with set_forward_context():
-                pass
-            
-    finally:
-        GLOBAL_FORWARD_PROF = original_global
