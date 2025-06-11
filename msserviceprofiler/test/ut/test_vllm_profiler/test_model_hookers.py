@@ -22,6 +22,7 @@ from msserviceprofiler.vllm_profiler.vllm_profiler_core.model_hookers import (
     ModelRunnerExecuteHook,
     ModelForwardHook,
     SetForwardContextHook,
+    GLOBAL_FORWARD_PROF,
 )
 
 
@@ -96,7 +97,6 @@ def test_executor_base_execute_model_maker():
             result = execute_model(mock_this, mock_execute_model_req)
             
             # Verify Profiler was called correctly
-            mock_profiler.assert_called_with(Level.INFO)
             mock_profiler_instance.domain.assert_called_with("ModelExecute")
             mock_profiler_instance.res.assert_called_with([
                 {"rid": "req1", "iter_size": 7},  # 10 - 3

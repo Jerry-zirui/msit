@@ -3,19 +3,19 @@ from unittest.mock import patch, MagicMock
 
 class TestInitPy(unittest.TestCase):
 
-    @patch('vllm_profiler.vllm_profiler_core.model_hookers.model_hookers', [])
-    @patch('vllm_profiler.vllm_profiler_core.batch_hookers.batch_hookers', [])
-    @patch('vllm_profiler.vllm_profiler_core.kvcache_hookers.kvcache_hookers', [])
-    @patch('vllm_profiler.vllm_profiler_core.request_hookers.request_hookers', [])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.model_hookers.model_hookers', [])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.batch_hookers.batch_hookers', [])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.kvcache_hookers.kvcache_hookers', [])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.request_hookers.request_hookers', [])
     def test_empty_hookers(self, *_):
         # Import after patching to get empty lists
-        from vllm_profiler.vllm_profiler_0_8_4 import all_hookers
+        from msserviceprofiler.vllm_profiler.vllm_profiler_0_8_4 import all_hookers
         self.assertEqual(len(all_hookers), 0)
 
-    @patch('vllm_profiler.vllm_profiler_core.model_hookers.model_hookers', [MagicMock()])
-    @patch('vllm_profiler.vllm_profiler_core.batch_hookers.batch_hookers', [MagicMock()])
-    @patch('vllm_profiler.vllm_profiler_core.kvcache_hookers.kvcache_hookers', [MagicMock()])
-    @patch('vllm_profiler.vllm_profiler_core.request_hookers.request_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.model_hookers.model_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.batch_hookers.batch_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.kvcache_hookers.kvcache_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.request_hookers.request_hookers', [MagicMock()])
     def test_hooker_initialization(self, *_):
         # Setup mock hookers
         mock_hookers = []
@@ -38,10 +38,10 @@ class TestInitPy(unittest.TestCase):
             mock_instance.support_version.assert_called_once_with("0.8.4")
             mock_instance.init.assert_called_once()
 
-    @patch('vllm_profiler.vllm_profiler_core.model_hookers.model_hookers', [MagicMock()])
-    @patch('vllm_profiler.vllm_profiler_core.batch_hookers.batch_hookers', [MagicMock()])
-    @patch('vllm_profiler.vllm_profiler_core.kvcache_hookers.kvcache_hookers', [MagicMock()])
-    @patch('vllm_profiler.vllm_profiler_core.request_hookers.request_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.model_hookers.model_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.batch_hookers.batch_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.kvcache_hookers.kvcache_hookers', [MagicMock()])
+    @patch('msserviceprofiler.vllm_profiler.vllm_profiler_core.request_hookers.request_hookers', [MagicMock()])
     def test_unsupported_version(self, *_):
         # Setup one hooker to not support the version
         mock_hooker = MagicMock()
@@ -49,7 +49,7 @@ class TestInitPy(unittest.TestCase):
         self.patch_kvcache_hookers.start()[0][0] = mock_hooker
 
         # Import after patching
-        from vllm_profiler.vllm_profiler_0_8_4 import all_hookers
+        from msserviceprofiler.vllm_profiler.vllm_profiler_0_8_4 import all_hookers
 
         # Verify init wasn't called for unsupported version
         mock_instance = mock_hooker.return_value
