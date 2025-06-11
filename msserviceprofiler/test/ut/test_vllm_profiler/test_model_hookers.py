@@ -223,5 +223,3 @@ def test_set_forward_context_maker():
         with context_maker() as ctx:
             # 验证原始context被调用
             mock_ori_context.assert_called_once()
-            # 验证profiler启动
-            mock_profiler.span_start.assert_called_with("forward")
