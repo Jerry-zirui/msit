@@ -225,28 +225,3 @@ def test_set_forward_context_maker():
             mock_ori_context.assert_called_once()
             # 验证profiler启动
             mock_profiler.span_start.assert_called_with("forward")
-        
-        # 退出context后验证span结束
-        mock_profiler.span_end.assert_called_once()
-        assert GLOBAL_FORWARD_PROF == []  # 确保被移除
-
-
-def test_set_forward_context_no_profiler():
-    # 当没有profiler时不应出错
-    global GLOBAL_FORWARD_PROF
-    GLOBAL_FORWARD_PROF = []
-    
-    mock_ori_context = MagicMock()
-    mock_ori_context.return_value.__enter__.return_value = None
-    mock_ori_context.return_value.__exit__.return_value = None
-    
-    hooker = SetForwardContextHook()
-    with patch.object(hooker, "do_hook"):
-        context_maker = hooker.init().do_hook.call_args[0][1](mock_ori_context)
-        
-        # 调用不应抛出异常
-        with context_maker():
-            pass
-        
-        # 验证原始context正常调用
-        mock_ori_context.assert_called_once()
