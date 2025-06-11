@@ -191,3 +191,62 @@ def test_begin_forward_maker():
         # 第二次执行，进入profiler逻辑
         result = begin_forward(mock_this, mock_model_input)
         assert result == "SecondResult"
+
+def test_set_forward_context_init():
+    sys.modules["vllm"] = MagicMock(forward_context=MagicMock())
+    
+    hooker = SetForwardContextHook()
+    with patch.object(hooker, "do_hook") as mock_do_hook:
+        hooker.init()
+        
+        mock_do_hook.assert_called_once()
+        hook_point, context_maker = mock_do_hook.call_args[0]
+        assert hook_point == [sys.modules["vllm"].forward_context.set_forward_context]
+        assert callable(context_maker)
+
+
+def test_set_forward_context_maker():
+    # 准备全局变量
+    global GLOBAL_FORWARD_PROF
+    GLOBAL_FORWARD_PROF = [mock_profiler := MagicMock()]
+    
+    mock_ori_context = MagicMock()
+    mock_ori_context.return_value.__enter__.return_value = None
+    mock_ori_context.return_value.__exit__.return_value = None
+    
+    hooker = SetForwardContextHook()
+    with patch.object(hooker, "do_hook") as mock_do_hook:
+        hooker.init()
+        context_maker = mock_do_hook.call_args[0][1](mock_ori_context)
+        
+        # 调用context manager
+        with context_maker() as ctx:
+            # 验证原始context被调用
+            mock_ori_context.assert_called_once()
+            # 验证profiler启动
+            mock_profiler.span_start.assert_called_with("forward")
+        
+        # 退出context后验证span结束
+        mock_profiler.span_end.assert_called_once()
+        assert GLOBAL_FORWARD_PROF == []  # 确保被移除
+
+
+def test_set_forward_context_no_profiler():
+    # 当没有profiler时不应出错
+    global GLOBAL_FORWARD_PROF
+    GLOBAL_FORWARD_PROF = []
+    
+    mock_ori_context = MagicMock()
+    mock_ori_context.return_value.__enter__.return_value = None
+    mock_ori_context.return_value.__exit__.return_value = None
+    
+    hooker = SetForwardContextHook()
+    with patch.object(hooker, "do_hook"):
+        context_maker = hooker.init().do_hook.call_args[0][1](mock_ori_context)
+        
+        # 调用不应抛出异常
+        with context_maker():
+            pass
+        
+        # 验证原始context正常调用
+        mock_ori_context.assert_called_once()
