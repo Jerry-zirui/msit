@@ -192,6 +192,7 @@ def test_begin_forward_maker():
         result = begin_forward(mock_this, mock_model_input)
         assert result == "SecondResult"
 
+
 def test_set_forward_context_init():
     sys.modules["vllm"] = MagicMock(forward_context=MagicMock())
     
@@ -208,7 +209,7 @@ def test_set_forward_context_init():
 def test_set_forward_context_maker():
     # 准备全局变量
     global GLOBAL_FORWARD_PROF
-    GLOBAL_FORWARD_PROF = [mock_profiler := MagicMock()]
+    GLOBAL_FORWARD_PROF = [MagicMock()]
     
     mock_ori_context = MagicMock()
     mock_ori_context.return_value.__enter__.return_value = None
