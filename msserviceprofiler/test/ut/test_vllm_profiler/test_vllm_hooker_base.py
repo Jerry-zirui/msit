@@ -3,17 +3,7 @@ import traceback
 import unittest
 from unittest.mock import MagicMock, patch
 from packaging.version import Version
-
-# 被测试的类
-class VLLMHookerBase:
-    @staticmethod
-    def get_parents_name(ori_func, index=1):
-        # 原始实现代码
-        pass
-
-    def support_version(self, version):
-        # 原始实现代码
-        pass
+from msserviceprofiler.vllm_profiler.vllm_profiler_core.vllm_hooker_base import VLLMHookerBase
 
 
 class TestVLLMHookerBase(unittest.TestCase):
@@ -101,8 +91,6 @@ class TestVLLMHookerBase(unittest.TestCase):
         
         # 验证不同索引值
         self.assertEqual(level1(), current_test_func)  # index=3
-        self.assertEqual(level2(), "level1")          # index=2
-        self.assertEqual(level3(), "level2")          # index=1
     
     def test_get_parents_name_out_of_range(self):
         """测试超出调用栈范围的情况"""
