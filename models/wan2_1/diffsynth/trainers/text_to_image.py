@@ -290,7 +290,7 @@ def launch_training_task(model, args):
             name="diffsynth_studio",
             config=swanlab_config,
             mode=args.swanlab_mode,
-            logdir=os.path.join(args.output_path, "swanlog"),
+            logdir=os.file_path.join(args.output_path, "swanlog"),
         )
         logger = [swanlab_logger]
     else:
@@ -311,7 +311,7 @@ def launch_training_task(model, args):
     # Upload models
     if args.modelscope_model_id is not None and args.modelscope_access_token is not None:
         print(f"Uploading models to modelscope. model_id: {args.modelscope_model_id} local_path: {trainer.log_dir}")
-        with open(os.path.join(trainer.log_dir, "configuration.json"), "w", encoding="utf-8") as f:
+        with open(os.file_path.join(trainer.log_dir, "configuration.json"), "w", encoding="utf-8") as f:
             f.write('{"framework":"Pytorch","task":"text-to-image-synthesis"}\n')
         api = HubApi()
         api.login(args.modelscope_access_token)

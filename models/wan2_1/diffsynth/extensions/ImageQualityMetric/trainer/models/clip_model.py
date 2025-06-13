@@ -101,7 +101,7 @@ class CLIPModel(nn.Module):
         if config_file is None:
             self.model = XCLIPModel.from_pretrained(ckpt)
         else:
-            with open(os.path.join(ckpt, "config.json"), "r", encoding="utf-8") as f:
+            with open(os.file_path.join(ckpt, "config.json"), "r", encoding="utf-8") as f:
                 config = json.load(f)
             config = CLIPConfig(**config)
             self.model = XCLIPModel._from_config(config)

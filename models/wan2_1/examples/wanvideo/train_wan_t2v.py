@@ -21,7 +21,7 @@ if is_npu_available():
 class TextVideoDataset(torch.utils.data.Dataset):
     def __init__(self, base_path, metadata_path, max_num_frames=81, frame_interval=1, num_frames=81, height=480, width=832):
         metadata = pd.read_csv(metadata_path)
-        self.path = [os.path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
+        self.path = [os.file_path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
         self.text = metadata["text"].to_list()
         
         self.max_num_frames = max_num_frames
@@ -131,9 +131,9 @@ class LightningModelForDataProcess(pl.LightningModule):
 class TensorDataset(torch.utils.data.Dataset):
     def __init__(self, base_path, metadata_path, steps_per_epoch):
         metadata = pd.read_csv(metadata_path)
-        self.path = [os.path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
+        self.path = [os.file_path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
         print(len(self.path), "videos in metadata.")
-        self.path = [i + ".tensors.pth" for i in self.path if os.path.exists(i + ".tensors.pth")]
+        self.path = [i + ".tensors.pth" for i in self.path if os.file_path.exists(i + ".tensors.pth")]
         print(len(self.path), "tensors cached in metadata.")
         assert len(self.path) > 0
         
@@ -164,7 +164,7 @@ class LightningModelForTrain(pl.LightningModule):
     ):
         super().__init__()
         model_manager = ModelManager(torch_dtype=torch.bfloat16, device="cpu")
-        if os.path.isfile(dit_path):
+        if os.file_path.isfile(dit_path):
             model_manager.load_models([dit_path])
         else:
             dit_path = dit_path.split(",")
@@ -469,7 +469,7 @@ def parse_args():
 def data_process(args):
     dataset = TextVideoDataset(
         args.dataset_path,
-        os.path.join(args.dataset_path, "metadata.csv"),
+        os.file_path.join(args.dataset_path, "metadata.csv"),
         max_num_frames=args.num_frames,
         frame_interval=1,
         num_frames=args.num_frames,
@@ -500,7 +500,7 @@ def data_process(args):
 def train(args):
     dataset = TensorDataset(
         args.dataset_path,
-        os.path.join(args.dataset_path, "metadata.csv"),
+        os.file_path.join(args.dataset_path, "metadata.csv"),
         steps_per_epoch=args.steps_per_epoch,
     )
     dataloader = torch.utils.data.DataLoader(
@@ -530,7 +530,7 @@ def train(args):
             name="wan",
             config=swanlab_config,
             mode=args.swanlab_mode,
-            logdir=os.path.join(args.output_path, "swanlog"),
+            logdir=os.file_path.join(args.output_path, "swanlog"),
         )
         logger = [swanlab_logger]
     else:

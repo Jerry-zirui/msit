@@ -30,11 +30,11 @@ class I2VDataset(torch.utils.data.Dataset):
 
         if metadata_path.rsplit(".")[-1] == "json":
             metadata = pd.read_json(metadata_path)
-            self.path = [os.path.join(base_path, file_path) for file_path in metadata["path"]]
+            self.path = [os.file_path.join(base_path, file_path) for file_path in metadata["path"]]
             self.text = metadata["cap"].to_list()
         elif metadata_path.rsplit(".")[-1] == "csv":
             metadata = pd.read_csv(metadata_path)
-            self.path = [os.path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
+            self.path = [os.file_path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
             self.text = metadata["text"].to_list()
         else:
             raise ValueError("Only support metadata in json or csv format")
@@ -145,15 +145,15 @@ class TensorDataset(torch.utils.data.Dataset):
     def __init__(self, base_path, metadata_path, steps_per_epoch):
         if metadata_path.rsplit(".")[-1] == "json":
             metadata = pd.read_json(metadata_path)
-            self.path = [os.path.join(base_path, file_name) for file_name in metadata["path"]]
+            self.path = [os.file_path.join(base_path, file_name) for file_name in metadata["path"]]
         elif metadata_path.rsplit(".")[-1] == "csv":
             metadata = pd.read_csv(metadata_path)
-            self.path = [os.path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
+            self.path = [os.file_path.join(base_path, "train", file_name) for file_name in metadata["file_name"]]
         else:
             raise ValueError("Only support metadata in json or csv format")
 
         print(len(self.path), "videos in metadata.")
-        self.path = [i + ".tensors.pth" for i in self.path if os.path.exists(i + ".tensors.pth")]
+        self.path = [i + ".tensors.pth" for i in self.path if os.file_path.exists(i + ".tensors.pth")]
         print(len(self.path), "tensors cached in metadata.")
         assert len(self.path) > 0
 
@@ -176,7 +176,7 @@ class LightningModelForTrain(pl.LightningModule):
                  use_gradient_checkpointing=True):
         super().__init__()
         model_manager = ModelManager(torch_dtype=torch.bfloat16, device="cpu")
-        if os.path.isfile(dit_path):
+        if os.file_path.isfile(dit_path):
             model_manager.load_models([dit_path])
         else:
             # 将 dit_path 从字符串解析为 Python 列表
@@ -478,7 +478,7 @@ def parse_args():
 def data_process(args):
     dataset = I2VDataset(
         args.dataset_path,
-        os.path.join(args.dataset_path, args.metadata_name),
+        os.file_path.join(args.dataset_path, args.metadata_name),
         max_num_frames=args.num_frames,
         frame_interval=1,
         num_frames=args.num_frames,
@@ -591,7 +591,7 @@ def train(args):
 
     dataset = TensorDataset(
         args.dataset_path,
-        os.path.join(args.dataset_path, args.metadata_name),
+        os.file_path.join(args.dataset_path, args.metadata_name),
         steps_per_epoch=args.steps_per_epoch,
     )
     cp_sp_parallelism_sampler = DistributedSequenceParallelismSampler(dataset, \

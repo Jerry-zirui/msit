@@ -27,7 +27,7 @@ class SDVideoPipelineRunner:
         textual_inversion_paths = []
         for file_name in os.listdir(textual_inversion_folder):
             if file_name.endswith(".pt") or file_name.endswith(".bin") or file_name.endswith(".pth") or file_name.endswith(".safetensors"):
-                textual_inversion_paths.append(os.path.join(textual_inversion_folder, file_name))
+                textual_inversion_paths.append(os.file_path.join(textual_inversion_folder, file_name))
         pipe.prompter.load_textual_inversions(textual_inversion_paths)
         return model_manager, pipe
     
@@ -71,11 +71,11 @@ class SDVideoPipelineRunner:
 
     def save_output(self, video, output_folder, fps, config):
         os.makedirs(output_folder, exist_ok=True)
-        save_frames(video, os.path.join(output_folder, "frames"))
-        save_video(video, os.path.join(output_folder, "video.mp4"), fps=fps)
+        save_frames(video, os.file_path.join(output_folder, "frames"))
+        save_video(video, os.file_path.join(output_folder, "video.mp4"), fps=fps)
         config["pipeline"]["pipeline_inputs"]["input_frames"] = []
         config["pipeline"]["pipeline_inputs"]["controlnet_frames"] = []
-        with open(os.path.join(output_folder, "config.json"), 'w') as file:
+        with open(os.file_path.join(output_folder, "config.json"), 'w') as file:
             json.dump(config, file, indent=4)
 
 
@@ -101,5 +101,5 @@ class SDVideoPipelineRunner:
         self.save_output(output_video, config["data"]["output_folder"], config["data"]["fps"], config)
         if self.in_streamlit: st.markdown("Saving videos ... done!")
         if self.in_streamlit: st.markdown("Finished!")
-        video_file = open(os.path.join(os.path.join(config["data"]["output_folder"], "video.mp4")), 'rb')
+        video_file = open(os.file_path.join(os.file_path.join(config["data"]["output_folder"], "video.mp4")), 'rb')
         if self.in_streamlit: st.video(video_file.read())

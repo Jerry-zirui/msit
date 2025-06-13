@@ -362,18 +362,18 @@ class OmniGenOriginalModel(nn.Module):
     
     @classmethod
     def from_pretrained(cls, model_name):
-        if not os.path.exists(model_name):
+        if not os.file_path.exists(model_name):
             cache_folder = os.getenv('HF_HUB_CACHE')
             model_name = snapshot_download(repo_id=model_name,
                                            cache_dir=cache_folder,
                                            ignore_patterns=['flax_model.msgpack', 'rust_model.ot', 'tf_model.h5'])
         config = Phi3Config.from_pretrained(model_name)
         model = cls(config)
-        if os.path.exists(os.path.join(model_name, 'model.safetensors')):
+        if os.file_path.exists(os.file_path.join(model_name, 'model.safetensors')):
             print("Loading safetensors")
-            ckpt = load_file(os.path.join(model_name, 'model.safetensors'))
+            ckpt = load_file(os.file_path.join(model_name, 'model.safetensors'))
         else:
-            ckpt = torch.load(os.path.join(model_name, 'model.pt'), map_location='cpu')
+            ckpt = torch.load(os.file_path.join(model_name, 'model.pt'), map_location='cpu')
         model.load_state_dict(ckpt)
         return model
 

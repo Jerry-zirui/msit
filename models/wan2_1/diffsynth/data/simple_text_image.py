@@ -8,8 +8,8 @@ from PIL import Image
 class TextImageDataset(torch.utils.data.Dataset):
     def __init__(self, dataset_path, steps_per_epoch=10000, height=1024, width=1024, center_crop=True, random_flip=False):
         self.steps_per_epoch = steps_per_epoch
-        metadata = pd.read_csv(os.path.join(dataset_path, "train/metadata.csv"))
-        self.path = [os.path.join(dataset_path, "train", file_name) for file_name in metadata["file_name"]]
+        metadata = pd.read_csv(os.file_path.join(dataset_path, "train/metadata.csv"))
+        self.path = [os.file_path.join(dataset_path, "train", file_name) for file_name in metadata["file_name"]]
         self.text = metadata["text"].to_list()
         self.height = height
         self.width = width

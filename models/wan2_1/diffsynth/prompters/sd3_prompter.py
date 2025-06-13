@@ -13,14 +13,14 @@ class SD3Prompter(BasePrompter):
         tokenizer_3_path=None
     ):
         if tokenizer_1_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_1_path = os.path.join(base_path, "tokenizer_configs/stable_diffusion_3/tokenizer_1")
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_1_path = os.file_path.join(base_path, "tokenizer_configs/stable_diffusion_3/tokenizer_1")
         if tokenizer_2_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_2_path = os.path.join(base_path, "tokenizer_configs/stable_diffusion_3/tokenizer_2")
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_2_path = os.file_path.join(base_path, "tokenizer_configs/stable_diffusion_3/tokenizer_2")
         if tokenizer_3_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_3_path = os.path.join(base_path, "tokenizer_configs/stable_diffusion_3/tokenizer_3")
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_3_path = os.file_path.join(base_path, "tokenizer_configs/stable_diffusion_3/tokenizer_3")
         super().__init__()
         self.tokenizer_1 = CLIPTokenizer.from_pretrained(tokenizer_1_path)
         self.tokenizer_2 = CLIPTokenizer.from_pretrained(tokenizer_2_path)

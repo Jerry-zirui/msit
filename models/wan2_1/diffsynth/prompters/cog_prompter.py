@@ -10,8 +10,8 @@ class CogPrompter(BasePrompter):
         tokenizer_path=None
     ):
         if tokenizer_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_path = os.path.join(base_path, "tokenizer_configs/cog/tokenizer")
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_path = os.file_path.join(base_path, "tokenizer_configs/cog/tokenizer")
         super().__init__()
         self.tokenizer = T5TokenizerFast.from_pretrained(tokenizer_path)
         self.text_encoder: FluxTextEncoder2 = None

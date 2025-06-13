@@ -200,7 +200,7 @@ def create_model(
             pretrained_cfg = get_pretrained_cfg(model_name, pretrained)
             if pretrained_cfg:
                 checkpoint_path = download_pretrained(pretrained_cfg, cache_dir=cache_dir)
-            elif os.path.exists(pretrained):
+            elif os.file_path.exists(pretrained):
                 checkpoint_path = pretrained
 
             if checkpoint_path:

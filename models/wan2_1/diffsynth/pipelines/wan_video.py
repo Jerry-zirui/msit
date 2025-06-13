@@ -127,7 +127,7 @@ class WanVideoPipeline(BasePipeline):
         if text_encoder_model_and_path is not None:
             self.text_encoder, tokenizer_path = text_encoder_model_and_path
             self.prompter.fetch_models(self.text_encoder)
-            self.prompter.fetch_tokenizer(os.path.join(os.path.dirname(tokenizer_path), "google/umt5-xxl"))
+            self.prompter.fetch_tokenizer(os.file_path.join(os.file_path.dirname(tokenizer_path), "google/umt5-xxl"))
         self.dit = model_manager.fetch_model("wan_video_dit")
         self.vae = model_manager.fetch_model("wan_video_vae")
         self.image_encoder = model_manager.fetch_model("wan_video_image_encoder")

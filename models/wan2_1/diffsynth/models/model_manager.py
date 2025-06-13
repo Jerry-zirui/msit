@@ -160,7 +160,7 @@ class ModelDetectorFromSingleFile:
 
 
     def match(self, file_path="", state_dict={}):
-        if isinstance(file_path, str) and os.path.isdir(file_path):
+        if isinstance(file_path, str) and os.file_path.isdir(file_path):
             return False
         if len(state_dict) == 0:
             state_dict = load_state_dict(file_path)
@@ -202,7 +202,7 @@ class ModelDetectorFromSplitedSingleFile(ModelDetectorFromSingleFile):
 
 
     def match(self, file_path="", state_dict={}):
-        if isinstance(file_path, str) and os.path.isdir(file_path):
+        if isinstance(file_path, str) and os.file_path.isdir(file_path):
             return False
         if len(state_dict) == 0:
             state_dict = load_state_dict(file_path)
@@ -245,12 +245,12 @@ class ModelDetectorFromHuggingfaceFolder:
 
 
     def match(self, file_path="", state_dict={}):
-        if not isinstance(file_path, str) or os.path.isfile(file_path):
+        if not isinstance(file_path, str) or os.file_path.isfile(file_path):
             return False
         file_list = os.listdir(file_path)
         if "config.json" not in file_list:
             return False
-        with open(os.path.join(file_path, "config.json"), "r") as f:
+        with open(os.file_path.join(file_path, "config.json"), "r") as f:
             config = json.load(f)
         if "architectures" not in config and "_class_name" not in config:
             return False
@@ -258,7 +258,7 @@ class ModelDetectorFromHuggingfaceFolder:
 
 
     def load(self, file_path="", state_dict={}, device="cuda", torch_dtype=torch.float16, **kwargs):
-        with open(os.path.join(file_path, "config.json"), "r") as f:
+        with open(os.file_path.join(file_path, "config.json"), "r") as f:
             config = json.load(f)
         loaded_model_names, loaded_models = [], []
         architectures = config["architectures"] if "architectures" in config else [config["_class_name"]]
@@ -286,7 +286,7 @@ class ModelDetectorFromPatchedSingleFile:
 
 
     def match(self, file_path="", state_dict={}):
-        if not isinstance(file_path, str) or os.path.isdir(file_path):
+        if not isinstance(file_path, str) or os.file_path.isdir(file_path):
             return False
         if len(state_dict) == 0:
             state_dict = load_state_dict(file_path)
@@ -396,7 +396,7 @@ class ModelManager:
             state_dict = {}
             for path in file_path:
                 state_dict.update(load_state_dict(path))
-        elif os.path.isfile(file_path):
+        elif os.file_path.isfile(file_path):
             state_dict = load_state_dict(file_path)
         else:
             state_dict = None

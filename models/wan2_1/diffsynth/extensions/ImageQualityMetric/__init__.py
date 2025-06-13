@@ -137,7 +137,7 @@ def download_preference_model(model_name: preference_model_id, cache_dir="models
     metadata = model_dict[model_name]
     snapshot_download(model_id=metadata["model_id"], allow_file_pattern=metadata["allow_file_pattern"], cache_dir=cache_dir)
     load_path = metadata["load_path"]
-    load_path = {key: os.path.join(cache_dir, metadata["model_id"], path) for key, path in load_path.items()}
+    load_path = {key: os.file_path.join(cache_dir, metadata["model_id"], path) for key, path in load_path.items()}
     return load_path
 
 
