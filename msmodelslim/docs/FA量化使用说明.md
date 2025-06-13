@@ -295,7 +295,7 @@ python3 quant.py
 - **safetensors格式**
 
 当save_type设置为['safe_tensor']时，量化权重会保存为safetensors文件和json描述文件。
-  
+
 - safetensors中储存格式为字典，包含量化权重和量化不修改的浮点权重。其中量化权重的key值为各层Linear的名字加上对应权重的名字，module.weight和module.bias对应anti_fp_norm.npy，weight对应quant_weight.npy，quant_bias对应quant_bias.npy等以此类推。例如Qwen2.5-7B模型的model.layers.0.self_attn.q_proj.deq_scale对应npy格式权重中deq_scale.npy中的model.layers.0.self_attn.q_proj;
 
 ```python
@@ -357,6 +357,7 @@ import torch_npu # 如果需要使用npu进行量化
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from modelslim.pytorch.llm_ptq.anti_outlier import AntiOutlierConfig, AntiOutlier
 from modelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
+from modelslim.utils.safe_utils import SafeGenerator
 from precision_tool.precision_tool import PrecisionTest # precision_tool用于伪量化测精度
 
 SEQ_LEN_OUT = 100
@@ -412,9 +413,7 @@ def get_calib_dataset(tokenizer, calib_list, device=model.device):
     return calib_dataset
 
 entry = "/path/to/calib_dataset" # 此示例中校准数据选取50条左右boolq数据
-with open(entry, 'r') as file:
-    calib_set = json.load(file)
-dataset_calib = get_calib_dataset(tokenizer, calib_set)
+SafeGenerator.load_jsonl(entry)
 """
 4、离群值抑制AntiOutlier(w8a8)
 """
