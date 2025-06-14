@@ -9,7 +9,7 @@
 - [ATB cpp 迁移示例](#atb-cpp-迁移示例)
   - [Transformers QWEN 13B 迁移到 ATB cpp 示例](#transformers-qwen-13b-迁移到-atb-cpp-示例)
   - [ATB cpp 仅生成 python 调用代码](#atb-cpp-仅生成-python-调用代码)
-- [llm 浮点模型 layer 层 cpp 稀疏量化迁移](#llm-浮点模型-layer-层-cpp-稀疏量化迁移)
+- [LLM 浮点模型 layer 层 cpp 稀疏量化迁移](#llm-浮点模型-layer-层-cpp-稀疏量化迁移)
   - [准备](#准备)
   - [Baichuan2 7B 迁移示例](#baichuan2-7b-迁移示例)
 - [输出大模型迁移分析报告](#输出大模型迁移分析报告)
@@ -269,8 +269,8 @@ msit llm transform [-h] -s SOURCE [-atb ATB_MODEL_PATH] [--enable-sparse] [--to-
   ```
 ***
 
-## llm 浮点模型 layer 层 cpp 稀疏量化迁移
-- 由 llm 的浮点模型 layer 层代码，迁移生成稀疏量化 layer 层代码，包括 cpp 文件与 h 文件
+## LLM 浮点模型 layer 层 cpp 稀疏量化迁移
+- 由 LLM 的浮点模型 layer 层代码，迁移生成稀疏量化 layer 层代码，包括 cpp 文件与 h 文件
 
 ### 准备
 - 安装 msit
