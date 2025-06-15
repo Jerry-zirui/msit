@@ -79,7 +79,7 @@ json描述文件内部储存格式为python的字典 dict，字典的key值为�
 
 
 ## W8A16量化  
-量化工具对于每个量化的Linear生成3个参数，参数名称为：`weight`、`weight_scale`、`weight_offset`，在safetensors权重文件中，完整的权重名称为Lienar层的名称+参数名称，例如ChatGLM2-6B量化权重中，`"transformer.encoder.layers.0.self_attention.query_key_value.weight_scale"`，`"transformer.encoder.layers.0.self_attention.query_key_value"`为Linear层的名称，`"weight_scale"`为参数的名称
+量化工具对于每个量化的Linear生成3个参数，参数名称为：`weight`、`weight_scale`、`weight_offset`，在safetensors权重文件中，完整的权重名称为Linear层的名称+参数名称，例如ChatGLM2-6B量化权重中，`"transformer.encoder.layers.0.self_attention.query_key_value.weight_scale"`，`"transformer.encoder.layers.0.self_attention.query_key_value"`为Linear层的名称，`"weight_scale"`为参数的名称
 
 ### 权重说明
 `weight`为量化后的int8的权重，数据类型为torch.Tensor，dtype为torch.int8，shape和原始浮点的shape一致，记为n, k = weight.shape，k为hidden_size  
@@ -100,7 +100,7 @@ deq_weight = ((weight - weight_offset) * weight_scale).reshape((n, k))
 ```
 **注意** npu量化算子计算时实际的逻辑为(weight + weight_offset) * weight_scale，昇腾推理框架在加载量化权重时进行了取负操作
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.weight_process，请根据开源权重的反量化公式和msmdoelslim工具的反量化公式进行相应修改
+代码实现可以参考demo样例MSModelSlimWeightProcessor.weight_process，请根据开源权重的反量化公式和msmodelslim工具的反量化公式进行相应修改
 
 
 ## W8A8, W8A8S量化
@@ -121,7 +121,7 @@ output_quant = input_quant * weight + quant_bias
 output_dequant = output_quant * deq_scale  
 ```
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.weight_activation_process，请根据开源权重的计算公式和msmdoelslim工具的计算公式进行相应修改
+代码实现可以参考demo样例MSModelSlimWeightProcessor.weight_activation_process，请根据开源权重的计算公式和msmodelslim工具的计算公式进行相应修改
 
 ## smooth quant
 msmodelslim量化工具使用smooth quant后，对于每个norm层，生成2个参数，module.weight和module.bias。完整的权重名称为norm层的名称+参数名称，例如ChatGLM2-6B量化权重中，`"transformer.encoder.layers.0.input_layernorm.module.weight"`，`"transformer.encoder.layers.0.input_layernorm"`为norm层的名称，`"module.weight"`为量化参数名称
@@ -133,7 +133,7 @@ msmodelslim量化工具集成的smooth quant算法针对norm层后的Linear层�
  
 为了适配几种特殊的回退情况，msmodelslim生成的smooth quant权重中还包含原始浮点权重norm层的权重，norm.weight。如果开源量化权重不涉及回退场景，设置为None即可
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.anti_outlier_process，请根据开源权重的设计方案和msmdoelslim工具的设计方案进行相应修改
+代码实现可以参考demo样例MSModelSlimWeightProcessor.anti_outlier_process，请根据开源权重的设计方案和msmodelslim工具的设计方案进行相应修改
 
 
 ## KV Cache量化
@@ -154,4 +154,4 @@ cache_int = cache_fp / cache_scale + cache_offset
 cache_deq = (cache_int - cache_offset) * cache_scale
 ```
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.kv_cache_process，请根据开源权重的计算公式和msmdoelslim工具的计算公式进行相应修改
+代码实现可以参考demo样例MSModelSlimWeightProcessor.kv_cache_process，请根据开源权重的计算公式和msmodelslim工具的计算公式进行相应修改

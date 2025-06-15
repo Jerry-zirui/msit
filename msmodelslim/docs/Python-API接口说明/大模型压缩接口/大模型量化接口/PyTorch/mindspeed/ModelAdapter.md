@@ -1,7 +1,7 @@
 ## ModelAdapter
 
 ### 功能说明
-mindspeed的模型适配器，将mindspeed-LLM模型转化为modelslim可以量化的LLM模型。
+Mindspeed的模型适配器，将Mindspeed-LLM模型转化为modelslim可以量化的LLM模型。
 
 ### 函数原型
 ```python

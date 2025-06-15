@@ -76,7 +76,7 @@ python ms_to_vllm.py --model {weighted_safetensors_path} --json {weighted_json_p
     target_tool，可选参数，string类型，可选值[awq, gptq], 默认值为awq，表示转换的目标工具为AutoAWQ
 
 使用示例：
-首先将权重转换脚本拷贝到量化权重目录下，然后在该目录下执行如下命令，最终在该目录下生成转换后的权重脚本文件res.safetensors：
+首先将权重转换脚本拷贝到量化权重目录下，然后在该目录下执行如下命令，最终在该目录下生成转换后的权重文件res.safetensors：
 python ms_to_vllm.py --model ./quant_model_weight_w4a16.safetensors  --json ./quant_model_description_w4a16.json  --save_path res.safetensors --target_tool awq 
 
 ```
