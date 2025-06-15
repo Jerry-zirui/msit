@@ -17,7 +17,7 @@ msModelSlim工具支持API方式的蒸馏调优。蒸馏调优时，用户只需
 from msmodelslim.common.knowledge_distill.knowledge_distill import KnowledgeDistillConfig, get_distill_model
 ```
 
-3. （可选）调整日志输出等级，启动调优任务后，将打屏显示蒸馏调优的日志信息。
+3. （可选）调整日志输出等级，启动调优任务后，将打印显示蒸馏调优的日志信息。
 
 ```
 from msmodelslim import set_logger_level

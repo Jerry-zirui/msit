@@ -1,15 +1,15 @@
-# msmodelslim量化权重格式
+# msModelSlim量化权重格式
 
-msmodelslim llm-ptq工具生成的safetensors量化权重文件包含两个文件，quant_model_weight.safetensors权重文件和quant_model_description.json权重描述文件
+msModelSlim llm-ptq工具生成的safetensors量化权重文件包含两个文件，quant_model_weight.safetensors权重文件和quant_model_description.json权重描述文件
 
-msmodelslim量化类型说明：  
+msModelSlim量化类型说明：  
 [W8A16](#w8a16量化): Linear权重int8量化，激活值不量化  
 [W8A8](#w8a8-w8a8s量化): Linear权重int8量化，激活值int8量化  
 [W8A8S](#w8a8-w8a8s量化): Linear权重int8稀疏量化，激活值int8量化  
 
-**注意** msmodelslim工具生成的量化权重均为signed场景，即int8数据分布范围为-128到127。开源权重若为unsigned场景，对于int8可以考虑将weight和offset权重减去128
+**注意** msModelSlim工具生成的量化权重均为signed场景，即int8数据分布范围为-128到127。开源权重若为unsigned场景，对于int8可以考虑将weight和offset权重减去128
 
-脚本convert_example.py提供了将开源ChatGLM2-6B转换成msmodelslim量化权重的示例，权重获取链接见[开源模型README](https://github.com/thudm/chatglm2-6b) 低成本部署章节，使用前请修改224行和225行的输入输出路径。使用方式`python convert_example.py`
+脚本convert_example.py提供了将开源ChatGLM2-6B转换成msModelSlim量化权重的示例，权重获取链接见[开源模型README](https://github.com/thudm/chatglm2-6b) 低成本部署章节，使用前请修改224行和225行的输入输出路径。使用方式`python convert_example.py`
 
 
 ## 量化权重、描述文件格式
@@ -79,7 +79,7 @@ json描述文件内部储存格式为python的字典 dict，字典的key值为�
 
 
 ## W8A16量化  
-量化工具对于每个量化的Linear生成3个参数，参数名称为：`weight`、`weight_scale`、`weight_offset`，在safetensors权重文件中，完整的权重名称为Lienar层的名称+参数名称，例如ChatGLM2-6B量化权重中，`"transformer.encoder.layers.0.self_attention.query_key_value.weight_scale"`，`"transformer.encoder.layers.0.self_attention.query_key_value"`为Linear层的名称，`"weight_scale"`为参数的名称
+量化工具对于每个量化的Linear生成3个参数，参数名称为：`weight`、`weight_scale`、`weight_offset`，在safetensors权重文件中，完整的权重名称为Linear层的名称+参数名称，例如ChatGLM2-6B量化权重中，`"transformer.encoder.layers.0.self_attention.query_key_value.weight_scale"`，`"transformer.encoder.layers.0.self_attention.query_key_value"`为Linear层的名称，`"weight_scale"`为参数的名称
 
 ### 权重说明
 `weight`为量化后的int8的权重，数据类型为torch.Tensor，dtype为torch.int8，shape和原始浮点的shape一致，记为n, k = weight.shape，k为hidden_size  
@@ -100,11 +100,11 @@ deq_weight = ((weight - weight_offset) * weight_scale).reshape((n, k))
 ```
 **注意** npu量化算子计算时实际的逻辑为(weight + weight_offset) * weight_scale，昇腾推理框架在加载量化权重时进行了取负操作
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.weight_process，请根据开源权重的反量化公式和msmdoelslim工具的反量化公式进行相应修改
+代码实现可以参考demo样例msModelSlimWeightProcessor.weight_process，请根据开源权重的反量化公式和msModelSlim工具的反量化公式进行相应修改
 
 
 ## W8A8, W8A8S量化
-msmodelslim量化工具对于每个量化的Linear生成5个参数，参数名称为：weight, input_scale, input_offset, deq_scale, quant_bias  
+msModelSlim量化工具对于每个量化的Linear生成5个参数，参数名称为：weight, input_scale, input_offset, deq_scale, quant_bias  
 在safetensors权重文件中，完整的权重名称为Linear层的名称+参数名称，与W8A16类似
 
 ### 权重说明
@@ -121,23 +121,23 @@ output_quant = input_quant * weight + quant_bias
 output_dequant = output_quant * deq_scale  
 ```
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.weight_activation_process，请根据开源权重的计算公式和msmdoelslim工具的计算公式进行相应修改
+代码实现可以参考demo样例msModelSlimWeightProcessor.weight_activation_process，请根据开源权重的计算公式和msModelSlim工具的计算公式进行相应修改
 
 ## smooth quant
-msmodelslim量化工具使用smooth quant后，对于每个norm层，生成2个参数，module.weight和module.bias。完整的权重名称为norm层的名称+参数名称，例如ChatGLM2-6B量化权重中，`"transformer.encoder.layers.0.input_layernorm.module.weight"`，`"transformer.encoder.layers.0.input_layernorm"`为norm层的名称，`"module.weight"`为量化参数名称
+msModelSlim量化工具使用smooth quant后，对于每个norm层，生成2个参数，module.weight和module.bias。完整的权重名称为norm层的名称+参数名称，例如ChatGLM2-6B量化权重中，`"transformer.encoder.layers.0.input_layernorm.module.weight"`，`"transformer.encoder.layers.0.input_layernorm"`为norm层的名称，`"module.weight"`为量化参数名称
 
-msmodelslim量化工具集成的smooth quant算法针对norm层后的Linear层进行smooth平滑操作，而不是所有Linear层。采取这种量化方案的优势在于可以将原本乘在激活值上的scale等价转移到原始浮点模型norm层的权重`norm.weight`上，从而避免额外引入算子带来的性能开销
+msModelSlim量化工具集成的smooth quant算法针对norm层后的Linear层进行smooth平滑操作，而不是所有Linear层。采取这种量化方案的优势在于可以将原本乘在激活值上的scale等价转移到原始浮点模型norm层的权重`norm.weight`上，从而避免额外引入算子带来的性能开销
 
 `module.weight`为scale后的norm.weight，数据类型、dtype、shape和norm.weight一致  
 `module.bias`为引入module.weight后带来的偏移系数，数据类型、dtype、shape和norm.weight一致  
  
-为了适配几种特殊的回退情况，msmodelslim生成的smooth quant权重中还包含原始浮点权重norm层的权重，norm.weight。如果开源量化权重不涉及回退场景，设置为None即可
+为了适配几种特殊的回退情况，msModelSlim生成的smooth quant权重中还包含原始浮点权重norm层的权重，norm.weight。如果开源量化权重不涉及回退场景，设置为None即可
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.anti_outlier_process，请根据开源权重的设计方案和msmdoelslim工具的设计方案进行相应修改
+代码实现可以参考demo样例msModelSlimWeightProcessor.anti_outlier_process，请根据开源权重的设计方案和msModelSlim工具的设计方案进行相应修改
 
 
 ## KV Cache量化
-msmodelslim工具提供的KV Cache量化采用int8量化。对于每个attention层，生成4个参数，`k_proj.kv_cache_scale`, `k_proj.kv_offset`, `v_proj.kv_cache_scale`, `v_proj.kv_cache_offset`。对于qkv合并或kv合并的场景，完整的四个参数的名称为合并的Linear名称+参数名；对于qkv分离场景，k_proj的scale、offset完整的参数名称为k对应Linear名称+参数名称，v_proj的scale、offset完整的参数名称为v对应Linear名称+参数名称。例如`"transformer.encoder.layers.0.query_key_value.k_proj.kv_cache_scale"`，`"transformer.encoder.layers.0.query_key_value"`为qkv合并的Linear层名称，`"k_proj.kv_cache_scale"`为参数名称
+msModelSlim工具提供的KV Cache量化采用int8量化。对于每个attention层，生成4个参数，`k_proj.kv_cache_scale`, `k_proj.kv_offset`, `v_proj.kv_cache_scale`, `v_proj.kv_cache_offset`。对于qkv合并或kv合并的场景，完整的四个参数的名称为合并的Linear名称+参数名；对于qkv分离场景，k_proj的scale、offset完整的参数名称为k对应Linear名称+参数名称，v_proj的scale、offset完整的参数名称为v对应Linear名称+参数名称。例如`"transformer.encoder.layers.0.query_key_value.k_proj.kv_cache_scale"`，`"transformer.encoder.layers.0.query_key_value"`为qkv合并的Linear层名称，`"k_proj.kv_cache_scale"`为参数名称
 
 ### 权重说明
 `kv_cache_scale`为kvcache量化scale的缩放系数，数据类型为torch.Tensor，dtype为torch.float32或torch.float16，shape为kv channel的size，如果是qkv分开场景，则为k或v层linear的n维（见上文**w8a16量化** 章节 **权重说明** weight的shape说明）
@@ -154,4 +154,4 @@ cache_int = cache_fp / cache_scale + cache_offset
 cache_deq = (cache_int - cache_offset) * cache_scale
 ```
 
-代码实现可以参考demo样例MSModelSlimWeightProcessor.kv_cache_process，请根据开源权重的计算公式和msmdoelslim工具的计算公式进行相应修改
+代码实现可以参考demo样例msModelSlimWeightProcessor.kv_cache_process，请根据开源权重的计算公式和msModelSlim工具的计算公式进行相应修改

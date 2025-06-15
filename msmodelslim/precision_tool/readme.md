@@ -1,9 +1,9 @@
 # Precision Tool： 使用方法说明
 
-## Precision Tool为伪量化精度测试工具，在torch_npu路线下进行精度测试。
+## Precision Tool为伪量化精度测试工具，在torch_npu路径下进行精度测试。
 
 1. CANN包安装： 安装开发运行环境的昇腾 AI 推理相关驱动、固件、CANN 包，参照 [昇腾文档](https://www.hiascend.com/zh/document)
-2. 设置python环境变量
+2. 设置Python环境变量
 ```bash
 export PYTHONPATH={work_dir}/msit/msmodelslim:$PYTHONPATH
 ```

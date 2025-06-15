@@ -1,5 +1,5 @@
-## mindspeed适配器
-原有的llm_ptq模块主要支持基于transformers框架下的大模型量化压缩功能，本模块提供了针对ModelLink模型的量化适配器，可以直接量化mindspeed-LLM模型
+## MindSpeed适配器
+原有的llm_ptq模块主要支持基于transformers框架下的大模型量化压缩功能，本模块提供了针对ModelLink模型的量化适配器，可以直接量化MindSpeed-LLM模型
 
 ### 前提条件
 - 仅支持在以下产品中使用。
@@ -21,7 +21,7 @@ pip3 install tqdm==4.66.1
 当前模型适配器仅验证过支持w8a8的量化，以及异常值抑制模块的m3和m5算法，仅支持NPU执行量化，不支持CPU量化
 
 ### 量化步骤（以llama2-7b legacy为例）
-1.获取开源权重，转化为MindSpeed-LLM支持的模型,可以使用mindspeed-llm的权重[转化脚本](https://gitee.com/ascend/MindSpeed-LLM/blob/master/convert_ckpt.py)，[此处有转化脚本使用教程](https://gitee.com/ascend/MindSpeed-LLM/blob/master/docs/features/checkpoint.md)
+1.获取开源权重，转化为MindSpeed-LLM支持的模型,可以使用MindSpeed-LLM的权重[转化脚本](https://gitee.com/ascend/MindSpeed-LLM/blob/master/convert_ckpt.py)，[此处有转化脚本使用教程](https://gitee.com/ascend/MindSpeed-LLM/blob/master/docs/features/checkpoint.md)
 ```
 python convert_ckpt.py \
     --model-type GPT \
@@ -44,7 +44,7 @@ def quant(model):
 
     from msmodelslim.pytorch.mindspeed_adapter import ModelAdapter, CalibratorAdapter, Linear    # 导入量化配置接口
     from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import QuantConfig
-    #转化模型，适配mindspeed-llm
+    #转化模型，适配MindSpeed-LLM
     model = ModelAdapter(model)
     # 配置回退层,此处以回退mlp.dense_4h_to_h为例
     disable_names = []
@@ -68,7 +68,7 @@ def quant(model):
     print('Save quant weight success!')
 ```
 
-3.将上述量化函数插入推理脚本，以mindspeed-llm的自带推理精度测试脚本[evaluation.py](https://gitee.com/ascend/MindSpeed-LLM/blob/master/evaluation.py)为例，将quant函数插入main函数
+3.将上述量化函数插入推理脚本，以MindSpeed-LLM的自带推理精度测试脚本[evaluation.py](https://gitee.com/ascend/MindSpeed-LLM/blob/master/evaluation.py)为例，将quant函数插入main函数
 ```
  ...
 def main():
@@ -93,7 +93,7 @@ def main():
 
 ```
 
-4. 修改mindspeed-llm推理[脚本](https://gitee.com/ascend/MindSpeed-LLM/blob/master/examples/legacy/llama2/evaluate_llama2_7B_ptd.sh)执行上述量化，以legacy启动为例，修改脚本模型路径
+4. 修改MindSpeed-LLM推理[脚本](https://gitee.com/ascend/MindSpeed-LLM/blob/master/examples/legacy/llama2/evaluate_llama2_7B_ptd.sh)执行上述量化，以legacy启动为例，修改脚本模型路径
 ```
  ...
  TOKENIZER_PATH=./model_from_hf/llama-2-7b-hf/  #huggingface开源模型路径

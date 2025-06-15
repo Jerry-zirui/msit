@@ -3,7 +3,7 @@
 一键量化功能面向零基础用户，集成热门开源模型量化功能，具备“开箱即用”的特性。本功能支持全局调用量化命令，用户指定必要参数后，即可对目标原始权重执行指定的量化操作。
 
 ## 工具使用说明
-一键量化功能通过命令行方式启动，正确安装 msmodelslim 工具后，可以通过如下命令运行：
+一键量化功能通过命令行方式启动，正确安装 msModelSlim 工具后，可以通过如下命令运行：
 ``` bash
 msmodelslim quant [ARGS]
 ```
@@ -26,7 +26,7 @@ msmodelslim quant --model_path {模型路径} --save_path {量化权重保存路
 |save_path|量化权重保存路径|必选| 类型：Str                                                                                |
 |device|量化设备|可选| 1. 类型：Str <br>2. 可选值："cpu","npu" <br>3. 默认值为"npu"                                     |
 |model_type|模型名称|必选| 1. 类型：Str <br>2. 大小写敏感，请参考下述[支持的模型](#支持的模型)                                         |
-|config_path|指定配置路径|与"quant_type"二选一| 1. 类型：Str <br>2. 配置文件格式为yaml <br>3. 当前只支持最佳实践库中已验证的配置，若自定义配置，msmodelslim不为量化结果负责 <br> |
+|config_path|指定配置路径|与"quant_type"二选一| 1. 类型：Str <br>2. 配置文件格式为yaml <br>3. 当前只支持最佳实践库中已验证的配置，若自定义配置，msModelSlim不为量化结果负责 <br> |
 |quant_type|量化类型|与"config_path"二选一| w4a8, w4a16, w8a8, w8a8s, w8a8c8, w8a16                                               |
 |trust_remote_code|是否信任自定义代码|可选| 1. 类型：Bool，默认值：False <br>2. 请确保加载的自定义代码文件的安全性，设置为True有安全风险。                           |
 
