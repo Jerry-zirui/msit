@@ -809,14 +809,18 @@ def test_operation_test_rerun_op_other_operation_inplace(import_operation_test_m
 
 @patch.dict('os.environ', {'ATB_SPEED_HOME_PATH': '/mock/path'})
 @patch('sys.path.append')
-@patch('_libatb_torch._GraphOperation')
-@patch('_libatb_torch._BaseOperation')
-def test_run_op_torch_atb_success(import_operation_test_module, case_info, mock_base_op, mock_graph_op, mock_path_append):
+@patch('msit_llm.opcheck.operation_test._libatb_torch._BaseOperation')  # 修改patch路径
+@patch('msit_llm.opcheck.operation_test._libatb_torch._GraphOperation')  # 修改patch路径
+def test_run_op_torch_atb_success(mock_graph_op, mock_base_op, mock_path_append, import_operation_test_module, case_info):
     """测试run_op_torch_atb正常执行流程"""
     # 准备mock对象
     OperationTest = import_operation_test_module["OperationTest"]
     
     test_op = OperationTest(case_info=case_info)
+    test_op.in_tensors = [torch.tensor([1.0]), torch.tensor([2.0])]  # 需要设置输入张量
+    test_op.out_tensors = [torch.tensor([3.0]), torch.tensor([4.0])]  # 需要设置输出张量
+    test_op.bind_idx = [0]  # 需要设置bind_idx
+    
     mock_graph_op_instance = MagicMock()
     mock_graph_op.return_value = mock_graph_op_instance
     mock_graph_op_instance.forward.return_value = {
@@ -831,11 +835,13 @@ def test_run_op_torch_atb_success(import_operation_test_module, case_info, mock_
         # 验证调用
         mock_path_append.assert_called_once_with('/mock/path/lib')
         mock_graph_op.assert_called_once_with('rerun_op')
-        mock_base_op.assert_called_once_with(
-            op_type="SelfAttention",
-            op_param=MagicMock(),  # 由于get_torch_atb_params返回的是json字符串，这里用MagicMock
-            op_name="SelfAttentionOperation"
-        )
+        
+        # 验证BaseOp调用 - 需要更精确的断言
+        mock_base_op.assert_called_once()
+        args, kwargs = mock_base_op.call_args
+        assert kwargs['op_type'] == "SelfAttention"
+        assert kwargs['op_name'] == "SelfAttentionOperation"
+        # op_param需要根据实际get_torch_atb_params的返回值验证
         
         # 验证方法调用
         mock_graph_op_instance.add_input_output.assert_called_once_with(
@@ -852,8 +858,10 @@ def test_run_op_torch_atb_success(import_operation_test_module, case_info, mock_
         # 验证forward调用
         mock_graph_op_instance.forward.assert_called_once()
         
-        # 验证返回值
-        assert all(a.equal(b) for a, b in zip(outputs, [torch.tensor([5.0]), torch.tensor([6.0])]))
+        # 更健壮的返回值验证
+        assert len(outputs) == 2
+        assert torch.equal(outputs[0], torch.tensor([5.0]))
+        assert torch.equal(outputs[1], torch.tensor([6.0]))
 
 
 def test_operation_test_get_soc_version(import_operation_test_module, case_info):
