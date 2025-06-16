@@ -149,7 +149,7 @@ model = AutoModel.from_pretrained(
 calib_list = ["中国的首都在哪里？",
               "请做一首诗歌：",
               "我想要学习python，该怎么学习？",
-              "请帮我写一篇关于大模型推理优化的任职报告：",
+              "请帮我写一篇关于大模型推理优化述职报告：",
               "中国最值得去的几个景点"]
 #获取校准数据函数定义
 def get_calib_dataset(tokenizer, calib_list):
@@ -352,7 +352,7 @@ model, tokenizer = load_model_and_tokenizer()    # 用户根据实际使用场�
 calib_list = ["中国的首都在哪里？",
               "请做一首诗歌：",
               "我想要学习python，该怎么学习？",
-              "请帮我写一篇关于大模型推理优化的任职报告：",
+              "请帮我写一篇关于大模型推理优化的述职报告：",
               "中国最值得去的几个景点"]
 
 #获取校准数据函数定义

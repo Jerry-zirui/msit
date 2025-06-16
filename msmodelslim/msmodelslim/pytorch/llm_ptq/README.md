@@ -39,7 +39,7 @@ export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 #配置量化将会执行的设备序�
 
 大模型压缩技术主要针对常规大语言模型进行量化压缩，但在量化拥有特殊结构的模型时，msModelSlim工具可能存在以下限制：
 
-MOE模型支持W8A8_per-token量化场景、W8A16 per-channel量化场景和W8A16 per-group量化场景，不支持lowbit稀疏量化场景。
+MOE模型支持W8A8_per-token量化场景、W8A16 per_channel量化场景和W8A16 per-group量化场景，不支持lowbit稀疏量化场景。
 多模态模型仅支持W8A16量化场景，不支持W8A8量化场景和lowbit算法稀疏量化场景。
 
 ### 功能实现流程
@@ -285,7 +285,7 @@ python3 quant.py
 #### 精度定位方法
 （1）将safetensors文件和json描述文件上传至[FakeQuantizeCalibrator接口](/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/FakeQuantizerCalibrator.md)，构建FakeQuantizeCalibrator时传入的model会被替换为伪量化模型，可以直接调用进行前向推理，测试对话效果，并调用精度测试接口测试量化后模型权重的精度情况。
 
-- 说明：支持W8A8（per_channel）、W8A16 per-channel（MinMax、GPTQ、HQQ）场景。
+- 说明：支持W8A8（per_channel）、W8A16 per_channel（MinMax、GPTQ、HQQ）场景。
 
 （2）调用[Calibrator.run()](/msmodelslim/docs/Python-API接口说明/大模型压缩接口/大模型量化接口/PyTorch/run().md/)，构建Calibrator时传入的model会被替换为伪量化模型，可以直接调用进行前向推理，用来测试对话效果。
 
