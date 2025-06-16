@@ -89,7 +89,7 @@ msit llm dump <options>
 ### 3. analyze
 提供模型从其他平台迁移至昇腾平台的支持度分析功能，分析算子支持情况、算子定义是否符合约束条件和算子输入是否为空。
 
-[analyze快速入门指南](./docs/analyze/README.md) 
+[analyze快速入门指南](./components/analyze/README.md) 
 
 ### 4. convert
 提供将ONNX、TensorFlow、Caffe、MindSpore等框架的模型文件转化为OM类型文件的功能，并支持调优。
