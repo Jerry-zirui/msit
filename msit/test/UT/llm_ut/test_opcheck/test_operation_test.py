@@ -807,26 +807,54 @@ def test_operation_test_rerun_op_other_operation_inplace(import_operation_test_m
         # 验证返回值
         assert all(a.equal(b) for a, b in zip(outputs, [torch.tensor([1.0]).cpu()]))       
 
-def test_operation_test_run_op_torch_atb():
-    with patch('msit_llm.opcheck.operation_test.run_op_torch_atb') as mock_run_op:
-        # 创建测试对象
-        test_op = MagicMock()
-        test_op.op_name = "SelfAttentionOperation"
-        test_op.in_tensors = [torch.tensor([1.0]), torch.tensor([2.0])]
-        test_op.out_tensors = [torch.tensor([3.0]), torch.tensor([4.0])]
-        test_op.get_torch_atb_params.return_value = {"param": "value"}
-        
-        # 设置mock返回值
-        mock_run_op.return_value = [torch.tensor([5.0]), torch.tensor([6.0])]
-        
-        # 执行测试
-        result = test_op.run_op_torch_atb("SelfAttentionOperation")
+@patch.dict('os.environ', {'ATB_SPEED_HOME_PATH': '/mock/path'})
+@patch('sys.path.append')
+@patch('_libatb_torch._GraphOperation')
+@patch('_libatb_torch._BaseOperation')
+def test_run_op_torch_atb_success(import_operation_test_module, case_info, mock_base_op, mock_graph_op, mock_path_append):
+    """测试run_op_torch_atb正常执行流程"""
+    # 准备mock对象
+    OperationTest = import_operation_test_module["OperationTest"]
+    
+    test_op = OperationTest(case_info=case_info)
+    mock_graph_op_instance = MagicMock()
+    mock_graph_op.return_value = mock_graph_op_instance
+    mock_graph_op_instance.forward.return_value = {
+        'out0': torch.tensor([5.0]),
+        'out1': torch.tensor([6.0])
+    }
+    
+    # 执行测试
+    with patch('builtins.__import__', return_value=MagicMock()):
+        outputs = test_op.run_op_torch_atb("SelfAttentionOperation")
         
         # 验证调用
-        mock_run_op.assert_called_once_with(test_op, "SelfAttentionOperation")
-        assert len(result) == 2
-        assert torch.equal(result[0], torch.tensor([5.0]))
-        assert torch.equal(result[1], torch.tensor([6.0]))
+        mock_path_append.assert_called_once_with('/mock/path/lib')
+        mock_graph_op.assert_called_once_with('rerun_op')
+        mock_base_op.assert_called_once_with(
+            op_type="SelfAttention",
+            op_param=MagicMock(),  # 由于get_torch_atb_params返回的是json字符串，这里用MagicMock
+            op_name="SelfAttentionOperation"
+        )
+        
+        # 验证方法调用
+        mock_graph_op_instance.add_input_output.assert_called_once_with(
+            input=['in0', 'in1'],
+            output=['out0', 'out1']
+        )
+        mock_graph_op_instance.add_operation.assert_called_once_with(
+            mock_base_op.return_value,
+            ['in0', 'in1'],
+            ['out0', 'out1']
+        )
+        mock_graph_op_instance.build.assert_called_once()
+        
+        # 验证forward调用
+        mock_graph_op_instance.forward.assert_called_once()
+        
+        # 验证返回值
+        assert all(a.equal(b) for a, b in zip(outputs, [torch.tensor([5.0]), torch.tensor([6.0])]))
+
 
 def test_operation_test_get_soc_version(import_operation_test_module, case_info):
     """测试get_soc_version方法"""
