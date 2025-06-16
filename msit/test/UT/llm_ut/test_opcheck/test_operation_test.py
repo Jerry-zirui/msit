@@ -809,56 +809,66 @@ def test_operation_test_rerun_op_other_operation_inplace(import_operation_test_m
 
 @patch.dict('os.environ', {'ATB_SPEED_HOME_PATH': '/mock/path'})
 @patch('sys.path.append')
-@patch('msit_llm.opcheck.operation_test._libatb_torch._BaseOperation')  # 修改patch路径
-@patch('msit_llm.opcheck.operation_test._libatb_torch._GraphOperation')  # 修改patch路径
-def test_run_op_torch_atb_success(mock_graph_op, mock_base_op, mock_path_append, import_operation_test_module, case_info):
-    """测试run_op_torch_atb正常执行流程"""
-    # 准备mock对象
-    OperationTest = import_operation_test_module["OperationTest"]
+def test_run_op_torch_atb_success(mock_path_append, import_operation_test_module, case_info):
+    """测试run_op_torch_atb正常执行流程（针对C扩展的mock方案）"""
+    # 1. 准备mock的C扩展模块
+    mock_libatb = MagicMock()
+    mock_graph_op_cls = MagicMock()
+    mock_base_op_cls = MagicMock()
     
-    test_op = OperationTest(case_info=case_info)
-    test_op.in_tensors = [torch.tensor([1.0]), torch.tensor([2.0])]  # 需要设置输入张量
-    test_op.out_tensors = [torch.tensor([3.0]), torch.tensor([4.0])]  # 需要设置输出张量
-    test_op.bind_idx = [0]  # 需要设置bind_idx
+    mock_libatb._GraphOperation = mock_graph_op_cls
+    mock_libatb._BaseOperation = mock_base_op_cls
     
-    mock_graph_op_instance = MagicMock()
-    mock_graph_op.return_value = mock_graph_op_instance
-    mock_graph_op_instance.forward.return_value = {
-        'out0': torch.tensor([5.0]),
-        'out1': torch.tensor([6.0])
-    }
-    
-    # 执行测试
-    with patch('builtins.__import__', return_value=MagicMock()):
+    # 2. 将mock模块注入sys.modules
+    with patch.dict('sys.modules', {'_libatb_torch': mock_libatb}):
+        # 3. 获取被测类
+        OperationTest = import_operation_test_module["OperationTest"]
+        
+        # 4. 准备测试对象
+        test_op = OperationTest(case_info=case_info)
+        test_op.in_tensors = [torch.tensor([1.0]), torch.tensor([2.0])]
+        test_op.out_tensors = [torch.tensor([3.0]), torch.tensor([4.0])]
+        test_op.bind_idx = [0]
+        
+        # 5. 设置mock返回值
+        mock_graph_op_instance = MagicMock()
+        mock_graph_op_cls.return_value = mock_graph_op_instance
+        mock_graph_op_instance.forward.return_value = {
+            'out0': torch.tensor([5.0]),
+            'out1': torch.tensor([6.0])
+        }
+        
+        # 6. 执行测试
         outputs = test_op.run_op_torch_atb("SelfAttentionOperation")
         
-        # 验证调用
+        # 7. 验证调用
         mock_path_append.assert_called_once_with('/mock/path/lib')
-        mock_graph_op.assert_called_once_with('rerun_op')
+        mock_graph_op_cls.assert_called_once_with('rerun_op')
+        mock_base_op_cls.assert_called_once_with(
+            op_type="SelfAttention",
+            op_param=MagicMock(),  # 实际应为get_torch_atb_params的返回值
+            op_name="SelfAttentionOperation"
+        )
         
-        # 验证BaseOp调用 - 需要更精确的断言
-        mock_base_op.assert_called_once()
-        args, kwargs = mock_base_op.call_args
-        assert kwargs['op_type'] == "SelfAttention"
-        assert kwargs['op_name'] == "SelfAttentionOperation"
-        # op_param需要根据实际get_torch_atb_params的返回值验证
-        
-        # 验证方法调用
+        # 8. 验证方法调用
         mock_graph_op_instance.add_input_output.assert_called_once_with(
             input=['in0', 'in1'],
             output=['out0', 'out1']
         )
         mock_graph_op_instance.add_operation.assert_called_once_with(
-            mock_base_op.return_value,
+            mock_base_op_cls.return_value,
             ['in0', 'in1'],
             ['out0', 'out1']
         )
         mock_graph_op_instance.build.assert_called_once()
         
-        # 验证forward调用
+        # 9. 验证forward调用参数
         mock_graph_op_instance.forward.assert_called_once()
+        call_args = mock_graph_op_instance.forward.call_args[0][0]
+        assert torch.equal(call_args['in0'], torch.tensor([1.0]))
+        assert torch.equal(call_args['in1'], torch.tensor([2.0]))
         
-        # 更健壮的返回值验证
+        # 10. 验证返回值
         assert len(outputs) == 2
         assert torch.equal(outputs[0], torch.tensor([5.0]))
         assert torch.equal(outputs[1], torch.tensor([6.0]))
