@@ -24,11 +24,11 @@
 
 #### 此模型仓已适配的模型版本
 
-- [Deepseek-V2-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Chat)
-- [Deepseek-V2-Lite-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat)
+- [DeepSeek-V2-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Chat)
+- [DeepSeek-V2-Lite-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat)
 - [DeepSeek-Coder-33B](https://huggingface.co/deepseek-ai/deepseek-coder-33b-instruct)
-- [Deepseek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3)
-- [Deepseek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1)
+- [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3)
+- [DeepSeek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1)
 
 ## 环境配置
 
@@ -168,7 +168,7 @@ DeepSeekV3/R1模型较大，且存在需要手动适配的点，为了避免浪�
 
 ##### DeepSeek-V3 w8a8 混合量化(MLA:w8a8量化，MOE:w8a8 dynamic量化)
 
-注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
+注：脚本内置FP8反量化逻辑，当前量化支持输入DeepSeek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
 1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
 2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
 
@@ -184,7 +184,7 @@ DeepSeekV3/R1模型较大，且存在需要手动适配的点，为了避免浪�
 
 ##### DeepSeek-R1 w4a8 混合量化(前三层 mlp：w8a8 dynamic 量化，MLA&共享专家:w8a8量化，路由专家:w4a8 dynamic量化)
 
-注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
+注：脚本内置FP8反量化逻辑，当前量化支持输入DeepSeek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
 1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
 2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
 3. 若存在推理时tp数大于16的情况，请在量化时添加参数 "--mindie_format"
@@ -200,7 +200,7 @@ DeepSeekV3/R1模型较大，且存在需要手动适配的点，为了避免浪�
 
 ##### DeepSeek-R1 w8a8 动态量化
 
-注：当前 pertoken 量化若进行离群值抑制可能会导致精度异常，建议配合 --disable_anti 参数使用。
+注：当前 per_token 量化若进行离群值抑制可能会导致精度异常，建议配合 --disable_anti 参数使用。
 
 ```shell
 # 使用 disable_anti 参数可以减少量化所需时间
