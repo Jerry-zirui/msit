@@ -826,9 +826,9 @@ def test_run_op_torch_atb_success(mock_path_append, import_operation_test_module
         
         # 4. 准备测试对象
         test_op = OperationTest(case_info=case_info)
-        test_op.in_tensors.append([torch.tensor([1.0]), torch.tensor([2.0])])
-        test_op.out_tensors.append([torch.tensor([3.0]), torch.tensor([4.0])])
-        test_op.bind_idx.append([0])
+        object.__setattr__(test_op, 'in_tensors', [torch.tensor([1.0]), torch.tensor([2.0])])
+        object.__setattr__(test_op, 'out_tensors', [torch.tensor([3.0]), torch.tensor([4.0])])
+        test_op.bind_idx = [0]
         
         # 5. 设置mock返回值
         mock_graph_op_instance = MagicMock()
