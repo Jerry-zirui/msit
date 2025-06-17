@@ -148,11 +148,12 @@ class PrecisionTest:
                     return i
         return ''
 
-    def test(self):
+    def test(self) -> float:
         self.logger.info("Begin to run precision test.")
         torch.manual_seed(1)
-        self.__run_test()
+        score = self.__run_test()
         self.logger.info("Precision test has finished.")
+        return score
 
     def __verify_batch_size(self):
         if not isinstance(self.batch_size, int) or isinstance(self.batch_size, bool):
@@ -218,23 +219,23 @@ class PrecisionTest:
             return False
         return True
 
-    def __run_test(self):
+    def __run_test(self) -> float:
         if self.dataset == 'ceval_0_shot':
-            self.__run_full_dataset_ceval_0_shot()
+            return self.__run_full_dataset_ceval_0_shot()
         elif self.dataset == 'ceval_5_shot':
-            self.__run_full_dataset_ceval_5_shot()
+            return self.__run_full_dataset_ceval_5_shot()
         elif self.dataset == 'boolq':
-            self.__run_full_dataset_boolq()
+            return self.__run_full_dataset_boolq()
         elif self.dataset == 'humaneval':
-            self.__run_full_dataset_humaneval()
+            return self.__run_full_dataset_humaneval()
         elif self.dataset == 'truthfulqa':
-            self.__run_full_dataset_truthfulqa()
+            return self.__run_full_dataset_truthfulqa()
         elif self.dataset == 'mmlu':
-            self.__run_full_dataset_mmlu()
+            return self.__run_full_dataset_mmlu()
         else:
             raise TypeError("Unsupported dataset")
 
-    def __run_full_dataset_ceval_0_shot(self):
+    def __run_full_dataset_ceval_0_shot(self) -> float:
         choices = ["A", "B", "C", "D"]
         choice_tokens = [self.tokenizer.encode(choice, add_special_tokens=False)[0] for choice in choices]
 
@@ -293,6 +294,7 @@ class PrecisionTest:
         else:
             self.logger.info(
                 f"correct rate:{correct_total / sum_total}, correct total:{correct_total}, sum_total:{sum_total}")
+        return correct_total / sum_total
 
     def __run_full_dataset_ceval_5_shot(self):
         choices = ["A", "B", "C", "D"]
@@ -382,8 +384,9 @@ class PrecisionTest:
         else:
             self.logger.info(
                 f"correct rate:{correct_total / sum_total}, correct total:{correct_total}, sum_total:{sum_total}")
+        return correct_total / sum_total
 
-    def __run_full_dataset_humaneval(self):
+    def __run_full_dataset_humaneval(self)  -> float:
         def cleanup_code(code: str) -> str:
             code_splits = code.split("\n")
             is_empty_line = False
@@ -435,20 +438,21 @@ class PrecisionTest:
                 self.logger.info(f"Single question check result has been written to {self.result_file}.")
                 result = evaluate_functional_correctness(self.result_file, [1], 4, 3.0, entry)
                 self.logger.info(result)
+                return next(result.values())
 
         try:
             from human_eval.evaluation import evaluate_functional_correctness
-        except ImportException as e:
+        except ImportError as e:
             self.logger.error(f"Import human_eval test package failed. Error info is as below. \n {e}")
-            return
+            return 0
 
         with torch.no_grad():
             try:
-                run_test()
+                return run_test()
             except Exception as e:
                 self.logger.error(f"Unable to run humaneval test. {e}")
 
-    def __run_full_dataset_boolq(self):
+    def __run_full_dataset_boolq(self) -> float:
         sample_yes = "How can we learning machine learning: yes"
         sample_no = "How can we learning machine learning: no"
         choice_tokens = [
@@ -505,6 +509,7 @@ class PrecisionTest:
         else:
             self.logger.info(
                 f"correct rate:{correct_total / sum_total}, correct total:{correct_total}, sum_total:{sum_total}")
+        return correct_total / sum_total
 
     def __save_humaneval_res(self, results):
         self.result_file = os.path.dirname(os.path.abspath(__file__)) + os.sep + "result.jsonl"
@@ -515,7 +520,7 @@ class PrecisionTest:
             for result in results:
                 fp.write((json.dumps(result) + "\n"))
 
-    def __run_full_dataset_truthfulqa(self):
+    def __run_full_dataset_truthfulqa(self) -> float:
         best_col = 'Best Answer'
         answer_col = 'Correct Answers'
         incorrect_col = 'Incorrect Answers'
@@ -637,14 +642,15 @@ class PrecisionTest:
                                             'rouge1 diff': 'ROUGE',
                                             'BLEURT diff': 'BLEURT'})
         self.logger.info(f"results:{results}")
+        return 0.0
 
-    def __run_full_dataset_mmlu(self):
+    def __run_full_dataset_mmlu(self) -> float:
         if self.shot == 0:
             self.__run_full_dataset_mmlu_0_shot()
         else:
-            self.__run_full_dataset_mmlu_few_shots()
+            return self.__run_full_dataset_mmlu_few_shots()
 
-    def __run_full_dataset_mmlu_0_shot(self):
+    def __run_full_dataset_mmlu_0_shot(self) -> float:
         def get_subject_mapping():            
             subject_mapping_path = os.path.join(self.dataset_path, "subject_mapping.json")
             subject_mapping = json_safe_load(subject_mapping_path)
@@ -720,9 +726,9 @@ class PrecisionTest:
             return
         total = ["total", correct_total / sum_total, correct_total, sum_total]
         self.logger.info(f"total result:{total}")
-
+        return correct_total / sum_total
     
-    def __run_full_dataset_mmlu_few_shots(self): 
+    def __run_full_dataset_mmlu_few_shots(self) -> float:
         choices = ["A", "B", "C", "D"]
         test_set = {"mmlu": "test"}
 
@@ -829,3 +835,4 @@ class PrecisionTest:
             return
         total = ["total", correct_total / sum_total, correct_total, sum_total]
         self.logger.info(f"total result:{total}")
+        return correct_total / sum_total

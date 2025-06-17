@@ -2,15 +2,13 @@
 from abc import ABC
 from pathlib import Path
 from typing import Dict, Generator, Optional
+from dataclasses import asdict
 
 import yaml
 
 from ascend_utils.common.security import get_valid_read_path
-from msmodelslim import logger
-from msmodelslim.app.naive_quantization.practice_data import (ConfigTask, CustomizedParams, Metadata,
-                                                              load_specific_config)
-from msmodelslim.app.naive_quantization.practice_interface import NaiveQuantizationInterface
 from msmodelslim.app.naive_quantization import PracticeManagerInterface as nqpm
+from msmodelslim.app.auto_tuning import PracticeManagerInterface as atpm
 from msmodelslim.app.quant_service import Metadata, BaseTask
 from msmodelslim.utils.yaml_database import YamlDatabase
 
@@ -23,7 +21,7 @@ def convert_dict_to_task(d: dict) -> BaseTask:
     )
 
 
-class PracticeManager(nqpm, ABC):
+class PracticeManager(nqpm, atpm, ABC):
     def __init__(self, official_config_dir: Path, custom_config_dir: Optional[Path] = None):
         get_valid_read_path(str(official_config_dir), is_dir=True)
         self.official_config_dir = official_config_dir
@@ -41,14 +39,14 @@ class PracticeManager(nqpm, ABC):
             for model_type_dir in self.custom_config_dir.iterdir() if model_type_dir.is_dir()
         } if self.custom_config_dir else {}
 
-        # Parse quant_type parameters
-        match_result = re.match(r'^w(\d+)a(\d+)(c?8?)(s?)$', quant_type)
-        if not match_result:
-            raise ValueError(f"Invalid quant_type format: {quant_type}")
-        w_bit = int(match_result.group(1))
-        a_bit = int(match_result.group(2))
-        use_kv_cache = bool(match_result.group(3))
-        is_sparse = bool(match_result.group(4))
+    def save_task(self, model_type: str, task_config: BaseTask) -> None:
+        if not self.custom_config_dir:
+            raise ValueError("Custom practice directory is not set")
+        if model_type not in self.custom_databases:
+            self.custom_databases[model_type] = YamlDatabase(config_dir=self.custom_config_dir/model_type, read_only=False)
+        if task_config.metadata.config_id in self.custom_databases[model_type]:
+            raise ValueError(f"ConfigTask {task_config.metadata.config_id} already exists")
+        self.custom_databases[model_type][task_config.metadata.config_id] = asdict(task_config)
 
     def get_task_by_name(self, model_type, config_id: str) -> BaseTask:
         config_id = None
