@@ -1,4 +1,4 @@
-api-version: v1.0.0
+apiversion: v1.0.0
 metadata:
   config_id: qwen2.5-w8a8c-pdmix
   score: 80
@@ -28,8 +28,5 @@ spec:
     mm_tensor: False
     act_method: 3
     disable_names: []
-  calib_file: ../../calib_lab/boolq.jsonl
-  anti_file: ../../calib_lab/qwen2.5_w8a8_pdmix_anti_prompt.jsonl
-  calib_save_params:
-    save_type:
-      - 'safe_tensor'
+  calib_file: boolq.jsonl
+  anti_file: qwen2.5_w8a8_pdmix_anti_prompt.jsonl

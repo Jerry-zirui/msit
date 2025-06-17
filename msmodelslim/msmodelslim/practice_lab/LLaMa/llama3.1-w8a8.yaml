@@ -1,4 +1,4 @@
-api-version: v1.0.0
+apiversion: v1.0.0
 metadata:
   config_id: llama3.1-w8a8-1
   score: 90
@@ -10,13 +10,6 @@ metadata:
     is_sparse: False
     kv_cache: False
 spec:
-  tokenizer_cfg:
-    use_fast: False
-    legacy: False
-    padding_side: left
-    pad_token: <unk>
-  model_cfg:
-    low_cpu_mem_usage: True
   anti_cfg:
     w_bit: 8
     a_bit: 8
@@ -61,7 +54,5 @@ spec:
       - 'model.layers.29.mlp.down_proj'
       - 'model.layers.30.mlp.down_proj'
       - 'model.layers.31.mlp.down_proj'
-  calib_file: ../../calib_lab/boolq.jsonl
-  calib_save_params:
-    save_type:
-      - 'safe_tensor'
+  calib_file: boolq.jsonl
+

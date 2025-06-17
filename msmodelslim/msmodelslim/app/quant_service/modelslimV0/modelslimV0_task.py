@@ -1,14 +1,7 @@
 # Copyright Huawei Technologies Co., Ltd. 2025. All rights reserved.
 from dataclasses import dataclass
-from typing import List
 
-
-@dataclass
-class Metadata:
-    config_id: str
-    score: float
-    verified_model_types: List[str]  # e.g., ['LLaMa3.1-70B', 'Qwen2.5-72B']
-    label: dict  # e.g., {'w_bit': 8, 'a_bit': 8, 'is_sparse': True, 'kv_cache': True}
+from msmodelslim.app.quant_service.base import BaseTask
 
 
 @dataclass
@@ -27,23 +20,13 @@ class QuantizationConfig:
 
     # quantization parameters
     batch_size: int = 4
-    anti_file: str = None
-    calib_file: str = None
+    anti_dataset: str = None
+    calib_dataset: str = None
 
 
 @dataclass
-class CustomizedParams:
-    model_path: str = ""
-    save_path: str = ""
-    device: str = "npu"  # device type
-    trust_remote_code: bool = False
-
-
-@dataclass
-class ConfigTask:
-    metadata: Metadata
-    specific: QuantizationConfig
-    customized_config: CustomizedParams = None
+class ConfigTask(BaseTask):
+    spec: QuantizationConfig
 
 
 def load_specific_config(yaml_spec: dict) -> QuantizationConfig:
@@ -58,6 +41,6 @@ def load_specific_config(yaml_spec: dict) -> QuantizationConfig:
     config.calib_params = yaml_spec.get('calib_params', {})
     config.calib_save_params = yaml_spec.get('calib_save_params', {})
     config.batch_size = yaml_spec.get('batch_size', 4)
-    config.anti_file = yaml_spec.get('anti_file', None)
-    config.calib_file = yaml_spec.get('calib_file', '../../../example/common/teacher_qualification.jsonl')
+    config.anti_dataset = yaml_spec.get('anti_file', None)
+    config.calib_dataset = yaml_spec.get('calib_file', 'teacher_qualification')
     return config

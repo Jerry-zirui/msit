@@ -1,4 +1,4 @@
-api-version: v1.0.0
+apiversion: v1.0.0
 metadata:
   config_id: qwen2.5-72b-w8a8-attention
   score: 90
@@ -10,11 +10,6 @@ metadata:
     is_sparse: False
     kv_cache: False
 spec:
-  tokenizer_cfg:
-    use_fast: False
-    legacy: False
-  model_cfg:
-    low_cpu_mem_usage: True
   anti_cfg:
     anti_method: m4
   calib_cfg:
@@ -104,7 +99,5 @@ spec:
       - 'model.layers.78.mlp.down_proj'
       - 'model.layers.79.mlp.down_proj'
     use_fa_quant: True
-  calib_file: ../../calib_lab/boolq.jsonl
-  calib_save_params:
-    save_type:
-      - 'ascendV1'
+  calib_file: boolq.jsonl
+
