@@ -1,4 +1,4 @@
-api-version: v1.0.0
+apiversion: v1.0.0
 metadata:
   config_id: qwen3-dense-w8a8
   score: 90
@@ -11,11 +11,6 @@ metadata:
     is_sparse: False
     kv_cache: False
 spec:
-  tokenizer_cfg:
-    use_fast: False
-    legacy: False
-  model_cfg:
-    low_cpu_mem_usage: True
   anti_cfg:
     anti_method: m4
   calib_cfg:
@@ -26,7 +21,4 @@ spec:
   calib_params:
     mix_cfg:
       "model.layers.*.mlp.down_proj": "float"
-  calib_file: ../../calib_lab/mix_calib.jsonl
-  calib_save_params:
-    save_type:
-      - 'ascendV1'
+  calib_file: mix_calib.jsonl

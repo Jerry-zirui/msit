@@ -1,0 +1,25 @@
+apiversion: v1.0.0
+metadata:
+  config_id: default
+  score: 50
+  label:
+    w_bit: 8
+    a_bit: 8
+spec:
+  anti_cfg:
+    anti_method: ${standing_high:choices=m1|m4}
+  calib_cfg:
+    w_bit: 8
+    a_bit: 8
+    act_method: ${standing_high:choices=1|2}
+    mm_tensor: False
+    disable_names: ${standing_high:is_disable_name=True}
+  calib_file: boolq.jsonl
+
+  
+
+
+
+
+
+

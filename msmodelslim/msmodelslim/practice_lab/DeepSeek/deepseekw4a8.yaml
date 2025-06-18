@@ -1,4 +1,4 @@
-api-version: v1.0.0
+apiversion: v1.0.0
 metadata:
   config_id: deepseek-w4a8
   score: 80
@@ -10,11 +10,6 @@ metadata:
     is_sparse: False
     kv_cache: True
 spec:
-  tokenizer_cfg:
-    add_eos_token: True
-  model_cfg:
-    torch_dtype: "auto"
-    attn_implementation: "eager"
   anti_cfg:
     anti_method: "m4"
     dev_type: "npu"

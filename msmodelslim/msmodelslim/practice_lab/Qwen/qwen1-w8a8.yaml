@@ -1,4 +1,4 @@
-api-version: v1.0.0
+apiversion: v1.0.0
 metadata:
   config_id: qwen1-w8a8
   score: 90
@@ -10,14 +10,6 @@ metadata:
     is_sparse: False
     kv_cache: False
 spec:
-  tokenizer_cfg:
-    use_fast: False
-    legacy: False
-    padding_side: left
-    pad_token: <|extra_0|>
-    eos_token: <|endoftext|>
-  model_cfg:
-    low_cpu_mem_usage: True
   anti_cfg:
     anti_method: m2
   calib_cfg:
@@ -26,7 +18,4 @@ spec:
     mm_tensor: False
     disable_names:
       - layers
-  calib_file: ../../calib_lab/boolq.jsonl
-  calib_save_params:
-    save_type:
-      - 'safe_tensor'
+  calib_file: boolq.jsonl
