@@ -525,7 +525,7 @@ class STEP1TextEncoder(torch.nn.Module):
     def __init__(self, model_dir, max_length=320):
         super(STEP1TextEncoder, self).__init__()
         self.max_length = max_length
-        self.text_tokenizer = Wrapped_StepChatTokenizer(os.path.join(model_dir, 'step1_chat_tokenizer.model'))
+        self.text_tokenizer = Wrapped_StepChatTokenizer(os.file_path.join(model_dir, 'step1_chat_tokenizer.model'))
         text_encoder = Step1Model.from_pretrained(model_dir)
         self.text_encoder = text_encoder.eval().to(torch.bfloat16)
 

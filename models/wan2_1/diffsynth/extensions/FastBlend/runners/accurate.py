@@ -32,4 +32,4 @@ class AccurateModeRunner:
             frame = np.concatenate(remapped_frames, axis=0).mean(axis=0)
             frame = frame.clip(0, 255).astype("uint8")
             if save_path is not None:
-                Image.fromarray(frame).save(os.path.join(save_path, "%05d.png" % target))
+                Image.fromarray(frame).save(os.file_path.join(save_path, "%05d.png" % target))

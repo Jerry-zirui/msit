@@ -285,23 +285,23 @@ def download_pretrained_from_url(
         cache_dir: Union[str, None] = None,
 ):
     if not cache_dir:
-        cache_dir = os.path.expanduser("~/.cache/clip")
+        cache_dir = os.file_path.expanduser("~/.cache/clip")
     os.makedirs(cache_dir, exist_ok=True)
-    filename = os.path.basename(url)
+    filename = os.file_path.basename(url)
 
     if 'openaipublic' in url:
         expected_sha256 = url.split("/")[-2]
     elif 'mlfoundations' in url:
-        expected_sha256 = os.path.splitext(filename)[0].split("-")[-1]
+        expected_sha256 = os.file_path.splitext(filename)[0].split("-")[-1]
     else:
         expected_sha256 = ''
 
-    download_target = os.path.join(cache_dir, filename)
+    download_target = os.file_path.join(cache_dir, filename)
 
-    if os.path.exists(download_target) and not os.path.isfile(download_target):
+    if os.file_path.exists(download_target) and not os.file_path.isfile(download_target):
         raise RuntimeError(f"{download_target} exists and is not a regular file")
 
-    if os.path.isfile(download_target):
+    if os.file_path.isfile(download_target):
         if expected_sha256:
             if hashlib.sha256(open(download_target, "rb").read()).hexdigest().startswith(expected_sha256):
                 return download_target
@@ -367,7 +367,7 @@ def download_pretrained(
         # we assume the hf_hub entries in pretrained config combine model_id + filename in
         # 'org/model_name/filename.pt' form. To specify just the model id w/o filename and
         # use 'open_clip_pytorch_model.bin' default, there must be a trailing slash 'org/model_name/'.
-        model_id, filename = os.path.split(download_hf_hub)
+        model_id, filename = os.file_path.split(download_hf_hub)
         if filename:
             target = download_pretrained_from_hf(model_id, filename=filename, cache_dir=cache_dir)
         else:

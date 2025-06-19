@@ -12,11 +12,11 @@ class HunyuanDiTPrompter(BasePrompter):
         tokenizer_t5_path=None
     ):
         if tokenizer_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_path = os.path.join(base_path, "tokenizer_configs/hunyuan_dit/tokenizer")
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_path = os.file_path.join(base_path, "tokenizer_configs/hunyuan_dit/tokenizer")
         if tokenizer_t5_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_t5_path = os.path.join(base_path, "tokenizer_configs/hunyuan_dit/tokenizer_t5")
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_t5_path = os.file_path.join(base_path, "tokenizer_configs/hunyuan_dit/tokenizer_t5")
         super().__init__()
         self.tokenizer = BertTokenizer.from_pretrained(tokenizer_path)
         with warnings.catch_warnings():

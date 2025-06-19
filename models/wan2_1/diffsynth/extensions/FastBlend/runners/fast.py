@@ -138,4 +138,4 @@ class FastModeRunner:
         frames = [frame.clip(0, 255).astype("uint8") for frame in frames]
         if save_path is not None:
             for target, frame in enumerate(frames):
-                Image.fromarray(frame).save(os.path.join(save_path, "%05d.png" % target))
+                Image.fromarray(frame).save(os.file_path.join(save_path, "%05d.png" % target))

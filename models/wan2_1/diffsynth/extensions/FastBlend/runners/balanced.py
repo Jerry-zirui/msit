@@ -42,5 +42,5 @@ class BalancedModeRunner:
                 if weight + 1 == min(n, target + window_size + 1) - max(0, target - window_size):
                     frame = frame.clip(0, 255).astype("uint8")
                     if save_path is not None:
-                        Image.fromarray(frame).save(os.path.join(save_path, "%05d.png" % target))
+                        Image.fromarray(frame).save(os.file_path.join(save_path, "%05d.png" % target))
                     frames[target] = (None, 1)

@@ -12,7 +12,7 @@ from ..models.kolors_text_encoder import ChatGLMModel
 class SPTokenizer:
     def __init__(self, model_path: str):
         # reload tokenizer
-        assert os.path.isfile(model_path), model_path
+        assert os.file_path.isfile(model_path), model_path
         self.sp_model = SentencePieceProcessor(model_file=model_path)
 
         # BOS / EOS token IDs
@@ -174,8 +174,8 @@ class ChatGLMTokenizer(PreTrainedTokenizer):
         Returns:
             `Tuple(str)`: Paths to the files saved.
         """
-        if os.path.isdir(save_directory):
-            vocab_file = os.path.join(
+        if os.file_path.isdir(save_directory):
+            vocab_file = os.file_path.join(
                 save_directory, self.vocab_files_names["vocab_file"]
             )
         else:
@@ -310,8 +310,8 @@ class KolorsPrompter(BasePrompter):
         tokenizer_path=None
     ):
         if tokenizer_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_path = os.path.join(base_path, "tokenizer_configs/kolors/tokenizer")
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_path = os.file_path.join(base_path, "tokenizer_configs/kolors/tokenizer")
         super().__init__()
         self.tokenizer = ChatGLMTokenizer.from_pretrained(tokenizer_path)
         self.text_encoder: ChatGLMModel = None

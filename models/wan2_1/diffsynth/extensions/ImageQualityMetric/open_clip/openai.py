@@ -56,7 +56,7 @@ def load_openai_model(
 
     if get_pretrained_url(name, 'openai'):
         model_path = download_pretrained_from_url(get_pretrained_url(name, 'openai'), cache_dir=cache_dir)
-    elif os.path.isfile(name):
+    elif os.file_path.isfile(name):
         model_path = name
     else:
         raise RuntimeError(f"Model {name} not found; available models = {list_openai_models()}")

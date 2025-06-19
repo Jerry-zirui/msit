@@ -41,7 +41,7 @@ def search_for_images(folder):
     file_list = [i for i in os.listdir(folder) if i.endswith(".jpg") or i.endswith(".png")]
     file_list = [(split_file_name(file_name), file_name) for file_name in file_list]
     file_list = [i[1] for i in sorted(file_list)]
-    file_list = [os.path.join(folder, i) for i in file_list]
+    file_list = [os.file_path.join(folder, i) for i in file_list]
     return file_list
 
 
@@ -50,7 +50,7 @@ class LowMemoryImageFolder:
         if file_list is None:
             self.file_list = search_for_images(folder)
         else:
-            self.file_list = [os.path.join(folder, file_name) for file_name in file_list]
+            self.file_list = [os.file_path.join(folder, file_name) for file_name in file_list]
     
     def __len__(self):
         return len(self.file_list)
@@ -132,7 +132,7 @@ class VideoData:
         os.makedirs(folder, exist_ok=True)
         for i in tqdm(range(self.__len__()), desc="Saving images"):
             frame = self.__getitem__(i)
-            frame.save(os.path.join(folder, f"{i}.png"))
+            frame.save(os.file_path.join(folder, f"{i}.png"))
 
 
 def save_video(frames, save_path, fps, quality=9, ffmpeg_params=None):
@@ -145,4 +145,4 @@ def save_video(frames, save_path, fps, quality=9, ffmpeg_params=None):
 def save_frames(frames, save_path):
     os.makedirs(save_path, exist_ok=True)
     for i, frame in enumerate(tqdm(frames, desc="Saving images")):
-        frame.save(os.path.join(save_path, f"{i}.png"))
+        frame.save(os.file_path.join(save_path, f"{i}.png"))

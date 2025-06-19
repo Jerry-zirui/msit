@@ -14,10 +14,10 @@ from .vit import VisionTransformer, interpolate_pos_embed
 
 
 def default_bert():
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    project_root = os.path.abspath(os.path.join(current_dir, '../../../../'))
-    model_path = os.path.join(project_root, 'models', 'QualityMetric')
-    return os.path.join(model_path, "bert-base-uncased")
+    current_dir = os.file_path.dirname(os.file_path.abspath(__file__))
+    project_root = os.file_path.abspath(os.file_path.join(current_dir, '../../../../'))
+    model_path = os.file_path.join(project_root, 'models', 'QualityMetric')
+    return os.file_path.join(model_path, "bert-base-uncased")
 
 
 def init_tokenizer(bert_model_path):
@@ -54,7 +54,7 @@ def load_checkpoint(model,url_or_filename):
     if is_url(url_or_filename):
         cached_file = download_cached_file(url_or_filename, check_hash=False, progress=True)
         checkpoint = torch.load(cached_file, map_location='cpu') 
-    elif os.path.isfile(url_or_filename):        
+    elif os.file_path.isfile(url_or_filename):
         checkpoint = torch.load(url_or_filename, map_location='cpu') 
     else:
         raise RuntimeError('checkpoint url or path is invalid')

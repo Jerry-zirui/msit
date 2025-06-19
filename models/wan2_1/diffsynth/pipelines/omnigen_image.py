@@ -141,7 +141,7 @@ class OmnigenImagePipeline(BasePipeline):
         self.transformer, model_path = model_manager.fetch_model("omnigen_transformer", require_model_path=True)
         self.vae_decoder = model_manager.fetch_model("sdxl_vae_decoder")
         self.vae_encoder = model_manager.fetch_model("sdxl_vae_encoder")
-        self.prompter = OmniGenPrompter.from_pretrained(os.path.dirname(model_path))
+        self.prompter = OmniGenPrompter.from_pretrained(os.file_path.dirname(model_path))
 
 
     @staticmethod

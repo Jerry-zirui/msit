@@ -23,7 +23,7 @@ def get_video_fps(file_name):
 def save_video(frames_path, video_path, num_frames, fps):
     writer = imageio.get_writer(video_path, fps=fps, quality=9)
     for i in range(num_frames):
-        frame = np.array(Image.open(os.path.join(frames_path, "%05d.png" % i)))
+        frame = np.array(Image.open(os.file_path.join(frames_path, "%05d.png" % i)))
         writer.append_data(frame)
     writer.close()
     return video_path
@@ -66,7 +66,7 @@ def search_for_images(folder):
     file_list = [i for i in os.listdir(folder) if i.endswith(".jpg") or i.endswith(".png")]
     file_list = [(split_file_name(file_name), file_name) for file_name in file_list]
     file_list = [i[1] for i in sorted(file_list)]
-    file_list = [os.path.join(folder, i) for i in file_list]
+    file_list = [os.file_path.join(folder, i) for i in file_list]
     return file_list
 
 
@@ -81,7 +81,7 @@ class LowMemoryImageFolder:
         if file_list is None:
             self.file_list = search_for_images(folder)
         else:
-            self.file_list = [os.path.join(folder, file_name) for file_name in file_list]
+            self.file_list = [os.file_path.join(folder, file_name) for file_name in file_list]
     
     def __len__(self):
         return len(self.file_list)

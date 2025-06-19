@@ -59,7 +59,7 @@ class OmniGenPrompter:
 
     @classmethod
     def from_pretrained(cls, model_name):
-        if not os.path.exists(model_name):
+        if not os.file_path.exists(model_name):
             cache_folder = os.getenv('HF_HUB_CACHE')
             model_name = snapshot_download(repo_id=model_name,
                                            cache_dir=cache_folder,

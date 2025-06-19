@@ -40,12 +40,12 @@ class HunyuanVideoPrompter(BasePrompter):
         tokenizer_2_path=None,
     ):
         if tokenizer_1_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_1_path = os.path.join(
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_1_path = os.file_path.join(
                 base_path, "tokenizer_configs/hunyuan_video/tokenizer_1")
         if tokenizer_2_path is None:
-            base_path = os.path.dirname(os.path.dirname(__file__))
-            tokenizer_2_path = os.path.join(
+            base_path = os.file_path.dirname(os.file_path.dirname(__file__))
+            tokenizer_2_path = os.file_path.join(
                 base_path, "tokenizer_configs/hunyuan_video/tokenizer_2")
         super().__init__()
         self.tokenizer_1 = CLIPTokenizer.from_pretrained(tokenizer_1_path)

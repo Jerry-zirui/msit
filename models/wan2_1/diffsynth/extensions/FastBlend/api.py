@@ -46,16 +46,16 @@ def smooth_video(
     # output
     if output_path == "":
         if video_style is None:
-            output_path = os.path.join(video_style_folder, "output")
+            output_path = os.file_path.join(video_style_folder, "output")
         else:
-            output_path = os.path.join(os.path.split(video_style)[0], "output")
+            output_path = os.file_path.join(os.file_path.split(video_style)[0], "output")
         os.makedirs(output_path, exist_ok=True)
         print("No valid output_path. Your video will be saved here:", output_path)
-    elif not os.path.exists(output_path):
+    elif not os.file_path.exists(output_path):
         os.makedirs(output_path, exist_ok=True)
         print("Your video will be saved here:", output_path)
-    frames_path = os.path.join(output_path, "frames")
-    video_path = os.path.join(output_path, "video.mp4")
+    frames_path = os.file_path.join(output_path, "frames")
+    video_path = os.file_path.join(output_path, "video.mp4")
     os.makedirs(frames_path, exist_ok=True)
     # process
     if mode == "Fast" or mode == "Balanced":
@@ -149,14 +149,14 @@ class KeyFrameMatcher:
 
 
 def detect_frames(frames_path, keyframes_path):
-    if not os.path.exists(frames_path) and not os.path.exists(keyframes_path):
+    if not os.file_path.exists(frames_path) and not os.file_path.exists(keyframes_path):
         return "Please input the directory of guide video and rendered frames"
-    elif not os.path.exists(frames_path):
+    elif not os.file_path.exists(frames_path):
         return "Please input the directory of guide video"
-    elif not os.path.exists(keyframes_path):
+    elif not os.file_path.exists(keyframes_path):
         return "Please input the directory of rendered frames"
-    frames = [os.path.split(i)[-1] for i in search_for_images(frames_path)]
-    keyframes = [os.path.split(i)[-1] for i in search_for_images(keyframes_path)]
+    frames = [os.file_path.split(i)[-1] for i in search_for_images(frames_path)]
+    keyframes = [os.file_path.split(i)[-1] for i in search_for_images(keyframes_path)]
     if len(frames)==0:
         return f"No images detected in {frames_path}"
     if len(keyframes)==0:
@@ -181,8 +181,8 @@ def detect_frames(frames_path, keyframes_path):
 
 def check_input_for_interpolating(frames_path, keyframes_path):
     # search for images
-    frames = [os.path.split(i)[-1] for i in search_for_images(frames_path)]
-    keyframes = [os.path.split(i)[-1] for i in search_for_images(keyframes_path)]
+    frames = [os.file_path.split(i)[-1] for i in search_for_images(frames_path)]
+    keyframes = [os.file_path.split(i)[-1] for i in search_for_images(keyframes_path)]
     # match frames
     matched_keyframes = KeyFrameMatcher().match_filenames(frames, keyframes)
     file_list = [file_name for file_name in matched_keyframes if file_name is not None]
@@ -218,14 +218,14 @@ def interpolate_video(
         print(message)
     # output
     if output_path == "":
-        output_path = os.path.join(keyframes_path, "output")
+        output_path = os.file_path.join(keyframes_path, "output")
         os.makedirs(output_path, exist_ok=True)
         print("No valid output_path. Your video will be saved here:", output_path)
-    elif not os.path.exists(output_path):
+    elif not os.file_path.exists(output_path):
         os.makedirs(output_path, exist_ok=True)
         print("Your video will be saved here:", output_path)
-    output_frames_path = os.path.join(output_path, "frames")
-    output_video_path = os.path.join(output_path, "video.mp4")
+    output_frames_path = os.file_path.join(output_path, "frames")
+    output_video_path = os.file_path.join(output_path, "video.mp4")
     os.makedirs(output_frames_path, exist_ok=True)
     # process
     ebsynth_config = {

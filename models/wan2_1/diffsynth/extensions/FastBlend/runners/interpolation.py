@@ -81,7 +81,7 @@ class InterpolationModeRunner:
                         weight_l, weight_r = self.get_weight(l, m, r)
                         frame = frame_l * weight_l + frame_r * weight_r
                         frame = frame.clip(0, 255).astype("uint8")
-                        Image.fromarray(frame).save(os.path.join(save_path, "%05d.png" % m))
+                        Image.fromarray(frame).save(os.file_path.join(save_path, "%05d.png" % m))
 
 
 class InterpolationModeSingleFrameRunner:
@@ -115,7 +115,7 @@ class InterpolationModeSingleFrameRunner:
             for i, frame in zip(range(l, r), target_style):
                 if i==frame_id:
                     frame = frame.clip(0, 255).astype("uint8")
-                    Image.fromarray(frame).save(os.path.join(save_path, "%05d.png" % frame_id))
+                    Image.fromarray(frame).save(os.file_path.join(save_path, "%05d.png" % frame_id))
                     frame_id += 1
                 if r < n and r-frame_id <= tracking_window_size:
                     break

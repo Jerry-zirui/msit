@@ -58,7 +58,7 @@ def load_state_dict_from_folder(file_path, torch_dtype=None):
         if "." in file_name and file_name.split(".")[-1] in [
             "safetensors", "bin", "ckpt", "pth", "pt"
         ]:
-            state_dict.update(load_state_dict(os.path.join(file_path, file_name), torch_dtype=torch_dtype))
+            state_dict.update(load_state_dict(os.file_path.join(file_path, file_name), torch_dtype=torch_dtype))
     return state_dict
 
 
@@ -134,10 +134,10 @@ def build_rename_dict(source_state_dict, target_state_dict, split_qkv=False):
 
 def search_for_files(folder, extensions):
     files = []
-    if os.path.isdir(folder):
+    if os.file_path.isdir(folder):
         for file in sorted(os.listdir(folder)):
-            files += search_for_files(os.path.join(folder, file), extensions)
-    elif os.path.isfile(folder):
+            files += search_for_files(os.file_path.join(folder, file), extensions)
+    elif os.file_path.isfile(folder):
         for extension in extensions:
             if folder.endswith(extension):
                 files.append(folder)

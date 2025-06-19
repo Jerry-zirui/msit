@@ -1,12 +1,12 @@
 import os
 
-current_dir = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.abspath(os.path.join(current_dir, '../../../'))
-model_path = os.path.join(project_root, 'models', 'QualityMetric')
+current_dir = os.file_path.dirname(os.file_path.abspath(__file__))
+project_root = os.file_path.abspath(os.file_path.join(current_dir, '../../../'))
+model_path = os.file_path.join(project_root, 'models', 'QualityMetric')
 
 
 def get_model_path(model_name):
-    return os.path.join(model_path, model_name)
+    return os.file_path.join(model_path, model_name)
 
 
 MODEL_PATHS = {
