@@ -2,7 +2,7 @@
 
 ## 模型介绍
 
-[SD3](https://stability.ai/news/stable-diffusion-3) Stable Diffusion 3, 由stability.ai发布的强大的文本到图像模型，在多主题提示、图像质量和拼写功能方面的性能得到了大幅提升。
+[SD3](https://stability.ai/news/stable-diffusion-3) Stable Diffusion 3, 由stability.ai发布的强大的文本到图像模型，在多主题提示、图像质量和生成功能方面的性能得到了大幅提升。
 
 [Open-Sora-Plan v1.2](https://github.com/PKU-YuanGroup/Open-Sora-Plan) 是一个开源的多模态视频生成模型，由北大-兔展AIGC联合实验室共同发起，专注于高效视频生成任务。
 
@@ -27,12 +27,12 @@
 - SD3-Medium依赖于diffusers库
   - pip install -U diffusers
 - Open-Sora-Plan v1.2相关环境配置参考[MindIE/open_sora_planv1_2](https://modelers.cn/models/MindIE/open_sora_planv1_2)
-  - 参考 [open_sora_planv1_2 reamde](https://modelers.cn/models/MindIE/open_sora_planv1_2) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
+  - 参考 [open_sora_planv1_2 readme](https://modelers.cn/models/MindIE/open_sora_planv1_2) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
   - pip install huggingface_hub==0.25.2
 - Flux.1-dev相关环境配置参考[MindIE/FLUX.1-dev](https://modelers.cn/models/MindIE/FLUX.1-dev)
-  - 参考 [Flux reamde](https://modelers.cn/models/MindIE/FLUX.1-dev) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
+  - 参考 [Flux readme](https://modelers.cn/models/MindIE/FLUX.1-dev) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
 - HunyuanVideo相关环境配置参考[MindIE/hunyuan_video](https://modelers.cn/models/MindIE/hunyuan_video)
-  - 参考 [HunyuanVideo reamde](https://modelers.cn/models/MindIE/hunyuan_video) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
+  - 参考 [HunyuanVideo readme](https://modelers.cn/models/MindIE/hunyuan_video) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
 
 ## 使用案例
 使用量化前，需要加载模型和校准数据，其中加载模型依赖于diffusers库（如SD3）或多模态生成模型[魔乐社区](https://modelers.cn/models/)推理工程仓（如Open-Sora-Plan v1.2、Flux.1-dev、HunyuanVideo），请先确保依据推理工程仓可以正常进行浮点推理。
@@ -276,7 +276,7 @@ for step_id, t in enumerate(timesteps):
 ```
 例如在FLUX.1-dev/FLUX1dev/pipeline/pipeline_flux.py的FluxPipeline类的__call__函数中，添加如下代码：
 ```python
-with self.progress_bar(total=num_inference_steps) as progreess_bar:
+with self.progress_bar(total=num_inference_steps) as progress_bar:
     for i,t in enumerate(timesteps):
         if self.interrupt:
             continue
@@ -371,7 +371,7 @@ quant_model(model, session_cfg)
 
 ```shell
 # do quant
-python /the/absolut/path/of/example/multimodal_sd/Flux/inference_flux.py \
+python /the/absolute/path/of/example/multimodal_sd/Flux/inference_flux.py \
     --path ${model_path} \
     --save_path "./results/quant/img" \
     --device_id 0 \
@@ -504,7 +504,7 @@ quant_model(model, session_cfg)
 
 ```shell
 # do quant
-python /the/absolut/path/of/example/multimodal_sd/Flux/inference_flux.py \
+python /the/absolute/path/of/example/multimodal_sd/Flux/inference_flux.py \
     --path ${model_path} \
     --save_path "./results/quant/img" \
     --device_id 0 \
@@ -625,7 +625,7 @@ for step_id, t in enumerate(timesteps):
 ```
 例如在hunyuan_video/hyvideo/diffusion/pipelines/pipeline_hunyuan_video.py的HunyuanVideoPipeline类的__call__函数中，添加如下代码：
 ```python
-with self.progress_bar(total=num_inference_steps) as progreess_bar:
+with self.progress_bar(total=num_inference_steps) as progress_bar:
     for i,t in enumerate(timesteps):
         if self.interrupt:
             continue
@@ -734,7 +734,7 @@ export CPU_AFFINITY_CONF=1
 export TOKENIZERS_PARALLELISM=false
 export ALGO=0
 
-torchrun --nproc_per_node=8 /the/absolut/path/of/example/multimodal_sd/HunYuanVideo/sample_video.py \
+torchrun --nproc_per_node=8 /the/absolute/path/of/example/multimodal_sd/HunYuanVideo/sample_video.py \
     --model-base HunyuanVideo \
     --dit-weight HunyuanVideo/hunyuan-video-t2v-720p/transformers/mp_rank_00_model_states.pt \
     --vae-path HunyuanVideo/hunyuan-video-t2v-720p/vae \
@@ -889,7 +889,7 @@ export TASK_QUEUE_ENABLE=2
 export CPU_AFFINITY_CONF=1
 export TOKENIZERS_PARALLELISM=false
 export ALGO=0
-torchrun --nproc_per_node=8 /the/absolut/path/of/example/multimodal_sd/HunYuanVideo/sample_video.py \
+torchrun --nproc_per_node=8 /the/absolute/path/of/example/multimodal_sd/HunYuanVideo/sample_video.py \
     --model-base HunyuanVideo \
     --dit-weight HunyuanVideo/hunyuan-video-t2v-720p/transformers/mp_rank_00_model_states.pt \
     --vae-path HunyuanVideo/hunyuan-video-t2v-720p/vae \

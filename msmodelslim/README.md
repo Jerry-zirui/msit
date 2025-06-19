@@ -37,7 +37,7 @@ msModelSlim当前处于逐步开源过程中，计划通过CANN的8.0.RC2、8.0.
 
 方式一：
 - 下载安装CANN（仅限8.0.RC3及之前的版本）并配置环境变量后即可使用msModelSlim。可以参考[安装CANN软件包](https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/softwareinst/instg/instg_0007.html?Mode=PmIns&OS=Ubuntu&Software=cannToolKit)  
-**注意** ：8.0.RC2版本存在已知问题，使用modelslim调用接口时，部分功能存在异常。请使用msmodelslim调用。 
+**注意** ：8.0.RC2版本存在已知问题，使用msModelSlim调用接口时，部分功能存在异常。请使用msModelSlim调用。 
 
 方式二：  
 （CANN8.0.RC3之后的版本，将会只支持开源方式使用，通过CANN包直接使用的方式将不再受支持。后续功能优化、新增将更新在开源版本中。）
@@ -87,7 +87,7 @@ msModelSlim当前处于逐步开源过程中，计划通过CANN的8.0.RC2、8.0.
 <br>[量化及稀疏量化场景导入代码样例](msmodelslim/pytorch/llm_ptq/量化及稀疏量化场景导入代码样例.md)
 <br>[msModelSlim量化权重转AutoAWQ&AutoGPTQ使用指南](docs/msModelSlim量化权重转AutoAWQ&AutoGPTQ使用指南.md)
 <br>[低显存量化特性使用说明](docs/低显存量化特性使用说明.md)
-<br>[mindspeed-llm框架量化使用说明](msmodelslim/pytorch/mindspeed_adapter/README.md)
+<br>[MindSpeed-LLM框架量化使用说明](msmodelslim/pytorch/mindspeed_adapter/README.md)
 
 #### 许可证
 [Apache License 2.0](/LICENSE)
