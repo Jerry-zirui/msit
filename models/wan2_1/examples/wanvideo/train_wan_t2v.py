@@ -276,7 +276,7 @@ class LightningModelForTrain(pl.LightningModule):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Simple example of a training script.")
+    parser = argparse.ArgumentParser(description="Simple img of a training script.")
     parser.add_argument(
         "--task",
         type=str,
