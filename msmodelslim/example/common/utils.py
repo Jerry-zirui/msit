@@ -288,3 +288,16 @@ def cmd_bool(cmd_arg):
     elif cmd_arg == "False":
         return False
     raise ValueError(f"{cmd_arg} should be True or False")
+
+ 
+def parse_tokenizer_args(input_str, default=None):
+    """解析 JSON 并返回字典，失败时返回默认值或抛异常"""
+    try:
+        args_dict = json.loads(input_str)
+        if not isinstance(args_dict, dict):
+            raise ValueError("tokenizer_args must be a dictionary")
+        return args_dict
+    except (json.JSONDecodeError, TypeError, AttributeError) as e:
+        if default is not None:  # 允许调用方指定默认值
+            return default
+        raise ValueError(f"Invalid tokenizer_args: {e}") from e
