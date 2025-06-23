@@ -30,12 +30,13 @@ def try_import_torchair():
 
 
 def get_ge_dump_config(dump_path="msit_ge_dump", dump_mode="all", fusion_switch_file=None,
-                       dump_token=None, dump_layer=None):
+                       dump_token=None, dump_layer=None, compiler_config=None):
     try_import_torchair()
 
     from torchair.configs.compiler_config import CompilerConfig
 
-    config = CompilerConfig()
+    config = CompilerConfig() if compiler_config is None else compiler_config
+
     check_output_path_legality(dump_path)
     # dump_path = os.path.join(dump_path, "dump_" + time.strftime('%Y%m%d_%H%M%S'))  # Timestamp like '20240222_095519'
     dump_path = os.path.join(dump_path, "dump_ge_" + time.strftime('%Y%m%d'))  # Timestamp like '20240222_095519'
@@ -69,12 +70,12 @@ def get_ge_dump_config(dump_path="msit_ge_dump", dump_mode="all", fusion_switch_
     return config
 
 
-def get_fx_dump_config(dump_path='msit_fx_dump'):
+def get_fx_dump_config(dump_path='msit_fx_dump', compiler_config=None):
     try_import_torchair()
 
     from torchair.configs.compiler_config import CompilerConfig
 
-    config = CompilerConfig()
+    config = CompilerConfig() if compiler_config is None else compiler_config
     # Enable FX dump
     config.debug.data_dump.type = "npy"
 
