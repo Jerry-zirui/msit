@@ -86,16 +86,9 @@ class MyDataSet:
 
     @staticmethod
     def convert_batch_info(row: str, index: str) -> DataFrame:
-        try:
-            origin_row = ast.literal_eval(row)
-        except (ValueError, SyntaxError) as e:
-            raise ValueError(f"Invalid row format: {e}")
-
-        try:
-            index_value = int(index)
-        except ValueError:
-            raise ValueError(f"Invalid index format: {index}")
-        v, col = PreprocessTool.generate_data(origin_row, index_value)
+        origin_row = ast.literal_eval(row)
+        origin_index = ast.literal_eval(index)
+        v, col = PreprocessTool.generate_data(origin_row, origin_index)
         return pd.DataFrame((v,), columns=col)
 
     @staticmethod
