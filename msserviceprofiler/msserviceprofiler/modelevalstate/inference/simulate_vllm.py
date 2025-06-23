@@ -36,7 +36,7 @@ class SimulateVllm:
     req_to_output_len = defaultdict(int)
     req_to_stop_token_ids = {}
     req_id_to_max_token_by_sequence = {}
- 
+
     @staticmethod
     def init():
         if SimulateVllm.first:
@@ -56,7 +56,7 @@ class SimulateVllm:
             SimulateVllm.first = False
             simulate.sub_thread = threading.Thread(target=write_file, args=(file_log,))
             simulate.sub_thread.start()
- 
+
     @staticmethod
     def generate_features(model_input):
         # model_input的类是vllm_ascend.worker.model_runner.ModelInputForNPUWithSamplingMetadata
@@ -87,13 +87,23 @@ class SimulateVllm:
                     logger.warning(f"{_seq_id} not in {_seq_group_sample.seq_data}")
                     continue
                 _cur_req_id = _seq_id_to_req.get(_seq_id)
+                if _cur_req_id is None:
+                    raise ValueError(f"No request ID found for sequence ID {_seq_id}.")
                 if _stop_ids:
                     SimulateVllm.req_to_stop_token_ids[_cur_req_id] = _stop_ids
- 
-                _req_input_len = len(_seq_group_sample.seq_data.get(_seq_id).prompt_token_ids)
+
+                _seq_data = _seq_group_sample.seq_data.get(_seq_id)
+                if _seq_data is not None:
+                    _req_input_len = len(_seq_data.prompt_token_ids)
+                else:
+                    _req_input_len = 0
                 _req_to_input_len[_cur_req_id] += _req_input_len
                 _total_req_input_len.append(_req_input_len)
-                _req_output_len = len(_seq_group_sample.seq_data.get(_seq_id).output_token_ids)
+                _seq_data = _seq_group_sample.seq_data.get(_seq_id)
+                if _seq_data is not None and hasattr(_seq_data, 'output_token_ids'):
+                    _req_output_len = len(_seq_data.output_token_ids)
+                else:
+                    _req_output_len = 0
                 SimulateVllm.req_to_output_len[_cur_req_id] += _req_output_len
                 _req_need_block = all_need_blocks[_index].sum().item()
                 _req_to_need_blocks[_cur_req_id] += _req_need_block
@@ -103,11 +113,11 @@ class SimulateVllm:
             request_field.append(RequestField(_req_to_input_len.get(_cur_id),
                                               _req_to_need_blocks.get(_cur_id),
                                               SimulateVllm.req_to_output_len.get(_cur_id)))
- 
+
         batch_field = BatchField(batch_stage, len(model_input.seq_lens),
                                  all_need_blocks.sum().item(),
                                  sum(_total_req_input_len), max(_total_req_input_len))
- 
+
         ServiceField.batch_field = batch_field
         ServiceField.request_field = tuple(sorted(request_field))
         return batch_field, tuple(sorted(request_field))
@@ -140,7 +150,7 @@ class SimulateVllm:
             if _max_out_len:
                 SimulateVllm.req_id_to_max_token_by_sequence[req_id] = _max_out_len
         return _max_out_len
- 
+
     @staticmethod
     def get_cur_output_len(req_id):
         _cur_out_len = SimulateVllm.req_to_output_len.get(req_id)
@@ -150,7 +160,7 @@ class SimulateVllm:
             except ValueError:
                 pass
         return _cur_out_len
- 
+
     @staticmethod
     def update_token(model_input, sampling_output, eos_token_id=151645):
         # sampling output 是vllm.model_executor.layers.sampler.SamplerOutput 类
@@ -176,7 +186,7 @@ class SimulateVllm:
                     _origin_token = _seq_out.output_token
                     if _cur_out_len < (
                             _max_out_len - 1) and _seq_out.output_token in SimulateVllm.req_to_stop_token_ids.get(
-                            _req_id, [eos_token_id]):
+                        _req_id, [eos_token_id]):
                         _seq_out.output_token = np.random.randint(0, min(SimulateVllm.req_to_stop_token_ids))
                         _seq_out.logprobs[_seq_out.output_token] = _seq_out.logprobs.get(_origin_token)
                         _seq_out.logprobs.pop(_origin_token)
