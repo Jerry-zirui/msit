@@ -19,12 +19,12 @@ from typing import Tuple, Optional
 import torch
 import torch.distributed as dist
 
-from msmodelslim.quant.quantizer.activation.base import BaseObserver, ActQuantScopeConfig, ActQuantConfig
+from msmodelslim.quant.quantizer.activation.base import BaseObserver, AutoActScope, ActQuantConfig
 from msmodelslim.quant.quantizer.activation.base import OBSERVER_REGISTRY
 from msmodelslim.quant.quantizer.base.const import QuantScope
 
 
-class PerTensorConfig(ActQuantScopeConfig):
+class PerTensorConfig(AutoActScope):
     type: QuantScope = QuantScope.PER_TENSOR
 
 
@@ -47,7 +47,7 @@ class PerTensorObserver(BaseObserver):
         super().__init__()
 
 
-class PerAxisConfig(ActQuantScopeConfig):
+class PerAxisConfig(AutoActScope):
     type: QuantScope = QuantScope.PER_AXIS
     axis: int = 0
 
@@ -116,7 +116,7 @@ class PerAxisObserver(BaseObserver):
             self.uninitialized = torch.tensor([0])
 
 
-class PerTokenConfig(ActQuantScopeConfig):
+class PerTokenConfig(AutoActScope):
     type: QuantScope = QuantScope.PER_TOKEN
 
 

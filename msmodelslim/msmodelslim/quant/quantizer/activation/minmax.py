@@ -19,11 +19,11 @@ import torch
 from torch import distributed as dist
 
 from msmodelslim.quant.quantizer.activation.base import ObserverStrategy, OBSERVER_STRATEGY_REGISTRY, \
-    ActQuantMethodConfig, ActQuantConfig
+    AutoActMethod, ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantMethod
 
 
-class ActMinMaxConfig(ActQuantMethodConfig):
+class ActMinMaxConfig(AutoActMethod):
     type: QuantMethod = QuantMethod.MINMAX
 
 

@@ -22,27 +22,28 @@ from torch import distributed as dist
 
 from msmodelslim.quant.quantizer.base.const import QuantMethod, QuantScope
 from msmodelslim.utils.registry import Registry
+from msmodelslim.utils.auto_config import BaseAutoConfig
 
 
-class ActQuantMethodConfig(BaseModel):
+class AutoActMethod(BaseAutoConfig):
     type: QuantMethod
 
 
-class ActQuantScopeConfig(BaseModel):
+class AutoActScope(BaseAutoConfig):
     type: QuantScope
 
 
 @final
-class ActQuantBaseConfig(BaseModel):
+class ActBaseConfig(BaseModel):
     bits: int = 8
     signed: bool = True
     symmetric: bool = False
 
 
 class ActQuantConfig(BaseModel):
-    base: ActQuantBaseConfig = ActQuantBaseConfig()
-    scope: ActQuantScopeConfig
-    method: ActQuantMethodConfig
+    base: ActBaseConfig = ActBaseConfig()
+    scope: AutoActScope
+    method: AutoActMethod
 
 
 class ObserverStrategy(ABC):

@@ -21,10 +21,10 @@ import torch
 from msmodelslim.quant.kia.utils import fake_quantize, init_weight_quant_normal
 from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
 from msmodelslim.quant.quantizer.linear.base import BaseWeightQuantizer
-from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, WeightQuantMethodConfig
+from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, AutoWeightMethod
 
 
-class MinmaxWeightConfig(WeightQuantMethodConfig):
+class MinmaxWeightConfig(AutoWeightMethod):
     type: QuantMethod = QuantMethod.MINMAX
 
 
@@ -45,7 +45,7 @@ class MinMaxWeightQuantizer(BaseWeightQuantizer):
             weight,
             self.weight_scale,
             self.weight_offset,
-            self.cfg.bits,
+            self.cfg.base.bits,
         )
         return int_weight, dequant_weight
 

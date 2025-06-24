@@ -29,15 +29,15 @@ from msmodelslim.quant.processor.quant.w8a8 import (
     W8A8ProcessorConfig,
     W8A8QuantConfig
 )
-from msmodelslim.quant.quantizer.activation.base import ActQuantConfig, ActQuantBaseConfig
+from msmodelslim.quant.quantizer.activation.base import ActQuantConfig, ActBaseConfig
 from msmodelslim.quant.quantizer.activation.minmax import ActMinMaxConfig
 from msmodelslim.quant.quantizer.activation.observer import PerTensorConfig
 from msmodelslim.quant.quantizer.base.const import QuantMethod, QuantScope
 from msmodelslim.quant.quantizer.linear.config import (
     WeightQuantConfig,
     WeightQuantBaseConfig,
-    WeightQuantMethodConfig,
-    WeightQuantScopeConfig
+    AutoWeightMethod,
+    AutoWeightScope
 )
 
 
@@ -130,11 +130,11 @@ class TestW8A8ProcessorConfig:
         return W8A8QuantConfig(
             w_cfg=WeightQuantConfig(
                 base=WeightQuantBaseConfig(bits=8),
-                method=WeightQuantMethodConfig(type=QuantMethod.MINMAX),
-                scope=WeightQuantScopeConfig(type=QuantScope.PER_CHANNEL)
+                method=AutoWeightMethod(type=QuantMethod.MINMAX),
+                scope=AutoWeightScope(type=QuantScope.PER_CHANNEL)
             ),
             a_cfg=ActQuantConfig(
-                base=ActQuantBaseConfig(bits=8),
+                base=ActBaseConfig(bits=8),
                 method=ActMinMaxConfig(),
                 scope=PerTensorConfig()
             )

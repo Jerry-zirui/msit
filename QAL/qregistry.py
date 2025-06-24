@@ -1,0 +1,168 @@
+#  -*- coding: utf-8 -*-
+#  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
+#  #
+#  Licensed under the Apache License, Version 2.0 (the "License");
+#  you may not use this file except in compliance with the License.
+#  You may obtain a copy of the License at
+#  #
+#  http://www.apache.org/licenses/LICENSE-2.0
+#  #
+#  Unless required by applicable law or agreed to in writing, software
+#  distributed under the License is distributed on an "AS IS" BASIS,
+#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#  See the License for the specific language governing permissions and
+#  limitations under the License.
+
+
+import inspect
+import logging
+from typing import Type, Callable, Tuple, Any, Dict, Optional
+
+
+class QAPI:
+    """
+    QAPI代表了一个API的声明，并持有了该声明所有的相关实现。
+    
+    实现以dispatch_key为key，实现函数为value，存储在impl_map中。
+        
+    """
+
+    def __init__(self, func_name: str, dispatch_key: Type, signature: Tuple[Type]):
+        self.func_name = func_name
+        self.dispatch_key = dispatch_key
+        self.signature = signature
+        self.impl_map: Dict[Type, Callable] = {}
+
+    def add_impl(self, impl: Callable, dispatch_key: Type) -> None:
+        """
+        添加一个实现到impl_map中。
+        
+        """
+        if dispatch_key in self.impl_map:
+            logging.warning(
+                f"Overwriting existing implementation for {self.func_name} with dispatch key: {dispatch_key}")
+
+        self.impl_map[dispatch_key] = impl
+
+
+class QFuncRegistry:
+    """
+    通用的函数注册和分发系统，支持任意函数名和签名。
+    
+    声明API时，通过装饰器@QFuncRegistry.register_api装饰特定函数进行注册，注册时需要指定dispatch_key和signature（可选）。
+    
+    实现API时，通过装饰器@QFuncRegistry.register装饰特定函数进行注册，注册时需要指定api_name、dispatch_key和func_signature（可选）。
+    
+    调用API时，可以通过QFuncRegistry.dispatch接口进行调用，该接口会根据dispatch_key分发到对应的实现函数。
+    
+    该设计参考了torch的kernel分发机制，但进行了一定程度的本地化。
+    
+    """
+    _registered_api: Dict[str, QAPI] = {}
+
+    @classmethod
+    def register_api(
+            cls,
+            dispatch_key: Type,
+            api_name: Optional[str] = None,
+            signature: Optional[Tuple[Type]] = None
+    ) -> Callable:
+
+        """
+        
+        声明API时，通过装饰器进行注册。
+        
+        example:
+            @QFuncRegistry.register_api(dispatch_key=(QDType, QParam))
+            def quantize(tensor: torch.Tensor, q_param: QParam, q_dtype: QDType) -> QTensor:
+                pass
+        
+        """
+
+        def decorator(func: Callable) -> Callable:
+            actual_api_name = api_name if api_name is not None else func.__name__
+
+            func_signature = signature if signature is not None else tuple(inspect.signature(func).parameters.keys())
+
+            if actual_api_name in cls._registered_api:
+                raise RuntimeError(
+                    f"API '{actual_api_name}' is already registered. Please avoid duplicate registration."
+                )
+
+            cls._registered_api[actual_api_name] = QAPI(actual_api_name, dispatch_key, func_signature)
+
+            return func
+
+        return decorator
+
+    @classmethod
+    def register(
+            cls,
+            dispatch_key: Any,
+            api_name: str
+    ) -> Callable:
+        """
+        实现API时，通过装饰器进行注册。
+        
+        example:
+            @QFuncRegistry.register(dispatch_key=(QInt8DType, QPerTensorParam), api_name="quantize")
+            def quantize_int8_pertensor_symmetric(tensor: torch.Tensor, q_param: QParam, q_dtype: QDType) -> QTensor:
+                pass
+        
+        """
+
+        def decorator(func: Callable) -> Callable:
+            # 如果API还没有注册，报错
+            if api_name not in cls._registered_api:
+                raise RuntimeError(
+                    f"API '{api_name}' is not registered. Please register the API first using QFuncRegistry.register_api."
+                )
+
+            # 检查函数签名与QAPI声明的signature是否兼容
+            qapi = cls._registered_api[api_name]
+            func_signature = tuple(inspect.signature(func).parameters.keys())
+
+            if func_signature != qapi.signature:
+                raise ValueError(
+                    f"Function signature mismatch: registered function signature {func_signature} does not match API declaration signature {qapi.signature}"
+                )
+
+            # 添加实现到对应的QAPI中
+            cls._registered_api[api_name].add_impl(func, dispatch_key)
+            return func
+
+        return decorator
+
+    @classmethod
+    def dispatch(
+            cls,
+            function_name: str,
+            dispatch_key: Any,
+            *args,
+            **kwargs
+    ) -> Any:
+        """
+        分发函数调用到对应的注册函数。
+        
+        Args:
+            function_name: 函数名
+            dispatch_key: 分发key
+            *args: 函数参数
+            **kwargs: 函数关键字参数
+            
+        Raises:
+            NotImplementedError: 如果相应的API没有注册或是相应的DispatchKey版本没有实现
+            
+        """
+        if function_name not in cls._registered_api:
+            raise NotImplementedError(
+                f"API '{function_name}' is not registered, available APIs: {list(cls._registered_api.keys())}")
+
+        qapi = cls._registered_api[function_name]
+
+        if dispatch_key not in qapi.impl_map:
+            raise NotImplementedError(
+                f"No implementation found for function '{function_name}' with dispatch key: {dispatch_key}, available dispatch keys: {list(qapi.impl_map.keys())}")
+
+        impl_func = qapi.impl_map[dispatch_key]
+        return impl_func(*args, **kwargs)

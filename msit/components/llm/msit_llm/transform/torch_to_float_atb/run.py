@@ -21,6 +21,8 @@ from examples.run_pa import parse_arguments, PARunner
 from components.utils.file_open_check import ms_open
 from components.utils.constants import TENSOR_MAX_SIZE
 
+import QAL.qapi
+
 
 @dataclass
 class RouterParam:
@@ -103,7 +105,7 @@ class TransModelRunner(ModelRunner):
         self.postprocessor = router_ins.postprocessor
 
         self.dtype = self.config.torch_dtype
-        self.quantize = self.config.quantize
+        self.quantize = QAL.api.quantize
         self.kv_quant = self.config.kv_quant
         self.kv_cache_dtype = torch.int8 if self.config.kv_quant is not None else self.dtype
 

@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias
-from msmodelslim.quant.kia.smooth import smooth_ln_fcs
+from msmodelslim.quant.kia.algo.smooth import smooth_ln_fcs
 from msmodelslim.quant.processor.anti_outlier.base import BaseSmoothProcessor, StatKey
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY

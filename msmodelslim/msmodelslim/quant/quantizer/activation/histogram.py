@@ -22,7 +22,7 @@ from torch import distributed as dist
 from torch.ao.quantization.observer import HistogramObserver
 
 from msmodelslim.quant.quantizer.activation.base import ObserverStrategy, OBSERVER_STRATEGY_REGISTRY, \
-    ActQuantMethodConfig, ActQuantConfig
+    AutoActMethod, ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantMethod
 
 
@@ -85,7 +85,7 @@ def _merge_histogram(
     return new_histogram, new_min_val, new_max_val
 
 
-class HistogramStrategyConfig(ActQuantMethodConfig):
+class HistogramStrategyConfig(AutoActMethod):
     type: QuantMethod = QuantMethod.HISTOGRAM
     dtype: torch.dtype = Field(default=torch.qint8, exclude=True)
     qscheme: torch.qscheme = Field(default=torch.per_tensor_affine, exclude=True)

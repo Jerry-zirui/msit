@@ -41,8 +41,12 @@ class BaseWeightQuantizer(nn.Module):
         self.cfg = cfg
 
     @abc.abstractmethod
-    def quant(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None, x: Optional[torch.Tensor] = None) -> \
-            Tuple[torch.Tensor, torch.Tensor]:
+    def quant(
+        self, 
+        weight: torch.Tensor, 
+        bias: Optional[torch.Tensor] = None, 
+        x: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
         """
         量化权重
 
@@ -57,18 +61,12 @@ class BaseWeightQuantizer(nn.Module):
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def get_scale_offset(self) -> Tuple[torch.Tensor, torch.Tensor]:
-        """
-        获取量化参数
-        
-        返回:
-            Tuple[torch.Tensor, torch.Tensor]: 量化参数
-        """
-        raise NotImplementedError()
-
-    @abc.abstractmethod
-    def forward(self, weight: torch.Tensor, bias: Optional[torch.Tensor] = None, x: Optional[torch.Tensor] = None) -> \
-            Tuple[torch.Tensor, torch.Tensor]:
+    def forward(
+        self, 
+        weight: torch.Tensor, 
+        bias: Optional[torch.Tensor] = None, 
+        x: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
         """
         量化权重并执行前向传播
 
@@ -79,6 +77,16 @@ class BaseWeightQuantizer(nn.Module):
 
         返回:
             Tuple[torch.Tensor, torch.Tensor]: 量化然后反量化后的权重和偏置
+        """
+        raise NotImplementedError()
+    
+    @abc.abstractmethod
+    def get_scale_offset(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        """
+        获取量化参数
+        
+        返回:
+            Tuple[torch.Tensor, torch.Tensor]: 量化参数
         """
         raise NotImplementedError()
 

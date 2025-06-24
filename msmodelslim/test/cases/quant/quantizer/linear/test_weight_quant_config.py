@@ -18,14 +18,15 @@ from typing import Optional
 
 import pytest
 from pydantic import Field, ValidationError
+from pydantic_core import PydanticCustomError
 
 from msmodelslim.quant.quantizer.base.const import QuantMethod
 from msmodelslim.quant.quantizer.linear.config import (
-    WeightQuantMethodConfig
+    AutoWeightMethod
 )
 
 
-class TestWeightQuantMethodConfig(WeightQuantMethodConfig):
+class TestWeightQuantMethodConfig(AutoWeightMethod):
     type: QuantMethod = Field(default=QuantMethod.MINMAX, frozen=True)
     required_int_field: int = Field(default=1)
     optional_int_field: Optional[int] = Field(default=None)
@@ -39,29 +40,29 @@ class TestWeightQuantMethodConfig(WeightQuantMethodConfig):
 ])
 def test_method_config_creation_with_dict(valid_method_config_dict):
     """测试通过字典创建方法配置"""
-    WeightQuantMethodConfig.from_dict(valid_method_config_dict)
+    AutoWeightMethod.from_dict(valid_method_config_dict)
 
 
-@pytest.mark.parametrize("invalid_method_config_dict, error_message", [
-    ({"type": "invalid_type"}, "Unsupported quant method type: invalid_type"),
-    ({"type": ""}, "WeightQuantMethodConfig's subclass must have a type attribute"),
-    ({"type": None}, "WeightQuantMethodConfig's subclass must have a type attribute"),
+@pytest.mark.parametrize("invalid_method_config_dict, error_type, error_message", [
+    ({"type": "invalid_type"}, PydanticCustomError, "invalid auto config type"),
+    ({"type": ""}, PydanticCustomError, "invalid auto config type"),
+    ({"type": None}, PydanticCustomError, "invalid auto config type"),
+    ({}, ValidationError, "missing"),
 ])
-def test_method_config_creation_with_invalid_type(invalid_method_config_dict, error_message):
+def test_method_config_creation_with_invalid_type_throw_error(invalid_method_config_dict, error_type, error_message):
     """测试使用无效类型创建方法配置"""
-    with pytest.raises(ValidationError) as e:
-        WeightQuantMethodConfig.from_dict(invalid_method_config_dict)
-    assert error_message in str(e.value)
+    with pytest.raises(error_type, match=error_message):
+        AutoWeightMethod.model_validate(invalid_method_config_dict)
 
 
 def test_method_config_creation_without_type():
     """测试创建缺少类型字段的方法配置"""
     with pytest.raises(ValueError):
-        WeightQuantMethodConfig.model_validate({})
+        AutoWeightMethod.model_validate({})
 
 
 def test_method_config_serialization():
     """测试方法配置的序列化"""
-    config = WeightQuantMethodConfig.model_validate({"type": QuantMethod.MINMAX.value})
+    config = AutoWeightMethod.model_validate({"type": QuantMethod.MINMAX.value})
     config_dict = config.model_dump()
     assert config_dict["type"] == QuantMethod.MINMAX.value
