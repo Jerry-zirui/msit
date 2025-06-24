@@ -60,12 +60,12 @@ def save_to_csv(df: pd.DataFrame, file_path: Path):
 
 class MyDataSet:
     def __init__(
-            self,
-            custom_encoder: Optional[Union[CustomOneHotEncoder, CustomLabelEncoder]] = None,
-            predict_field="model_execute_time",
-            test_size=0.1,
-            shuffle=True,
-            op_algorithm: OpAlgorithm = OpAlgorithm.EXPECTED,
+        self,
+        custom_encoder: Optional[Union[CustomOneHotEncoder, CustomLabelEncoder]] = None,
+        predict_field="model_execute_time",
+        test_size=0.1,
+        shuffle=True,
+        op_algorithm: OpAlgorithm = OpAlgorithm.EXPECTED,
     ):
         self.predict_field = predict_field
         self.test_size = test_size
@@ -168,7 +168,7 @@ class MyDataSet:
 
     @staticmethod
     def plot_custom_pairplot(
-            df: DataFrame, middle_save_path: Optional[Path] = None, file_name: str = "pairplot.png"
+        df: DataFrame, middle_save_path: Optional[Path] = None, file_name: str = "pairplot.png"
     ):
         col_num = df.shape[1]
         fig, axs = plt.subplots(col_num, col_num, figsize=(4 * col_num, 4 * col_num))
@@ -213,8 +213,7 @@ class MyDataSet:
             logger.error(f"analysis_batch_feature {e}")
 
     def construct_data(
-            self, lines_data: Optional[DataFrame] = None, plt_data: bool = False,
-            middle_save_path: Optional[Path] = None
+        self, lines_data: Optional[DataFrame] = None, plt_data: bool = False, middle_save_path: Optional[Path] = None
     ):
         logger.info(f"start construct_data, shape {lines_data.shape}")
         features, labels = self.preprocess_dispatch(lines_data)
