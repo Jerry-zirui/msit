@@ -219,7 +219,7 @@ def cal_npu_gm_memory(npu_id):
         for line in output.splitlines():
             # Match M capacity line (e.g. "xxM Capacity(MB) : 65536")
             capacity_match = re.match(
-                r".*M Capacity\(MB\)\s*:\s*(\d+)\s*$",
+                r"^[^M]*M Capacity\(MB\)\s*:\s*(\d+)\s*$",
                 line.strip()
             )
             if capacity_match:
@@ -228,7 +228,7 @@ def cal_npu_gm_memory(npu_id):
 
             # Match M Usage line (e.g. "xxM Usage Rate(%) : 5")
             usage_match = re.match(
-                r".*M Usage Rate\(%\)\s*:\s*(\d+)\s*$",
+                r"^[^M]*M Usage Rate\(%\)\s*:\s*(\d+)\s*$",
                 line.strip()
             )
             if usage_match:
