@@ -30,18 +30,36 @@ class FakeLinearQuantizerOfW8A16OrW4A16(nn.Module):
             raise ValueError("original weight scale is not valid.")
         if len(weight_scale.shape) != 2:
             raise ValueError("Weight scale shape is not valid.")
-        if weight_scale.shape[1] != 1:
-            channel_num = ori_weight_shape[1]
-            if weight_scale.shape[1] != 0:
-                group_size = int(channel_num / weight_scale.shape[1])
+
+        # 如果weight_scale形状为(4096,1),直接广播计算
+        if weight_scale.shape[1] == 1:
+            if weight_scale.shape[0] == ori_weight_shape[0]:
+                deq_weight = (quant_weight - weight_offset) * weight_scale
             else:
-                raise ZeroDivisionError("Weight scale shape[1] is 0, please check quant_params.")
-            quant_weight = quant_weight.reshape(-1, group_size)
-            weight_offset = weight_offset.reshape(-1, 1)
-            weight_scale = weight_scale.reshape(-1, 1)
-            deq_weight = (quant_weight - weight_offset) * weight_scale
-            deq_weight = deq_weight.reshape(ori_weight_shape)
+                # 计算group_size用于后续处理
+                channel_num = ori_weight_shape[1]
+                total_groups = weight_scale.shape[0]
+                if total_groups == 0 or ori_weight_shape[0] == 0:
+                    raise ZeroDivisionError("Invalid dimensions for computing group_size")
+                # 确保能够整除
+                if (ori_weight_shape[0] * channel_num) % total_groups != 0:
+                    raise ValueError("Weight dimensions not compatible with group size")
+                group_size = (ori_weight_shape[0] * channel_num) // total_groups
+                
+                quant_weight = quant_weight.reshape(-1, group_size)
+                deq_weight = (quant_weight - weight_offset) * weight_scale
+                deq_weight = deq_weight.reshape(ori_weight_shape)
+        # 如果weight_scale形状为(4096,4096/group_size),需要调整scale形状以匹配权重
         else:
+            channel_num = ori_weight_shape[1]
+            if weight_scale.shape[1] == 0:
+                raise ZeroDivisionError("Weight scale shape[1] is 0")
+            group_size = channel_num // weight_scale.shape[1]
+            if channel_num % weight_scale.shape[1] != 0:
+                raise ValueError("Channel number not divisible by weight scale width")
+            
+            weight_scale = weight_scale.unsqueeze(-1).expand(-1, -1, group_size).reshape(ori_weight_shape)
+            weight_offset = weight_offset.unsqueeze(-1).expand(-1, -1, group_size).reshape(ori_weight_shape)
             deq_weight = (quant_weight - weight_offset) * weight_scale
         self.deq_weight = deq_weight.to(self.dtype)
         try:
