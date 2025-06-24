@@ -80,6 +80,8 @@ def read_batch_and_latency(pre_request):
 
 
 def find_best_by_curve_fit(summary_fit_data, process_name):
+    from scipy.optimize import curve_fit, minimize
+
     max_batch_size = summary_fit_data[-1]["BSZ"]
     logger.debug(f"{process_name} 上次运行组的最大的 batch size 为 {max_batch_size}")
 
