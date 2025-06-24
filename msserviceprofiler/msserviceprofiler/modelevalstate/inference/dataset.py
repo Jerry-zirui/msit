@@ -199,7 +199,10 @@ class CustomLabelEncoder:
         for i, _cate_encoder in enumerate(self.category_encoders):
             _cate_info = self.category_info[i]
             _col_index = data_column.index(_cate_info.name)
-            _cache = (_cate_info.name, data[_col_index])
+            if 0 <= _col_index < len(data):
+                _cache = (_cate_info.name, data[_col_index])
+            else:
+                raise IndexError(f"Column index {_col_index} is out of valid range [0, {len(data) - 1}] for data.")
             if _cache in self.encode_cache:
                 data[_col_index] = self.encode_cache.get(_cache)
             else:
