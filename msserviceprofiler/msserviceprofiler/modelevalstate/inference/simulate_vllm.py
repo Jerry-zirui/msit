@@ -186,7 +186,7 @@ class SimulateVllm:
                     _origin_token = _seq_out.output_token
                     if _cur_out_len < (
                             _max_out_len - 1) and _seq_out.output_token in SimulateVllm.req_to_stop_token_ids.get(
-                            _req_id, [eos_token_id]):
+                        _req_id, [eos_token_id]):
                         _seq_out.output_token = np.random.randint(0, min(SimulateVllm.req_to_stop_token_ids))
                         _seq_out.logprobs[_seq_out.output_token] = _seq_out.logprobs.get(_origin_token)
                         _seq_out.logprobs.pop(_origin_token)
