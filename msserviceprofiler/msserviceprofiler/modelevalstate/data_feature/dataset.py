@@ -356,4 +356,3 @@ class MyDataSet:
             self.plot_custom_pairplot(request_df, middle_save_path, "request_pairplot.png")
         except Exception as e:
             logger.error(f"error occur when plot request pairplot: {e}")
-
