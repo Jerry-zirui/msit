@@ -26,6 +26,11 @@ from msprechecker.prechecker.utils import deep_compare_dict
 from msprechecker.core.collectors.basic_collector import BasicCollector
 from msprechecker.core.reporters.basic_reporter import BasicReporter
 
+from msprechecker.commands import (
+    setup_dump_parser,
+    setup_compare_parser
+)
+
 
 LOG_LEVELS_LOWER = [ii.lower() for ii in LOG_LEVELS.keys()]
 
@@ -243,26 +248,25 @@ def sub_parser_compare(subparsers):
 
 
 def main():
-    # args
-    parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    subparsers = parser.add_subparsers(help="sub-command help")
-    sub_parser_precheck(subparsers)
-    sub_parser_dump(subparsers)
-    sub_parser_compare(subparsers)
-    args, _ = parser.parse_known_args()
+    main_parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    subparsers = main_parser.add_subparsers(dest="command", title="Available Commands", metavar="")
 
-    # init
+    sub_parser_precheck(subparsers)
+    setup_dump_parser(subparsers)
+    setup_compare_parser(subparsers)
+    args, _ = main_parser.parse_known_args()
+    
     set_log_level(getattr(args, "log_level", "info"))
 
-    info = BasicCollector(args).collect()
-    BasicReporter().report(info)
+    args = main_parser.parse_args()
 
-    # run
-    if hasattr(args, "func"):
+    if not args.command:
+        info = BasicCollector(args).collect()
+        BasicReporter().report(info)
+        main_parser.print_help()
+        return
+    
+    if args.command == "precheck":
         args.func(args=args, **vars(args))
     else:
-        parser.print_help()
-
-
-if __name__ == "__main__":
-    main()
+        args.func(args)
