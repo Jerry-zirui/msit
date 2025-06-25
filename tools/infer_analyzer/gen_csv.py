@@ -21,8 +21,8 @@ class Generator:
         self.sheet1 = self.op_data[["Index", "Stage", "Start Time(ms)", "Duration(ms)", "Duration Ratio"]][
             self.op_data["Split"]]
 
-        if self.batch_data is not None and len(self.op_data) == len(self.batch_data):
-            self.op_data["Batch Size"] = self.batch_data["batch_size"].tolist()
+        if self.batch_data is not None and len(self.sheet1) == len(self.batch_data):
+            self.sheet1["Batch Size"] = self.batch_data["batch_size"].tolist()
 
     def _time_statistics(self, lst):
         def overlap(laped_df):
