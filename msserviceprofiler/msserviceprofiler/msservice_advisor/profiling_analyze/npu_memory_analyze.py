@@ -57,7 +57,7 @@ def get_schedule_config_info(backend_config, output_token_num):
         raise Exception("mindie-server config.json missing 'cacheBlockSize'.")
 
     if output_token_num == 0:
-        output_token_num = int(schedule_config['maxIterTimes']) # 未取到则打断
+        output_token_num = int(schedule_config['maxIterTimes'])  # 未取到则打断
 
     logger.info(f"output_token_num: {output_token_num}, cache_block_sizes: {cache_block_sizes}")
     return output_token_num, cache_block_sizes
@@ -72,7 +72,7 @@ def get_model_config_info(model_configs, tp, npu_device_ids):
     model_weight_path = model_configs.get('modelWeightPath')
     if not model_weight_path:
         raise Exception("mindie-server config.json missing 'modelWeightPath'.")
-    
+
     logger.info(f"tp: {tp}, model_weight_path: {model_weight_path}")
     return tp, model_weight_path
 
@@ -132,7 +132,6 @@ def extract_model_config_params(model_weight_path):
     return model_params, model_weight_size
 
 
-
 def check_vaild_smi_output(output):
     header_line = None
     for line in output.splitlines():
@@ -142,7 +141,7 @@ def check_vaild_smi_output(output):
             break
     if not header_line:
         raise ValueError("npu-smi info -m output error.")
-    
+
     # parse column indices
     headers = re.split(r'\s{2,}', header_line)
     col_map = {name: idx for idx, name in enumerate(headers)}
@@ -152,7 +151,7 @@ def check_vaild_smi_output(output):
     for col in requlire_cols:
         if col not in col_map:
             raise ValueError(f"Missing required column: {col}")
-        
+
     return header_line, col_map
 
 
@@ -198,7 +197,7 @@ def get_npu_ids_map():
 def cal_available_gm_memory(gm_capacity, gm_usage):
     if gm_capacity is None or gm_usage is None:
         return 0
-    
+
     available_mem = gm_capacity * (1 - gm_usage / 100)
     return round(available_mem / 1024, 2)
 
@@ -219,7 +218,7 @@ def cal_npu_gm_memory(npu_id):
         for line in output.splitlines():
             # Match M capacity line (e.g. "xxM Capacity(MB) : 65536")
             capacity_match = re.match(
-                r".*M Capacity\(MB\)\s*:\s*(\d+)\s*$",
+                r"^[^M]*M Capacity\(MB\)\s*:\s*(\d+)\s*$",
                 line.strip()
             )
             if capacity_match:
@@ -228,7 +227,7 @@ def cal_npu_gm_memory(npu_id):
 
             # Match M Usage line (e.g. "xxM Usage Rate(%) : 5")
             usage_match = re.match(
-                r".*M Usage Rate\(%\)\s*:\s*(\d+)\s*$",
+                r"^[^M]*M Usage Rate\(%\)\s*:\s*(\d+)\s*$",
                 line.strip()
             )
             if usage_match:
@@ -246,13 +245,13 @@ def get_available_npu_memory(npu_device_ids):
     npu_ids_map = get_npu_ids_map()
     if not npu_ids_map:
         raise Exception(f"parse npu-smi info -m failed.")
-    
+
     available_npu_memory = float('inf')
     for npu_device_id in npu_device_ids:
         npu_id = npu_ids_map.get(int(npu_device_id), 0)
         pre_npu_memory = cal_npu_gm_memory(npu_id)
         available_npu_memory = min(available_npu_memory, pre_npu_memory)
-    
+
     logger.debug(f"available_npu_memory: {available_npu_memory}")
     return available_npu_memory
 
@@ -309,16 +308,16 @@ def cal_total_block_num(npu_mem_size, server_params, model_params):
     """
     if npu_mem_size <= 0:
         raise Exception("Available npu memory size is 0. "
-            "You need to stop mindie-server process or choose other available npu devices.")
+                        "You need to stop mindie-server process or choose other available npu devices.")
 
-    tp = server_params['tp'] # tp checked before cannot be 0
+    tp = server_params['tp']  # tp checked before cannot be 0
     cache_block_sizes = server_params['cache_block_sizes']
 
     num_hidden_layers = get_model_param(model_params, 'num_hidden_layers')
     num_attention_heads = get_model_param(model_params, 'num_attention_heads')
     hidden_size = get_model_param(model_params, 'hidden_size')
     torch_dtype = get_model_param(model_params, 'torch_dtype')
-    torch_dtype_size = 1 if torch_dtype == "uint8" else 2 # bf16 type dtype byte is 2
+    torch_dtype_size = 1 if torch_dtype == "uint8" else 2  # bf16 type dtype byte is 2
 
     # for MHA models, attention_size is hidden_size
     attention_size = hidden_size / tp
@@ -336,15 +335,15 @@ def cal_total_block_num(npu_mem_size, server_params, model_params):
     denominator = num_hidden_layers * cache_block_sizes * attention_size * torch_dtype_size * 2
     if denominator <= 0:
         raise ValueError(f'Calculate total block num with invaild denominator.')
-    
+
     return math.floor(npu_mem_size * BYTES_TO_GB / denominator)
 
 
 def cal_block_nums(
-    input_tokens: int,
-    cache_block_size: int,
-    output_tokens: int,
-    avg_tokens: int
+        input_tokens: int,
+        cache_block_size: int,
+        output_tokens: int,
+        avg_tokens: int
 ):
     """
         所需最大Block Num = Ceil(输入token数/cache_block_size)+Celi(最大输出token数/cache_block_size)
@@ -353,7 +352,7 @@ def cal_block_nums(
     """
     if any(arg <= 0 for arg in locals().values()):
         return 0, 0, 0
-    
+
     input_block_num = math.ceil(input_tokens / cache_block_size)
     output_block_num = math.ceil(output_tokens / cache_block_size)
     avg_block_num = math.ceil(avg_tokens / cache_block_size)
@@ -366,11 +365,11 @@ def cal_block_nums(
 
 
 def cal_max_batch_size_range(
-    total_block_num: int,
-    max_block: int,
-    min_block: int,
-    avg_block: int,
-    sp: int
+        total_block_num: int,
+        max_block: int,
+        min_block: int,
+        avg_block: int,
+        sp: int
 ):
     """
         最小maxBatchSize = Floor[Total Block Num/(所需最大Block Num/SP)]
@@ -379,11 +378,11 @@ def cal_max_batch_size_range(
     """
     if any(arg <= 0 for arg in locals().values()):
         return 0, 0, 0
-    
+
     logger.debug(f"sp: {sp}")
     return (
-        total_block_num // math.ceil(max_block / sp), # min
-        total_block_num // math.ceil(min_block / sp), # max
+        total_block_num // math.ceil(max_block / sp),  # min
+        total_block_num // math.ceil(min_block / sp),  # max
         total_block_num // math.ceil(avg_block / sp)  # avg
     )
 
@@ -391,7 +390,7 @@ def cal_max_batch_size_range(
 def write_to_answer(min_batch, max_batch, avg_batch):
     if any(arg <= 0 for arg in locals().values()):
         return
-    
+
     answer(
         suggesion_type=SUGGESTION_TYPES.config,
         suggesion_item="maxBatchSize",
@@ -415,11 +414,11 @@ def find_max_batch_size_range(server_config, benchmark, output_log, input_params
     except Exception as e:
         logger.warning(f"Skip npu memory analyze due to {e}, please check mindie-server config content.")
         return
-    
+
     if "model_weight_path" not in server_params:
         logger.warning(f"model_weight_path not found in content of service_config_path. Skipping now")
         return
-    
+
     # get model info from model config.json
     try:
         model_params, model_weight_size = extract_model_config_params(server_params["model_weight_path"])
@@ -435,7 +434,7 @@ def find_max_batch_size_range(server_config, benchmark, output_log, input_params
     except Exception as e:
         logger.warning(f"Skip npu memory analyze due to npu memory calculation failed. {e}")
         return
-    
+
     # caculate block numbers
     max_block, min_block, avg_block = cal_block_nums(
         input_token_num, server_params['cache_block_sizes'], server_params['output_token_num'], avg_token_num)
