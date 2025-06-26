@@ -24,6 +24,7 @@ from typing import Dict, List, Tuple, Any
 
 import pandas as pd
 from loguru import logger
+from msguard.constraints.rule import Rule
 
 
 def fetch_rids_from_db(db_path):
@@ -388,6 +389,7 @@ def save_processed_data_to_csv_mindie(
 
 def source_to_model(input_path: str, model_type: str):
     ori_db_path = os.path.join(input_path, 'profiler.db')
+    Rule.input_file_read(ori_db_path)
     db_connector = DatabaseConnector(ori_db_path)
     cursor = db_connector.connect()
     try:
@@ -395,11 +397,13 @@ def source_to_model(input_path: str, model_type: str):
         batch_rows = read_batch_data(cursor)
         data_by_pid = group_exec_data_by_pid(exec_rows)
         csv_file = os.path.join(input_path, 'request.csv')
+        Rule.input_file_read(csv_file)
         model_type
         req_df = pd.read_csv(csv_file, header=0)
         rids_ori = fetch_rids_from_db(ori_db_path)
         if model_type == 'vllm':
             kvcache_file = os.path.join(input_path, 'kvcache.csv')
+            Rule.input_file_read(kvcache_file)
             kvcache_df = pd.read_csv(kvcache_file, header=0)
             csv_data = ProcessedDataVllm(input_path,
                 data_by_pid,
@@ -434,7 +438,8 @@ def source_to_model(input_path: str, model_type: str):
 def req_decodetimes(input_path, output_path):
     csv_file = os.path.join(input_path, f'request.csv')
     json_file = os.path.join(output_path, f'req_id_and_decode_num.json')
-
+    Rule.input_file_read(csv_file)
+    Rule.output_path_write(json_file)
     # 初始化一个空字典来存储数据
     data = {}
 
