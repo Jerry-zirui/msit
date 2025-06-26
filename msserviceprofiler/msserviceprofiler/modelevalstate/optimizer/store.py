@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+  # -*- coding: utf-8 -*-
 # Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,7 +19,7 @@ from typing import Optional, List, Tuple
 
 import pandas as pd
 from loguru import logger
-
+from msguard.constraints.rule import Rule
 from msserviceprofiler.modelevalstate.config.config import (
     BenchMarkConfig,
     DataStorageConfig,
@@ -72,12 +72,13 @@ class DataStorage:
         for k, v in kwargs.items():
             _column.append(k)
             _value.append(v)
+        from msguard.security import open_s, sanitize_csv_value
         if self.save_file.exists():
-            with open(self.save_file, "a+") as f:
+            with open_s(self.save_file, "a+") as f:
                 data_writer = csv.writer(f)
-                data_writer.writerow(_value)
+                data_writer.writerow([sanitize_csv_value(_v) for _v in _value])
         else:
-            with open(self.save_file, "w") as f:
+            with open_s(self.save_file, "w") as f:
                 data_writer = csv.writer(f)
                 data_writer.writerow(_column)
-                data_writer.writerow(_value)
+                data_writer.writerow([sanitize_csv_value(_v) for _v in _value])

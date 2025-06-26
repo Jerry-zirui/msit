@@ -45,6 +45,7 @@ from msserviceprofiler.modelevalstate.inference.constant import IS_SLEEP_FLAG
 from msserviceprofiler.modelevalstate.optimizer.analyze_profiler import analyze as analyze_profiler
 from msserviceprofiler.modelevalstate.optimizer.global_best_custom import CustomGlobalBestPSO
 from msserviceprofiler.modelevalstate.optimizer.store import DataStorage
+from msserviceprofiler.msguard.security import open_s
 
 _analyze_mapping = {
     AnalyzeTool.profiler.value: analyze_profiler
@@ -224,7 +225,7 @@ class BenchMark:
             run_log_path = Path(self.run_log)
             if run_log_path.exists() and print_log:
                 try:
-                    with open(run_log_path, "r", encoding="utf-8") as f:
+                    with open_s(run_log_path, "r", encoding="utf-8") as f:
                         f.seek(self.run_log_offset)
                         output = f.read()
                         self.run_log_offset = f.tell()
