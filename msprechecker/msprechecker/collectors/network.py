@@ -1,23 +1,38 @@
+# -*- coding: utf-8 -*-
+# Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import re
 import os
 import json
 import shutil
-import psutil
 import socket
 import itertools
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+import psutil
 from msguard.security import checkoutput_s, open_s
 
 from .base import BaseCollector
 
 
 def npu_count():
-    DAVINCI_PATH_TEMPLATE = "/dev/davinci{}"
+    davinci_path_template = "/dev/davinci{}"
 
     for device_id in itertools.count(0):
-        if not os.path.exists(DAVINCI_PATH_TEMPLATE.format(device_id)):
+        if not os.path.exists(davinci_path_template.format(device_id)):
             break
 
     return device_id
@@ -120,7 +135,7 @@ class HCCLCollector(BaseCollector):
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = {}
             for local_device_id in range(self.NPU_COUNT):
-                for server_id, rank_id_to_device_ip in ip_to_rank_id.items():
+                for _, rank_id_to_device_ip in ip_to_rank_id.items():
                     for remote_rank_id, remote_device_ip in rank_id_to_device_ip.items():
                         future = executor.submit(self._run_ping_test, local_device_id, remote_device_ip)
                         futures[future] = (local_device_id, remote_rank_id)
