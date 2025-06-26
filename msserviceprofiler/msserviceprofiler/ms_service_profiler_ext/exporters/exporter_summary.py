@@ -319,7 +319,7 @@ def calculate_request_metrics(req_map):
 
     # 过滤无效请求时同时保存 req_id
     for req_id, req_data in req_map.items():
-        if req_data["httpReq_start"] is not None and req_data["httpRes_end"] is not None:
+        if req_data["httpReq_start"] is not None or req_data["httpRes_end"] is not None:
             valid_requests.append((req_id, req_data))
 
     # 处理有效请求时解包 req_id 和 req_data
@@ -328,8 +328,11 @@ def calculate_request_metrics(req_map):
         req_view.append(record)
 
         # 更新总体维度数据
-        total_map[ServiceCSVFields.TOTAL_INPUT_TOKEN_NUM] += req_data["input_token_num"]
-        total_map[ServiceCSVFields.TOTAL_GENERATED_TOKEN_NUM] += req_data["generated_token_num"]
+        input_tokens = req_data.get("input_token_num") or 0
+        generated_tokens = req_data.get("generated_token_num") or 0
+
+        total_map[ServiceCSVFields.TOTAL_INPUT_TOKEN_NUM] += input_tokens
+        total_map[ServiceCSVFields.TOTAL_GENERATED_TOKEN_NUM] += generated_tokens
 
         # 更新第一个和最后一个请求的时间
         current_start_time = req_data["httpReq_start"]
