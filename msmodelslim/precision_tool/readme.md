@@ -98,14 +98,8 @@ def test(self):
     `-- human-eval.jsonl
 ```
 请保持文件夹名称与结构一致  
-数据集下载链接：
-```
-https://huggingface.co/datasets/ceval/ceval-exam
-https://huggingface.co/datasets/google/boolq
-https://huggingface.co/datasets/openai/openai_humaneval
-https://huggingface.co/datasets/cais/mmlu
-https://huggingface.co/datasets/truthfulqa/truthful_qa
-```
+数据集请在Huggingface官网下载
+
 2. 将数据集放到与 precision_tool.py 同一个路径下，如图所示：  
 ![精度测试数据集目录示意图](../images/精度测试数据集目录示意图.png)  
 3. 如果测试 humaneval，则需要安装 https://github.com/openai/human-eval 
