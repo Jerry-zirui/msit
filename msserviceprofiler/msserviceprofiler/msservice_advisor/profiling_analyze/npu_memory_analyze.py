@@ -57,7 +57,7 @@ def get_schedule_config_info(backend_config, output_token_num):
         raise Exception("mindie-server config.json missing 'cacheBlockSize'.")
 
     if output_token_num == 0:
-        output_token_num = int(schedule_config['maxIterTimes'])  # 未取到则打断
+        output_token_num = int(schedule_config['maxIterTimes']) # 未取到则打断
 
     logger.info(f"output_token_num: {output_token_num}, cache_block_sizes: {cache_block_sizes}")
     return output_token_num, cache_block_sizes
@@ -308,16 +308,16 @@ def cal_total_block_num(npu_mem_size, server_params, model_params):
     """
     if npu_mem_size <= 0:
         raise Exception("Available npu memory size is 0. "
-                        "You need to stop mindie-server process or choose other available npu devices.")
+            "You need to stop mindie-server process or choose other available npu devices.")
 
-    tp = server_params['tp']  # tp checked before cannot be 0
+    tp = server_params['tp'] # tp checked before cannot be 0
     cache_block_sizes = server_params['cache_block_sizes']
 
     num_hidden_layers = get_model_param(model_params, 'num_hidden_layers')
     num_attention_heads = get_model_param(model_params, 'num_attention_heads')
     hidden_size = get_model_param(model_params, 'hidden_size')
     torch_dtype = get_model_param(model_params, 'torch_dtype')
-    torch_dtype_size = 1 if torch_dtype == "uint8" else 2  # bf16 type dtype byte is 2
+    torch_dtype_size = 1 if torch_dtype == "uint8" else 2 # bf16 type dtype byte is 2
 
     # for MHA models, attention_size is hidden_size
     attention_size = hidden_size / tp
@@ -340,10 +340,10 @@ def cal_total_block_num(npu_mem_size, server_params, model_params):
 
 
 def cal_block_nums(
-        input_tokens: int,
-        cache_block_size: int,
-        output_tokens: int,
-        avg_tokens: int
+    input_tokens: int,
+    cache_block_size: int,
+    output_tokens: int,
+    avg_tokens: int
 ):
     """
         所需最大Block Num = Ceil(输入token数/cache_block_size)+Celi(最大输出token数/cache_block_size)
@@ -365,11 +365,11 @@ def cal_block_nums(
 
 
 def cal_max_batch_size_range(
-        total_block_num: int,
-        max_block: int,
-        min_block: int,
-        avg_block: int,
-        sp: int
+    total_block_num: int,
+    max_block: int,
+    min_block: int,
+    avg_block: int,
+    sp: int
 ):
     """
         最小maxBatchSize = Floor[Total Block Num/(所需最大Block Num/SP)]
@@ -381,8 +381,8 @@ def cal_max_batch_size_range(
 
     logger.debug(f"sp: {sp}")
     return (
-        total_block_num // math.ceil(max_block / sp),  # min
-        total_block_num // math.ceil(min_block / sp),  # max
+        total_block_num // math.ceil(max_block / sp), # min
+        total_block_num // math.ceil(min_block / sp), # max
         total_block_num // math.ceil(avg_block / sp)  # avg
     )
 
