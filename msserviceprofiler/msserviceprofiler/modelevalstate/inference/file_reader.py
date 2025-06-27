@@ -79,6 +79,8 @@ class FileHanlder:
 
     @staticmethod
     def load_hardware_data(hardware_path: Path) -> HardWare:
+        if not hardware_path.endswith(".json"):
+            raise ValueError(f"Invalid file extension: expected .json")
         with open_s(hardware_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not data:
@@ -93,6 +95,8 @@ class FileHanlder:
 
     @staticmethod
     def load_env_data(env_path: Path) -> EnvField:
+        if not env_path.endswith(".json"):
+            raise ValueError(f"Invalid file extension: expected .json")
         with open_s(env_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not data:
@@ -101,6 +105,8 @@ class FileHanlder:
 
     @staticmethod
     def load_mindie_config(mindie_config_path: Path) -> MindieConfig:
+        if not mindie_config_path.endswith(".json"):
+            raise ValueError(f"Invalid file extension: expected .json")
         with open_s(mindie_config_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not data:
@@ -117,6 +123,8 @@ class FileHanlder:
 
     @staticmethod
     def load_model_config(config_path: Path) -> ModelConfig:
+        if not config_path.endswith(".json"):
+            raise ValueError(f"Invalid file extension: expected .json")
         with open_s(config_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not data:
