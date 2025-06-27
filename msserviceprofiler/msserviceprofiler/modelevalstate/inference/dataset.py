@@ -33,6 +33,20 @@ from msserviceprofiler.modelevalstate.inference.utils import PreprocessTool, TOT
     TOTAL_PREFILL_TOKEN
 
 
+SAFE_CLASSES = {
+    # 内置安全类型
+    "builtins": {"str", "int", "float", "list", "dict", "tuple"},
+}
+
+
+class SafeUnpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        # 检查模块和类是否在白名单中
+        if module in SAFE_CLASSES and name in SAFE_CLASSES[module]:
+            return super().find_class(module, name)
+        raise pickle.UnpicklingError(f"Forbidden class: {module}.{name}")
+
+
 @dataclass
 class InputData:
     batch_field: BatchField
@@ -82,8 +96,12 @@ class CustomOneHotEncoder:
             if load:
                 if not _one_hot.ohe_path.exists():
                     continue
-                with open(_one_hot.ohe_path, "rb") as f:
-                    _cur_one_hot = pickle.load(f)
+                
+                try:
+                    with open(_one_hot.ohe_path, "rb") as f:
+                        _cur_one_hot = SafeUnpickler(f).load()
+                except Exception as e:
+                    logging.error(f"Failed to load data from {_one_hot.ohe_path}: {e}")
             else:
                 _cur_one_hot = OneHotEncoder(handle_unknown='infrequent_if_exist')
                 _cur_one_hot.fit(np.array([[k] for k in _one_hot.all_value]))
