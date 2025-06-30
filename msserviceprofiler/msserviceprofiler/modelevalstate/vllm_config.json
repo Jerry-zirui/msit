@@ -5,13 +5,27 @@
     "decode_lam": 0,
     "prefill_constraint": 0.5,
     "decode_constraint": 0.05,
-    "benchmark": {
-        "command": "/usr/bin/bash ./run_vllm_benchmark.sh"
-    },
+    "benchmark": {},
     "simulator": {
-        "process_name": "vllm",
-        "command": "/usr/bin/bash ./run_vllm.sh"
+        "process_name": "vllm"
     },
+    "run_vllm_benchmark":
+         {
+            "PythonPath" : "pythonPath",
+            "Host": "host",
+            "Port": "port",
+            "Model": "model",
+            "ServedModelName": "ServedModelName",
+            "DatasetName": "datasetName",
+            "DatasetPath": "datasetPath"
+         },
+    "run_vllm":
+         {
+            "ModelName": "modelName",
+            "ModelPath": "modelPath",
+            "Host": "host",
+            "Port": "port"
+         },
     "target_field": [
         {
             "name": "MAX_NUM_BATCHED_TOKENS",
