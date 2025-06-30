@@ -354,7 +354,7 @@ class VllmBenchMark(BenchMark):
         if CUSTOM_OUTPUT not in os.environ:
             os.environ[CUSTOM_OUTPUT] = str(custom_output)
         os.environ["MODEL_EVAL_STATE_VLLM_CUSTOM_OUTPUT"] = str(self.output_path)
-        run_cmd = shlex.split(self.benchmark_config.command)
+        run_cmd = shlex.split(self.benchmark_config.vllm_command)
         try:
             self.process = subprocess.Popen(run_cmd, env=os.environ, stdout=self.run_log_fp, stderr=subprocess.STDOUT,
                                             text=True, cwd=cwd)

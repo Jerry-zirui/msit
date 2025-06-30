@@ -1,6 +1,7 @@
 # !/usr/bin/python3.8
 # -*- coding: utf-8 -*-
 # Copyright (c) Huawei Technologies Co., Ltd. 2023-2024. All rights reserved.
+import json
 import os
 import ast
 import time
@@ -15,6 +16,7 @@ from pydantic import BaseModel, field_validator, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, JsonConfigSettingsSource
 
 import msserviceprofiler.modelevalstate
+from msserviceprofiler.msguard.security.io import open_s
 
 RUN_TIME = time.strftime("%Y%m%d%H%M%S", time.localtime())
 INSTALL_PATH = Path(msserviceprofiler.modelevalstate.__path__[0])
@@ -111,7 +113,75 @@ class PerformanceIndex(BaseModel):
 class BenchMarkConfig(BaseModel):
     name: str = "benchmark"
     work_path: Path = Field(default_factory=lambda: Path(os.getcwd()).resolve())
-    command: str = "/usr/bin/bash ./run_benchmark.sh"
+    # 定义配置文件路径
+    current_file_path = Path(__file__).resolve()
+    # 获取当前 Python 文件所在的目录
+    current_dir = current_file_path.parent
+    config_file_path = current_dir.parent / "config.json"
+
+    # 读取配置文件
+    with open_s(config_file_path, "r") as config_file:
+        config_data = json.load(config_file)
+
+    # 获取 run_benchmark 配置
+    run_benchmark_config = config_data.get("run_benchmark", {})
+
+    # 提取参数
+    dataset_path = run_benchmark_config.get("DatasetPath", "")
+    dataset_type = run_benchmark_config.get("DatasetType", "")
+    model_name = run_benchmark_config.get("ModelName", "")
+    model_path = run_benchmark_config.get("ModelPath", "")
+    command: str = f"""
+    #!/usr/bin/bash
+    find /usr/local/lib/python3.11/site-packages/mindie*  -name  config.json | xargs chmod -R 640
+    export MINDIE_LOG_TO_STDOUT="benchmark:1; client:1"
+    benchmark --DatasetPath "{dataset_path}" \
+      --DatasetType "{dataset_type}" \
+      --ModelName "{model_name}" \
+      --ModelPath "{model_path}"  \
+      --TestType client \
+      --MaxOutputLen 256 \
+      --Http http://127.0.0.1:1025   \
+      --ManagementHttp http://127.0.0.1:1026   \
+      --Concurrency $CONCURRENCY \
+      --RequestRate $REQUESTRATE \
+      --WarmupSize 0 
+    """
+    vllm_config_file_path = current_dir.parent / "vllm_config.json"
+
+    # 使用 open_s 函数读取配置文件
+    with open_s(vllm_config_file_path, "r") as config_file:
+        vllm_config_data = json.load(config_file)
+
+    # 获取 run_vllm_benchmark 配置
+    run_vllm_benchmark_config = vllm_config_data.get("run_vllm_benchmark", {})
+
+    # 提取参数（不设置默认值，并且变量名加上 vllm_ 前缀）
+    vllm_python_path = run_vllm_benchmark_config["PythonPath"]
+    vllm_host = run_vllm_benchmark_config["Host"]
+    vllm_port = run_vllm_benchmark_config["Port"]
+    vllm_model = run_vllm_benchmark_config["Model"]
+    vllm_served_model_name = run_vllm_benchmark_config["ServedModelName"]
+    vllm_dataset_name = run_vllm_benchmark_config["DatasetName"]
+    vllm_dataset_path = run_vllm_benchmark_config["DatasetPath"]
+
+    # 构造 vllm_command 字符串
+    vllm_command: str = f"""
+    #!/usr/bin/bash
+    # benchmark文件权限可能有问题，需要设置
+    {vllm_python_path} /workspace/vllm/benchmarks/benchmark_serving.py \
+    --host {vllm_host} \
+    --port {vllm_port} \
+    --model {vllm_model} \
+    --served-model-name {vllm_served_model_name} \
+    --dataset-name {vllm_dataset_name} \
+    --dataset-path {vllm_dataset_path} \
+    --num-prompts 3000 \
+    --max-concurrency $MAXCONCURRENCY \
+    --request-rate $REQUESTRATE \
+    --result-dir $MODEL_EVAL_STATE_VLLM_CUSTOM_OUTPUT \
+    --save-result
+    """
     output_path: Path = custom_output.joinpath("instance")
     custom_collect_output_path: Path = Field(
         default_factory=lambda: custom_output.joinpath("result/custom_collect_output_path").resolve(),
@@ -197,7 +267,17 @@ class MindieConfig(BaseModel):
     config_path: Path = Path(os.path.join(mindie_service_path, "conf", "config.json"))
     config_bak_path: Path = Path(os.path.join(mindie_service_path, "conf", "config_bak.json"))
     work_path: Path = Field(default_factory=lambda: Path(os.getcwd()).resolve())
-    command: str = "/usr/bin/bash ./run_mindie.sh"
+    command: str = f"""
+    #!/bin/bash
+    PARENT_DIR=$(dirname $(realpath "$0"))
+    export PYTHONPATH=$PARENT_DIR:$PYTHONPATH
+    pkill -9 'mindie'
+    ps -ef | grep 'python'
+    ps -ef | grep 'mindie'
+    npu-smi info
+    cd /usr/local/Ascend/mindie/latest/mindie-service
+    ./bin/mindieservice_daemon
+    """
     log_path: Path = Path(os.path.join(mindie_service_path, "logs"))
 
 
