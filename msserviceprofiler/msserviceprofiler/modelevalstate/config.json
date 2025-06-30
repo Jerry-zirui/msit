@@ -6,6 +6,13 @@
     "prefill_constraint": 10,
     "decode_constraint": 0.05,
     "service": "master",
+    "run_benchmark":
+      {
+        "DatasetPath" : "datasetPath",
+        "DatasetType": "datasetType",
+        "ModelName": "modelName",
+        "ModelPath": "modelPath"
+      },
     "target_field": [
       {
         "name": "max_batch_size",

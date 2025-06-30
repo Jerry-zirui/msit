@@ -31,6 +31,7 @@ from msserviceprofiler.modelevalstate.config.config import (MindieConfig, MODEL_
 from msserviceprofiler.modelevalstate.config.config import OptimizerConfigField
 from msserviceprofiler.modelevalstate.optimizer.utils import (backup, kill_process, kill_children,
                                                               remove_file, close_file_fp)
+from msserviceprofiler.msguard.security.io import open_s
 
 
 class Simulator:
@@ -202,7 +203,33 @@ class Simulator:
         if CUSTOM_OUTPUT not in os.environ:
             os.environ[CUSTOM_OUTPUT] = str(custom_output)
         logger.debug(f"env {os.environ}")
-        run_cmd = shlex.split(self.mindie_config.command)
+        # 定义配置文件路径
+        vllm_config_file_path = "msserviceprofiler/modelevalstate/vllm_config.json"
+
+        # 使用 open_s 函数读取配置文件
+        with open_s(vllm_config_file_path, "r") as config_file:
+            vllm_config_data = json.load(config_file)
+
+        # 获取 run_vllm 配置
+        run_vllm_config = vllm_config_data.get("run_vllm", {})
+
+        # 提取参数
+        vllm_model_name = run_vllm_config["ModelName"]
+        vllm_model_path = run_vllm_config["ModelPath"]
+        vllm_host = run_vllm_config["Host"]
+        vllm_port = run_vllm_config["Port"]
+
+        # 构造 vllm_command 字符串
+        run_cmd: str = f"""
+        #!/usr/bin/env bash
+
+        pkill -15 'vllm'
+        ps -ef | grep 'python'
+        npu-smi info
+        vllm serve {vllm_model_path} --served-model-name {vllm_model_name} --host {vllm_host} --port {vllm_port} \
+        --max-num-batched-tokens $MAX_NUM_BATCHED_TOKENS \
+        --max-num-seqs $MAX_NUM_SEQS
+        """
         logger.info(f"run cmd: {run_cmd}, log path: {self.mindie_log}")
         self.process = subprocess.Popen(run_cmd, stdout=self.mindie_log_fp, stderr=subprocess.STDOUT, env=os.environ,
                                         text=True, cwd=cwd)
