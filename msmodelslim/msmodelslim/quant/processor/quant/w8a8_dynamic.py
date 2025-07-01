@@ -22,7 +22,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
+from msmodelslim.quant.processor.quant.base import LinearProcessor, BaseSessionQuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
@@ -119,7 +119,7 @@ class W8A8DynamicProcessorConfig(BaseModel):
 
 
 @PROCESSOR_REGISTRY.register_by_name("w8a8_dynamic")
-class W8A8DynamicProcessor(LinearQuantProcessor):
+class W8A8DynamicProcessor(LinearProcessor):
 
     def __init__(self, model: nn.Module, cfg: W8A8DynamicProcessorConfig, **kwargs):
         cfg.model_validate(cfg)

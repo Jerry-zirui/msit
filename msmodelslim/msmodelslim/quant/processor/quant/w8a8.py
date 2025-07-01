@@ -12,18 +12,17 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
-from collections import OrderedDict
 from typing import List
 
 import torch
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import Field
 from torch import nn
 from torch.nn import functional as F
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
+from msmodelslim.quant.processor.base import AutoProcessorConfig
+from msmodelslim.quant.processor.quant.base import LinearProcessor, BaseSessionQuantConfig
+from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
 from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
 from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
 from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
@@ -109,15 +108,15 @@ class W8A8QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
     )
 
 
-@PROCESSOR_CONFIG_REGISTRY.register_by_name("w8a8")
-class W8A8ProcessorConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    disable_names: List[str] = Field(default=[], description="要禁用的模块名称列表")
-    cfg_map: OrderedDict[str, W8A8QuantConfig] = Field(default=OrderedDict(), description="配置映射字典")
+class W8A8ProcessorConfig(AutoProcessorConfig):
+    type: str = "w8a8"
+    config: W8A8QuantConfig = Field(default=W8A8QuantConfig())
+    include: List[str] = Field(default=["*"])
+    exclude: List[str] = Field(default=[])
 
 
 @PROCESSOR_REGISTRY.register_by_name("w8a8")
-class W8A8Processor(LinearQuantProcessor):
+class W8A8Processor(LinearProcessor):
 
     def __init__(self, model: nn.Module, cfg: W8A8ProcessorConfig, **kwargs):
         cfg.model_validate(cfg)

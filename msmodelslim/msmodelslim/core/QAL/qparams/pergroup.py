@@ -13,12 +13,30 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+from dataclasses import dataclass
+
 import torch
 
 from ..qbase import QParam
 
 
+@dataclass
 class PerGroupQParam(QParam):
+    
+    """
+
+    scale: torch.Tensor, 支持以下类型:
+        torch.float32
+        torch.float16
+        torch.bfloat16
+
+    offset: torch.Tensor, 支持以下类型:
+        torch.float32
+        torch.float16
+        torch.bfloat16
+
+    """
+    
     scale: torch.Tensor
     offset: torch.Tensor
     group_size: int

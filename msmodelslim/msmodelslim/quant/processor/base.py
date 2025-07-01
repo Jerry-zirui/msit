@@ -19,6 +19,11 @@ from torch import nn
 
 from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
+from msmodelslim.utils.auto_config import BaseAutoConfig
+
+
+class AutoProcessorConfig(BaseAutoConfig):
+    type: str
 
 
 class SessionBaseProcessor(BaseProcessor):

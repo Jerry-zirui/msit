@@ -19,15 +19,15 @@ from typing import Dict, List, Callable
 import torch
 import torch.distributed as dist
 import torch.nn as nn
-from pydantic import BaseModel
+from msmodelslim.kia import smooth_ln_fcs
 
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias
-from msmodelslim.quant.kia.algo.smooth import smooth_ln_fcs
 from msmodelslim.quant.processor.anti_outlier.base import BaseSmoothProcessor, StatKey
+from msmodelslim.quant.processor.base import AutoProcessorConfig
 from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
+from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
 from msmodelslim.utils.dist import DistHelper
 
 
@@ -49,9 +49,9 @@ class RMSNormBias(nn.Module):
         return self.weight * hidden_states + self.bias
 
 
-@PROCESSOR_CONFIG_REGISTRY.register_by_name("m1")
-class M1ProcessorConfig(BaseModel):
-    pass
+class M1ProcessorConfig(AutoProcessorConfig):
+    type: str = "smooth_quant"
+    alpha: float = 0.5
 
 
 @PROCESSOR_REGISTRY.register_by_name("m1")

@@ -25,6 +25,12 @@ from msmodelslim.quant.processor.quant.w8a8 import W8A8LinearFakeQuantizer
 from msmodelslim.quant.processor.save.saver import SAVER_BACKEND_REGISTRY
 from msmodelslim.quant.processor.save.saver import SaverProcessorConfig, BaseSaverBackend
 
+from msmodelslim.core.QAL.qbase import QParam, QTensor
+from msmodelslim.core.QAL.qdtypes import QInt8DType
+from msmodelslim.core.QAL.qregistry import QFunctionRegistry
+
+
+
 
 def _deq_scale_to_int64(scale):
     scale = scale.numpy()
@@ -76,3 +82,8 @@ class MindIESaverBackend(BaseSaverBackend):
         self.saver.save(f"{prefix}.quant_bias", QuantType.W8A8, module.quant_bias.to(torch.int32))
         self.saver.save(f"{prefix}.weight", QuantType.W8A8, module.weight.to(torch.int8))
         return
+
+
+@QFunctionRegistry.register_api(dispatch_type=QInt8DType)
+def save_linear_quant_param(saver: BaseSaver, prefix: str, module: nn.Linear, input_q_param: QParam, weight_q_tensor: QTensor):
+    pass

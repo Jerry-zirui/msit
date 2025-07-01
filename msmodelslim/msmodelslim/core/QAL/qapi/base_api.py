@@ -1,4 +1,5 @@
 #  -*- coding: utf-8 -*-
+#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,8 +18,8 @@ from typing import Tuple, Type
 
 import torch
 
-from .qbase import QDType, QParam, QTensor
-from .qregistry import QFuncRegistry
+from msmodelslim.core.QAL.qbase import QDType, QParam, QTensor
+from msmodelslim.core.QAL.qregistry import QFuncRegistry
 
 
 @QFuncRegistry.register_api(dispatch_key=Tuple[Type[QDType], Type[QParam]])
@@ -30,8 +31,6 @@ def quantize(tensor: torch.Tensor, q_param: QParam, q_dtype: QDType) -> QTensor:
         tensor: 需要进行量化操作的浮点张量，可以是以下类型:
             torch.float32
             torch.float16
-            torch.bfloat16
-        
         q_param: 量化过程所需要的量化参数，可以是以下类型:
             PerTensorQParam
             PerChannelQParam

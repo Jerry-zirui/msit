@@ -37,11 +37,10 @@ class PerTensorObserver(BaseObserver):
     该类观察者会对输入张量的所有维度进行统计，得到一个全局的统计结果。
     适用于需要对整个张量进行统一统计的场景。
     """
-    
+
     @staticmethod
     def from_act_quant_config(config: ActQuantConfig) -> 'PerTensorObserver':
         return PerTensorObserver(config.scope)
-    
 
     def __init__(self, config: PerTensorConfig):
         super().__init__()
@@ -66,7 +65,7 @@ class PerAxisObserver(BaseObserver):
         => scale.shape = (2)
         => zero_point.shape = (2)
     """
-    
+
     @staticmethod
     def from_act_quant_config(config: ActQuantConfig) -> 'PerAxisObserver':
         return PerAxisObserver(config.scope)
@@ -128,7 +127,7 @@ class PerTokenObserver(BaseObserver):
     该类观察者会对输入张量的每个Token进行统计，得到一个按Token分布的统计结果。
     适用于需要对每个Token进行独立统计的场景。
     """
-    
+
     @staticmethod
     def from_act_quant_config(config: ActQuantConfig) -> 'PerTokenObserver':
         return PerTokenObserver(config.scope)

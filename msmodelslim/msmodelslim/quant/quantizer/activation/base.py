@@ -21,8 +21,8 @@ from pydantic import BaseModel
 from torch import distributed as dist
 
 from msmodelslim.quant.quantizer.base.const import QuantMethod, QuantScope
-from msmodelslim.utils.registry import Registry
 from msmodelslim.utils.auto_config import BaseAutoConfig
+from msmodelslim.utils.registry import Registry
 
 
 class AutoActMethod(BaseAutoConfig):

@@ -19,7 +19,7 @@ import torch
 from torch import distributed as dist
 from torch import nn as nn
 
-from msmodelslim.quant.kia.utils import linear_quantization_params, fake_quantize
+from msmodelslim.kia import linear_quantization_params, fake_quantize
 from msmodelslim.quant.quantizer.activation.base import ActQuantConfig, OBSERVER_REGISTRY, \
     OBSERVER_STRATEGY_REGISTRY
 

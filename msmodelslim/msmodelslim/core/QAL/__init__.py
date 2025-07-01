@@ -30,13 +30,17 @@ QAL主要包含两部分：
 1、接口与实现分离，使用register_api声明接口，依赖接口抽象而不是具体实现。
 2、动态加载实现，使用register注册实现，实现可以动态加载接口实现。
 3、动态分发机制，基于dispatch_key的动态函数分发，便于管理相近语义的多个函数版本的实现。
-
+4、一定程度解决组合爆炸问题，。对于包含多个维度拓展的组合函数，实际上并非所有组合都是合法的，基于动态函数分发，可以方便的管理有效组合。
+    
 """
 
 __all__ = [
-    "quantize",
-    "dequantize",
-    "fake_quantize",
+    "QDType",
+    "QParam",
+    "QTensor",
+
+    "QInt8DType",
+    "QInt4DType",
 
     "PerGroupQParam",
     "PerChannelQParam",
@@ -46,10 +50,10 @@ __all__ = [
     "qint4",
 ]
 
-from msmodelslim.QAL.qapi import quantize, dequantize, fake_quantize
-from msmodelslim.QAL.qbase import QDType
-from msmodelslim.QAL.qdtypes import QInt4DType, QInt8DType
-from msmodelslim.QAL.qparams import PerTensorQParam, PerChannelQParam, PerGroupQParam
+from msmodelslim.core.QAL.qbase import QDType, QParam, QTensor
+from msmodelslim.core.QAL.qdtypes import QInt4DType, QInt8DType
+
+from msmodelslim.core.QAL.qparams import PerGroupQParam, PerChannelQParam, PerTensorQParam
 
 qint8: QDType = QInt8DType()
 qint4: QDType = QInt4DType()

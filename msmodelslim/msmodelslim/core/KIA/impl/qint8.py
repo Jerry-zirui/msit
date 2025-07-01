@@ -16,9 +16,9 @@
 
 import torch
 
-from msmodelslim.QAL import QInt8DType, PerTensorQParam, PerChannelQParam, PerGroupQParam
-from msmodelslim.QAL.qdtypes.qint8 import QInt8Tensor
-from msmodelslim.QAL.qregistry import QFuncRegistry
+from msmodelslim.core.QAL import QInt8DType, PerTensorQParam, PerChannelQParam, PerGroupQParam
+from msmodelslim.core.QAL.qdtypes.qint8 import QInt8Tensor
+from msmodelslim.core.QAL.qregistry import QFuncRegistry
 
 
 @QFuncRegistry.register(dispatch_key=(QInt8DType, PerTensorQParam), api_name="quantize")

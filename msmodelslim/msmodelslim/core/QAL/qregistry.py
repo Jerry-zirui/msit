@@ -124,7 +124,9 @@ class QFuncRegistry:
 
             if func_signature != qapi.signature:
                 raise ValueError(
-                    f"Function signature mismatch: registered function signature {func_signature} does not match API declaration signature {qapi.signature}"
+                    f"Function signature mismatch: "
+                    f"API \"{api_name}\" has signature {qapi.signature}, "
+                    f"but registered func has signature {func_signature},"
                 )
 
             # 添加实现到对应的QAPI中
@@ -136,7 +138,7 @@ class QFuncRegistry:
     @classmethod
     def dispatch(
             cls,
-            function_name: str,
+            api_name: str,
             dispatch_key: Any,
             *args,
             **kwargs
@@ -145,7 +147,7 @@ class QFuncRegistry:
         分发函数调用到对应的注册函数。
         
         Args:
-            function_name: 函数名
+            api_name: 函数名
             dispatch_key: 分发key
             *args: 函数参数
             **kwargs: 函数关键字参数
@@ -154,15 +156,15 @@ class QFuncRegistry:
             NotImplementedError: 如果相应的API没有注册或是相应的DispatchKey版本没有实现
             
         """
-        if function_name not in cls._registered_api:
+        if api_name not in cls._registered_api:
             raise NotImplementedError(
-                f"API '{function_name}' is not registered, available APIs: {list(cls._registered_api.keys())}")
+                f"API '{api_name}' is not registered, available APIs: {list(cls._registered_api.keys())}")
 
-        qapi = cls._registered_api[function_name]
+        qapi = cls._registered_api[api_name]
 
         if dispatch_key not in qapi.impl_map:
             raise NotImplementedError(
-                f"No implementation found for function '{function_name}' with dispatch key: {dispatch_key}, available dispatch keys: {list(qapi.impl_map.keys())}")
+                f"No implementation found for function '{api_name}' with dispatch key: {dispatch_key}, available dispatch keys: {list(qapi.impl_map.keys())}")
 
         impl_func = qapi.impl_map[dispatch_key]
         return impl_func(*args, **kwargs)

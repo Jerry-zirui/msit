@@ -18,7 +18,7 @@ from typing import Tuple, Optional
 
 import torch
 
-from msmodelslim.quant.kia.utils import fake_quantize, init_weight_quant_normal
+from msmodelslim.core.QAL.qapi import fake_quantize, init_weight_quant_normal
 from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
 from msmodelslim.quant.quantizer.linear.base import BaseWeightQuantizer
 from msmodelslim.quant.quantizer.linear.config import WeightQuantConfig, AutoWeightMethod
@@ -61,6 +61,7 @@ class MinMaxWeightQuantizer(BaseWeightQuantizer):
                 weight: torch.Tensor,
                 bias: Optional[torch.Tensor] = None,
                 x: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor]:
+
         _, dequant_weight, self.weight_scale, self.weight_offset = init_weight_quant_normal(
             weight,
             bits=self.cfg.base.bits,

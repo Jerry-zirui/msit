@@ -1,5 +1,5 @@
 #  -*- coding: utf-8 -*-
-#  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
+#  Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -13,14 +13,9 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import torch
 
-from ..qbase import QParam
+__all__ = [
+    "KIAManager",
+]
 
-
-class PerTensorQParam(QParam):
-    scale: torch.Tensor
-    offset: torch.Tensor
-
-    def __repr__(self):
-        return f"PerTensorQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset})"
+from .manager import KIAManager
