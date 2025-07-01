@@ -63,7 +63,7 @@ class QFuncRegistry:
     @classmethod
     def register_api(
             cls,
-            dispatch_key: Type,
+            dispatch_key: Any,
             api_name: Optional[str] = None,
             signature: Optional[Tuple[Type]] = None
     ) -> Callable:

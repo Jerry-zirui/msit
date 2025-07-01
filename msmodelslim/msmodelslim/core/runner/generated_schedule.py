@@ -45,7 +45,9 @@ class ProcessUnit:
                                             requests[0].module,
                                             [(request.args, request.kwargs,) for request in requests],
                                             [None for _ in requests])
+        self.processor.preprocess(batch_request)
         self.processor.process(batch_request)
+        self.processor.postprocess(batch_request)
         self.batch_outputs = batch_request.outputs
         return True
 

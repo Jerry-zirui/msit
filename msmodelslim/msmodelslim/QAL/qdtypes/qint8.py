@@ -13,27 +13,20 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-"""
-Quantization Abstract Layer，量化抽象层，提供了可拓展的量化函数管理。
-"""
+import torch
 
-__all__ = [
-    "quantize",
-    "dequantize",
-    "fake_quantize",
+from ..qbase import QDType, QTensor
 
-    "PerGroupQParam",
-    "PerChannelQParam",
-    "PerTensorQParam",
 
-    "qint8",
-    "qint4",
-]
+class QInt8DType(QDType):
+    name = "qint8"
+    bit_width = 8
 
-from QAL.qbase import QDType
-from QAL.qdtypes import QInt4DType, QInt8DType
-from QAL.qparams import PerGroupQParam, PerChannelQParam, PerTensorQParam
-from .qapi import quantize, dequantize, fake_quantize
 
-qint8: QDType = QInt8DType()
-qint4: QDType = QInt4DType()
+class QInt8Tensor(QTensor):
+    """
+    8-bit量化中间表示，用于存储8-bit量化结果，使用8-bit tensor存储8-bit数值。
+    """
+    q_dtype: QDType = QInt8DType()
+    torch_dtype: torch.dtype = torch.int8
+    value: torch.Tensor

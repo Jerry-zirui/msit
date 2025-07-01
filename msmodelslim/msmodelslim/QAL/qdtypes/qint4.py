@@ -13,11 +13,20 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-"""
-Quantization Algorithm Library，简写为QAL，是基于KIA代码的一种应用封装。
+import torch
 
-QAL首先定义了基础的数值量化器，如int8、int4、fp8_e4m3、fp8_e5m2等。
+from ..qbase import QDType, QTensor
 
-QAL提供面向对象的各种量化算法，包括面向Tensor量化的HQQ、GPTQ等算法，以及基于Subgraph的各种各类异常值抑制算法。
 
-"""
+class QInt4DType(QDType):
+    name = "qint4"
+    bit_width = 4
+
+
+class QInt4Tensor(QTensor):
+    """
+    4-bit量化中间表示，用于存储4-bit量化结果，使用8-bit tensor存储4-bit数值。
+    """
+    q_dtype: QDType = QInt4DType()
+    torch_dtype: torch.dtype = torch.int8
+    value: torch.Tensor

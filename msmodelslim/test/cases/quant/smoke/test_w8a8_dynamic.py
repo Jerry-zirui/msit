@@ -26,7 +26,8 @@ from safetensors import safe_open
 from msmodelslim.quant.processor.quant.w8a8_dynamic import W8A8DynamicProcessorConfig, W8A8DynamicLinearFakeQuantizer
 from msmodelslim.quant.processor.quant.w8a8_dynamic import W8A8DynamicQuantConfig
 from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
-from msmodelslim.quant.session.session import quant_model, SessionConfig
+from msmodelslim.quant.session.v1.session import SessionConfig
+from msmodelslim.quant import quant_model
 
 
 @pytest.mark.smoke

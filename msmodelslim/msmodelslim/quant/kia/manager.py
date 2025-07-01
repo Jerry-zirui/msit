@@ -13,15 +13,10 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import torch
 
-from QAL.qbase import QParam
+def load_impl():
+    pass
 
 
-class PerChannelQParam(QParam):
-    scale: torch.Tensor
-    offset: torch.Tensor
-    axis: int = -1
-
-    def __repr__(self):
-        return f"PerChannelQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset}, axis={self.axis})"
+def load_mock():
+    pass

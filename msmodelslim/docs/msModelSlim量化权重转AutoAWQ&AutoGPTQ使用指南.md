@@ -91,7 +91,7 @@ AutoAWQ量化, 需要注意的是，Version使用GEMM，如果没有传入数据
 AutoAWQ量化脚本示例如下：
 
 ```python
-import QAL.qapi
+import msmodelslim.QAL.qapi
 from awq import AutoAWQForCausalLM
 from transformers import AutoTokenizer
 from datasets import load_dataset

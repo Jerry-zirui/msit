@@ -1,7 +1,6 @@
 # Copyright Huawei Technologies Co., Ltd. 2023-2024. All rights reserved.
 import json
 import os
-from pathlib import Path
 from typing import Optional
 import importlib
 import sys
@@ -20,8 +19,6 @@ from atb_llm.runner.model_runner import ModelRunner
 from examples.run_pa import parse_arguments, PARunner
 from components.utils.file_open_check import ms_open
 from components.utils.constants import TENSOR_MAX_SIZE
-
-import QAL.qapi
 
 
 @dataclass

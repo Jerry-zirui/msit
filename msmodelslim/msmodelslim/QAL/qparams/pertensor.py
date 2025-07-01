@@ -15,18 +15,12 @@
 
 import torch
 
-from QAL.qbase import QDType, QTensor
+from ..qbase import QParam
 
 
-class QInt8DType(QDType):
-    name = "qint8"
-    bit_width = 8
+class PerTensorQParam(QParam):
+    scale: torch.Tensor
+    offset: torch.Tensor
 
-
-class QInt8Tensor(QTensor):
-    """
-    8-bit量化中间表示，用于存储8-bit量化结果，使用8-bit tensor存储8-bit数值。
-    """
-    q_dtype: QDType = QInt8DType()
-    torch_dtype: torch.dtype = torch.int8
-    value: torch.Tensor
+    def __repr__(self):
+        return f"PerTensorQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset})"

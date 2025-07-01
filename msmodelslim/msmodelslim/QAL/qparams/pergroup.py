@@ -15,18 +15,13 @@
 
 import torch
 
-from QAL.qbase import QDType, QTensor
+from ..qbase import QParam
 
 
-class QInt4DType(QDType):
-    name = "qint4"
-    bit_width = 4
+class PerGroupQParam(QParam):
+    scale: torch.Tensor
+    offset: torch.Tensor
+    group_size: int
 
-
-class QInt4Tensor(QTensor):
-    """
-    4-bit量化中间表示，用于存储4-bit量化结果，使用8-bit tensor存储4-bit数值。
-    """
-    q_dtype: QDType = QInt4DType()
-    torch_dtype: torch.dtype = torch.int8
-    value: torch.Tensor
+    def __repr__(self):
+        return f"PerGroupQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset}, group_size={self.group_size})"

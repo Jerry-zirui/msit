@@ -1,5 +1,6 @@
 #  -*- coding: utf-8 -*-
-#  Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
+#  -*- coding: utf-8 -*-
+#  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -17,7 +18,6 @@ from typing import List
 
 from torch import nn
 
-from msmodelslim import logger
 from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.core.base.protocol import BatchProcessRequest
 
@@ -32,18 +32,13 @@ class ForwardProcessorMerger(BaseProcessor):
         self.processors = processors
         self.processor_names = [processor.__class__.__name__ for processor in processors]
 
-    def process(self, request: BatchProcessRequest) -> None:
-
-        """
-        合并多个前向量化处理器，用于减少模型推理的次数。
-        """
-        logger.info(f"Start forward merger for {request.name} with {self.processor_names}")
+    def preprocess(self, request: BatchProcessRequest) -> None:
         for processor in self.processors:
             processor.preprocess(request)
-        self._run_forward_if_need(request)
+
+    def postprocess(self, request: BatchProcessRequest) -> None:
         for processor in self.processors:
             processor.postprocess(request)
-        logger.info(f"End forward merger for {request.name} with {self.processor_names}")
 
     def pre_run(self) -> None:
         for processor in self.processors:

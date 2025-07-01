@@ -15,13 +15,13 @@
 
 import torch
 
-from QAL.qbase import QParam
+from ..qbase import QParam
 
 
-class PerGroupQParam(QParam):
+class PerChannelQParam(QParam):
     scale: torch.Tensor
     offset: torch.Tensor
-    group_size: int
+    axis: int = -1
 
     def __repr__(self):
-        return f"PerGroupQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset}, group_size={self.group_size})"
+        return f"PerChannelQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset}, axis={self.axis})"

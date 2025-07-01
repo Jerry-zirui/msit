@@ -17,9 +17,8 @@ from typing import Tuple, Type
 
 import torch
 
-from QAL.qbase import QDType
-from QAL.qbase import QParam, QTensor
-from QAL.qregistry import QFuncRegistry
+from .qbase import QDType, QParam, QTensor
+from .qregistry import QFuncRegistry
 
 
 @QFuncRegistry.register_api(dispatch_key=Tuple[Type[QDType], Type[QParam]])
@@ -88,35 +87,3 @@ def fake_quantize(tensor: torch.Tensor, q_param: QParam, q_dtype: QDType) -> tor
 
     q_tensor = quantize(tensor, q_param, q_dtype)
     return q_tensor.dequantize()
-
-
-@QFuncRegistry.register_api(dispatch_key=Type[QDType])
-def hqq_search(tensor: torch.Tensor, q_dtype: QDType) -> QParam:
-    """
-    
-    HQQ量化参数搜索函数，使用HQQ算法搜索量化参数。
-    
-    Args:
-        tensor: 浮点张量
-        q_dtype: 量化数据类型
-
-    Returns:
-        QParam: 量化参数
-    """
-    return QFuncRegistry.dispatch("hqq_search", (type(q_dtype)), tensor)
-
-
-@QFuncRegistry.register_api(dispatch_key=Type[QDType])
-def gptq_search(tensor: torch.Tensor, q_dtype: QDType) -> QParam:
-    """
-    GPTQ量化参数搜索函数，使用GPTQ算法搜索量化参数。
-    
-    Args:
-        tensor: 浮点张量
-        q_dtype: 量化数据类型
-
-    Returns:
-        QParam: 量化参数
-    """
-
-    return QFuncRegistry.dispatch("gptq_search", (type(q_dtype)), tensor)

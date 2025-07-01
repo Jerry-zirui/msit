@@ -27,7 +27,8 @@ from safetensors.torch import safe_open
 from msmodelslim.quant.processor.anti_outlier.m1 import M1ProcessorConfig
 from msmodelslim.quant.processor.anti_outlier.m1 import smooth_ln_fcs
 from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
-from msmodelslim.quant.session.session import quant_model, SessionConfig
+from msmodelslim.quant.session.v1.session import SessionConfig
+from msmodelslim.quant import quant_model
 
 
 class SimpleModel(nn.Module):
