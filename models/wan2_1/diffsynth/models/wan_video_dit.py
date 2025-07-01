@@ -36,11 +36,10 @@ import torch.distributed as dist
 def flash_attention_sequence_parallelism(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, compatibility_mode=False):
     """
     # q, k, v 的维度为 (batch_size, num_heads, seq_len, head_dim)
-
-    并行[1, 40, 32760, 128]
-    q:[1, 40, 32760, 128] -> [1, 80, 16380, 128] # b n s d
-    k:torch.Size([1, 80, 16380, 128])
-    v:torch.Size([1, 80, 16380, 128])
+   
+    q:[b, n/sp_size, s, d]
+    k:[b, n/sp_size, s, d]
+    v:[b, n/sp_size, s, d]
     """
     x = F.scaled_dot_product_attention(q, k, v)
     return x
@@ -206,6 +205,7 @@ class SelfAttention(nn.Module):
         )
 
     def forward(self, x, freqs):
+        self.dist_attn.spg=get_sequence_parallel_group()
         q = self.norm_q(self.q(x))
         k = self.norm_k(self.k(x))
         v = self.v(x)
@@ -267,6 +267,7 @@ class CrossAttention(nn.Module):
             self.norm_k_img = RMSNorm(dim, eps=eps)
 
     def forward(self, x: torch.Tensor, y: torch.Tensor):
+        self.dist_attn.spg=get_sequence_parallel_group()
         if self.has_image_input:
             img = y[:, :257]
             ctx = y[:, 257:]
