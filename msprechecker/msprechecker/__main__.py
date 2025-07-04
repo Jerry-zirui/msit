@@ -18,8 +18,6 @@ import time
 import argparse
 import tempfile
 
-from msguard.security import open_s
-
 from msprechecker.prechecker import CHECKERS, CHECKER_INFOS_STR
 from msprechecker.prechecker.utils import logger, set_log_level
 from msprechecker.prechecker.utils import LOG_LEVELS, RUN_MODES, CHECKER_TYPES

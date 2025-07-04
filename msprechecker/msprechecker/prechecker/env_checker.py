@@ -13,9 +13,6 @@
 # limitations under the License.
 
 import os
-
-from msguard.security import open_s
-
 from msprechecker.prechecker.register import PrecheckerBase
 from msprechecker.prechecker.register import show_check_result, CheckResult
 from msprechecker.prechecker.utils import logger, get_version_info, get_npu_info, get_global_env_info

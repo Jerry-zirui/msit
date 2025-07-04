@@ -13,25 +13,19 @@
 # limitations under the License.
 
 import os
-import shlex
-import subprocess
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 
 import yaml
-from msguard.security import open_s
 
 from msprechecker.prechecker.register import PrecheckerBase, show_check_result, CheckResult, check_file_permission
 from msprechecker.prechecker.utils import (
     parse_mindie_server_config,
+    parse_ranktable_file,
     get_model_path_from_mindie_config,
     get_mindie_server_config,
     is_deepseek_model,
     read_csv_or_json,
     logger,
-    extract_info_from_rank_table,
-    get_current_ip_and_addr,
-    npu_count
 )
 from msprechecker.prechecker.suggestions import DOMAIN, NOT_EMPTY_VALUE
 from msprechecker.core.utils import ResultStatus
@@ -58,8 +52,7 @@ class ConfigCheckerBase(PrecheckerBase):
             return
 
         if not envs:
-            logger.warning(f"Read config failed: {self.config_path!r}")
-            return
+            logger.error(f"Read config failed: {self.config_path!r}")
 
         check_file_permission(self.config_path, domain="config", checker_name="file_perm")
 
@@ -149,27 +142,22 @@ class ModelConfigChecker(ConfigCheckerBase):
         super().__init__(domain=DOMAIN.model_config)
 
     def collect_env(self, mindie_service_path=None, **kwargs):
-        weight_dir = kwargs.get("weight_dir")
-        model_name = "deepseek"
-        if not weight_dir:
-            model_name, weight_dir = get_model_path_from_mindie_config(mindie_service_path=mindie_service_path)
-
-        if not model_name or not weight_dir:
+        model_name, model_weight_path = get_model_path_from_mindie_config(mindie_service_path=mindie_service_path)
+        if not model_name or not model_weight_path:
             return None
-
-        model_config_path = os.path.join(weight_dir, "config.json")
+        model_config_path = os.path.join(model_weight_path, "config.json")
         model_config = read_csv_or_json(model_config_path) if os.path.exists(model_config_path) else {}
         self.config_path = model_config_path
         logger.debug(f"ModelConfigCollecter model_name={model_name} model_config={model_config}")
         return {"model_name": model_name, "model_config": model_config}
 
-    def do_precheck(self, envs, additional_checks=None, **kwargs):
-        super().do_precheck(envs, additional_checks, **kwargs)
+    def do_precheck(self, current_config, additional_checks=None, **kwargs):
+        super().do_precheck(current_config, additional_checks, **kwargs)
 
-        if not envs:
+        if not current_config:
             return
 
-        model_name, model_config = envs.get("model_name"), envs.get("model_config")
+        model_name, model_config = current_config.get("model_name"), current_config.get("model_config")
         if not model_name or not model_config:
             return
         torch_dtype = model_config.get("torch_dtype")
@@ -213,7 +201,7 @@ class K8SCheckerBase(ConfigCheckerBase):
         if config_path is None or not os.path.isfile(config_path):
             return {}
         try:
-            with open_s(config_path, 'r', encoding='utf-8') as f:
+            with open(config_path, 'r', encoding='utf-8') as f:
                 return yaml.safe_load(f)
         except yaml.YAMLError as e:
             raise ValueError(f"Invalid YAML in config file: {e}") from e
@@ -262,10 +250,10 @@ class K8SCheckerBase(ConfigCheckerBase):
         else:
             raise ValueError(f"Unsupported expected type: {type(expected_info).__name__}")
 
-    def do_precheck(self, envs, additional_checks=None, **kwargs):
-        super().do_precheck(envs, additional_checks, **kwargs)
+    def do_precheck(self, current_config, additional_checks=None, **kwargs):
+        super().do_precheck(current_config, additional_checks, **kwargs)
 
-        if not envs:
+        if not current_config:
             return
 
         log_level = kwargs.get("log_level", "error")
@@ -284,7 +272,7 @@ class K8SCheckerBase(ConfigCheckerBase):
         expected_nodes = {}
         self.extract_expected_nodes(expected_nodes, default_rule)
         config_nodes = {}
-        self.flatten_dict_leaves(config_nodes, envs)
+        self.flatten_dict_leaves(config_nodes, current_config)
         res = []
         for config_key, rule_node in expected_nodes.items():
             if "expected" not in rule_node:

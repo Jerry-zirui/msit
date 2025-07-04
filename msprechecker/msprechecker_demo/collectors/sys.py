@@ -1,0 +1,244 @@
+# -*- coding: utf-8 -*-
+# Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import os
+import re
+import platform
+import subprocess
+
+import psutil
+from msguard.security import open_s, checkoutput_s
+
+from .base import BaseCollector
+
+
+class LscpuCollector(BaseCollector):
+    TRANSLATION_KEYS = {
+        "Vendor ID": "vendor_id",
+        "Model name": "model_name",
+        "厂商 ID": "vendor_id",
+        "型号名称": "model_name"
+    }
+
+    def collect(self):
+        info = {"vendor_id": "", "model_name": ""}
+
+        try:
+            output = checkoutput_s('lscpu', text=True)
+        except Exception:
+            return info
+
+        for line in output.splitlines():
+            if ':' not in line:
+                continue
+            key, value = [x.strip() for x in line.split(':', 1)]
+            if key in self.TRANSLATION_KEYS:
+                info[self.TRANSLATION_KEYS[key]] = value
+
+        return info
+
+
+class VirtualMachineCollector(BaseCollector):
+    CPU_INFO_PATH = "/proc/cpuinfo"
+    HYPERVISOR_KEYWORDS = ["hypervisor", "vmware", "virtualbox", "kvm", "xen"]
+
+    def collect(self):
+        info = {"virtual_machine": False}
+        try:
+            with open_s(self.CPU_INFO_PATH) as f:
+                for line in f:
+                    if self._check_hypervisor_keyword(line):
+                        info["virtual_machine"] = True
+                        break
+        except Exception:
+            info = {"virtual_machine": False}
+
+        return info
+    
+    def _check_hypervisor_keyword(self, line):
+        return any(keyword in line.lower() for keyword in self.HYPERVISOR_KEYWORDS)
+
+
+class CPUHighPerformanceCollector(BaseCollector):
+    DMIDECODE_CMD = "dmidecode -t processor"
+    DMIDECODE_PATTERNS = (
+        re.compile(r'Max Speed:\s*([^\n]+)', re.IGNORECASE),
+        re.compile(r'Current Speed:\s*([^\n]+)', re.IGNORECASE)
+    )
+
+    CPUPOWER_CMD = "cpupower frequency-info"
+    CPUPOWER_PATTERNS = (
+        re.compile(r'hardware limits:\s*[\d\.]+\s*[GMK]?Hz\s*-\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE),
+        re.compile(r'current CPU frequency:\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE)
+    )
+
+    LSHW_CMD = "lshw -c cpu"
+    LSHW_PATTERNS = (
+        re.compile(r'size:\s*([^\n]+)', re.IGNORECASE),
+        re.compile(r'capacity:\s*([^\n]+)', re.IGNORECASE)
+    )
+
+    SCALING_GOVERNOR_PATH = '/sys/devices/system/cpu/cpu{}/cpufreq/scaling_governor'
+
+    @staticmethod
+    def _collect_from_psutil():
+        cpu_freq = psutil.cpu_freq()
+        if not cpu_freq:
+            return False
+        return cpu_freq.current == cpu_freq.max
+
+    @classmethod
+    def _collect_from_dmidecode(cls):
+        max_speeds = []
+        current_speeds = []
+        try:
+            dmi_output = checkoutput_s(
+                cls.DMIDECODE_CMD,
+                stderr=subprocess.DEVNULL,
+                text=True
+            )
+        except Exception:
+            return False
+
+        max_pattern, cur_pattern = cls.DMIDECODE_PATTERNS
+        for line in dmi_output.splitlines():
+            m_max = max_pattern.search(line)
+            m_cur = cur_pattern.search(line)
+            if m_max:
+                max_speeds.append(m_max.group(1).strip())
+            if m_cur:
+                current_speeds.append(m_cur.group(1).strip())
+        return bool(max_speeds and current_speeds and max_speeds == current_speeds)
+
+    @classmethod
+    def _collect_from_cpupower(cls):
+        try:
+            output = checkoutput_s(
+                cls.CPUPOWER_CMD,
+                stderr=subprocess.DEVNULL,
+                text=True
+            )
+        except Exception:
+            return False
+
+        limit_pattern, cur_pattern = cls.CPUPOWER_PATTERNS
+        max_limit_match = limit_pattern.search(output)
+        cur_freq_match = cur_pattern.search(output)
+
+        if max_limit_match and cur_freq_match:
+            max_limit = max_limit_match.group(1).strip()
+            cur_freq = cur_freq_match.group(1).strip()
+            return max_limit == cur_freq
+        return False
+
+    @classmethod
+    def _collect_from_lshw(cls):
+        try:
+            lshw_output = checkoutput_s(
+                cls.LSHW_CMD,
+                stderr=subprocess.DEVNULL,
+                text=True
+            )
+        except Exception:
+            return False
+
+        sizes = []
+        capacities = []
+
+        size_pattern, capacity_pattern = cls.LSHW_PATTERNS
+        for line in lshw_output.splitlines():
+            m_size = size_pattern.search(line)
+            m_capacity = capacity_pattern.search(line)
+            if m_size:
+                sizes.append(m_size.group(1).strip())
+            if m_capacity:
+                capacities.append(m_capacity.group(1).strip())
+
+        return bool(sizes and capacities and sizes == capacities)
+
+    @classmethod
+    def _collect_from_scaling_governor(cls):
+        cpu_count = os.cpu_count()
+        if cpu_count is None:
+            return False
+
+        for core_id in range(cpu_count):
+            gov_path = cls.SCALING_GOVERNOR_PATH.format(core_id)
+            try:
+                with open_s(gov_path, 'r', encoding='utf-8') as f:
+                    if f.read().strip() != "performance":
+                        return False
+            except Exception:
+                return False
+        return True
+
+    def collect(self):
+        high_performance = (
+            self._collect_from_dmidecode() or
+            self._collect_from_lshw() or
+            self._collect_from_scaling_governor() or
+            self._collect_from_cpupower() or
+            self._collect_from_psutil()
+        )
+        return {"high_performance": high_performance}
+
+
+class KernelInfoCollector(BaseCollector):
+    TRANSPARENT_HUGEPAGE_PATH = '/sys/kernel/mm/transparent_hugepage/enabled'
+
+    def collect(self):
+        kernel_info = platform.uname()._asdict()
+        try:
+            with open_s(self.TRANSPARENT_HUGEPAGE_PATH) as f:
+                content = f.read()
+        except Exception:
+            content = None
+
+        if content is None:
+            kernel_info['transparent_hugepage'] = None
+        else:
+            m = re.search(r'\[(\w+)\]', content)
+            kernel_info['transparent_hugepage'] = m.group(1) if m else content.strip()
+        return kernel_info
+
+
+class MemoryInfoCollector(BaseCollector):
+    OVERCOMMIT_MEMORY_PATH = '/proc/sys/vm/overcommit_memory'
+
+    def collect(self):
+        mem_info = {}
+        try:
+            mem_info['page_size'] = os.sysconf("SC_PAGESIZE")
+        except Exception:
+            mem_info['page_size'] = None
+        try:
+            with open_s(self.OVERCOMMIT_MEMORY_PATH) as f:
+                mem_info['overcommit_memory'] = f.read().strip()
+        except Exception:
+            mem_info['overcommit_memory'] = None
+        
+        return mem_info
+
+
+class SysCollector(BaseCollector):
+    def collect(self):
+        ret = {}
+        ret.update(LscpuCollector().collect())
+        ret.update(VirtualMachineCollector().collect())
+        ret.update(CPUHighPerformanceCollector().collect())
+        ret.update(KernelInfoCollector().collect())
+        ret.update(MemoryInfoCollector().collect())
+
+        return ret

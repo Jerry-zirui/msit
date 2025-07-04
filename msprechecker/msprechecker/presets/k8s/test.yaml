@@ -1,0 +1,118 @@
+deploy_config:
+  p_pod_npu_num:
+    expected:
+      type: eq
+      value: 8
+    reason: "deploy_config:p_pod_npu_num在A2场景应该是8"
+    severity: high
+  d_pod_npu_num:
+    expected:
+      type: eq
+      value: 8
+    reason: "deploy_config:d_pod_npu_num在A2场景应该是8"
+    severity: high
+  prefill_distribute_enable:
+    expected:
+      type: eq
+      value: 0
+    reason: "deploy_config:prefill_distribute_enable在A2场景应该是0"
+    severity: high
+  decode_distribute_enable:
+    expected:
+      type: eq
+      value: 1
+    reason: "deploy_config:decode_distribute_enable在A2场景应该是1"
+    severity: high
+
+mindie_ms_controller_config:
+  deploy_mode:
+    expected:
+      type: eq
+      value: pd_separate
+    reason: "mindie_ms_controller_config:deploy_mode应该是pd_separate"
+    severity: high
+  multi_node_infer_config:
+    multi_node_infer_enable:
+      expected:
+        type: eq
+        value: true
+      reason: "mindie_ms_controller_config:multi_node_infer_config:multi_node_infer_enable应该是true"
+      severity: high
+
+mindie_server_prefill_config:
+  BackendConfig:
+    ModelDeployConfig:
+      ModelConfig:
+        - dp:
+            expected:
+              - type: eq
+                value: 16 // ${.tp}
+            reason: "mindie_server_prefill_config需要调整为 dp 与 tp 的乘积 = 16"
+            severity: high
+          tp:
+            expected:
+              - type: eq
+                value: 16 // ${.dp}
+              - type: enum
+                value: [2, 4, 8]
+            reason: "mindie_server_prefill_config需要调整为 dp 与 tp 的乘积 = 16, 且 tp 只支持2，4，8"
+            severity: high
+    multiNodesInferEnabled:
+      expected:
+        type: eq
+        value: true
+      reason: "mindie_server_prefill_config:BackendConfig:multiNodesInferEnabled应该是true"
+      severity: high
+    ScheduleConfig:
+      distributedEnable:
+        expected:
+          type: eq
+          value: null
+        reason: "mindie_server_prefill_config:BackendConfig:ScheduleConfig:distributedEnable不应该配置"
+        severity: high
+  ServerConfig:
+    inferMode:
+      expected:
+        type: eq
+        value: dmi
+      reason: "mindie_server_prefill_config:ServerConfig:inferMode在PD分离场景应该是dmi"
+      severity: high
+
+mindie_server_decode_config:
+  BackendConfig:
+    ModelDeployConfig:
+      ModelConfig:
+        - dp:
+            expected:
+              type: eq
+              value: 64 // ${.tp}
+            reason: "mindie_server_decode_config需要调整为 dp 与 tp 的乘积 = 64"
+            severity: high
+          tp:
+            expected:
+              - type: eq
+                value: 64 // ${.dp}
+              - type: eq
+                value: 1
+            reason: "mindie_server_decode_config需要调整为 dp 与 tp 的乘积 = 64, 且 tp 只支持1"
+            severity: high
+    multiNodesInferEnabled:
+      expected:
+        type: eq
+        value: false
+      reason: "mindie_server_decode_config:BackendConfig:multiNodesInferEnabled应该是false"
+      severity: high
+    ScheduleConfig:
+      distributedEnable:
+        expected:
+          type: eq
+          value: true
+        reason: "mindie_server_decode_config:BackendConfig:ScheduleConfig:distributedEnable应该是true"
+        severity: high
+  ServerConfig:
+    inferMode:
+      expected:
+        type: eq
+        value: dmi
+      reason: "mindie_server_decode_config:ServerConfig:inferMode在PD分离场景应该是dmi"
+      severity: high

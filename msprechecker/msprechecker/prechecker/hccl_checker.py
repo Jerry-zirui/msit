@@ -200,6 +200,12 @@ class HcclPingChecker(PrecheckerBase):
         logger.debug(f"ping results = {multi_server_results}")
         return multi_server_results
 
+        if multi_server_results:
+            # Also add local device results and assume pass for later checking
+            local_results = {device_ip: [True] * len(NPU_DEVICES) for device_ip in device_ips}
+            multi_server_results = {self.local_ip: local_results}
+        return multi_server_results  # {server_ip: {server_device_ip: [cur device 0, cur device 1, ...]}}
+
     def do_precheck(self, envs, **kwargs):
         if not envs:
             show_check_result(
@@ -210,7 +216,6 @@ class HcclPingChecker(PrecheckerBase):
                 reason=REASON_WHEN_NO_DATA_COLLECTED
             )
             return
-        
         for server_ip, device_connect_result in envs.items():
             if server_ip == self.local_ip:
                 continue
