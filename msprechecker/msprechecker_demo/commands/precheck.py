@@ -34,14 +34,14 @@ def precheck_handler(args):
     dump_info = {}
     dump_info['env'] = EnvCollector().collect()
     dump_info['sys'] = SysCollector().collect()
-    dump_info['conf'], structure = ConfigCollector(config).collect()
+    dump_info['conf'] = ConfigCollector(config, raw=True).collect()
     dump_info['ascend'] = AscendCollector().collect()
 
     errors = {}
     errors['env'] = FlatChecker(dump_info, 'env').check()
     errors['sys'] = FlatChecker(dump_info, 'sys').check()
     errors['ascend'] = FlatChecker(dump_info, 'ascend').check()
-    tree_checker = TreeChecker(dump_info['conf']['user_config'], structure['user_config'])
+    tree_checker = TreeChecker(dump_info['conf'])
     errors['conf'] = tree_checker.check()
 
     FlatReporter().report_check(errors, 'env')

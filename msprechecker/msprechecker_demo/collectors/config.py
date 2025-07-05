@@ -22,45 +22,60 @@ from ..utils import Config
 
 
 class ConfigCollector(BaseCollector):
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, raw=False):
         self.config = config
+        self.raw = raw
 
     @staticmethod
     def _load_data(config_path):
-        structure = {}
         total_lines = []
+        structure = {}
+
+        if not config_path:
+            return total_lines, structure
+
         depth = 0
-        with open_s(config_path, 'r', encoding='utf-8') as f:
-            for lineno, line in enumerate(f):
-                line = line.rstrip('\n')
-                total_lines.append(line)
+        try:
+            with open_s(config_path, 'r', encoding='utf-8') as f:
+                for lineno, line in enumerate(f):
+                    line = line.rstrip('\n')
+                    total_lines.append(line)
 
-                if not line.strip():
-                    continue
+                    if not line.strip():
+                        continue
 
-                prev_depth = depth
-                for ch in line:
-                    if ch in '{[':
-                        depth += 1
-                    elif ch in '}]':
-                        depth -= 1
+                    prev_depth = depth
+                    for ch in line:
+                        if ch in '{[':
+                            depth += 1
+                        elif ch in '}]':
+                            depth -= 1
 
-                if prev_depth != depth:
-                    structure[lineno] = depth
+                    if prev_depth != depth:
+                        structure[lineno] = depth
+            return total_lines, structure
+        except Exception:
+            return total_lines, structure
+    
+    @staticmethod
+    def _load_json(config_path):
+        if not config_path:
+            return {}
 
-        return total_lines, structure
+        try:
+            with open_s(config_path, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except Exception:
+            return {}
 
     def collect(self):
         ret = {}
-        lineno_to_depth = {}
+
         for item in {'user_config', 'mindie_env', 'mies_config', 'model_config', 'rank_table'}:
-            try:
+            if self.raw:
                 total_lines, structure = self._load_data(getattr(self.config, item))
-            except Exception:
-                total_lines = "{}"
-                structure = {}
+                ret[item] = (total_lines, structure)
+            else:
+                ret[item] = self._load_json(getattr(self.config, item))
 
-            ret[item] = "\n".join(total_lines)
-            lineno_to_depth[item] = structure
-
-        return ret, lineno_to_depth
+        return ret

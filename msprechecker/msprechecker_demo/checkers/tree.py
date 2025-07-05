@@ -25,7 +25,7 @@ from ..presets import get_default_rules
 
 
 class TreeChecker(BaseChecker):
-    def __init__(self, json_data, structure=None):
+    def __init__(self, data):
         self.json_str = json_data
         self.data = json.loads(json_data)
         self.structure = structure or {}
