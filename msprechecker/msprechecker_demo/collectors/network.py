@@ -106,6 +106,9 @@ class HCCLCollector(BaseCollector):
         if not ip_to_rank_id:
             raise RuntimeError("Failed to extract server and device information from rank table.")
         
+        if current_ip not in ip_to_rank_id:
+            return {}
+
         ip_to_rank_id.pop(current_ip)
 
         max_workers = self.NPU_COUNT ** 2
@@ -148,7 +151,10 @@ class PINGCollector(BaseCollector):
         ip_to_rank_id = extract_info_from_rank_table(self.rank_table_file)
         if not ip_to_rank_id:
             raise RuntimeError("Failed to extract server and device information from rank table.")
-        
+
+        if current_ip not in ip_to_rank_id:
+            return {}
+
         ip_to_rank_id.pop(current_ip)
 
         ret = {}
@@ -174,7 +180,7 @@ class NetWorkCollector:
         self.rank_table_file = rank_table_file
 
     def collect(self):
-        ret = {}
+        ret = {'hccl': {}, 'ping': {}}
         if self.rank_table_file:
             ret['hccl'] = HCCLCollector(self.rank_table_file).collect()
             ret['ping'] = PINGCollector(self.rank_table_file).collect()

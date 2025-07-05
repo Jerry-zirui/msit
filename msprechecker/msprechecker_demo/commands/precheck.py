@@ -16,7 +16,7 @@
 import os
 
 from ..utils import Config
-from ..collectors import EnvCollector, SysCollector, ConfigCollector, AscendCollector
+from ..collectors import EnvCollector, SysCollector, ConfigCollector, AscendCollector, NetWorkCollector
 from ..checkers import FlatChecker, TreeChecker
 from ..reporters import FlatReporter, ConfigReporter
 
@@ -31,23 +31,48 @@ def precheck_handler(args):
         args.rank_table_path
     )
 
-    dump_info = {}
-    dump_info['env'] = EnvCollector().collect()
-    dump_info['sys'] = SysCollector().collect()
-    dump_info['conf'] = ConfigCollector(config, raw=True).collect()
-    dump_info['ascend'] = AscendCollector().collect()
+    # print(NetWorkCollector(args.rank_table_path).collect())
+    from ..utils import get_npu_count
+    from concurrent.futures import ThreadPoolExecutor
+    import subprocess
+    import shlex
 
-    errors = {}
-    errors['env'] = FlatChecker(dump_info, 'env').check()
-    errors['sys'] = FlatChecker(dump_info, 'sys').check()
-    errors['ascend'] = FlatChecker(dump_info, 'ascend').check()
-    tree_checker = TreeChecker(dump_info['conf'])
-    errors['conf'] = tree_checker.check()
+    npu_count = get_npu_count()
+    remote_device_ips = ["" for _ in range(npu_count)]
+    cmd = lambda i: subprocess.check_output(shlex.split(f"hccn_tool -i {i} -netdetect -g"), text=True)
+    with ThreadPoolExecutor(max_workers=npu_count) as executor:
+        print(executor.map(
+            cmd, range(npu_count)
+        ))
 
-    FlatReporter().report_check(errors, 'env')
-    FlatReporter().report_check(errors, 'sys')
-    FlatReporter().report_check(errors, 'ascend')
-    ConfigReporter(tree_checker).report()
+
+# def precheck_handler(args):
+#     args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
+#     config = Config(
+#         args.user_config_path,
+#         args.mindie_env_path,
+#         args.mies_config_path,
+#         args.model_config_path,
+#         args.rank_table_path
+#     )
+
+#     dump_info = {}
+#     dump_info['env'] = EnvCollector().collect()
+#     dump_info['sys'] = SysCollector().collect()
+#     dump_info['conf'] = ConfigCollector(config, raw=True).collect()
+#     dump_info['ascend'] = AscendCollector().collect()
+
+#     errors = {}
+#     errors['env'] = FlatChecker(dump_info, 'env').check()
+#     errors['sys'] = FlatChecker(dump_info, 'sys').check()
+#     errors['ascend'] = FlatChecker(dump_info, 'ascend').check()
+#     tree_checker = TreeChecker(dump_info['conf'])
+#     errors['conf'] = tree_checker.check()
+
+#     FlatReporter().report_check(errors, 'env')
+#     FlatReporter().report_check(errors, 'sys')
+#     FlatReporter().report_check(errors, 'ascend')
+#     ConfigReporter(tree_checker).report()
 
 
 def setup_precheck_parser(subparsers):
