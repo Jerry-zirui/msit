@@ -34,17 +34,17 @@ class ConfigReporter(BaseReporter):
                     stack.pop()
                 forward_list[l] = stack.copy()
 
-        # Backward pass
-        stack = []
-        for l in range(max_line, -1, -1):
-            if l in self.structure:
-                depth = self.structure[l]
-                if not stack or depth > self.structure[stack[-1]]:
-                    stack.append(l)
-                elif depth < self.structure[stack[-1]]:
-                    stack.pop()
-                    stack[-1] = l
-                backward_list[l] = stack.copy()
+        # # Backward pass
+        # stack = []
+        # for l in range(max_line, -1, -1):
+        #     if l in self.structure:
+        #         depth = self.structure[l]
+        #         if not stack or depth > self.structure[stack[-1]]:
+        #             stack.append(l)
+        #         elif depth < self.structure[stack[-1]]:
+        #             stack.pop()
+        #             stack[-1] = l
+        #         backward_list[l] = stack.copy()
 
         prev = []
         for i, l in enumerate(forward_list):
@@ -52,16 +52,16 @@ class ConfigReporter(BaseReporter):
                 forward_list[i] = prev
             else:
                 prev = l
-        prev = []
-        for i, l in enumerate(backward_list):
-            if not l:
-                backward_list[i] = prev
-            else:
-                prev = l
+        # prev = []
+        # for i, l in enumerate(backward_list):
+        #     if not l:
+        #         backward_list[i] = prev
+        #     else:
+        #         prev = l
 
-        return forward_list, backward_list
+        return forward_list# , backward_list
 
-    def _map_errors_to_lines(self, forward_list, backward_list):
+    def _map_errors_to_lines(self, forward_list):#, backward_list):
         shown = set()
         sorted_map = sorted(self.key_map)
         lineno_to_error = {}
@@ -73,14 +73,13 @@ class ConfigReporter(BaseReporter):
                 lineno, start_col, end_col = self.key_map[path]
                 shown.add(lineno)
                 shown.update(forward_list[lineno])
-                shown.update(backward_list[lineno])
+                # shown.update(backward_list[lineno])
             else:
                 path_pos = bisect.bisect_left(sorted_map, path)
-                breakpoint()
                 nearest_path = sorted_map[path_pos - 1] if path_pos > 0 else sorted_map[0]
                 lineno, start_col, end_col = self.key_map[nearest_path]
                 shown.update(forward_list[lineno])
-                shown.update(backward_list[lineno])
+                # shown.update(backward_list[lineno])
                 lineno += count / len(self.errors)
                 shown.add(lineno)
                 count += 1
@@ -98,8 +97,8 @@ class ConfigReporter(BaseReporter):
         return shown, lineno_to_error
 
     def report(self):
-        forward_list, backward_list = self._prepare_error_locations()
-        shown, lineno_to_error = self._map_errors_to_lines(forward_list, backward_list)
+        forward_list = self._prepare_error_locations()# , backward_list = self._prepare_error_locations()
+        shown, lineno_to_error = self._map_errors_to_lines(forward_list)#, backward_list)
 
         for lineno in sorted(shown):
             if lineno in lineno_to_error:
@@ -112,7 +111,7 @@ class ConfigReporter(BaseReporter):
                 end_col = error_info['end_col']
 
                 if isinstance(lineno, float):
-                    self.logger.error(f"{self.COLOR_CYAN}?:{self.COLOR_RESET} {' ' * (start_col + 1)} {path}: {actual} {severity} <--- {reason}")
+                    self.logger.error(f'{self.COLOR_CYAN}?:{self.COLOR_RESET} {" " * (start_col + 1)} "{path}": {actual} {severity} <--- {reason}')
                 else:
                     print(f"{lineno + 1}: {self.lines[lineno]} {severity} <--- {reason}")
 
