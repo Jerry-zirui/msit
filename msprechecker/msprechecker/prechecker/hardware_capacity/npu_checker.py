@@ -79,6 +79,7 @@ class NPUChecker(PrecheckerBase):
         time_all = envs
         
         npu_analyze = TimeAnalyze(time_all)
+        npu_analyze.RATIO_THRESHOLD = 0.5
         slow_rank, slow_time, max_ratio, is_problem = npu_analyze.time_analyze()
 
         if is_problem:
