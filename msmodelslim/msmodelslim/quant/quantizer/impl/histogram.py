@@ -12,21 +12,3 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
-import torch
-
-from ..qbase import QDType, QTensor
-
-
-class QInt4DType(QDType):
-    name = "qint4"
-    bit_width = 4
-
-
-class QInt4Tensor(QTensor):
-    """
-    4-bit量化中间表示，用于存储4-bit量化结果，使用8-bit tensor存储4-bit数值。
-    """
-    q_dtype: QDType = QInt4DType()
-    torch_dtype: torch.dtype = torch.int8
-    value: torch.Tensor

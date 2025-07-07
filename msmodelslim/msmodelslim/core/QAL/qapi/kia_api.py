@@ -14,14 +14,15 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Type
+import copy
+from dataclasses import dataclass
+from typing import Type, List, Union
 
 import torch
 import torch.nn as nn
-from attr import dataclass
 
 from msmodelslim.core.KIA.manager import KIAManager
-from msmodelslim.core.QAL.qbase import QDType, QParam
+from msmodelslim.core.QAL.qbase import QDType, QParam, QScheme
 from msmodelslim.core.QAL.qregistry import QFuncRegistry
 
 
@@ -29,8 +30,24 @@ class Subgraph:
     pass
 
 
+class NormBias(nn.Module):
+    def __init__(self, module: nn.Module):
+        super().__init__()
+        self.module = module
+        self.weight = nn.Parameter(copy.deepcopy(module.weight))
+        if not hasattr(module, "weight"):
+            raise AttributeError(f"norm_class {module.__class__.__name__} don't have weight variable.")
+        hidden_size = module.weight.size(0)
+        self.bias = nn.Parameter(torch.zeros(hidden_size).to(module.weight.device))
+
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        hidden_states = self.module(hidden_states)
+        hidden_states += self.bias
+        return hidden_states
+
+
 @dataclass
-class NormLinearSubgraph:
+class NormLinearSubgraph(Subgraph):
     """
     
     该子图可以用以下计算公式表示：
@@ -47,9 +64,10 @@ class NormLinearSubgraph:
     """
 
     norm: nn.Module
-    linear: nn.Linear
+    linear: Union[nn.Linear, List[nn.Linear]]
 
 
+@dataclass
 class SmoothQuantConfig:
     version: int = 1
     alpha: float = 0.5
@@ -172,8 +190,8 @@ class HQQConfig:
 
 
 @KIAManager.require_version(min_version="1.0.0")
-@QFuncRegistry.register_api(dispatch_key=(Type[QDType], Type[QParam], int))
-def hqq_search(tensor: torch.Tensor, config: HQQConfig, q_param_placeholder: QParam, q_dtype: QDType) -> QParam:
+@QFuncRegistry.register_api(dispatch_key=(QDType, QScheme, int))
+def hqq_search(tensor: torch.Tensor, config: HQQConfig, scheme: QScheme, q_dtype: QDType) -> QParam:
     """
     使用HQQ算法搜索量化参数
     
@@ -184,13 +202,8 @@ def hqq_search(tensor: torch.Tensor, config: HQQConfig, q_param_placeholder: QPa
             torch.bfloat16
             torch.int8
         config: HQQ算法配置
-        q_param_placeholder: 量化参数占位符，用于指定要搜索的量化参数类型，支持以下类型：
-            PerTensorQParam
-            PerChannelQParam
-            PerGroupQParam
-        q_dtype: 量化数据类型，支持以下类型：
-            QInt8DType
-            QInt4DType
+        scheme: 量化方式描述
+        q_dtype: 量化数据类型
     
 
     Returns:
@@ -204,8 +217,8 @@ def hqq_search(tensor: torch.Tensor, config: HQQConfig, q_param_placeholder: QPa
     """
 
     return QFuncRegistry.dispatch("hqq_search",
-                                  (type(q_dtype), type(q_param_placeholder), config.version),
-                                  tensor, config, q_param_placeholder, q_dtype)
+                                  (q_dtype, scheme, config.version),
+                                  tensor, config, scheme, q_dtype)
 
 
 class GPTQConfig:
@@ -213,11 +226,11 @@ class GPTQConfig:
 
 
 @KIAManager.require_version(min_version="1.0.0")
-@QFuncRegistry.register_api(dispatch_key=(Type[QDType], Type[QParam], int))
+@QFuncRegistry.register_api(dispatch_key=(QDType, QScheme, int))
 def gptq_search(
         tensor: torch.Tensor,
         config: GPTQConfig,
-        q_param_placeholder: QParam,
+        scheme: QScheme,
         q_dtype: QDType
 ) -> [QParam, torch.Tensor]:
     """
@@ -230,13 +243,8 @@ def gptq_search(
             torch.bfloat16
             torch.int8
         config: GPTQ算法配置
-        q_param_placeholder: 量化参数占位符，用于指定要搜索的量化参数类型，支持以下类型：
-            PerTensorQParam
-            PerChannelQParam
-            PerGroupQParam
-        q_dtype: 量化数据类型，支持以下类型：
-            QInt8DType
-            QInt4DType
+        scheme: 量化方式描述
+        q_dtype: 量化数据类型
 
     Returns:
         QParam: 量化参数，与q_param_placeholder类型相同
@@ -250,5 +258,5 @@ def gptq_search(
     """
 
     return QFuncRegistry.dispatch("gptq_search",
-                                  (type(q_dtype), type(q_param_placeholder), config.version),
-                                  tensor, config, q_param_placeholder, q_dtype)
+                                  (q_dtype, scheme, config.version),
+                                  tensor, config, scheme, q_dtype)

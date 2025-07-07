@@ -30,7 +30,6 @@ __all__ = [
     "SaveProcessorConfig",
 ]
 __all__ = [
-    "SessionConfig",
     "FloatQuantConfig",
     "W8A8ProcessorConfig",
     "W8A8QuantConfig",

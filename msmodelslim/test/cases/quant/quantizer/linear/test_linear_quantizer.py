@@ -17,8 +17,8 @@ import pytest
 import torch
 import torch.nn as nn
 
-from msmodelslim.quant.quantizer.activation.base import ActQuantConfig, ActBaseConfig
-from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, QuantizerRegistry
+from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
+from msmodelslim.quant.quantizer.linear.base import AutoLinearQuantizer, QuantizerRegistry
 from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
 
 
@@ -36,7 +36,6 @@ class TestLinearQuantizer:
                 per_channel=True
             ),
             a_cfg=ActQuantConfig(
-                base=ActBaseConfig(bits=8, symmetric=True),
             )
         )
 
@@ -47,7 +46,7 @@ class TestLinearQuantizer:
         assert quantizer_cls is not None, "应该能找到合适的量化器类"
 
         quantizer = quantizer_cls(linear_module, quant_config)
-        assert isinstance(quantizer, BaseLinearQuantizer), "创建的量化器应该是BaseLinearQuantizer的子类"
+        assert isinstance(quantizer, AutoLinearQuantizer), "创建的量化器应该是BaseLinearQuantizer的子类"
         assert quantizer.input_quantizer is not None, "输入量化器应该被创建"
         assert quantizer.weight_quantizer is not None, "权重量化器应该被创建"
 

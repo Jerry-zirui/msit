@@ -1,5 +1,6 @@
 #  -*- coding: utf-8 -*-
-#  Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
+#  -*- coding: utf-8 -*-
+#  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -13,35 +14,28 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Tuple, Optional
+
+import copy
+from typing import Optional, Tuple
 
 import torch
 from torch import distributed as dist
 
-from msmodelslim.quant.quantizer.activation.base import ObserverStrategy, OBSERVER_STRATEGY_REGISTRY, \
-    AutoActMethod, ActQuantConfig
-from msmodelslim.quant.quantizer.base.const import QuantMethod
+from msmodelslim.core.QAL.qbase import QScope
+from msmodelslim.quant.observer.base import AutoMinMaxObserver, QObserverConfig
 
 
-class ActMinMaxConfig(AutoActMethod):
-    type: QuantMethod = QuantMethod.MINMAX
+class MinMaxObserver(AutoMinMaxObserver):
 
-
-@OBSERVER_STRATEGY_REGISTRY.register(QuantMethod.MINMAX.value)
-class MinMaxStrategy(ObserverStrategy):
-
-    @staticmethod
-    def from_act_quant_config(config: ActQuantConfig) -> 'MinMaxStrategy':
-        if not isinstance(config.method, ActMinMaxConfig):
-            raise ValueError(f"config.method must be a ActMinMaxConfig, but got {type(config.method)}")
-        return MinMaxStrategy(config.method)
-
-    def __init__(self, config: ActMinMaxConfig = ActMinMaxConfig()):
-        self.config = config
+    def __init__(self, config: QObserverConfig):
+        super().__init__()
+        self.config = copy.copy(config)
+        self.config.scheme.scope = QScope.PER_TENSOR
         self.min_val = None
         self.max_val = None
+        self.is_dynamic = True
 
-    def update(self, x: torch.Tensor):
+    def update(self, x: torch.Tensor, sync: bool = False, group: Optional[dist.ProcessGroup] = None):
 
         if self.min_val is None:
             self.min_val = torch.min(x)
@@ -53,25 +47,21 @@ class MinMaxStrategy(ObserverStrategy):
         else:
             self.max_val = torch.max(self.max_val, torch.max(x))
 
-    def update_with_group(self, x: torch.Tensor, group: Optional[dist.ProcessGroup] = None):
-        self.update(x)
+        if sync and group:
+            if not dist.is_initialized():
+                raise RuntimeError("MinMaxStrategy's update_with_group requires distributed enabled")
 
-        if not dist.is_initialized():
-            raise RuntimeError("MinMaxStrategy's update_with_group requires distributed enabled")
+            dist.all_reduce(self.min_val, op=dist.ReduceOp.MIN, group=group)
+            dist.all_reduce(self.max_val, op=dist.ReduceOp.MAX, group=group)
 
-        dist.all_reduce(self.min_val, op=dist.ReduceOp.MIN, group=group)
-        dist.all_reduce(self.max_val, op=dist.ReduceOp.MAX, group=group)
+    def reset(self):
+        self.min_val = None
+        self.max_val = None
 
     def get_min_max(self) -> Tuple[torch.Tensor, torch.Tensor]:
-
         if self.min_val is None or self.max_val is None:
             raise RuntimeError(
                 "Trying to get stats but no any update_stats invoked,"
                 "maybe you are quantifying a moe expert, but this expert has never been activated."
                 "Please check your model and quant config.")
-
         return self.min_val, self.max_val
-
-    def reset(self):
-        self.min_val = None
-        self.max_val = None

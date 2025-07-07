@@ -31,7 +31,7 @@ from msmodelslim.quant import (quant_model,
 from msmodelslim.quant.processor.base import SessionBaseProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_CONFIG_REGISTRY, PROCESSOR_REGISTRY
-from msmodelslim.quant.session.v1.plugin import load_plugin
+from msmodelslim.quant.session.plugin import load_plugin
 
 
 @PROCESSOR_CONFIG_REGISTRY.register_by_name("load")

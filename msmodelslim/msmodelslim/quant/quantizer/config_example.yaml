@@ -1,0 +1,52 @@
+# basic w8a8
+cfg1:
+  type: "basic_linear"
+  act:
+    scope: "per_tensor"   # default is per_tensor
+    dtype: "qint8"        # default is qint8
+    symmetric: False      # default is True
+    method: "minmax"      # default is minmax
+  weight:
+    type: "per_channel"   # default is per_channel
+    dtype: "qint8"        # default is qint8
+    symmetric: True       # default is True
+    method: "minmax"      # default is minmax
+
+# w8a8 with fp8
+cfg2:
+  type: "basic_linear"
+  act:
+    dtype: "fp8_e4m3"
+    scope: "per_tensor"
+    method: "minmax"
+    symmetric: False
+  weight:
+    dtype: "fp8_e4m3"
+    scope: "per_channel"
+    method: "minmax"
+    symmetric: True
+
+# w4a8 with QServe
+cfg3:
+  type: "qserve_linear"
+  act:
+    dtype: "qint8"
+    scope: "per_token"
+    symmetric: False
+  weight1:
+    dtype: "qint8"
+    scope: "per_group"
+    symmetric: True
+    method: "minmax"
+    ext:
+      group_size: 256     # only work with "per_group" scope
+  weight2:
+    dtype: "qint4"
+    scope: "per_channel"
+    symmetric: True
+    method: "hqq"
+    ext:
+      channel_dim: -1     # only work with "per_channel" scope, default is -1
+      hqq_config: # only work with "hqq" method
+        aaa: 1
+        bbb: True

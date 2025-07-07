@@ -13,21 +13,71 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+from dataclasses import dataclass
+from enum import Enum
+
 import torch
 
 from .qregistry import QFuncRegistry
 
 
-class QDType:
-    name: str
-    bit_width: int
+class QDType(Enum):
+    INT8 = "int8"
+    INT4 = "int4"
 
-    def __repr__(self):
-        return f"{self.name}"
+    FP8_E4M3 = "fp8_e4m3"
+    FP8_E5M2 = "fp8_e5m2"
+
+    MX_FP8 = "mx_fp8"
+    MX_FP4 = "mx_fp4"
+
+    NV_FP8 = "nv_fp8"
+    NV_FP4 = "nv_fp4"
+
+    HI_FP8 = "hi_fp8"
+    HI_FP4 = "hi_fp4"
+
+    PLACEHOLDER = "placeholder"
+
+
+class QScope(Enum):
+    PER_TENSOR = "per_tensor"
+    PER_CHANNEL = "per_channel"
+    PER_GROUP = "per_group"
+    PER_BLOCK = "per_block"
+    PER_TOKEN = "per_token"
+
+    PLACEHOLDER = "placeholder"
+
+
+@dataclass
+class QScheme:
+    scope: QScope
+    symmetric: bool
 
 
 class QParam:
-    symmetric: bool
+    """
+
+    A class placeholder for quantization parameters.
+
+    The specific quantization parameters are defined in the concrete subclass.
+
+    """
+
+    pass
+
+
+class QTensorStorage:
+    """
+
+    A class placeholder for quantization storage.
+
+    The specific quantization storage are defined in the concrete subclass.
+
+    """
+
+    pass
 
 
 class QTensor:
@@ -38,15 +88,19 @@ class QTensor:
     在torch的文档中，对于torch.qint8的描述如下：
     
     "qint8 is a quantized tensor type which represents a compressed floating point tensor, it has an underlying int8 data layer, a scale, a zero_point and a qscheme"
-    
-    QTensor也有着相似的定位，不同的是我们对它进行了一定程度的拓展，同时构建了一个Python侧的继承体系与其他API进行交互。
-    
     """
 
-    src_shape: torch.Size
-    src_dtype: torch.dtype
-    q_param: QParam
-    q_dtype: QDType
+    def __init__(
+            self,
+            q_dtype: QDType,
+            q_scheme: QScheme,
+            q_param: QParam,
+            q_storage: QTensorStorage
+    ):
+        self.q_dtype = q_dtype
+        self.q_scheme = q_scheme
+        self.q_param = q_param
+        self.q_storage = q_storage
 
     def dequantize(self) -> torch.Tensor:
-        return QFuncRegistry.dispatch("dequantize", (type(self.q_dtype), type(self.q_param)), self)
+        return QFuncRegistry.dispatch("dequantize", (type(self.q_dtype), type(self.q_scheme)), self)

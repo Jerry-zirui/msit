@@ -13,35 +13,20 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from dataclasses import dataclass
+__all__ = [
+    "PerTensorSymQParam",
+    "PerTensorAsymQParam",
+    "PerChannelSymQParam",
+    "PerChannelAsymQParam",
+    "PerGroupSymQParam",
+    "PerGroupAsymQParam",
+]
 
-import torch
-
-from ..qbase import QParam
-
-
-@dataclass
-class PerTensorQParam(QParam):
-    """
-
-    scale: torch.Tensor, 支持以下类型:
-        torch.float32
-        torch.float16
-        torch.bfloat16
-        
-        Shape必须是[1]
-        
-    offset: torch.Tensor, 支持以下类型:
-        torch.float32
-        torch.float16
-        torch.bfloat16
-        
-        Shape必须是[1]
-
-    """
-
-    scale: torch.Tensor
-    offset: torch.Tensor
-
-    def __repr__(self):
-        return f"PerTensorQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset})"
+from .basic import (
+    PerTensorSymQParam,
+    PerTensorAsymQParam,
+    PerChannelSymQParam,
+    PerChannelAsymQParam,
+    PerGroupSymQParam,
+    PerGroupAsymQParam
+)

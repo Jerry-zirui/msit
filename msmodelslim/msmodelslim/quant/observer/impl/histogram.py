@@ -1,4 +1,5 @@
 #  -*- coding: utf-8 -*-
+#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,19 +15,16 @@
 #  limitations under the License.
 
 
-from typing import Tuple, List, Optional
+from typing import List, Optional, Tuple
 
 import torch
-from pydantic import Field, ConfigDict
 from torch import distributed as dist
-from torch.ao.quantization.observer import HistogramObserver
+from torch.ao.quantization import HistogramObserver
 
-from msmodelslim.quant.quantizer.activation.base import ObserverStrategy, OBSERVER_STRATEGY_REGISTRY, \
-    AutoActMethod, ActQuantConfig
-from msmodelslim.quant.quantizer.base.const import QuantMethod
+from msmodelslim.quant.observer.base import QObserverConfig, AutoMinMaxObserver
 
 
-# this code is copy and modified from torch.ao.quantization.observer.HistogramObserver._upscale_histogram
+# this code is modified from torch.ao.quantization.observer.HistogramObserver._upscale_histogram
 def _upscale_histogram(
         histogram: torch.Tensor,
         orig_min: torch.Tensor,
@@ -52,7 +50,7 @@ def _upscale_histogram(
     boundaries_new_histogram = torch.linspace(
         update_min, update_max, bins + 1, device=update_min.device
     ).to(histogram.device)
-    # this maps the mid-poits of the histogram to the new histogram's space
+    # this maps the mid-points of the histogram to the new histogram's space
     bucket_assignments = (
             torch.bucketize(mid_points_histogram, boundaries_new_histogram, right=True)
             - 1
@@ -85,64 +83,47 @@ def _merge_histogram(
     return new_histogram, new_min_val, new_max_val
 
 
-class HistogramStrategyConfig(AutoActMethod):
-    type: QuantMethod = QuantMethod.HISTOGRAM
-    dtype: torch.dtype = Field(default=torch.qint8, exclude=True)
-    qscheme: torch.qscheme = Field(default=torch.per_tensor_affine, exclude=True)
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+class HistogramStrategyConfig(QObserverConfig):
+    type: str = "histogram"
 
 
-@OBSERVER_STRATEGY_REGISTRY.register(QuantMethod.HISTOGRAM.value)
-class HistogramStatistic(ObserverStrategy):
-
-    @staticmethod
-    def from_act_quant_config(config: ActQuantConfig) -> 'HistogramStatistic':
-        if not isinstance(config.method, HistogramStrategyConfig):
-            raise ValueError(f"config.method must be a HistogramStrategyConfig, but got {type(config.method)}")
-        config.method.dtype = torch.qint8 if config.base.signed else torch.quint8
-        config.method.qscheme = torch.per_tensor_symmetric if config.base.symmetric else torch.per_tensor_affine
-        return HistogramStatistic(config.method)
+class HistogramStatistic(AutoMinMaxObserver):
 
     def __init__(self, config: HistogramStrategyConfig):
         self.config = config
         self.min_val = torch.tensor(float('-inf'))
         self.max_val = torch.tensor(float('inf'))
         self.torch_observer = HistogramObserver(
-            dtype=self.config.dtype,
-            qscheme=self.config.qscheme
+            dtype=torch.qint8,
+            qscheme=torch.per_tensor_affine
         )
         self.upsample_rate = (
             16  # used to reduce quantization errors when up scaling histogram
         )
 
-    def update(self, x: torch.Tensor):
+    def update(self, x: torch.Tensor, sync: bool = False, group: Optional[dist.ProcessGroup] = None):
         self.torch_observer.forward(x)
         self.min_val, self.max_val = self.torch_observer._non_linear_param_search()
 
-    def update_with_group(self, x: torch.Tensor, group: Optional[dist.ProcessGroup] = None):
-        self.torch_observer.forward(x)
-        histogram_list = [torch.zeros(self.torch_observer.histogram.shape) for _ in range(dist.get_world_size(group))]
-        min_val_list = [torch.zeros(self.torch_observer.min_val.shape) for _ in range(dist.get_world_size(group))]
-        max_val_list = [torch.zeros(self.torch_observer.max_val.shape) for _ in range(dist.get_world_size(group))]
-        dist.all_gather(histogram_list, self.torch_observer.histogram, group=group)
-        dist.all_gather(min_val_list, self.torch_observer.min_val, group=group)
-        dist.all_gather(max_val_list, self.torch_observer.max_val, group=group)
-        new_histogram, new_min_val, new_max_val = _merge_histogram(histogram_list, min_val_list, max_val_list)
-        self.torch_observer.histogram = new_histogram
-        self.torch_observer.min_val = new_min_val
-        self.torch_observer.max_val = new_max_val
-        self.min_val, self.max_val = self.torch_observer._non_linear_param_search()
-
-    def get_min_max(self) -> Tuple[torch.Tensor, torch.Tensor]:
-        if self.min_val == float('-inf') or self.max_val == float('inf'):
-            raise RuntimeError(
-                "Trying to get stats but no any update_stats invoked,"
-                "maybe you are quantifying a moe expert, but this expert has never been activated."
-                "Please check your model and quant config.")
-
-        return self.min_val, self.max_val
+        if sync and group:
+            self.torch_observer.forward(x)
+            histogram_list = [torch.zeros(self.torch_observer.histogram.shape) for _ in
+                              range(dist.get_world_size(group))]
+            min_val_list = [torch.zeros(self.torch_observer.min_val.shape) for _ in range(dist.get_world_size(group))]
+            max_val_list = [torch.zeros(self.torch_observer.max_val.shape) for _ in range(dist.get_world_size(group))]
+            dist.all_gather(histogram_list, self.torch_observer.histogram, group=group)
+            dist.all_gather(min_val_list, self.torch_observer.min_val, group=group)
+            dist.all_gather(max_val_list, self.torch_observer.max_val, group=group)
+            new_histogram, new_min_val, new_max_val = _merge_histogram(histogram_list, min_val_list, max_val_list)
+            self.torch_observer.histogram = new_histogram
+            self.torch_observer.min_val = new_min_val
+            self.torch_observer.max_val = new_max_val
+            self.min_val, self.max_val = self.torch_observer._non_linear_param_search()
 
     def reset(self):
         self.min_val = torch.tensor(float('-inf'))
         self.max_val = torch.tensor(float('inf'))
         self.torch_observer = HistogramObserver()
+
+    def get_min_max(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        return self.min_val, self.max_val

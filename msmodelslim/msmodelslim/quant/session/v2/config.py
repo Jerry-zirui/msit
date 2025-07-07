@@ -1,5 +1,5 @@
 #  -*- coding: utf-8 -*-
-#  Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
+#  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -12,21 +12,17 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+from typing import List
 
-from enum import Enum
+from pydantic import BaseModel
 
-
-class QuantMethod(Enum):
-    MINMAX = "minmax"
-    HISTOGRAM = "histogram"
-    CLIP_MINMAX = "clip_minmax"
-    GPTQ = "gptq"
-    HQQ = "hqq"
+from msmodelslim.quant.processor.base import AutoProcessorConfig
 
 
-class QuantScope(Enum):
-    PER_TENSOR = "per_tensor"
-    PER_TOKEN = "per_token"
-    PER_CHANNEL = "per_channel"
-    PER_AXIS = "per_axis"
-    PER_GROUP = "per_group"
+class ProcessorGroup(BaseModel):
+    name: str
+    configs: List[AutoProcessorConfig]
+
+
+class SessionCfgV2(BaseModel):
+    process_groups: List[ProcessorGroup]

@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from transformers import PreTrainedModel, AutoModelForCausalLM, AutoTokenizer, AutoConfig
 
 from msmodelslim.quant import W8A8ProcessorConfig, W8A8QuantConfig, W8A8DynamicProcessorConfig, W8A8DynamicQuantConfig
-from msmodelslim.quant.session.v1.plugin import QuantPlugin
+from msmodelslim.quant.session.plugin import QuantPlugin
 
 
 class Qwen3Plugin(QuantPlugin):

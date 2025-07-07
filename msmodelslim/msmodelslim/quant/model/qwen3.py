@@ -13,10 +13,12 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Dict, List
+from typing import TYPE_CHECKING, Dict, List
 
-from transformers import PreTrainedModel
+if TYPE_CHECKING:
+    from transformers import PreTrainedModel
 
+from msmodelslim.core.KIA.manager import KIAManager
 from msmodelslim.quant.model.base import BaseModelAdapter
 from msmodelslim.quant.model.registry import MODEL_ADAPTER_REGISTRY
 
@@ -25,7 +27,8 @@ from msmodelslim.quant.model.registry import MODEL_ADAPTER_REGISTRY
 @MODEL_ADAPTER_REGISTRY.register_by_name("qwen3_moe")
 class Qwen3Adapter(BaseModelAdapter):
 
-    def __init__(self, model: PreTrainedModel):
+    @KIAManager.require_version("1.0.0")
+    def __init__(self, model: "PreTrainedModel"):
         super().__init__(model)
         self.is_moe = "moe" in self.model.config.model_type
 

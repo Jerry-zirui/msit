@@ -17,19 +17,19 @@ from collections import OrderedDict
 from typing import Optional, List
 
 import torch
+from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
+from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
+from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
+from msmodelslim.quant.quantizer.linear.base import LINEAR_QUANTIZER_REGISTRY, AutoLinearQuantizer, BaseWeightQuantizer
+from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
+from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
 from pydantic import BaseModel, Field
 from torch import nn
 from torch.nn import functional as F
 
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.processor.quant.base import LinearProcessor, BaseSessionQuantConfig
+from msmodelslim.quant.processor.quant.base import LinearQuantProcessor, BaseSessionQuantConfig
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
-from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
-from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
-from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
-from msmodelslim.quant.quantizer.linear.base import LINEAR_QUANTIZER_REGISTRY, BaseLinearQuantizer, BaseWeightQuantizer
-from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
-from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
 from msmodelslim.utils.config_map import ConfigMap, ConfigSet
 
 
@@ -55,7 +55,7 @@ class W8A8DynamicLinearFakeQuantizer(BaseFakeQuantizer):
 
 
 @LINEAR_QUANTIZER_REGISTRY.register()
-class W8A8DynamicLinearQuantizer(BaseLinearQuantizer):
+class W8A8DynamicLinearQuantizer(AutoLinearQuantizer):
 
     def __init__(self, module: nn.Linear, cfg: LinearQuantConfig):
         super().__init__(module, cfg)
@@ -119,7 +119,7 @@ class W8A8DynamicProcessorConfig(BaseModel):
 
 
 @PROCESSOR_REGISTRY.register_by_name("w8a8_dynamic")
-class W8A8DynamicProcessor(LinearProcessor):
+class W8A8DynamicProcessor(LinearQuantProcessor):
 
     def __init__(self, model: nn.Module, cfg: W8A8DynamicProcessorConfig, **kwargs):
         cfg.model_validate(cfg)

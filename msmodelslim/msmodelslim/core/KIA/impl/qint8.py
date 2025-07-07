@@ -15,37 +15,35 @@
 
 
 import torch
-
-from msmodelslim.core.QAL import QInt8DType, PerTensorQParam, PerChannelQParam, PerGroupQParam
-from msmodelslim.core.QAL.qdtypes.qint8 import QInt8Tensor
+from msmodelslim.core.QAL.qbase import QDType, QTensor, QScheme, QScope, QParam
 from msmodelslim.core.QAL.qregistry import QFuncRegistry
 
-
-@QFuncRegistry.register(dispatch_key=(QInt8DType, PerTensorQParam), api_name="quantize")
-def qint8_per_tensor_quantize(tensor: torch.Tensor, q_param: PerTensorQParam) -> QInt8Tensor:
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, False)), api_name="quantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, True)), api_name="quantize")
+def qint8_per_tensor_sym_quantize(tensor: torch.Tensor, q_param: QParam) -> QTensor:
     raise NotImplementedError("not implemented")
 
-
-@QFuncRegistry.register(dispatch_key=(QInt8DType, PerTensorQParam), api_name="dequantize")
-def qint8_per_tensor_dequantize(q_tensor: QInt8Tensor) -> torch.Tensor:
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, False)), api_name="dequantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, True)), api_name="dequantize")
+def qint8_per_tensor_sym_dequantize(q_tensor: QTensor) -> torch.Tensor:
     raise NotImplementedError("not implemented")
 
-
-@QFuncRegistry.register(dispatch_key=(QInt8DType, PerChannelQParam), api_name="quantize")
-def qint8_per_channel_quantize(tensor: torch.Tensor, q_param: PerChannelQParam) -> QInt8Tensor:
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, False)), api_name="quantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, True)), api_name="quantize")
+def qint8_per_channel_sym_quantize(tensor: torch.Tensor, q_param: QParam) -> QTensor:
     raise NotImplementedError("not implemented")
 
-
-@QFuncRegistry.register(dispatch_key=(QInt8DType, PerChannelQParam), api_name="dequantize")
-def qint8_per_channel_dequantize(q_tensor: QInt8Tensor) -> torch.Tensor:
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, False)), api_name="dequantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, True)), api_name="dequantize")
+def qint8_per_channel_sym_dequantize(q_tensor: QTensor) -> torch.Tensor:
     raise NotImplementedError("not implemented")
 
-
-@QFuncRegistry.register(dispatch_key=(QInt8DType, PerGroupQParam), api_name="quantize")
-def qint8_per_group_quantize(tensor: torch.Tensor, q_param: PerGroupQParam) -> QInt8Tensor:
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, False)), api_name="quantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, True)), api_name="quantize")
+def qint8_per_group_sym_quantize(tensor: torch.Tensor, q_param: QParam) -> QTensor:
     raise NotImplementedError("not implemented")
 
-
-@QFuncRegistry.register(dispatch_key=(QInt8DType, PerGroupQParam), api_name="dequantize")
-def qint8_per_group_dequantize(q_tensor: QInt8Tensor) -> torch.Tensor:
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, False)), api_name="dequantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, True)), api_name="dequantize")
+def qint8_per_group_sym_dequantize(q_tensor: QTensor) -> torch.Tensor:
     raise NotImplementedError("not implemented")

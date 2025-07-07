@@ -30,6 +30,7 @@ __all__ = [
     "hqq_search",
     "gptq_search",
 
+    "calculate_per_tensor_qparam",
     "quantize",
     "dequantize",
     "fake_quantize",

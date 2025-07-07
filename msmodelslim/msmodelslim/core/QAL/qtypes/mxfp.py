@@ -12,34 +12,3 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
-from dataclasses import dataclass
-
-import torch
-
-from ..qbase import QParam
-
-
-@dataclass
-class PerGroupQParam(QParam):
-    
-    """
-
-    scale: torch.Tensor, 支持以下类型:
-        torch.float32
-        torch.float16
-        torch.bfloat16
-
-    offset: torch.Tensor, 支持以下类型:
-        torch.float32
-        torch.float16
-        torch.bfloat16
-
-    """
-    
-    scale: torch.Tensor
-    offset: torch.Tensor
-    group_size: int
-
-    def __repr__(self):
-        return f"PerGroupQParam(symmetric={self.symmetric}, scale={self.scale}, offset={self.offset}, group_size={self.group_size})"

@@ -19,17 +19,11 @@ from pydantic import Field
 from torch import nn
 from torch.nn import functional as F
 
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.quant.processor.base import AutoProcessorConfig
-from msmodelslim.quant.processor.quant.base import LinearProcessor, BaseSessionQuantConfig
+from msmodelslim.quant.processor.quant.base import LinearQuantProcessor
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
-from msmodelslim.quant.quantizer.activation.base import ActQuantConfig
-from msmodelslim.quant.quantizer.base.const import QuantScope, QuantMethod
-from msmodelslim.quant.quantizer.base.fake import BaseFakeQuantizer, FAKE_QUANTIZER_REGISTRY
-from msmodelslim.quant.quantizer.linear.base import BaseLinearQuantizer, BaseWeightQuantizer, LINEAR_QUANTIZER_REGISTRY
-from msmodelslim.quant.quantizer.linear.config import LinearQuantConfig, WeightQuantConfig
-from msmodelslim.quant.quantizer.linear.minmax.minmax import MinMaxWeightQuantizer
-from msmodelslim.utils.config_map import ConfigMap, ConfigSet
+from msmodelslim.quant.quantizer.base import AutoQConfig
+from msmodelslim.utils.config_map import ConfigSet
 
 
 @FAKE_QUANTIZER_REGISTRY.register_by_name('w8a8')
@@ -88,41 +82,18 @@ class W8A8LinearQuantizer(BaseLinearQuantizer):
             raise ValueError(f"Unsupported quant method: {cfg.method.type} for {self.__class__.__name__} quantizer")
 
 
-class W8A8QuantConfig(BaseSessionQuantConfig, LinearQuantConfig):
-    quant_type: QuantType = Field(
-        default=QuantType.W8A8
-    )
-
-    a_cfg: ActQuantConfig = Field(
-        default=ActQuantConfig(
-            method={"type": QuantMethod.MINMAX},
-            scope={"type": QuantScope.PER_TENSOR}
-        )
-    )
-
-    w_cfg: WeightQuantConfig = Field(
-        default=WeightQuantConfig(
-            method={"type": QuantMethod.MINMAX},
-            scope={"type": QuantScope.PER_CHANNEL}
-        )
-    )
-
-
 class W8A8ProcessorConfig(AutoProcessorConfig):
     type: str = "w8a8"
-    config: W8A8QuantConfig = Field(default=W8A8QuantConfig())
+    qconfig: AutoQConfig = Field(default=AutoQConfig())
     include: List[str] = Field(default=["*"])
     exclude: List[str] = Field(default=[])
 
 
 @PROCESSOR_REGISTRY.register_by_name("w8a8")
-class W8A8Processor(LinearProcessor):
+class W8A8Processor(LinearQuantProcessor):
 
     def __init__(self, model: nn.Module, cfg: W8A8ProcessorConfig, **kwargs):
-        cfg.model_validate(cfg)
-        self.cfg_manager = ConfigMap[W8A8QuantConfig](cfg.cfg_map)
-        self.disable_set = ConfigSet[str](cfg.disable_names)
-        super().__init__(model, self.cfg_manager, self.disable_set)
+        super().__init__(model, cfg.qconfig, ConfigSet[str](cfg.include), ConfigSet[str](cfg.exclude))
 
     def support_distributed(self) -> bool:
         return True

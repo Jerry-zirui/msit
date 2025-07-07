@@ -19,11 +19,10 @@ from typing import Dict, List, Callable
 import torch
 import torch.distributed as dist
 import torch.nn as nn
-from msmodelslim.kia import smooth_ln_fcs
 
 from msmodelslim import logger
+from msmodelslim.core.QAL.qapi.kia_api import NormLinearSubgraph, NormBias, smooth_quant, SmoothQuantConfig
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import NormBias
 from msmodelslim.quant.processor.anti_outlier.base import BaseSmoothProcessor, StatKey
 from msmodelslim.quant.processor.base import AutoProcessorConfig
 from msmodelslim.quant.processor.const import ProcessStage
@@ -149,7 +148,10 @@ class M1Processor(BaseSmoothProcessor):
 
             norm_module = self.model.get_submodule(norm_name)
             linear_modules = [self.model.get_submodule(linear_name) for linear_name in linear_names]
-            smooth_ln_fcs(norm_module, linear_modules, self.act_stats[linear_names[0]])
+
+            subgraph = NormLinearSubgraph(norm_module, linear_modules)
+            smooth_quant_cfg = SmoothQuantConfig(alpha=self.cfg.alpha)
+            smooth_quant(subgraph, smooth_quant_cfg)
 
             # deploy NormBias to RMSNormBias
             if isinstance(norm_module, NormBias):

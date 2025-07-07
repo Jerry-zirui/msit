@@ -13,7 +13,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-__all__ = ["SessionConfig"]
+__all__ = []
 
-from msmodelslim.quant.session.api import quant_model
-from msmodelslim.quant.session.v1.session import SessionConfig
+from msmodelslim.quant.session.api import quant_model_v2
+from msmodelslim.quant.session.v2.config import SessionCfgV2

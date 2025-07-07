@@ -13,12 +13,14 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-__all__ = [
-    "PerGroupQParam",
-    "PerChannelQParam",
-    "PerTensorQParam",
-]
+from deprecated import deprecated
 
-from .perchannel import PerChannelQParam
-from .pergroup import PerGroupQParam
-from .pertensor import PerTensorQParam
+from msmodelslim.core.KIA import KIAManager
+from msmodelslim.core.QAL.qregistry import QFuncRegistry
+
+
+@deprecated(reason="This function is deprecated, please use smooth_quant instead.", version="1.0.0")
+@KIAManager.require_version(min_version="0.0.0", max_version="1.0.0")
+@QFuncRegistry.register_api(dispatch_key=None)
+def smooth_ln_fcs():
+    pass

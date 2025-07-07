@@ -18,7 +18,6 @@ import abc
 from torch import nn
 
 from msmodelslim.core.base.processor import BaseProcessor
-from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.utils.auto_config import BaseAutoConfig
 
 
@@ -39,8 +38,4 @@ class SessionBaseProcessor(BaseProcessor):
 
     @abc.abstractmethod
     def is_data_free(self) -> bool:
-        raise NotImplementedError()
-
-    @abc.abstractmethod
-    def stage(self) -> ProcessStage:
         raise NotImplementedError()

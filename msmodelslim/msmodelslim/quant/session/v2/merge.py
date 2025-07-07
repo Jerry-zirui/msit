@@ -22,7 +22,7 @@ from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.core.base.protocol import BatchProcessRequest
 
 
-class ForwardProcessorMerger(BaseProcessor):
+class ProcessorMerger(BaseProcessor):
     """
     前向量化处理器合并器，用于将多个前向量化处理器合并为一个处理器，用于减少模型推理的次数。
     """

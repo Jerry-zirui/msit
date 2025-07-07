@@ -53,6 +53,26 @@ class KIAManager:
 
     @classmethod
     def require_version(cls, min_version: str, max_version: str = MAX_VERSION, throw_when_define: bool = False):
+
+        """
+        检查KIA版本是否满足要求。
+        
+        通过装饰器，可以在函数定义、函数运行两个阶段检查版本是否符合要求。
+        
+        在定义函数阶段，如果版本不满足要求，会抛出ImportError异常。
+
+        在函数运行阶段，如果版本不满足要求，会抛出RuntimeError异常。
+        
+        Args:
+            min_version: 最小版本
+            max_version: 最大版本
+            throw_when_define: 函数定义阶段，是否在版本不满足时抛出异常
+
+        Raises:
+            ImportError: 函数定义阶段，版本不满足时抛出异常
+            RuntimeError: 函数运行阶段，版本不满足时抛出异常
+        """
+
         KIAManager.init_module()
 
         def decorator(func):
@@ -64,14 +84,14 @@ class KIAManager:
 
             if kia_version < version.parse(min_version) or kia_version > version.parse(max_version):
                 if throw_when_define:
-                    raise ValueError(
-                        f"You are trying to introduce function {func_name}, "
+                    raise ImportError(
+                        f"Trying to introduce function {func_name}, "
                         f"which requires KIA version {min_version}-{max_version}, "
                         f"but the current KIA version is {cls.get_version()}"
                     )
                 else:
                     logging.warning(
-                        f"You are trying to introduce function {func_name}, "
+                        f"Trying to introduce function {func_name}, "
                         f"which requires KIA version {min_version}-{max_version}, "
                         f"but the current KIA version is {cls.get_version()}"
                     )
@@ -82,7 +102,7 @@ class KIAManager:
 
                 if kia_version < version.parse(min_version) or kia_version > version.parse(max_version):
                     raise RuntimeError(
-                        f"You are trying to invoke function {func_name}, "
+                        f"Trying to invoke function {func_name}, "
                         f"which requires KIA version {min_version}-{max_version}, "
                         f"but the current KIA version is {cls.get_version()}"
                     )

@@ -39,21 +39,21 @@ __all__ = [
     "QParam",
     "QTensor",
 
-    "QInt8DType",
-    "QInt4DType",
-
-    "PerGroupQParam",
-    "PerChannelQParam",
-    "PerTensorQParam",
-
-    "qint8",
-    "qint4",
+    "PerTensorSymQParam",
+    "PerTensorAsymQParam",
+    "PerChannelSymQParam",
+    "PerChannelAsymQParam",
+    "PerGroupSymQParam",
+    "PerGroupAsymQParam",
 ]
 
-from msmodelslim.core.QAL.qbase import QDType, QParam, QTensor
-from msmodelslim.core.QAL.qdtypes import QInt4DType, QInt8DType
+from .qbase import QDType, QParam, QTensor
 
-from msmodelslim.core.QAL.qparams import PerGroupQParam, PerChannelQParam, PerTensorQParam
-
-qint8: QDType = QInt8DType()
-qint4: QDType = QInt4DType()
+from .qtypes.basic import (
+    PerTensorSymQParam,
+    PerTensorAsymQParam,
+    PerGroupAsymQParam,
+    PerGroupSymQParam,
+    PerChannelSymQParam,
+    PerChannelAsymQParam
+)
