@@ -16,8 +16,11 @@
 import re
 import os
 import stat
+import json
 import itertools
 import subprocess
+
+from msguard.security import open_s
 
 
 def get_npu_count():
@@ -79,3 +82,25 @@ def get_npu_type():
 
             npu_type = fields[2]
             device_list.append(npu_type)
+
+
+def extract_info_from_rank_table(rank_table):
+    if isinstance(rank_table, str):
+        with open_s(rank_table) as f:
+            rank_table = json.load(f)
+    elif not isinstance(rank_table, dict):
+        raise TypeError(f"'rank_table' expected to be str and dict. Got {type(rank_table).__name__} instead.")
+
+    ip_to_rank_id = {}
+    for server in rank_table.get("server_list", []):
+        server_id = server["server_id"]
+
+        rank_id_to_device_ip = {}
+        ip_to_rank_id[server_id] = rank_id_to_device_ip
+    
+        for device in server.get("device", []):
+            rank_id = device.get("rank_id")
+            device_ip = device.get("device_ip")
+            rank_id_to_device_ip[rank_id] = device_ip
+
+    return ip_to_rank_id

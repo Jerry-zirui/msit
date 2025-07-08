@@ -14,11 +14,14 @@
 # limitations under the License.
 
 
-__all__ = ['EnvCollector', 'SysCollector', 'AscendCollector', 'ConfigCollector', 'NetWorkCollector']
+__all__ = [
+    'BaseCollector',
+    'EnvCollector', 'SysCollector', 'AscendCollector', 'ConfigCollector', 'NetWorkCollector', 'HCCLCollector', 'RankTableCollector']
 
 
+from .base import BaseCollector
 from .env import EnvCollector
 from .sys import SysCollector
 from .ascend import AscendCollector
-from .config import ConfigCollector
-from .network import NetWorkCollector
+from .config import ConfigCollector, RankTableCollector
+from .network import NetWorkCollector, HCCLCollector

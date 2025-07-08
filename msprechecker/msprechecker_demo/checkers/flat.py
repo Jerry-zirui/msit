@@ -40,8 +40,7 @@ class FlatChecker(BaseChecker):
 
     def traverse(self):
         queue = deque()
-        queue.append((self.data, ""))
-        
+        queue.append
         while queue:
             node, path = queue.popleft()
             
@@ -125,4 +124,5 @@ class FlatChecker(BaseChecker):
 
     def check(self):
         self.validate_node()
-        return self.errors
+        return self.errors((self.data, ""))
+        

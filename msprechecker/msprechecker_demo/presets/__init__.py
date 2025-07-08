@@ -37,6 +37,17 @@ ARCH_MAPPING = {
 
 
 def get_default_rules(rule_type: str) -> Dict:
+    if rule_type == 'default':
+        cur_dir = os.path.dirname(__file__)
+        rule_file = "default.yaml"
+        rule_path = os.path.join(cur_dir, rule_file)
+
+        try:
+            with open_s(rule_path, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        except Exception:
+            return {}
+
     if rule_type not in RULE_MAPPING:
         raise ValueError(
             f"Unsupported rule_type: {rule_type}. Supported types are: {', '.join(RULE_MAPPING)}"

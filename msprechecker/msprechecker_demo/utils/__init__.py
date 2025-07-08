@@ -16,7 +16,7 @@
 __all__ = [
     'Config', 'ErrorContainer', 'ErrorSeverity',
     'Version',
-    'npu_count',
+    'get_npu_count', 'get_npu_type', 'extract_info_from_rank_table',
     'get_current_ip_and_addr',
     "MacroExpander", "ExpandError",
     'Compiler'
@@ -25,7 +25,7 @@ __all__ = [
 
 from .config import Config, ErrorContainer, ErrorSeverity
 from .version import Version
-from .ascend import get_npu_count, get_npu_type
+from .ascend import get_npu_count, get_npu_type, extract_info_from_rank_table
 from .network import get_current_ip_and_addr
 from .macro_expander import MacroExpander, ExpandError
 from .compiler import Compiler

@@ -16,9 +16,11 @@
 import os
 
 from ..utils import Config
-from ..collectors import EnvCollector, SysCollector, ConfigCollector, AscendCollector, NetWorkCollector
-from ..checkers import FlatChecker, TreeChecker
+from ..collectors import EnvCollector, SysCollector, ConfigCollector, AscendCollector, NetWorkCollector, HCCLCollector
+from ..checkers import DefaultChecker, RankTableChecker
 from ..reporters import FlatReporter, ConfigReporter
+
+from msguard import Rule
 
 
 def precheck_handler(args):
@@ -31,20 +33,33 @@ def precheck_handler(args):
         args.rank_table_path
     )
 
-    # print(NetWorkCollector(args.rank_table_path).collect())
-    from ..utils import get_npu_count
-    from concurrent.futures import ThreadPoolExecutor
-    import subprocess
-    import shlex
+    default_errors = DefaultChecker().check()
+    config_errors = {}
+    if Rule.input_file_read.is_satisfied_by(config.rank_table):
+        rank_table_errors = RankTableChecker(config=config).check()
+        config_errors['rank_table'] = rank_table_errors
+    
+    print(default_errors)
+    print(config_errors)
+    
+    # if Rule.input_file_read.is_satisfied_by(config.user_config):
+    #     user_config_errors = UserConfigChecker().check()
+    #     config_errors.update(user_config_errors)
+    
+    # if Rule.input_file_read.is_satisfied_by(config.mindie_env):
+    #     user_config_errors = MindIEEnvChecker().check()
+    #     config_errors.update(user_config_errors)
+    
+    # if Rule.input_file_read.is_satisfied_by(config.mies_config):
+    #     user_config_errors = MiesConfigChecker().check()
+    #     config_errors.update(user_config_errors)
+    
+    # if Rule.input_file_read.is_satisfied_by(config.model_config_path):
+    #     user_config_errors = ModelConfigChecker().check()
+    #     config_errors.update(user_config_errors)
 
-    npu_count = get_npu_count()
-    remote_device_ips = ["" for _ in range(npu_count)]
-    cmd = lambda i: subprocess.check_output(shlex.split(f"hccn_tool -i {i} -netdetect -g"), text=True)
-    with ThreadPoolExecutor(max_workers=npu_count) as executor:
-        print(executor.map(
-            cmd, range(npu_count)
-        ))
-
+    # DefaultReporter().report(default_errors)
+    # ConfigReporter().report(config_errors)
 
 # def precheck_handler(args):
 #     args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""

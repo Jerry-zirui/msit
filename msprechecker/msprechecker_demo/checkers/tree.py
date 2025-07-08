@@ -14,28 +14,24 @@
 # limitations under the License.
 
 import re
-import bisect
 from collections import deque
 import json
 
 from .base import BaseChecker
 from ..utils import ErrorContainer, ExpandError, MacroExpander, Compiler, ErrorSeverity
 from ..validators import get_validator
-from ..presets import get_default_rules
 
 
 class TreeChecker(BaseChecker):
     def __init__(self, data):
         self.json_str = json_data
-        self.data = json.loads(json_data)
         self.structure = structure or {}
+        self.data = json.loads(json_data)
         self.lines = json_data.split('\n')
 
         self.errors = []
         self.visited_path = {}
         self.key_map = {}
-        self.traverse()
-        self.rules = get_default_rules('user_config')
 
     def traverse(self):
         queue = deque()
@@ -69,9 +65,9 @@ class TreeChecker(BaseChecker):
                     new_path = f"[{i}]" if not path else path + f"[{i}]"
                     queue.append((v, new_path))
 
-    def validate_node(self):
+    def validate_node(self, rules):
         queue = deque()
-        queue.append((self.rules, ""))
+        queue.append((rules, ""))
         
         while queue:
             node, path = queue.popleft()
