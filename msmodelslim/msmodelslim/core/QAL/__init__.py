@@ -37,7 +37,7 @@ QAL主要包含两部分：
 __all__ = [
     "QDType",
     "QParam",
-    "QTensor",
+    "QStorage",
 
     "PerTensorSymQParam",
     "PerTensorAsymQParam",
@@ -47,7 +47,7 @@ __all__ = [
     "PerGroupAsymQParam",
 ]
 
-from .qbase import QDType, QParam, QTensor
+from .qbase import QDType, QParam, QStorage
 
 from .qtypes.basic import (
     PerTensorSymQParam,

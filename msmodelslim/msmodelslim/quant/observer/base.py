@@ -14,14 +14,13 @@
 #  limitations under the License.
 
 from abc import abstractmethod
-from typing import Optional, Self, Tuple, Dict, Any
+from typing import Optional, Dict, Any
 
 import torch
 from pydantic import Field, BaseModel
 from torch import distributed as dist
 
 from msmodelslim.core.QAL.qbase import QScope
-from msmodelslim.core.QAL.qregistry import QABCRegistry
 
 
 class QObserverConfig(BaseModel):
@@ -57,35 +56,5 @@ class BaseObserver:
     def reset(self) -> None:
         """
         重置观察者的统计信息。
-        """
-        pass
-
-
-@QABCRegistry.register_abc(dispatch_key=Tuple[str, QScope])
-class AutoMinMaxObserver(BaseObserver):
-    """
-
-    MinMaxObserver 是 AutoObserver 的子类，用于观察和收集张量数据的min和max值。
-    
-    MinMax通常用于计算量化参数, 例如，对于PerTensor量化，可以用Scale和ZeroPoint来描述量化过程
-    
-    Scale = (max_val - min_val) / (2^bit_width - 1)
-    ZeroPoint = -min_val / Scale
-
-    MinMaxObserver 仅用于提供上述公式所需要的min和max值，不参与量化参数的计算。
-
-    """
-
-    @classmethod
-    def from_config(cls, config: QObserverConfig) -> Self:
-        return QABCRegistry.create(AutoMinMaxObserver.__name__, (config.type, config.dtype), config)
-
-    @abstractmethod
-    def get_min_max(self) -> Tuple[torch.Tensor, torch.Tensor]:
-        """
-        获取当前观察者的min和max值
-
-        Returns:
-            Tuple[torch.Tensor, torch.Tensor]: 当前观察者的min和max值
         """
         pass

@@ -15,31 +15,29 @@
 from typing import Optional
 
 import torch
+from pydantic import BaseModel
 from torch import F
 from torch import nn
 
-from msmodelslim.core.QAL import QTensor
-from msmodelslim.core.QAL.qregistry import QABCRegistry
-from .base import AutoActQuantizer, AutoWeightQuantizer, AutoLinearQuantizer, QConfig, AutoQConfig
+from msmodelslim.core.QAL import QStorage
+from .base import AutoActQuantizer, AutoWeightQuantizer, QConfig
 
 
-class BasicLinearQConfig(AutoQConfig):
-    type: str = "basic_linear"
+class LinearQConfig(BaseModel):
     act: QConfig
     weight: QConfig
 
 
-@QABCRegistry.register(dispatch_key=("basic_linear",), abc_name=AutoLinearQuantizer.__name__)
-class BasicLinearQuantizer(nn.Module):
+class LinearQuantizer(nn.Module):
 
-    def __init__(self, config: BasicLinearQConfig, *args, **kwargs):
+    def __init__(self, config: LinearQConfig, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.config = config
         self.input_quantizer = AutoActQuantizer.from_config(config.act)
         self.weight_quantizer = AutoWeightQuantizer.from_config(config.weight)
         self.weight: Optional[nn.Parameter] = None
         self.bias: Optional[nn.Parameter] = None
-        self.q_weight: Optional[QTensor] = None
+        self.q_weight: Optional[QStorage] = None
 
     def setup(self, linear: nn.Linear):
         self.weight = linear.weight
@@ -48,6 +46,8 @@ class BasicLinearQuantizer(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.input_quantizer(x)
-        if not self.self.q_weight:
-            self.self.q_weight = self.weight_quantizer.quantize(x)
-        return F.linear(x, self.q_weight.dequantize(), self.linear.bias)
+        weight = self.weight_quantizer(x)
+        return F.linear(x, weight, self.linear.bias)
+
+    def deploy(self):
+        pass

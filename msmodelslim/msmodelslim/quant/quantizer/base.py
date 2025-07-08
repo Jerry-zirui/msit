@@ -19,7 +19,7 @@ import torch
 from pydantic import BaseModel
 from torch import nn
 
-from msmodelslim.core.QAL import QTensor
+from msmodelslim.core.QAL.qbase import QStorage, QParam
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.utils.auto_config import BaseAutoConfig
 
@@ -63,22 +63,9 @@ class AutoWeightQuantizer(nn.Module):
             config
         )
 
-    @abstractmethod
-    def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
-        """
-        对权重进行量化和反量化
-        
-        Args:
-            x: 激活值
-        
-        Returns:
-            torch.Tensor: 量化然后反量化后的激活值，与init_weight所提供的权重shape/dtype相同
-        """
-
-        pass
 
     @abstractmethod
-    def init_weight(self, weight: torch.Tensor | QTensor, bias: Optional[torch.Tensor] = None) -> None:
+    def init_weight(self, weight: torch.Tensor | QStorage, bias: Optional[torch.Tensor] = None) -> None:
         """
         初始化权重Tensor
 
@@ -93,35 +80,29 @@ class AutoWeightQuantizer(nn.Module):
         pass
 
     @abstractmethod
-    def quantize(self, x: Optional[torch.Tensor] = None) -> QTensor:
+    def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
         """
-        仅对权重进行量化操作
+        对权重进行量化和反量化
 
         Args:
-            x: 输入的激活值，可选值，由实现决定是否必要
+            x: 激活值
 
         Returns:
-            QTensor: 量化后的权重   
+            torch.Tensor: 量化然后反量化后的激活值，与init_weight所提供的权重shape/dtype相同
         """
 
         pass
 
-
-@QABCRegistry.register_abc(dispatch_key=Tuple[str])
-class AutoLinearQuantizer(nn.Module):
-
-    @classmethod
-    def from_config(cls, config: AutoQConfig) -> Self:
-        return QABCRegistry.create(
-            AutoLinearQuantizer.__name__,
-            (config.scope, config.dtype, config.symmetric, config.method),
-            config
-        )
-
     @abstractmethod
-    def setup(self, linear: nn.Linear):
+    def get_q_storage(self) -> QStorage:
+        """
+        获取量化后的权重
+        """
         pass
 
     @abstractmethod
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def get_q_param(self) -> QParam:
+        """
+        获取量化后的权重
+        """
         pass

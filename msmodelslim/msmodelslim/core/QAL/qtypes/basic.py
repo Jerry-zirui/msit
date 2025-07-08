@@ -13,61 +13,37 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from dataclasses import dataclass
-
 import torch
 
-from ..qbase import QParam, QTensorStorage
+from ..qbase import QStorage, QDType
 
 
-@dataclass
-class PerTensorSymQParam(QParam):
-    scale: torch.Tensor
-
-
-@dataclass
-class PerTensorAsymQParam(QParam):
-    scale: torch.Tensor
-    offset: torch.Tensor
-
-
-@dataclass
-class PerChannelSymQParam(QParam):
-    axis: int
-    scale: torch.Tensor
-
-
-@dataclass
-class PerChannelAsymQParam(QParam):
-    axis: int
-    scale: torch.Tensor
-    offset: torch.Tensor
-
-
-@dataclass
-class PerGroupSymQParam(QParam):
-    group_size: int
-    scale: torch.Tensor
-
-
-@dataclass
-class PerGroupAsymQParam(QParam):
-    group_size: int
-    scale: torch.Tensor
-    offset: torch.Tensor
-
-
-class QInt4Storage(QTensorStorage):
+class QInt8Storage(QStorage):
     """
-    4-bit量化中间表示，用于存储4-bit量化结果，使用8-bit tensor存储4-bit数值。
+    8-bit int8 在基于QAL的量化系统中的存储表示。
+    
+    dtype代表了所存储的数据类型
+    value代表了存储数据的torch.Tensor
+    value_dtype代表了存储数据的torch.dtype
+    
+    该类的定义表明，int8的张量，在基于QAL的量化系统中，存储为int8的torch.Tensor，其dtype为torch.int8。
+    
     """
-    torch_dtype: torch.dtype = torch.int4
+    dtype: QDType = QDType.INT8
     value: torch.Tensor
+    value_dtype: torch.dtype = torch.int8
 
 
-class QInt8Storage(QTensorStorage):
+class QInt4Storage(QStorage):
     """
-    8-bit量化中间表示，用于存储8-bit量化结果，使用8-bit tensor存储8-bit数值。
+    4-bit int4 在基于QAL的量化系统中的存储表示。
+    
+    dtype代表了所存储的数据类型
+    value代表了存储数据的torch.Tensor
+    value_dtype代表了存储数据的torch.dtype
+    
+    该类的定义表明，int4的张量，在基于QAL的量化系统中，存储为int8的torch.Tensor，其dtype为torch.int8。
     """
-    torch_dtype: torch.dtype = torch.int8
+    dtype: QDType = QDType.INT4
     value: torch.Tensor
+    value_dtype: torch.dtype = torch.int8

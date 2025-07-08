@@ -21,7 +21,7 @@ import torch
 from torch import distributed as dist
 from torch.ao.quantization import HistogramObserver
 
-from msmodelslim.quant.observer.base import QObserverConfig, AutoMinMaxObserver
+from msmodelslim.quant.observer.base import QObserverConfig, BaseObserver
 
 
 # this code is modified from torch.ao.quantization.observer.HistogramObserver._upscale_histogram
@@ -87,7 +87,7 @@ class HistogramStrategyConfig(QObserverConfig):
     type: str = "histogram"
 
 
-class HistogramStatistic(AutoMinMaxObserver):
+class MSHistogramObserver(BaseObserver):
 
     def __init__(self, config: HistogramStrategyConfig):
         self.config = config

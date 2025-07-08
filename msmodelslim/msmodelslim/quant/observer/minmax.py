@@ -22,10 +22,10 @@ import torch
 from torch import distributed as dist
 
 from msmodelslim.core.QAL.qbase import QScope
-from msmodelslim.quant.observer.base import AutoMinMaxObserver, QObserverConfig
+from msmodelslim.quant.observer.base import QObserverConfig, BaseObserver
 
 
-class MinMaxObserver(AutoMinMaxObserver):
+class MsMinMaxObserver(BaseObserver):
 
     def __init__(self, config: QObserverConfig):
         super().__init__()

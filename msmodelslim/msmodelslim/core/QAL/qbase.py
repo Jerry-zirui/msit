@@ -15,13 +15,16 @@
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
 
 import torch
 
-from .qregistry import QFuncRegistry
-
 
 class QDType(Enum):
+    BFLOAT16 = "bfloat16"
+    FLOAT16 = "float16"
+    FLOAT32 = "float32"
+    
     INT8 = "int8"
     INT4 = "int4"
 
@@ -49,58 +52,30 @@ class QScope(Enum):
 
     PLACEHOLDER = "placeholder"
 
-
 @dataclass
-class QScheme:
-    scope: QScope
-    symmetric: bool
-
-
 class QParam:
     """
 
-    A class placeholder for quantization parameters.
-
-    The specific quantization parameters are defined in the concrete subclass.
+    QParam用于描述量化参数，包括量化范围、量化类型、量化对称性等。
 
     """
 
-    pass
+    scope: QScope = QScope.PLACEHOLDER
+    dtype: QDType = QDType.PLACEHOLDER
+    symmetric: bool = True
+    method: str = "placeholder"
+    ext: Any = None
 
 
-class QTensorStorage:
+@dataclass
+class QStorage:
     """
 
-    A class placeholder for quantization storage.
-
-    The specific quantization storage are defined in the concrete subclass.
+    QStorage用于描述某一种自定义数据类型的Tensor。
 
     """
 
-    pass
-
-
-class QTensor:
-    """
-    量化张量，用于存储量化结果，类似于torch.Tensor对于数据类型的一种拓展，如torch.qint8，但torch
-    所支持的数据类型有限，且迭代计划与本项目不匹配，因此需要引入一个新的抽象层，以自由地支持数据类型的拓展。
-    
-    在torch的文档中，对于torch.qint8的描述如下：
-    
-    "qint8 is a quantized tensor type which represents a compressed floating point tensor, it has an underlying int8 data layer, a scale, a zero_point and a qscheme"
-    """
-
-    def __init__(
-            self,
-            q_dtype: QDType,
-            q_scheme: QScheme,
-            q_param: QParam,
-            q_storage: QTensorStorage
-    ):
-        self.q_dtype = q_dtype
-        self.q_scheme = q_scheme
-        self.q_param = q_param
-        self.q_storage = q_storage
-
-    def dequantize(self) -> torch.Tensor:
-        return QFuncRegistry.dispatch("dequantize", (type(self.q_dtype), type(self.q_scheme)), self)
+    dtype: QDType
+    value: torch.Tensor
+    value_dtype: torch.dtype
+    ext: Any = None
