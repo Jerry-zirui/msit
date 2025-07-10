@@ -24,11 +24,11 @@
 
 #### 此模型仓已适配的模型版本
 
-- [Deepseek-V2-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Chat)
-- [Deepseek-V2-Lite-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat)
+- [DeepSeek-V2-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Chat)
+- [DeepSeek-V2-Lite-Chat](https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat)
 - [DeepSeek-Coder-33B](https://huggingface.co/deepseek-ai/deepseek-coder-33b-instruct)
-- [Deepseek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3)
-- [Deepseek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1)
+- [DeepSeek-V3](https://huggingface.co/deepseek-ai/DeepSeek-V3)
+- [DeepSeek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1)
 
 ## 环境配置
 
@@ -168,12 +168,12 @@ DeepSeekV3/R1模型较大，且存在需要手动适配的点，为了避免浪�
 - 1、昇腾不支持flash_attn库，运行时需要注释掉权重文件夹中modeling_deepseek.py中的部分代码
 - ![img.png](img.png)
 - 2、需安装更新transformers版本（>=4.48.2）
-- 3、当前Transformers不支持FP8量化格式加载，需要将权重文件夹中config.json中的以下字段删除：
+- 3、当前transformers不支持FP8量化格式加载，需要将权重文件夹中config.json中的以下字段删除：
 - ![img_1.png](img_1.png)
 
 ##### DeepSeek-V3 w8a8 混合量化(MLA:w8a8量化，MOE:w8a8 dynamic量化)
 
-注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
+注：脚本内置FP8反量化逻辑，当前量化支持输入DeepSeek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
 1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
 2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
 
@@ -189,7 +189,7 @@ DeepSeekV3/R1模型较大，且存在需要手动适配的点，为了避免浪�
 
 ##### DeepSeek-R1 w4a8 混合量化(前三层 mlp：w8a8 dynamic 量化，MLA&共享专家:w8a8量化，路由专家:w4a8 dynamic量化)
 
-注：脚本内置FP8反量化逻辑，当前量化支持输入Deepseek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
+注：脚本内置FP8反量化逻辑，当前量化支持输入DeepSeek官方FP8模型权重和通过官方脚本转换得到的BF16模型权重
 1. 单次量化时，直接量化FP8权重较先用官方脚本转BF16再量化耗时更短，还能节省BF16权重1.3T硬盘空间
 2. 多次量化时，先用官方脚本持久化BF16权重，后复用BF16权重进行量化，省略冗余的FP8反量化过程更高效
 3. 若存在推理时tp数大于16的情况，请在量化时添加参数 "--mindie_format"
@@ -228,7 +228,7 @@ python3 quant_deepseek_w8a8.py --model_path {浮点权重路径} --save_path {W8
 - A：说明输入的权重中缺少metadata字段，需安装更新transformers版本（>=4.48.2）
 - Q：报错 Unknown quantization type， got fp8 - supported types
   are:['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'eetq', 'hqq', 'fbgemm_fp8']
-- A: 由于当前Transformers不支持FP8量化格式加载，需要将权重文件夹中config.json中的以下字段删除：
+- A: 由于当前transformers不支持FP8量化格式加载，需要将权重文件夹中config.json中的以下字段删除：
 - ![img_1.png](img_1.png)
 - Q: 量化后保存的 description 文件中多出了 61 层的信息，且量化类型为 float
 - A: 当前工具并没有对 61 层进行量化，只是将数据先添加到量化后的权重中
