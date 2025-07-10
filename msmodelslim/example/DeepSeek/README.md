@@ -121,9 +121,9 @@
 
 #### DeepSeek-V2
 
-##### DeepSeek-V2 w8a16量化
+##### DeepSeek-V2 W8A16量化
 
-- 生成DeepSeek-V2模型w8a16量化权重，使用histogram量化方式，在CPU上进行运算
+- 生成DeepSeek-V2模型W8A16量化权重，使用histogram量化方式，在CPU上进行运算
   ```shell
   python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8A16量化权重路径} --device_type cpu --act_method 2 --w_bit 8 --a_bit 16
   ```
@@ -145,7 +145,7 @@
   python3 quant_deepseek.py --model_path {浮点权重路径} --save_directory {W8A8量化权重路径} --device_type npu --act_method 3 --anti_method m2 --w_bit 8 --a_bit 8 --model_name deepseek_coder
   ```
 
-##### DeepSeek-Coder-33B w8a16量化
+##### DeepSeek-Coder-33B W8A16量化
 
 - 生成DeepSeek-Coder-33B模型w8a16量化权重，使用AWQ算法，在NPU上进行运算
   ```shell
