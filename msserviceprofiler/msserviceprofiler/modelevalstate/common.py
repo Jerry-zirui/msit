@@ -8,6 +8,10 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Dict
+import shutil
+import pandas as pd
+from msserviceprofiler.msguard import validate_params, Rule
+
 
 _PREFILL = "prefill"
 _DECODE = "decode"
@@ -101,16 +105,25 @@ def get_module_version(module_name):
     try:
         if os.getenv(_flag) == "true":
             raise ValueError
-        output = subprocess.check_output(
-            ["/usr/bin/pip", "show", module_name],
-            universal_newlines=True,
-            env={"MODEL_EVAL_STATE_GET_MODULE_VERSION_FLAG": "true"}
-        )
-        for line in output.splitlines():
-            if line.startswith("Version:"):
-                return line.split(":")[1].strip()
-    except subprocess.CalledProcessError:
+        pip_path = shutil.which("pip3")
+        if pip_path is not None:
+            output = subprocess.check_output(
+                [pip_path, "show", module_name],
+                universal_newlines=True,
+                env={"MODEL_EVAL_STATE_GET_MODULE_VERSION_FLAG": "true"}
+            )
+            for line in output.splitlines():
+                if line.startswith("Version:"):
+                    return line.split(":")[1].strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
         pass
 
     raise ValueError("模块未安装或无法获取版本")
 
+
+@validate_params({"path": Rule.input_file_read})
+def read_csv_s(path, **kwargs):
+    try:
+        return pd.read_csv(path, **kwargs)
+    except Exception as e:
+        raise ValueError(f"Failed to read csv %r." % path) from e

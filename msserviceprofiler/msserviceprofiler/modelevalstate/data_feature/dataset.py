@@ -351,6 +351,7 @@ class MyDataSet:
         if len(df.columns) < 2:
             logger.warning("Dataframe has less than 2 columns.")
             return 
+
         request_series = df.iloc[:, 1].apply(self.get_all_request_info, args=(df.columns[1],))
         request_df = pd.concat(request_series.values, ignore_index=True)
         try:
