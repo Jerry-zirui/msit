@@ -1,11 +1,11 @@
-## FakeQuantizerCalibrator
+## FakeQuantizeCalibrator
 
 ### 功能说明
 基于量化权重将浮点模型转换为伪量化模型。
 
 ### 函数原型
 ```python
-FakeQuantizeCalibrator(model, dev_id, dev_type, description_dic, safetensor)
+FakeQuantizeCalibrator(model, dev_id, dev_type, description, safetensor)
 ```
 
 ### 参数说明
@@ -15,7 +15,7 @@ FakeQuantizeCalibrator(model, dev_id, dev_type, description_dic, safetensor)
 | dev_id | 输入 | Device ID。| 必选。<br>数据类型：int。<br>仅在“dev_type”配置为“npu”时生效。“dev_id”指定的Device ID优先级高于环境变量配置的Device ID。 |
 | dev_type | 输入 | Device类型。| 必选。<br>数据类型：object。<br>可选值：['cpu', 'npu']，默认为'cpu'。 |
 | description | 输入 | 量化后生成的json描述文件。| 必选。<br>数据类型：dict。 |
-| safetensor | 输入 | 量化后生成的safetensor格式的权重文件。| 必选。<br>数据类型：dict。 |
+| safetensor | 输入 | 量化后生成的safetensors格式的权重文件。| 必选。<br>数据类型：dict。 |
 
 ### 调用示例
 根据实际需求，在QuantConfig初始化中完成所有参数的配置。
