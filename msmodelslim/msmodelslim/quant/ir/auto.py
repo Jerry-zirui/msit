@@ -12,29 +12,23 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+from typing import Tuple, Optional
 
-__all__ = [
-    "Subgraph",
-    "NormLinearSubgraph",
-    "SmoothQuantConfig",
-    "AWQConfig",
-    "OSPlusConfig",
-    "IterSmoothConfig",
-    "LinearLinearSubgraph",
+import torch
+from torch import nn as nn
 
-    "smooth_quant",
-    "os_plus",
-    "awq",
-    "iter_smooth",
+from msmodelslim.core.QAL import QParam, QStorage
+from msmodelslim.core.QAL.qbase import QScheme
+from msmodelslim.core.QAL.qregistry import QABCRegistry
 
-    "hqq_search",
-    "gptq_search",
 
-    "calculate_per_tensor_qparam",
-    "quantize",
-    "dequantize",
-    "fake_quantize",
-]
+@QABCRegistry.register_abc(dispatch_key=Tuple[QScheme, QScheme])
+class AutoFakeQuantLinear(nn.Module):
 
-from .base_api import *
-from .kia_api import *
+    @classmethod
+    def create(cls, x_q_param: QParam, w_q_param: QParam, w_q: QStorage, bias: Optional[torch.Tensor] = None):
+        return QABCRegistry.create(
+            AutoFakeQuantLinear,
+            (x_q_param.scheme, w_q_param.scheme),
+            (x_q_param, w_q_param, w_q, bias)
+        )

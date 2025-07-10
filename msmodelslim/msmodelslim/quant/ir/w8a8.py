@@ -13,39 +13,51 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Optional
-
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from msmodelslim.core.QAL import PerTensorAsymQParam
-from msmodelslim.core.QAL.qapi.base_api import fake_quantize
+from msmodelslim.core.API import dequantize, fake_quantize
+from msmodelslim.core.QAL import QParam, QStorage
+from msmodelslim.core.QAL.qregistry import QABCRegistry
+from msmodelslim.quant.ir.auto import AutoFakeQuantLinear
+from .const import (
+    int8_per_tensor_asym_minmax,
+    int8_per_tensor_sym_minmax,
+    int8_per_channel_sym_minmax
+)
 
 
-class W8A8FakeQuantLinear(nn.Module):
+@QABCRegistry.multi_register(
+    dispatch_key=[
+        (int8_per_tensor_asym_minmax, int8_per_channel_sym_minmax),
+        (int8_per_tensor_sym_minmax, int8_per_channel_sym_minmax),
+    ],
+    abc_type=AutoFakeQuantLinear
+)
+class W8A8FakeQuantLinear(AutoFakeQuantLinear):
 
     def __init__(
             self,
-            input_scale: torch.Tensor,
-            input_offset: torch.Tensor,
-            weight_scale: torch.Tensor,
-            weight_offset: torch.Tensor,
-            weight: torch.Tensor,
-            bias: Optional[torch.Tensor] = None
+            x_q_param: QParam,
+            w_q_param: QParam,
+            w_q: QStorage,
+            bias: torch.Tensor
     ):
         super().__init__()
-        self.input_scale = input_scale
-        self.input_offset = input_offset
-        self.weight_scale = weight_scale
-        self.weight_offset = weight_offset
-        self.weight = weight
-        self.bias = bias
+
+        self.x_q_param = x_q_param
+        self.w_q_param = w_q_param
+        self.w_q_storage = w_q
+
+        self.input_scale = nn.Parameter(x_q_param.ext["scale"])
+        self.input_offset = nn.Parameter(x_q_param.ext["offset"])
+        self.weight_scale = nn.Parameter(w_q_param.ext["scale"])
+        self.weight_offset = nn.Parameter(w_q_param.ext["offset"])
+        self.weight = nn.Parameter(w_q.value)
+        self.bias = nn.Parameter(bias) if bias is not None else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x_q_param = PerTensorAsymQParam(scale=self.input_scale, offset=self.input_offset)
-        x = fake_quantize(x, x_q_param, self.q_dtype)
-        weight = fake_quantize(self.weight, self.weight_q_param, self.q_dtype)
-
-        return F.linear(fake_quantize(x, self.input_q_param, self.q_dtype), self.weight_q_tensor.dequantize(),
-                        self.bias)
+        x_q_dq = fake_quantize(x, self.x_q_param)
+        weight_q_dq = dequantize(self.storage, self.w_q_param).value
+        return F.linear(x_q_dq, weight_q_dq, self.bias)

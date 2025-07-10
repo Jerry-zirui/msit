@@ -15,7 +15,7 @@
 
 import abc
 from enum import Enum
-from typing import Dict, List, Any, Tuple
+from typing import Dict, List, Any, Tuple, Optional
 
 from torch import nn as nn
 
@@ -23,9 +23,7 @@ from ascend_utils.common.utils import CallParams
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import extract_dag
-from msmodelslim.quant.processor.base import SessionBaseProcessor
-from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
+from msmodelslim.quant.processor.base import AutoSessionProcessor
 
 
 class StatKey(str, Enum):
@@ -59,10 +57,9 @@ class SmoothAdapter:
         raise NotImplementedError()
 
 
-@PROCESSOR_REGISTRY.register_by_name("m1")
-class BaseSmoothProcessor(SessionBaseProcessor):
+class BaseSmoothProcessor(AutoSessionProcessor):
 
-    def __init__(self, model: nn.Module, adapter: SmoothAdapter):
+    def __init__(self, model: nn.Module, adapter: Optional[SmoothAdapter] = None):
         super().__init__(model)
         self.adapter = adapter
 
@@ -85,9 +82,6 @@ class BaseSmoothProcessor(SessionBaseProcessor):
             result[full_name] = linear_list
         return result
 
-    def stage(self) -> ProcessStage:
-        return ProcessStage.FORWARD_ANTI_OUTLIER
-
     def is_data_free(self) -> bool:
         _ = self
         return False
@@ -106,7 +100,7 @@ class BaseSmoothProcessor(SessionBaseProcessor):
             layer_prefix = f"{prefix}." if prefix != "" else ""
             return {key: value for key, value in global_smooth_pair.items() if key.startswith(layer_prefix)}
         except (AttributeError, NotImplementedError) as e:
-            logger.warning(f"No global smooth pair found, use dag based layer-wise smooth pair instead")
+            logger.warning(f"[Smooth] No global smooth pair found, use dag based layer-wise smooth pair instead")
             return self._extract_layer_wise_norm_linear_smooth_pair(prefix, module,
                                                                     CallParams(*dummy_input[0], **dummy_input[1])
                                                                     if dummy_input else None)

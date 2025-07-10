@@ -38,22 +38,7 @@ __all__ = [
     "QDType",
     "QParam",
     "QStorage",
-
-    "PerTensorSymQParam",
-    "PerTensorAsymQParam",
-    "PerChannelSymQParam",
-    "PerChannelAsymQParam",
-    "PerGroupSymQParam",
-    "PerGroupAsymQParam",
 ]
 
 from .qbase import QDType, QParam, QStorage
 
-from .qtypes.basic import (
-    PerTensorSymQParam,
-    PerTensorAsymQParam,
-    PerGroupAsymQParam,
-    PerGroupSymQParam,
-    PerChannelSymQParam,
-    PerChannelAsymQParam
-)

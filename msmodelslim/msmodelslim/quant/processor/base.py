@@ -13,10 +13,11 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import abc
+from typing import Type
 
 from torch import nn
 
+from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.utils.auto_config import BaseAutoConfig
 
@@ -25,10 +26,20 @@ class AutoProcessorConfig(BaseAutoConfig):
     type: str
 
 
-class SessionBaseProcessor(BaseProcessor):
+@QABCRegistry.register_abc(dispatch_key=[Type[AutoProcessorConfig]])
+class AutoSessionProcessor(BaseProcessor):
     """
     会话基础处理器。
     """
+
+    @classmethod
+    def from_config(cls, model: nn.Module, config: AutoProcessorConfig, adapter: object, *args, **kwargs):
+        return QABCRegistry.create(
+            AutoSessionProcessor,
+            (type(config),),
+            *(model, config, adapter, *args),
+            **kwargs,
+        )
 
     def __init__(self, model: nn.Module):
         super().__init__(model)
@@ -36,6 +47,5 @@ class SessionBaseProcessor(BaseProcessor):
     def support_distributed(self) -> bool:
         return False
 
-    @abc.abstractmethod
     def is_data_free(self) -> bool:
-        raise NotImplementedError()
+        return False

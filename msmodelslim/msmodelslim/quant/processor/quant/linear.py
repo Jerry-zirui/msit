@@ -13,32 +13,36 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Optional, Type
+from typing import List, Optional
 
-from pydantic import BaseModel, Field, ConfigDict
 from torch import nn
 
+from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.quant.processor.base import SessionBaseProcessor
-from msmodelslim.quant.quantizer.base import AutoLinearQuantizer, AutoQConfig
+from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
+from msmodelslim.quant.quantizer.linear import LinearQuantizer, LinearQConfig
 from msmodelslim.utils.config_map import ConfigSet
 
 
-class LinearQuantProcessor(SessionBaseProcessor):
+class LinearProcessorConfig(AutoProcessorConfig):
+    type: str = "linear"
+    qconfig: LinearQConfig
+    include: List[str] = []
+    exclude: List[str] = []
+
+
+@QABCRegistry.register(dispatch_key=(LinearProcessorConfig,), abc_class=AutoSessionProcessor)
+class LinearQuantProcessor(AutoSessionProcessor):
     def __init__(
             self,
             model: nn.Module,
-            config: AutoQConfig,
-            include: Optional[ConfigSet[str]] = None,
-            exclude: Optional[ConfigSet[str]] = None,
-            target: Optional[Type] = None,
+            config: LinearProcessorConfig,
+            adapter: Optional[object] = None,
     ):
         super().__init__(model)
         self.config = config
-        self.target = target if target else nn.Linear
-        self.include = include if include else ConfigSet(["*"])
-        self.exclude = exclude if exclude else ConfigSet([])
+        self.include = ConfigSet(config.include) if config.include else ConfigSet(["*"])
+        self.exclude = ConfigSet(config.exclude) if config.exclude else ConfigSet([])
 
     def is_data_free(self) -> bool:
         return False
@@ -53,7 +57,7 @@ class LinearQuantProcessor(SessionBaseProcessor):
         for name, module in module.named_modules():
             full_name = f"{prefix}.{name}" if prefix != "" else name
 
-            if not isinstance(module, self.target):
+            if not isinstance(module, nn.Linear):
                 continue
 
             if full_name not in self.include:
@@ -71,15 +75,6 @@ class LinearQuantProcessor(SessionBaseProcessor):
                 self.model.set_submodule(full_name, module.deploy())
 
     def _process_linear(self, full_name: str, module: nn.Linear) -> None:
-        quantizer = AutoLinearQuantizer.from_config(self.config)
+        quantizer = LinearQuantizer(self.config.qconfig)
         quantizer.setup(module)
         self.model.set_submodule(full_name, quantizer)
-
-
-class BaseSessionQuantConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    quant_type: QuantType = Field(default=QuantType.UNKNOWN)
-
-
-class FloatQuantConfig(BaseSessionQuantConfig):
-    quant_type: QuantType = Field(default=QuantType.FLOAT)

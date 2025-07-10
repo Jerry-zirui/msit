@@ -24,10 +24,7 @@ from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.base import BaseSaver
-from msmodelslim.quant.processor.base import SessionBaseProcessor
-from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.quant.w8a8 import W8A8LinearFakeQuantizer
-from msmodelslim.quant.processor.quant.w8a8_dynamic import W8A8DynamicLinearFakeQuantizer
+from msmodelslim.quant.processor.base import AutoSessionProcessor
 from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
 from msmodelslim.utils.dist import DistHelper
 from msmodelslim.utils.registry import Registry
@@ -116,7 +113,7 @@ SAVER_BACKEND_REGISTRY = Registry[BaseSaverBackend]()
 
 
 @PROCESSOR_REGISTRY.register_by_name("save")
-class SaverProcessor(SessionBaseProcessor):
+class SaverProcessor(AutoSessionProcessor):
 
     def __init__(self, model: nn.Module, cfg: SaverProcessorConfig, **kwargs: Dict[str, Any]):
         super().__init__(model)
@@ -127,9 +124,6 @@ class SaverProcessor(SessionBaseProcessor):
 
     def is_data_free(self) -> bool:
         return True
-
-    def stage(self) -> ProcessStage:
-        return ProcessStage.SAVE_MODEL
 
     def create_backend(self, model: nn.Module, cfg: SaverProcessorConfig) -> BaseSaverBackend:
         _ = self

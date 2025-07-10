@@ -51,8 +51,8 @@ class BaseAutoConfig(BaseModel, Generic[T]):
         if type_value not in cls._registry:
             raise PydanticCustomError(
                 "invalid_auto_config_type",
-                "invalid auto config type: {type_value}",
-                {"type_value": type_value},
+                "invalid auto config type: {type_value}, available types: {available_types}",
+                {"type_value": type_value, "available_types": list(cls._registry.keys())},
             )
         cls._is_factory_validating = True
         try:

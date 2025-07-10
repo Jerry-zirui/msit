@@ -91,9 +91,9 @@ def smooth_quant(subgraph: Subgraph, config: SmoothQuantConfig) -> None:
     
         SmoothQuant算法通过在激活和权重之前进行等价缩放以抑制异常值。
         
-        原始计算：$Y = X \cdot W$，其中$X$是激活值，$W$是权重。
+        原始计算：$Y = X \\cdot W$，其中$X$是激活值，$W$是权重。
         
-        引入缩放因子：$Y = (X \cdot S^{-1}) \cdot (S \cdot W)$
+        引入缩放因子：$Y = (X \\cdot S^{-1}) \\cdot (S \\cdot W)$
         
         其中$S$是对角矩阵，用于平衡激活值$X$和权重$W$的数值分布，使量化误差最小化。
     

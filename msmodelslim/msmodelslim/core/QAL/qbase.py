@@ -21,9 +21,7 @@ import torch
 
 
 class QDType(Enum):
-    BFLOAT16 = "bfloat16"
-    FLOAT16 = "float16"
-    FLOAT32 = "float32"
+    FLOAT = "float"
     
     INT8 = "int8"
     INT4 = "int4"
@@ -52,6 +50,25 @@ class QScope(Enum):
 
     PLACEHOLDER = "placeholder"
 
+
+class QMethod(Enum):
+    MINMAX = "minmax"
+    HISTOGRAM = "histogram"
+    HQQ = "hqq"
+    GPTQ = "gptq"
+    QSERVE = "qserve"
+
+    PLACEHOLDER = "placeholder"
+
+
+@dataclass(frozen=True)
+class QScheme:
+    scope: QScope = QScope.PLACEHOLDER
+    dtype: QDType = QDType.PLACEHOLDER
+    symmetric: bool = True
+    method: str = ""
+
+
 @dataclass
 class QParam:
     """
@@ -60,10 +77,7 @@ class QParam:
 
     """
 
-    scope: QScope = QScope.PLACEHOLDER
-    dtype: QDType = QDType.PLACEHOLDER
-    symmetric: bool = True
-    method: str = "placeholder"
+    scheme: QScheme
     ext: Any = None
 
 
@@ -77,5 +91,7 @@ class QStorage:
 
     dtype: QDType
     value: torch.Tensor
-    value_dtype: torch.dtype
     ext: Any = None
+
+    def same_like(self, new_val: torch.Tensor):
+        return QStorage(dtype=self.dtype, value=new_val, ext=self.ext)

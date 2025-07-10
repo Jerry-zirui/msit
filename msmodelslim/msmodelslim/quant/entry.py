@@ -28,7 +28,7 @@ from msmodelslim.quant import (quant_model,
                                SessionConfig,
                                SaverProcessorConfig,
                                M1ProcessorConfig)
-from msmodelslim.quant.processor.base import SessionBaseProcessor
+from msmodelslim.quant.processor.base import AutoSessionProcessor
 from msmodelslim.quant.processor.const import ProcessStage
 from msmodelslim.quant.processor.registry import PROCESSOR_CONFIG_REGISTRY, PROCESSOR_REGISTRY
 from msmodelslim.quant.session.plugin import load_plugin
@@ -45,7 +45,7 @@ class OffloadConfig(BaseModel):
 
 
 @PROCESSOR_REGISTRY.register("load")
-class ModelLoad(SessionBaseProcessor):
+class ModelLoad(AutoSessionProcessor):
     def __init__(self, model: nn.Module, cfg: LoadConfig, **kwargs: Dict[str, Any]):
         super().__init__(model)
         self.cfg = cfg
@@ -68,7 +68,7 @@ class ModelLoad(SessionBaseProcessor):
 
 
 @PROCESSOR_REGISTRY.register("offload")
-class ModelOffload(SessionBaseProcessor):
+class ModelOffload(AutoSessionProcessor):
     def __init__(self, model: nn.Module, cfg: OffloadConfig, **kwargs: Dict[str, Any]):
         super().__init__(model)
         self.cfg = cfg

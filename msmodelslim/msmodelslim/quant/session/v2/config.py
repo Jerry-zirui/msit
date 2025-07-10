@@ -12,17 +12,35 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-from typing import List
 
-from pydantic import BaseModel
+from typing import List, Any
+
+from pydantic import BaseModel, field_validator
 
 from msmodelslim.quant.processor.base import AutoProcessorConfig
 
 
-class ProcessorGroup(BaseModel):
+class ProcessorGroupConfig(BaseModel):
     name: str
     configs: List[AutoProcessorConfig]
 
+    @field_validator('configs', mode='before')
+    @classmethod
+    def validate_configs(cls, v: Any) -> List[AutoProcessorConfig]:
+        if isinstance(v, list):
+            validated_configs = []
+            for item in v:
+                if isinstance(item, dict):
+                    # 如果是字典，使用 AutoProcessorConfig 的 model_validate
+                    validated_configs.append(AutoProcessorConfig.model_validate(item))
+                elif issubclass(item, AutoProcessorConfig):
+                    # AutoProcessorConfig类没有意义，子类才有意义
+                    validated_configs.append(item)
+                else:
+                    raise ValueError(f"Invalid config item type: {type(item)}")
+            return validated_configs
+        return v
+
 
 class SessionCfgV2(BaseModel):
-    process_groups: List[ProcessorGroup]
+    processor_groups: List[ProcessorGroupConfig]

@@ -18,6 +18,8 @@ import inspect
 import logging
 from typing import Type, Callable, Tuple, Any, Dict, Optional, List
 
+from msmodelslim import logger
+
 
 class QAPI:
     """
@@ -39,8 +41,8 @@ class QAPI:
         
         """
         if dispatch_key in self.impl_map:
-            logging.warning(
-                f"Overwriting existing implementation for {self.func_name} with dispatch key: {dispatch_key}")
+            logger.warning(
+                f"[Core] Overwriting existing implementation for {self.func_name} with dispatch key: {dispatch_key}")
 
         self.impl_map[dispatch_key] = impl
 
@@ -91,6 +93,8 @@ class QFuncRegistry:
 
             cls._registered_api[actual_api_name] = QAPI(actual_api_name, dispatch_key, func_signature)
 
+            logger.info(f"[Core] Register API {actual_api_name} with dispatch key: {dispatch_key}")
+
             return func
 
         return decorator
@@ -131,6 +135,10 @@ class QFuncRegistry:
 
             # 添加实现到对应的QAPI中
             cls._registered_api[api_name].add_impl(func, dispatch_key)
+
+            logger.info(
+                f"[Core] Register API implementation {func.__name__} for {api_name} with dispatch key: {dispatch_key}")
+
             return func
 
         return decorator
@@ -189,19 +197,18 @@ class QABC:
 
 
 class QABCRegistry:
-    _registered_abc: Dict[str, QABC] = {}
+    _registered_abc: Dict[Type, QABC] = {}
 
     @classmethod
     def register_abc(cls,
                      dispatch_key: Any,
-                     abc_name: Optional[str] = None,
                      ) -> Callable:
 
         def decorator(wrapp_cls: Type) -> Type:
-            class_name = abc_name if abc_name is not None else wrapp_cls.__name__
             if wrapp_cls in cls._registered_abc:
-                raise RuntimeError(f"ABC {class_name} is already registered")
-            cls._registered_abc[class_name] = QABC(abc_class=wrapp_cls, dispatch_key=dispatch_key)
+                raise RuntimeError(f"ABC {wrapp_cls} is already registered")
+            cls._registered_abc[wrapp_cls] = QABC(abc_class=wrapp_cls, dispatch_key=dispatch_key)
+            logger.info(f"[Core] Register ABC {wrapp_cls} with dispatch key: {dispatch_key}")
             return wrapp_cls
 
         return decorator
@@ -210,18 +217,20 @@ class QABCRegistry:
     def register(
             cls,
             dispatch_key: Any,
-            abc_name: str,
+            abc_class: Type,
             *args,
             **kwargs
     ) -> Callable:
 
         def decorator(wrapp_cls: Type) -> Type:
-            if abc_name not in cls._registered_abc:
-                raise RuntimeError(f"ABC {abc_name} is not registered")
-            abc = cls._registered_abc[abc_name]
-            if not issubclass(cls, abc.abc_class):
-                raise RuntimeError(f"Class {cls.__name__} is not a subclass of {abc_name}")
+            if abc_class not in cls._registered_abc:
+                raise RuntimeError(f"ABC {abc_class} is not registered")
+            abc = cls._registered_abc[abc_class]
+            if not issubclass(wrapp_cls, abc.abc_class):
+                raise RuntimeError(f"Class {wrapp_cls.__name__} is not a subclass of {abc.abc_class}")
             abc.add_impl(wrapp_cls, dispatch_key)
+            logger.info(
+                f"[Core] Register ABC implementation {wrapp_cls.__name__} for {abc_class} with dispatch key: {dispatch_key}")
             return wrapp_cls
 
         return decorator
@@ -230,28 +239,46 @@ class QABCRegistry:
     def multi_register(
             cls,
             dispatch_key: List[Any],
-            abc_name: str,
+            abc_type: Type,
             *args,
             **kwargs
     ) -> Callable:
 
         def decorator(wrapp_cls: Type) -> Type:
-            if abc_name not in cls._registered_abc:
-                raise RuntimeError(f"ABC {abc_name} is not registered")
-            abc = cls._registered_abc[abc_name]
-            if not issubclass(cls, abc.abc_class):
-                raise RuntimeError(f"Class {cls.__name__} is not a subclass of {abc_name}")
+            if abc_type not in cls._registered_abc:
+                raise RuntimeError(f"ABC {abc_type} is not registered")
+            abc = cls._registered_abc[abc_type]
+            if not issubclass(wrapp_cls, abc.abc_class):
+                raise RuntimeError(f"Class {wrapp_cls.__name__} is not a subclass of {abc_type}")
             for key in dispatch_key:
                 abc.add_impl(wrapp_cls, key)
+                logger.info(
+                    f"[Core] Register ABC implementation {wrapp_cls.__name__} for {abc_type} with dispatch key: {key}")
             return wrapp_cls
 
         return decorator
 
     @classmethod
     def create(cls,
-               abc_name: str,
+               abc_type: Type,
                dispatch_key: Any,
                *args,
                **kwargs
                ) -> Any:
-        return cls._registered_abc[abc_name].impl_map[dispatch_key](*args, **kwargs)
+
+        if abc_type not in cls._registered_abc:
+            raise RuntimeError(f"ABC {abc_type} is not registered, available ABCs: {list(cls._registered_abc.keys())}")
+
+        abc = cls._registered_abc[abc_type]
+
+        if dispatch_key not in abc.impl_map:
+            logger.error(
+                f"[Dispatch] No implementation found for ABC {abc_type} with dispatch key: {dispatch_key},\n"
+                f"available dispatch keys are:\n"
+                f"%s",
+                "\n".join(f"- {item}" for item in list(abc.impl_map.keys())))
+            raise RuntimeError(
+                f"No implementation found for ABC {abc_type} with dispatch key: {dispatch_key}"
+            )
+
+        return abc.impl_map[dispatch_key](*args, **kwargs)

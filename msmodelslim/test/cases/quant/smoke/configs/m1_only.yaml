@@ -1,47 +1,29 @@
-# basic w8a8
-cfg1:
-  type: "basic_linear"
+default_w8a8: &default_w8a8
   act:
     scope: "per_tensor"   # default is per_tensor
-    dtype: "qint8"        # default is qint8
+    dtype: "int8"        # default is int8
     symmetric: False      # default is True
     method: "minmax"      # default is minmax
   weight:
     type: "per_channel"   # default is per_channel
-    dtype: "qint8"        # default is qint8
+    dtype: "int8"        # default is int8
     symmetric: True       # default is True
     method: "minmax"      # default is minmax
 
-# w8a8 with fp8
-cfg2:
-  type: "basic_linear"
+default_qserve_w4a8: &default_qserve_w4a8
   act:
-    dtype: "fp8_e4m3"
-    scope: "per_tensor"
-    method: "minmax"
-    symmetric: False
-  weight:
-    dtype: "fp8_e4m3"
-    scope: "per_channel"
-    method: "minmax"
-    symmetric: True
-
-# w4a8 with QServe
-cfg3:
-  type: "qserve_linear"
-  act:
-    dtype: "qint8"
+    dtype: "int8"
     scope: "per_token"
     symmetric: False
     method: "minmax"
   weight:
-    dtype: "qint4"
+    dtype: "int4"
     scope: "per_group"
     symmetric: True
     method: "qserve"
     ext:
       stage1:
-        dtype: "qint8"
+        dtype: "int8"
         scope: "per_channel"
         symmetric: True
         method: "hqq"
@@ -54,3 +36,15 @@ cfg3:
         method: "minmax"
         ext:
           group_size: 256     # only work with "per_group" scope
+
+session_cfg:
+  processor_groups:
+    - name: "anti"
+      configs:
+        - type: "smooth_quant"
+          alpha: 0.5
+
+#    - name: "save"
+#      configs:
+#        - type: "mindie"
+#        - type: "vllm"

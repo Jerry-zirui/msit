@@ -20,6 +20,7 @@ from torch import nn
 
 from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.core.base.protocol import BatchProcessRequest
+from msmodelslim.quant.processor.base import AutoSessionProcessor
 
 
 class ProcessorMerger(BaseProcessor):
@@ -27,7 +28,7 @@ class ProcessorMerger(BaseProcessor):
     前向量化处理器合并器，用于将多个前向量化处理器合并为一个处理器，用于减少模型推理的次数。
     """
 
-    def __init__(self, model: nn.Module, processors: List[BaseProcessor]):
+    def __init__(self, model: nn.Module, processors: List[AutoSessionProcessor]):
         super().__init__(model)
         self.processors = processors
         self.processor_names = [processor.__class__.__name__ for processor in processors]

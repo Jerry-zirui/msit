@@ -29,13 +29,6 @@ class BaseProcessor:
 
     def __init__(self, model: nn.Module):
         self.model = model
-        
-    @staticmethod
-    def is_data_free() -> bool:
-        """
-        判断处理器是否需要数据。
-        """
-        return True
 
     def process(self, request: BatchProcessRequest) -> None:
         """
@@ -50,9 +43,9 @@ class BaseProcessor:
         返回:
             List[ProcessControl]: 处理控制选项列表，指导后续处理流程
         """
-        logger.info(f"Start running processor {self.__class__.__name__} for {request.name}")
+        logger.info(f"[Core] Start running processor {self.__class__.__name__} for \"{request.name}\"")
         self._run_forward_if_need(request)
-        logger.info(f"End running processor {self.__class__.__name__} for {request.name}")
+        logger.info(f"[Core] End running processor {self.__class__.__name__} for \"{request.name}\"")
 
     def pre_run(self) -> None:
         pass

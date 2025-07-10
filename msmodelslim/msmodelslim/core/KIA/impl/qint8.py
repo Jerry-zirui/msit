@@ -13,37 +13,66 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-
 import torch
-from msmodelslim.core.QAL.qbase import QDType, QTensor, QScheme, QScope, QParam
+
+from msmodelslim.core.QAL import QStorage
+from msmodelslim.core.QAL.qbase import QDType, QScope, QParam, QScheme
 from msmodelslim.core.QAL.qregistry import QFuncRegistry
 
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, False)), api_name="quantize")
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, True)), api_name="quantize")
-def qint8_per_tensor_sym_quantize(tensor: torch.Tensor, q_param: QParam) -> QTensor:
-    raise NotImplementedError("not implemented")
 
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, False)), api_name="dequantize")
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_TENSOR, True)), api_name="dequantize")
-def qint8_per_tensor_sym_dequantize(q_tensor: QTensor) -> torch.Tensor:
-    raise NotImplementedError("not implemented")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScope.PER_TENSOR, False), api_name="calculate_qparam")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScope.PER_TENSOR, True), api_name="calculate_qparam")
+def int8_per_tensor_param(
+        min_val: torch.Tensor,
+        max_val: torch.Tensor,
+        q_dtype: QDType,
+        q_scope: QScope,
+        symmetric: bool
+) -> QParam:
+    scale = (max_val - min_val) / (2 ** (8 - 1) - 1)
+    offset = min_val
+    return QParam(
+        scheme=QScheme(
+            dtype=q_dtype,
+            scope=q_scope,
+            symmetric=symmetric,
+            method="minmax"
+        ),
+        ext={
+            "scale": scale,
+            "offset": offset
+        }
+    )
 
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, False)), api_name="quantize")
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, True)), api_name="quantize")
-def qint8_per_channel_sym_quantize(tensor: torch.Tensor, q_param: QParam) -> QTensor:
-    raise NotImplementedError("not implemented")
 
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, False)), api_name="dequantize")
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_CHANNEL, True)), api_name="dequantize")
-def qint8_per_channel_sym_dequantize(q_tensor: QTensor) -> torch.Tensor:
-    raise NotImplementedError("not implemented")
+# this means quant op from float to int8 with per_tensor
+@QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.INT8, QScope.PER_TENSOR, False), api_name="quantize")
+@QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.INT8, QScope.PER_TENSOR, True), api_name="quantize")
+def int8_per_tensor_quantize(tensor: QStorage, q_param: QParam) -> QStorage:
+    scale = q_param.ext["scale"]
+    offset = q_param.ext["offset"] if "offset" in q_param else torch.zeros_like(scale)
+    return tensor.same_like(tensor.value.to(torch.float32) / scale + offset)
 
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, False)), api_name="quantize")
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, True)), api_name="quantize")
-def qint8_per_group_sym_quantize(tensor: torch.Tensor, q_param: QParam) -> QTensor:
-    raise NotImplementedError("not implemented")
 
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, False)), api_name="dequantize")
-@QFuncRegistry.register(dispatch_key=(QDType.INT8, QScheme(QScope.PER_GROUP, True)), api_name="dequantize")
-def qint8_per_group_sym_dequantize(q_tensor: QTensor) -> torch.Tensor:
-    raise NotImplementedError("not implemented")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QDType.INT8, QScope.PER_TENSOR, True), api_name="dequantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QDType.INT8, QScope.PER_TENSOR, False), api_name="dequantize")
+def int8_per_tensor_dequantize(tensor: QStorage, q_param: QParam) -> QStorage:
+    scale = q_param.ext["scale"]
+    offset = q_param.ext["offset"] if "offset" in q_param else torch.zeros_like(scale)
+    return tensor.same_like(tensor.value.to(torch.float32) / scale + offset)
+
+
+@QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.INT8, QScope.PER_CHANNEL, True), api_name="quantize")
+@QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.INT8, QScope.PER_CHANNEL, False), api_name="quantize")
+def int8_per_channel_quantize(tensor: QStorage, q_param: QParam) -> QStorage:
+    scale = q_param.ext["scale"]
+    offset = q_param.ext["offset"] if "offset" in q_param else torch.zeros_like(scale)
+    return tensor.same_like(tensor.value.to(torch.float32) / scale + offset)
+
+
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QDType.INT8, QScope.PER_CHANNEL, True), api_name="dequantize")
+@QFuncRegistry.register(dispatch_key=(QDType.INT8, QDType.INT8, QScope.PER_CHANNEL, False), api_name="dequantize")
+def int8_per_channel_dequantize(tensor: QStorage, q_param: QParam) -> QStorage:
+    scale = q_param.ext["scale"]
+    offset = q_param.ext["offset"] if "offset" in q_param else torch.zeros_like(scale)
+    return tensor.same_like(tensor.value.to(torch.float32) / scale + offset)

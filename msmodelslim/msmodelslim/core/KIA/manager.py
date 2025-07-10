@@ -20,6 +20,8 @@ from typing import Optional
 
 from packaging import version
 
+from msmodelslim import logger
+
 
 class KIAManager:
     MAX_VERSION: str = "9999.9999.9999"
@@ -35,9 +37,10 @@ class KIAManager:
             return
 
         try:
-            cls.KIA_MODULE = importlib.import_module(".impl", __name__)
-        except ImportError:
-            logging.warning("Load KIA module failed, please check if the kia_impl package is installed")
+            cls.KIA_MODULE = importlib.import_module("..impl", __name__)
+        except ImportError as e:
+            logger.warning(
+                f"[Core] Load KIA module failed, please check if the kia_impl package is installed, exception info : {e}")
 
         cls.INITIALIZED = True
 

@@ -21,7 +21,6 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_config.quant_config import QuantConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.base import BaseSaver
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.factory import SaverFactory
-from msmodelslim.quant.processor.quant.w8a8 import W8A8LinearFakeQuantizer
 from msmodelslim.quant.processor.save.saver import SAVER_BACKEND_REGISTRY
 from msmodelslim.quant.processor.save.saver import SaverProcessorConfig, BaseSaverBackend
 
@@ -68,7 +67,7 @@ class MindIESaverBackend(BaseSaverBackend):
                                    json_name=self.save_cfg.json_name,
                                    part_file_size=self.save_cfg.part_file_size)
 
-    def _process_w8a8_linear_fake_quantizer(self, prefix: str, module: W8A8LinearFakeQuantizer):
+    def _process_w8a8_linear_fake_quantizer(self, prefix: str, module: "W8A8LinearFakeQuantizer"):
         self.saver.save(f"{prefix}.input_scale", QuantType.W8A8, module.input_scale.to(self.model_dtype))
         self.saver.save(f"{prefix}.input_offset", QuantType.W8A8, module.input_offset.to(self.model_dtype))
         self.saver.save(f"{prefix}.deq_scale", QuantType.W8A8,

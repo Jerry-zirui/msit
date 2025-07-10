@@ -15,8 +15,8 @@
 from typing import Optional
 
 import torch
+import torch.nn.functional as F
 from pydantic import BaseModel
-from torch import F
 from torch import nn
 
 from msmodelslim.core.QAL import QStorage

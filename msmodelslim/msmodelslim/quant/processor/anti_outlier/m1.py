@@ -21,12 +21,11 @@ import torch.distributed as dist
 import torch.nn as nn
 
 from msmodelslim import logger
-from msmodelslim.core.QAL.qapi.kia_api import NormLinearSubgraph, NormBias, smooth_quant, SmoothQuantConfig
+from msmodelslim.core.API import NormLinearSubgraph, NormBias, smooth_quant, SmoothQuantConfig
+from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.quant.processor.anti_outlier.base import BaseSmoothProcessor, StatKey
-from msmodelslim.quant.processor.base import AutoProcessorConfig
-from msmodelslim.quant.processor.const import ProcessStage
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY
+from msmodelslim.quant.processor.anti_outlier.base import StatKey, BaseSmoothProcessor, SmoothAdapter
+from msmodelslim.quant.processor.base import AutoProcessorConfig, AutoSessionProcessor
 from msmodelslim.utils.dist import DistHelper
 
 
@@ -53,21 +52,18 @@ class M1ProcessorConfig(AutoProcessorConfig):
     alpha: float = 0.5
 
 
-@PROCESSOR_REGISTRY.register_by_name("m1")
+@QABCRegistry.register(dispatch_key=(M1ProcessorConfig,), abc_class=AutoSessionProcessor)
 class M1Processor(BaseSmoothProcessor):
 
-    def __init__(self, model: nn.Module, cfg: M1ProcessorConfig, **kwargs):
-        super().__init__(model, adapter=kwargs.pop("adapter", None))
-        self.cfg = cfg
+    def __init__(self, model: nn.Module, config: M1ProcessorConfig, adapter: object, **kwargs):
+        super().__init__(model, adapter if isinstance(adapter, SmoothAdapter) else None)
+        self.config = config
         self.act_stats: Dict[str, Dict[str, torch.Tensor]] = {}
         self.smooth_pair: Dict[str, List[str]] = {}
         self.dist_helper = DistHelper(self.model) if dist.is_initialized() else None
 
     def support_distributed(self) -> bool:
         return True
-
-    def stage(self) -> ProcessStage:
-        return ProcessStage.FORWARD_ANTI_OUTLIER
 
     def preprocess(self, request: BatchProcessRequest) -> None:
         self.smooth_pair = self._get_local_norm_linear_smooth_pair(request.name, request.module,
@@ -80,7 +76,7 @@ class M1Processor(BaseSmoothProcessor):
             self.model.set_submodule(norm_name, norm_bias)
             logger.debug(f"{norm_name}: {norm_module_type} -> {type(norm_bias)}")
 
-        logger.info(f"Smooth pair for submodule {request.name} is {self.smooth_pair}")
+        logger.info(f"[Smooth] Smooth pair for submodule {request.name} is {self.smooth_pair}")
         return super().preprocess(request)
 
     def _get_stats_hook(self, name: str) -> Callable:
@@ -144,13 +140,14 @@ class M1Processor(BaseSmoothProcessor):
                 logger.warning(f"No linear modules provided for {norm_name} to apply smooth")
                 continue
 
-            logger.debug(f"Apply m1 smooth: {linear_names} --> {norm_name}, cfg: {self.cfg}")
+            logger.debug(f"Apply m1 smooth: {linear_names} --> {norm_name}, cfg: {self.config}")
 
             norm_module = self.model.get_submodule(norm_name)
             linear_modules = [self.model.get_submodule(linear_name) for linear_name in linear_names]
+            linear_modules = [mod for mod in linear_modules if isinstance(mod, nn.Linear)]
 
             subgraph = NormLinearSubgraph(norm_module, linear_modules)
-            smooth_quant_cfg = SmoothQuantConfig(alpha=self.cfg.alpha)
+            smooth_quant_cfg = SmoothQuantConfig(alpha=self.config.alpha)
             smooth_quant(subgraph, smooth_quant_cfg)
 
             # deploy NormBias to RMSNormBias

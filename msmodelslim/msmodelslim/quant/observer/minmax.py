@@ -21,7 +21,6 @@ from typing import Optional, Tuple
 import torch
 from torch import distributed as dist
 
-from msmodelslim.core.QAL.qbase import QScope
 from msmodelslim.quant.observer.base import QObserverConfig, BaseObserver
 
 
@@ -30,7 +29,6 @@ class MsMinMaxObserver(BaseObserver):
     def __init__(self, config: QObserverConfig):
         super().__init__()
         self.config = copy.copy(config)
-        self.config.scheme.scope = QScope.PER_TENSOR
         self.min_val = None
         self.max_val = None
         self.is_dynamic = True

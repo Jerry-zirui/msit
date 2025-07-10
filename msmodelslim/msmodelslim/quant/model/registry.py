@@ -60,6 +60,6 @@ def create_model_adapter(model: nn.Module) -> BaseModelAdapter:
 
     # 如果都找不到，则返回默认适配器
     logger.warning(
-        f"Can't find adapter for model type {type(model)} or name {type(model).__name__}, use default instance instead")
+        f"[Model] Can't find adapter for model type {type(model)} or name {type(model).__name__}, use default instance instead")
 
     return BaseModelAdapter(model)

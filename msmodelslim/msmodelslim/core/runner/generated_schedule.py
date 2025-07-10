@@ -65,7 +65,7 @@ def generated_schedule(process_unit: List[ProcessUnit]):
         process_unit: 处理单元列表，每个元素包含一个处理器和可选的输入数据
     """
 
-    logger.info(f"Scheduler {len(process_unit)} unit")
+    logger.info(f"[Runner] Scheduler {len(process_unit)} unit")
 
     unit_list = [unit for unit in process_unit]
 

@@ -22,13 +22,16 @@ from unittest.mock import patch
 import pytest
 import torch
 import torch.nn as nn
+import yaml
 from safetensors.torch import safe_open
 
-from msmodelslim.quant.processor.anti_outlier.m1 import M1ProcessorConfig
-from msmodelslim.quant.processor.anti_outlier.m1 import smooth_ln_fcs
+from msmodelslim.quant import SessionCfgV2
 from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
-from msmodelslim.quant import quant_model, SessionConfig
+from msmodelslim.quant.session.v2.session import quant_model_v2
 
+
+def mock_smooth_quant(*args, **kwargs):
+    pass
 
 class SimpleModel(nn.Module):
     """简单的测试模型，包含LayerNorm和Linear层"""
@@ -64,21 +67,14 @@ class TestM1Processor(unittest.TestCase):
             json_name="m1_config.json",
             save_type="safe_tensor"
         )
+        self.yaml_cfg_file = os.path.join(os.path.dirname(__file__), "configs", "m1_only.yaml")
+        self.session_cfg = SessionCfgV2.model_validate(yaml.safe_load(open(self.yaml_cfg_file, "r"))['session_cfg'])
 
-    @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_ln_fcs', wraps=smooth_ln_fcs)
+    @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_quant', wraps=mock_smooth_quant)
     def test_quant_model_with_m1(self, mock_smooth_ln_fcs):
         """测试使用quant_model函数应用M1处理器"""
-        # 创建会话配置
-        session_cfg = SessionConfig(
-            processor_cfg_map={
-                "m1": M1ProcessorConfig(),
-                "save": self.save_cfg,
-            },
-            calib_data=self.calib_data
-        )
-
         # 应用量化处理
-        quant_model(self.model, session_cfg)
+        quant_model_v2(self.model, self.session_cfg, self.calib_data)
 
         # 验证模型是否被正确处理
         # 这里我们主要验证模型结构是否保持不变，以及是否可以正常前向传播
@@ -91,8 +87,8 @@ class TestM1Processor(unittest.TestCase):
         # 验证smooth_ln_fcs是否被调用
         self.assertTrue(hasattr(mock_smooth_ln_fcs, 'call_args'))
         smooth_args = mock_smooth_ln_fcs.call_args[0]
-        self.assertEqual(smooth_args[0].__class__.__name__, "NormBias")
-        self.assertEqual(smooth_args[1], [self.model.fc1])
+        self.assertEqual(smooth_args[0].__class__.__name__, "NormLinearSubgraph")
+        self.assertEqual(smooth_args[1].__class__.__name__, "SmoothQuantConfig")
 
         with open(os.path.join(self.temp_dir, "m1_config.json"), "r") as f:
             config_data = json.load(f)

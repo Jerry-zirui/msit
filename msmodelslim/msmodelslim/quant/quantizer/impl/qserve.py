@@ -13,33 +13,33 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Optional, Tuple, Self
+from typing import Optional, Tuple
 
 import torch
 import torch.nn as nn
 
+import msmodelslim.quant.ir as qir
 from msmodelslim import logger
 from msmodelslim.core.QAL import QParam
-from msmodelslim.core.QAL.qapi import dequantize
-from msmodelslim.core.QAL.qbase import QScope, QDType, QStorage
+from msmodelslim.core.API import dequantize
+from msmodelslim.core.QAL.qbase import QStorage, QScheme
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.quant.quantizer.base import AutoWeightQuantizer, QConfig
 
 
 @QABCRegistry.register_abc(
-    dispatch_key=Tuple[Tuple[QScope, QDType, str, bool], Tuple[QScope, QDType, str, bool],],
+    dispatch_key=Tuple[QScheme, QScheme],
 )
 class QServerWeightQuantizerImpl(nn.Module):
 
     @classmethod
     def from_config(cls, stage1_cfg: QConfig, stage2_cfg: QConfig, *args, **kwargs) -> "QServerWeightQuantizerImpl":
         return QABCRegistry.create(
-            QServerWeightQuantizerImpl.__name__,
-            (
-                (stage1_cfg.scope, stage1_cfg.dtype, stage1_cfg.method, stage1_cfg.symmetric),
-                (stage2_cfg.scope, stage2_cfg.dtype, stage2_cfg.method, stage2_cfg.symmetric),
+            QServerWeightQuantizerImpl,
+            (stage1_cfg.to_scheme(), stage2_cfg.to_scheme(),
             ),
-            (stage1_cfg, stage2_cfg)
+            (stage1_cfg, stage2_cfg, *args),
+            **kwargs
         )
 
     def __init__(self, stage1_cfg: QConfig, stage2_cfg: QConfig, *args, **kwargs):
@@ -54,9 +54,9 @@ class QServerWeightQuantizerImpl(nn.Module):
 
 @QABCRegistry.multi_register(
     dispatch_key=[
-        (QScope.PER_GROUP, QDType.INT4, "qserve", True),
+        qir.int4_two_stage_qserve,
     ],
-    abc_name=AutoWeightQuantizer.__name__
+    abc_type=AutoWeightQuantizer
 )
 class QServeTwoStageWeightQuantizer(AutoWeightQuantizer):
 
@@ -101,36 +101,21 @@ class QServeTwoStageWeightQuantizer(AutoWeightQuantizer):
 
     def get_q_param(self) -> QParam:
         return QParam(
-            scope=QScope.PER_GROUP,
-            dtype=QDType.INT4,
-            symmetric=True,
-            method="qserve",
+            scheme=qir.int4_two_stage_qserve,
             ext={
                 "stage1_q_param": self.impl.stage1_quantizer.get_q_param(),
                 "stage2_q_param": self.impl.stage2_quantizer.get_q_param()
             }
         )
 
-
 @QABCRegistry.multi_register(
     dispatch_key=[
-        ((QScope.PER_CHANNEL, QDType.INT8, "minmax", True), (QScope.PER_GROUP, QDType.INT4, "minmax", True)),
-        ((QScope.PER_CHANNEL, QDType.INT8, "minmax", True), (QScope.PER_GROUP, QDType.INT4, "hqq", True)),
+        (qir.int8_per_channel_sym_minmax, qir.int4_per_group_sym_minmax),
+        (qir.int8_per_channel_sym_minmax, qir.int4_per_group_sym_hqq),
     ],
-    abc_name=QServerWeightQuantizerImpl.__name__
+    abc_type=QServerWeightQuantizerImpl
 )
-class QServerWeightQuantizerImpl(nn.Module):
-
-    @classmethod
-    def from_config(cls, stage1_cfg: QConfig, stage2_cfg: QConfig, *args, **kwargs) -> Self:
-        return QABCRegistry.create(
-            QServerWeightQuantizerImpl.__name__,
-            (
-                (stage1_cfg.scope, stage1_cfg.dtype, stage1_cfg.method, stage1_cfg.symmetric),
-                (stage2_cfg.scope, stage2_cfg.dtype, stage2_cfg.method, stage2_cfg.symmetric),
-            ),
-            (stage1_cfg, stage2_cfg)
-        )
+class QServerWeightQuantizerImpl1(QServerWeightQuantizerImpl):
 
     def __init__(self, stage1_cfg: QConfig, stage2_cfg: QConfig, *args, **kwargs):
         super().__init__(*args, **kwargs)

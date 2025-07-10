@@ -21,12 +21,12 @@ import unittest
 import pytest
 import torch
 import torch.nn as nn
+import yaml
 from safetensors import safe_open
 
-from msmodelslim.quant.processor.quant.w8a8 import W8A8ProcessorConfig, W8A8LinearFakeQuantizer
-from msmodelslim.quant.processor.quant.w8a8 import W8A8QuantConfig
-from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
-from msmodelslim.quant import quant_model, SessionConfig
+from msmodelslim.quant import SessionCfgV2
+from msmodelslim.quant.ir import W8A8FakeQuantLinear
+from msmodelslim.quant.session.v2.session import quant_model_v2
 
 
 @pytest.mark.smoke
@@ -48,33 +48,14 @@ class TestW8A8Quantization(unittest.TestCase):
         )
 
         # 创建W8A8量化配置
-        self.w8a8_config = W8A8QuantConfig()
+        self.yaml_cfg_file = os.path.join(os.path.dirname(__file__), "configs", "w8a8_only.yaml")
+        self.session_cfg = SessionCfgV2.model_validate(yaml.safe_load(open(self.yaml_cfg_file, "r"))['session_cfg'])
 
-        W8A8QuantConfig.model_validate(self.w8a8_config)
+        self.calib_data = [
+            torch.ones([10])
+        ]
 
-        # 创建会话配置
-        self.session_config = SessionConfig(
-            processor_cfg_map={
-                "w8a8": W8A8ProcessorConfig(
-                    cfg_map={
-                        "*": self.w8a8_config
-                    }
-                ),
-                "save": SaverProcessorConfig(
-                    save_output_path=self.temp_dir,
-                    safetensors_name="w8a8_model.safetensors",
-                    json_name="w8a8_config.json",
-                    save_type="safe_tensor"
-                )
-            },
-            calib_data=[
-                torch.ones([10])
-            ]
-        )
-
-        self.session_config.model_validate(self.session_config)
-
-        for data in self.session_config.calib_data:
+        for data in self.calib_data:
             self.model(data)
 
     def tearDown(self):
@@ -90,14 +71,14 @@ class TestW8A8Quantization(unittest.TestCase):
                 original_weights.append((name, module.weight.data.clone()))
 
         # 执行量化
-        quant_model(self.model, self.session_config)
+        quant_model_v2(self.model, self.session_cfg, self.calib_data)
 
         # 检查伪量化成功部署
         for name, _ in original_weights:
-            self.assertIsInstance(self.model.get_submodule(name), W8A8LinearFakeQuantizer)
+            self.assertIsInstance(self.model.get_submodule(name), W8A8FakeQuantLinear)
 
         # 检查伪量化推理
-        for data in self.session_config.calib_data:
+        for data in self.calib_data:
             self.model(data)
 
         # 验证模型文件是否被保存

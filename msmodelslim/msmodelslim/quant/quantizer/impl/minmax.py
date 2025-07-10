@@ -17,9 +17,11 @@ from typing import Optional
 
 import torch
 
+import msmodelslim.quant.ir as qir
+from msmodelslim.core.API import fake_quantize, dequantize
+from msmodelslim.core.API.base_api import calculate_qparam
+from msmodelslim.core.API.base_api import quantize
 from msmodelslim.core.QAL import QDType, QStorage, QParam
-from msmodelslim.core.QAL.qapi import fake_quantize
-from msmodelslim.core.QAL.qapi.base_api import calculate_per_tensor_qparam
 from msmodelslim.core.QAL.qbase import QScope
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.quant.observer.base import QObserverConfig
@@ -29,22 +31,20 @@ from msmodelslim.quant.quantizer.base import AutoActQuantizer, AutoWeightQuantiz
 
 @QABCRegistry.multi_register(
     dispatch_key=[
-        (QScope.PER_TENSOR, QDType.INT8, "minmax", True),
-        (QScope.PER_TENSOR, QDType.INT8, "minmax", False),
-        (QScope.PER_TENSOR, QDType.FP8_E4M3, "minmax", True),
-        (QScope.PER_TENSOR, QDType.FP8_E4M3, "minmax", True)
+        qir.int8_per_tensor_sym_minmax,
+        qir.int8_per_tensor_asym_minmax,
     ],
-    abc_name=AutoActQuantizer.__name__
+    abc_type=AutoActQuantizer
 )
 class ActPerTensorMinmax(AutoActQuantizer):
 
     def __init__(self, config: QConfig, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.config = config
-        minmax_config_ext = config.ext.pop("minmax_config", None)
+        minmax_config_ext = config.ext.pop("minmax_config", {})
         minmax_config = QObserverConfig.model_validate({
             "method": "minmax",
-            "scope": "per_tensor",
+            "scope": QScope.PER_TENSOR,
             "ext": minmax_config_ext
         })
         self.minmax_observer = MsMinMaxObserver(minmax_config)
@@ -53,24 +53,22 @@ class ActPerTensorMinmax(AutoActQuantizer):
         self.minmax_observer.reset()
         self.minmax_observer.update(x)
         min_val, max_val = self.minmax_observer.get_min_max()
-        qparam = calculate_per_tensor_qparam(
+        qparam = calculate_qparam(
             min_val=min_val,
             max_val=max_val,
             q_dtype=QDType(self.config.dtype),
             q_scope=QScope(self.config.scope),
             symmetric=self.config.symmetric,
         )
-        return fake_quantize(x, qparam)
+        return fake_quantize(QStorage(dtype=QDType.FLOAT, value=x), qparam).value
 
 
 @QABCRegistry.multi_register(
     dispatch_key=[
-        (QScope.PER_TOKEN, QDType.INT8, "minmax", True),
-        (QScope.PER_TOKEN, QDType.INT8, "minmax", False),
-        (QScope.PER_TOKEN, QDType.FP8_E4M3, "minmax", True),
-        (QScope.PER_TOKEN, QDType.FP8_E4M3, "minmax", True)
+        qir.int8_per_token_asym_minmax,
+        qir.int8_per_token_sym_minmax,
     ],
-    abc_name=AutoActQuantizer.__name__
+    abc_type=AutoActQuantizer
 )
 class ActPerTokenMinmax(ActPerTensorMinmax):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -80,28 +78,99 @@ class ActPerTokenMinmax(ActPerTensorMinmax):
 
 @QABCRegistry.multi_register(
     dispatch_key=[
-        (QScope.PER_GROUP, QDType.INT8, "minmax", True),
-        (QScope.PER_GROUP, QDType.INT8, "minmax", False),
-        (QScope.PER_GROUP, QDType.FP8_E4M3, "minmax", True),
-        (QScope.PER_GROUP, QDType.FP8_E4M3, "minmax", True)
+        qir.int8_per_group_sym_minmax,
+        qir.int4_per_group_sym_minmax,
     ],
-    abc_name=AutoWeightQuantizer.__name__
+    abc_type=AutoWeightQuantizer
 )
 class WeightPerGroupMinmax(AutoWeightQuantizer):
 
-
     def __init__(self, config: QConfig, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        raise NotImplementedError()
+
+        if "group_size" not in config.ext:
+            raise ValueError("\"group_size\" is needed in config.ext field")
+
+        minmax_config_ext = config.ext.pop("minmax_config", {})
+        minmax_config = QObserverConfig.model_validate({
+            "method": "minmax",
+            "scope": QScope.PER_TENSOR,
+            "ext": minmax_config_ext
+        })
+        self.config = config
+        self.minmax_observer = MsMinMaxObserver(minmax_config)
+        self.group_size = config.ext.get("group_size")
+        self.weight: Optional[QStorage] = None
+        self.bias: Optional[torch.Tensor] = None
+        self.w_q_param: Optional[QParam] = None
+        self.w_q_storage: Optional[QStorage] = None
 
     def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
-        raise NotImplementedError()
+        grouped_w = self.weight.value.reshape(-1, self.group_size)
+        self.minmax_observer.update(grouped_w)
+        min_val, max_val = self.minmax_observer.get_min_max()
+        self.w_q_param = calculate_qparam(
+            min_val=min_val,
+            max_val=max_val,
+            q_dtype=QDType(self.config.dtype),
+            q_scope=QScope(self.config.scope),
+            symmetric=self.config.symmetric,
+        )
+        self.w_q_storage = quantize(self.weight.same_like(grouped_w), self.w_q_param)
+        return dequantize(self.w_q_storage, self.w_q_param).value
 
-    def init_weight(self, weight: torch.Tensor | QStorage, bias: Optional[torch.Tensor] = None) -> None:
-        raise NotImplementedError()
+    def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
+        self.weight = weight
+        self.bias = bias
 
     def get_q_storage(self) -> QStorage:
-        pass
+        return self.w_q_storage
 
     def get_q_param(self) -> QParam:
-        pass
+        return self.w_q_param
+
+
+@QABCRegistry.multi_register(
+    dispatch_key=[
+        qir.int8_per_channel_sym_minmax,
+    ],
+    abc_type=AutoWeightQuantizer
+)
+class WeightPerChannelMinmax(AutoWeightQuantizer):
+    def __init__(self, config: QConfig, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        minmax_config_ext = config.ext.pop("minmax_config", {})
+        minmax_config = QObserverConfig.model_validate({
+            "method": "minmax",
+            "scope": QScope.PER_TENSOR,
+            "ext": minmax_config_ext
+        })
+        self.config = config
+        self.minmax_observer = MsMinMaxObserver(minmax_config)
+        self.weight: Optional[QStorage] = None
+        self.bias: Optional[torch.Tensor] = None
+        self.w_q_param: Optional[QParam] = None
+        self.w_q_storage: Optional[QStorage] = None
+
+    def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
+        self.minmax_observer.update(self.weight.value)
+        min_val, max_val = self.minmax_observer.get_min_max()
+        self.w_q_param = calculate_qparam(
+            min_val=min_val,
+            max_val=max_val,
+            q_dtype=QDType(self.config.dtype),
+            q_scope=QScope(self.config.scope),
+            symmetric=self.config.symmetric,
+        )
+        self.w_q_storage = quantize(self.weight, self.w_q_param)
+        return dequantize(self.w_q_storage, self.w_q_param).value
+
+    def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
+        self.weight = weight
+        self.bias = bias
+
+    def get_q_storage(self) -> QStorage:
+        return self.w_q_storage
+
+    def get_q_param(self) -> QParam:
+        return self.w_q_param

@@ -12,14 +12,15 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 from abc import abstractmethod
-from typing import Tuple, Self, Optional, Dict, Any
+from typing import Self, Optional, Dict, Any
 
 import torch
 from pydantic import BaseModel
 from torch import nn
 
-from msmodelslim.core.QAL.qbase import QStorage, QParam
+from msmodelslim.core.QAL.qbase import QStorage, QParam, QScheme, QScope, QDType
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.utils.auto_config import BaseAutoConfig
 
@@ -29,21 +30,24 @@ class QConfig(BaseModel):
     scope: str
     method: str
     symmetric: bool
-    ext: Dict[str, Any]
+    ext: Dict[str, Any] = {}
+
+    def to_scheme(self):
+        return QScheme(QScope(self.scope), QDType(self.dtype), self.symmetric, self.method)
 
 
 class AutoQConfig(BaseAutoConfig):
     type: str
 
 
-@QABCRegistry.register_abc(dispatch_key=Tuple[str, str, str, bool])
+@QABCRegistry.register_abc(dispatch_key=QScheme)
 class AutoActQuantizer(nn.Module):
 
     @classmethod
     def from_config(cls, config: QConfig) -> Self:
         return QABCRegistry.create(
-            abc_name=AutoActQuantizer.__name__,
-            dispatch_key=(config.scope, config.dtype, config.symmetric, config.method),
+            abc_type=AutoActQuantizer,
+            dispatch_key=config.to_scheme(),
             config=config
         )
 
@@ -52,14 +56,14 @@ class AutoActQuantizer(nn.Module):
         pass
 
 
-@QABCRegistry.register_abc(dispatch_key=Tuple[str, str, str, bool])
+@QABCRegistry.register_abc(dispatch_key=QScheme)
 class AutoWeightQuantizer(nn.Module):
 
     @classmethod
     def from_config(cls, config: QConfig) -> Self:
         return QABCRegistry.create(
-            AutoWeightQuantizer.__name__,
-            (config.scope, config.dtype, config.symmetric, config.method),
+            AutoWeightQuantizer,
+            config.to_scheme(),
             config
         )
 
