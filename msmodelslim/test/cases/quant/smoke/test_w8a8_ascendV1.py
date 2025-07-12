@@ -12,79 +12,35 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
 import json
-import os
-import tempfile
 import unittest
 
 import pytest
 import torch
-import torch.nn as nn
-import yaml
 from safetensors import safe_open
 
-from msmodelslim.quant import SessionCfgV2
-from msmodelslim.quant.ir import W8A8StaticFakeQuantLinear
-from msmodelslim.quant.processor import AscendV1Config
-from msmodelslim.quant.session.v2.session import quant_model_v2
+from cases.quant.smoke.test_w8a8_only import TestW8A8Quantization
+
+if __name__ == '__main__':
+    unittest.main()
 
 
 @pytest.mark.smoke
-class TestW8A8AscendV1Quantization(unittest.TestCase):
+class TestW8A8AscendV1Quantization(TestW8A8Quantization):
     """测试W8A8量化功能的单元测试类"""
 
+    def yaml_file_name(self) -> str:
+        return "w8a8_ascendV1.yaml"
+
     def setUp(self):
-        """测试前的准备工作"""
-
-        self.temp_dir = tempfile.mkdtemp()
-        self.temp_dir = os.path.realpath(self.temp_dir)
-        self.assertTrue(os.path.exists(self.temp_dir))
-
-        # 创建一个简单的模型
-        self.model = nn.Sequential(
-            nn.Linear(10, 20, dtype=torch.float32),
-            nn.LayerNorm([20]),
-            nn.Linear(20, 5, dtype=torch.float32)
-        )
-
-        # 创建W8A8量化配置
-        self.yaml_cfg_file = os.path.join(os.path.dirname(__file__), "configs", "w8a8_ascendV1.yaml")
-        self.session_cfg = SessionCfgV2.model_validate(yaml.safe_load(open(self.yaml_cfg_file, "r"))['session_cfg'])
-        self.assertIsInstance(self.session_cfg.processor_groups[1].configs[0], AscendV1Config)
-        ascendV1_saver_cfg = self.session_cfg.processor_groups[1].configs[0]
-        ascendV1_saver_cfg.save_directory = self.temp_dir
-
-        self.calib_data = [
-            torch.ones([10])
-        ]
-
-        for data in self.calib_data:
-            self.model(data)
-
-    def tearDown(self):
-        pass
-        # shutil.rmtree(self.temp_dir)
+        super().setUp()
+        self.setup_ascendv1()
 
     @pytest.mark.smoke
     def test_w8a8_quantization_basic(self):
         """测试基本的W8A8量化功能"""
-        # 记录原始模型的权重
-        original_weights = []
-        for name, module in self.model.named_modules():
-            if isinstance(module, nn.Linear):
-                original_weights.append((name, module.weight.data.clone()))
 
-        # 执行量化
-        quant_model_v2(self.model, self.session_cfg, self.calib_data)
-
-        # 检查伪量化成功部署
-        for name, _ in original_weights:
-            self.assertIsInstance(self.model.get_submodule(name), W8A8StaticFakeQuantLinear)
-
-        # 检查伪量化推理
-        for data in self.calib_data:
-            self.model(data)
+        super().test_w8a8_quantization_basic()
 
         # 验证模型文件是否被保存
         import os
@@ -161,7 +117,3 @@ class TestW8A8AscendV1Quantization(unittest.TestCase):
                 if matched_shape is not None:
                     self.assertEqual(tensor.shape, matched_shape,
                                      f"Tensor {key} has incorrect shape. Expected {matched_shape}, got {tensor.shape}")
-
-
-if __name__ == '__main__':
-    unittest.main()

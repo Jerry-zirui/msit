@@ -14,8 +14,8 @@
 #  limitations under the License.
 
 __all__ = [
-    "LinearQuantProcessor",
     "LinearProcessorConfig",
+    "AscendV1Config",
 ]
 
 from .anti_outlier import *

@@ -13,32 +13,28 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import json
-import os
-import tempfile
 import unittest
 
 import pytest
 import torch
 import torch.nn as nn
-import yaml
-from safetensors import safe_open
 
-from msmodelslim.quant import SessionCfgV2
 from msmodelslim.quant.ir import W8A8DynamicFakeQuantLinear
 from msmodelslim.quant.session.v2.session import quant_model_v2
+from .base import SessionTestCaseBase
 
 
 @pytest.mark.smoke
-class TestW8A8DynamicQuantization(unittest.TestCase):
+class TestW8A8DynamicQuantization(SessionTestCaseBase):
     """测试W8A8动态量化功能的单元测试类"""
+
+    def yaml_file_name(self) -> str:
+        return "w8a8_dynamic_only.yaml"
 
     def setUp(self):
         """测试前的准备工作"""
 
-        self.temp_dir = tempfile.mkdtemp()
-        self.temp_dir = os.path.realpath(self.temp_dir)
-        self.assertTrue(os.path.exists(self.temp_dir))
+        super().setUp()
 
         # 创建一个简单的模型
         self.model = nn.Sequential(
@@ -47,23 +43,12 @@ class TestW8A8DynamicQuantization(unittest.TestCase):
             nn.Linear(20, 5, dtype=torch.float32, bias=True)
         )
 
-        # 创建W8A8动态量化配置
-        self.yaml_cfg_file = os.path.join(os.path.dirname(__file__), "configs", "w8a8_dynamic_only.yaml")
-        self.session_cfg = SessionCfgV2.model_validate(yaml.safe_load(open(self.yaml_cfg_file, "r"))['session_cfg'])
-
         self.calib_data = [
             torch.ones([10])
         ]
 
         for data in self.calib_data:
             self.model(data)
-
-        for data in self.calib_data:
-            self.model(data)
-
-    def tearDown(self):
-        pass
-        # shutil.rmtree(self.temp_dir)
 
     def test_w8a8_dynamic_quantization_basic(self):
         """测试基本的W8A8动态量化功能"""
@@ -83,78 +68,6 @@ class TestW8A8DynamicQuantization(unittest.TestCase):
         # 检查伪量化推理
         for data in self.calib_data:
             self.model(data)
-
-        # 验证模型文件是否被保存
-        import os
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "w8a8_dynamic_model-00001-of-00001.safetensors")))
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "w8a8_dynamic_config.json")))
-
-        # 检查json内容
-        with open(os.path.join(self.temp_dir, "w8a8_dynamic_config.json"), "r") as f:
-            config_data = json.load(f)
-
-        expected_config_data = {
-            "model_quant_type": "W8A8",
-            "0.weight": "W8A8_DYNAMIC",
-            "0.weight_scale": "W8A8_DYNAMIC",
-            "0.weight_offset": "W8A8_DYNAMIC",
-            "0.bias": "W8A8_DYNAMIC",
-            "1.weight": "FLOAT",
-            "1.bias": "FLOAT",
-            "2.weight": "W8A8_DYNAMIC",
-            "2.weight_scale": "W8A8_DYNAMIC",
-            "2.weight_offset": "W8A8_DYNAMIC",
-            "2.bias": "W8A8_DYNAMIC"
-        }
-
-        self.assertEqual(config_data.keys(), expected_config_data.keys())
-
-        for key, value in expected_config_data.items():
-            self.assertEqual(value, config_data[key])
-
-        dtype_check = {
-            "[02].weight": torch.int8,
-            "[02].weight_scale": torch.float32,
-            "[02].weight_offset": torch.float32,
-        }
-
-        shape_check = {
-            "0.weight": (20, 10),
-            "0.weight_scale": (20, 1),
-            "0.weight_offset": (20, 1),
-            "2.weight": (5, 20),
-            "2.weight_scale": (5, 1),
-            "2.weight_offset": (5, 1),
-            "2.bias": (5,)
-        }
-
-        # 检查safetensor中的tensor数据类型
-        with safe_open(os.path.join(self.temp_dir, "w8a8_dynamic_model-00001-of-00001.safetensors"),
-                       framework="pt") as f:
-            for key in f.keys():
-                tensor = f.get_tensor(key)
-                # 根据key的模式匹配对应的dtype
-                matched_dtype = None
-                for pattern, expected_dtype in dtype_check.items():
-                    if key.endswith(pattern.replace("*", "")):
-                        matched_dtype = expected_dtype
-                        break
-
-                if matched_dtype is not None:
-                    self.assertEqual(tensor.dtype, matched_dtype,
-                                     f"Tensor {key} has incorrect dtype. Expected {matched_dtype}, got {tensor.dtype}")
-
-                # 根据key的模式匹配对应的shape
-                matched_shape = None
-                for pattern, expected_shape in shape_check.items():
-                    if key.endswith(pattern.replace("*", "")):
-                        matched_shape = expected_shape
-                        break
-
-                if matched_shape is not None:
-                    self.assertEqual(tensor.shape, matched_shape,
-                                     f"Tensor {key} has incorrect shape. Expected {matched_shape}, got {tensor.shape}")
-
 
 if __name__ == '__main__':
     unittest.main()

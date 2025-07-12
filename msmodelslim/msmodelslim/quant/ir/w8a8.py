@@ -72,7 +72,7 @@ class W8A8StaticFakeQuantLinear(AutoFakeQuantLinear):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x), self.x_q_param)
-        weight_q_dq = dequantize(self.w_q_storage, self.w_q_param)
+        weight_q_dq = dequantize(self.w_q_storage.T, self.w_q_param).T
         return F.linear(x_q_dq.value, weight_q_dq.value, self.bias)
 
 
@@ -109,5 +109,5 @@ class W8A8DynamicFakeQuantLinear(AutoFakeQuantLinear):
         x_token_max = torch.amax(x_reshape, dim=0)
         x_q_param = calculate_qparam(x_token_min, x_token_max, QDType.INT8, QScope.PER_TOKEN, False)
         x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x_reshape), x_q_param)
-        weight_q_dq = dequantize(self.w_q_storage, self.w_q_param)
+        weight_q_dq = dequantize(self.w_q_storage.T, self.w_q_param).T
         return F.linear(x_q_dq.value.reshape(x_shape), weight_q_dq.value, self.bias)

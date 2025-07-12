@@ -186,7 +186,6 @@ class AscendV1Saver(AutoSaverProcessor):
 
     @save_this_rank_only()
     def on_w8a8_static(self, prefix: str, module: qir.W8A8StaticFakeQuantLinear):
-
         with torch.device(module.weight.device):
             input_scale, input_offset = module.input_scale, module.input_offset
             input_scale = input_scale.unsqueeze(0) if input_scale.ndim == 0 else input_scale
@@ -214,7 +213,14 @@ class AscendV1Saver(AutoSaverProcessor):
 
     @save_this_rank_only()
     def on_w8a8_dynamic(self, prefix: str, module: qir.W4A8DynamicFakeQuantLinear):
-        raise NotImplementedError("W8A8DynamicFakeQuantLinear is not supported in ascendV1 format")
+        with torch.device(module.weight.device):
+            weight_scale = module.weight_scale.unsqueeze(-1)
+            weight_offset = module.weight_offset.unsqueeze(-1)
+            self.write_tensor(prefix + ".weight", "W8A8_DYNAMIC", module.weight.to(torch.int8))
+            self.write_tensor(prefix + ".weight_scale", "W8A8_DYNAMIC", weight_scale.to(torch.float32))
+            self.write_tensor(prefix + ".weight_offset", "W8A8_DYNAMIC", weight_offset.to(torch.float32))
+            if module.bias is not None:
+                self.write_tensor(prefix + ".bias", "W8A8_DYNAMIC", module.bias.to(torch.float32))
 
     @save_this_rank_only()
     def on_float_linear(self, prefix: str, module: nn.Linear):

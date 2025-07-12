@@ -1,0 +1,9 @@
+session_cfg:
+  processor_groups:
+    - name: "anti"
+      configs:
+        - type: "smooth_quant"
+          alpha: 0.5
+    - name: "save"
+      configs:
+        - type: "ascendV1_saver"

@@ -24,8 +24,7 @@ from torch import distributed as dist, nn
 
 
 class MinMaxObserverConfig(BaseModel):
-    reshape: Optional[List[int]] = None
-    dim: Optional[Union[int, List[int]]] = None
+    dim: Union[int, List[int]] = []
     keepdim: bool = False
 
 
@@ -41,14 +40,14 @@ class MsMinMaxObserver(nn.Module):
     def update(self, x: torch.Tensor, sync: bool = False, group: Optional[dist.ProcessGroup] = None):
 
         if self.min_val is None:
-            self.min_val = torch.min(x)
+            self.min_val = torch.amin(x, self.config.dim, self.config.keepdim)
         else:
-            self.min_val = torch.min(self.min_val, torch.min(x))
+            self.min_val = torch.min(self.min_val, torch.amin(x, self.config.dim, self.config.keepdim))
 
         if self.max_val is None:
-            self.max_val = torch.max(x)
+            self.max_val = torch.amax(x, self.config.dim, self.config.keepdim)
         else:
-            self.max_val = torch.max(self.max_val, torch.max(x))
+            self.max_val = torch.max(self.max_val, torch.amax(x, self.config.dim, self.config.keepdim))
 
         if sync and group:
             if not dist.is_initialized():

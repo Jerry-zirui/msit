@@ -152,7 +152,7 @@ class WeightPerGroupMinmax(AutoWeightQuantizer):
 class WeightPerChannelMinmax(AutoWeightQuantizer):
     def __init__(self, config: QConfig, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        minmax_config = MinMaxObserverConfig.model_validate({})
+        minmax_config = MinMaxObserverConfig(dim=0, keepdim=False)
         self.config = config
         self.minmax_observer = MsMinMaxObserver(minmax_config)
         self.weight: Optional[QStorage] = None
@@ -161,7 +161,7 @@ class WeightPerChannelMinmax(AutoWeightQuantizer):
         self.w_q_storage: Optional[QStorage] = None
 
     def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
-        self.minmax_observer.update(self.weight.value)
+        self.minmax_observer.update(self.weight.T.value)
         min_val, max_val = self.minmax_observer.get_min_max()
         self.w_q_param = calculate_qparam(
             min_val=min_val,
@@ -170,8 +170,8 @@ class WeightPerChannelMinmax(AutoWeightQuantizer):
             q_scope=QScope(self.config.scope),
             symmetric=self.config.symmetric,
         )
-        self.w_q_storage = quantize(self.weight, self.w_q_param)
-        return dequantize(self.w_q_storage, self.w_q_param).value
+        self.w_q_storage = quantize(self.weight.T, self.w_q_param).T
+        return dequantize(self.w_q_storage.T, self.w_q_param).T.value
 
     def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
         if not isinstance(weight, QStorage):
