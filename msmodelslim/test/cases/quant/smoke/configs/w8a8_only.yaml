@@ -12,19 +12,9 @@ default_w8a8: &default_w8a8
 
 session_cfg:
   processor_groups:
-    - name: "anti"
-      configs:
-        - type: "smooth_quant"
-          alpha: 0.5
-
     - name: "quant"
       configs:
         - type: "linear"
           qconfig: *default_w8a8
           include:
             - "*"
-
-#    - name: "save"
-#      configs:
-#        - type: "mindie"
-#        - type: "vllm"

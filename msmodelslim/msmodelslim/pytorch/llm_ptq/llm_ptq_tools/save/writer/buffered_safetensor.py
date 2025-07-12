@@ -17,7 +17,6 @@ import shutil
 from typing import Dict
 
 import torch
-
 from safetensors.torch import save_file
 
 from ascend_utils.common.security import json_safe_dump, SafeWriteUmask, check_type, get_valid_write_path, \
@@ -73,7 +72,7 @@ class BufferedSafetensorsWriter(BaseWriter):
         index_json_name = os.path.join(self.save_directory, self.save_prefix + '.safetensors.index.json')
         index_json_path = get_valid_write_path(index_json_name, extensions=[".json"])
         json_safe_dump(index_json_dict, index_json_path, indent=2)
-        self.logger.debug(f'Save index json to {index_json_path} successfully')
+        self.logger.debug(f'[Utils] Save index json to {index_json_path} successfully')
 
     def save_one_file(self) -> None:
         # no tensors no saving
@@ -82,7 +81,7 @@ class BufferedSafetensorsWriter(BaseWriter):
 
         # one tensor larger than max size
         if self._wait_save_size > self.max_size:
-            self.logger.warning(f'Tensor is too large with size {self._wait_save_size / ONE_GB_FILE_BYTES}GB, '
+            self.logger.warning(f'[Utils] Tensor is too large with size {self._wait_save_size / ONE_GB_FILE_BYTES}GB, '
                                 f'exceeds file size limit: {self.max_size / ONE_GB_FILE_BYTES}GB')
 
         self._save_count += 1
@@ -90,7 +89,7 @@ class BufferedSafetensorsWriter(BaseWriter):
         full_save_file_name = os.path.join(self.save_directory, save_file_name)
         full_save_file_name = get_valid_write_path(full_save_file_name, extensions=[".safetensors"])
 
-        self.logger.debug(f"Start save {full_save_file_name}")
+        self.logger.debug(f"[Utils] Start save {full_save_file_name}")
         with SafeWriteUmask(umask=0o377):
             save_file(self.wait_save_keys, full_save_file_name)
         self.saved_keys_map.update({key: save_file_name for key in self.wait_save_keys.keys()})
@@ -101,7 +100,7 @@ class BufferedSafetensorsWriter(BaseWriter):
     def _write(self, key: str, value: torch.Tensor) -> None:
         check_type(value, torch.Tensor)
         if value.device.type == 'meta':
-            self.logger.warning(f"Skip meta tensor {key}")
+            self.logger.warning(f"[Utils] Skip meta tensor {key}")
             return
 
         tensor = value.detach().cpu().contiguous()
@@ -114,7 +113,7 @@ class BufferedSafetensorsWriter(BaseWriter):
         self.total_size += tensor_size
         self._wait_save_size += tensor_size
         self.logger.debug(
-            f"Add new tensor {key}, device: {tensor.device}, size: {tensor_size}, total: {self._wait_save_size}")
+            f"[Utils] Add new tensor {key}, device: {tensor.device}, size: {tensor_size}, total: {self._wait_save_size}")
 
     def _close(self) -> None:
         # save last file if needed
@@ -131,7 +130,7 @@ class BufferedSafetensorsWriter(BaseWriter):
             dst_file = os.path.join(self.save_directory, dst_file_name)
             shutil.move(src_file, dst_file)
             self.logger.debug(f"{src_file} -> {dst_file}")
-        self.logger.debug(f'Save .safetensors to {self.save_directory} successfully')
+        self.logger.debug(f'[Utils] Save .safetensors to {self.save_directory} successfully')
 
         self.save_index()
-        self.logger.info(f'Save safetensors files to {self.save_directory} successfully')
+        self.logger.info(f'[Utils] Save safetensors files to {self.save_directory} successfully')

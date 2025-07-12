@@ -22,6 +22,8 @@ from msmodelslim.core.QAL.qregistry import QABCRegistry
 from .auto import AutoFakeQuantLinear
 from .const import int8_per_token_asym_minmax, int4_two_stage_qserve, int4_per_group_sym_minmax, int4_per_group_sym_hqq, \
     int4_per_channel_sym_minmax, int4_per_channel_sym_hqq
+from ...core import calculate_qparam, QDType
+from ...core.QAL.qbase import QScope
 
 
 @QABCRegistry.multi_register(
@@ -53,10 +55,14 @@ class W4A8DynamicFakeQuantLinear(AutoFakeQuantLinear):
         self.bias = nn.Parameter(bias) if bias is not None else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x_q_dq = fake_quantize(x, self.x_q_param)
-        weight_q_dq = dequantize(self.storage, self.w_q_param).value
-        return F.linear(x_q_dq, weight_q_dq, self.bias)
-
+        x_shape = x.shape
+        x_reshape = x.reshape(-1, x_shape[-1])
+        x_token_min = torch.amin(x_reshape, dim=0)
+        x_token_max = torch.amax(x_reshape, dim=0)
+        x_q_param = calculate_qparam(x_token_min, x_token_max, QDType.INT8, QScope.PER_TOKEN, False)
+        x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x), x_q_param)
+        weight_q_dq = dequantize(self.w_q_storage, self.w_q_param)
+        return F.linear(x_q_dq.value, weight_q_dq.value, self.bias)
 
 @QABCRegistry.multi_register(
     dispatch_key=[
@@ -85,6 +91,11 @@ class W4A8DynamicTwoStageQServeFakeQuantLinear(AutoFakeQuantLinear):
         self.bias = nn.Parameter(bias) if bias is not None else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x_q_dq = fake_quantize(x, self.x_q_param)
-        weight_q_dq = dequantize(self.storage, self.w_q_param).value
-        return F.linear(x_q_dq, weight_q_dq, self.bias)
+        x_shape = x.shape
+        x_reshape = x.reshape(-1, x_shape[-1])
+        x_token_min = torch.amin(x_reshape, dim=0)
+        x_token_max = torch.amax(x_reshape, dim=0)
+        x_q_param = calculate_qparam(x_token_min, x_token_max, QDType.INT8, QScope.PER_TOKEN, False)
+        x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x), x_q_param)
+        w_q_dq = dequantize(self.w_q_storage, self.w_q_param)
+        return F.linear(x_q_dq.value, w_q_dq.value, self.bias)

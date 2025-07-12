@@ -55,6 +55,13 @@ class AutoActQuantizer(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         pass
 
+    @abstractmethod
+    def get_q_param(self) -> QParam:
+        """
+        获取量化后的权重
+        """
+        pass
+
 
 @QABCRegistry.register_abc(dispatch_key=QScheme)
 class AutoWeightQuantizer(nn.Module):
@@ -69,7 +76,7 @@ class AutoWeightQuantizer(nn.Module):
 
 
     @abstractmethod
-    def init_weight(self, weight: torch.Tensor | QStorage, bias: Optional[torch.Tensor] = None) -> None:
+    def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
         """
         初始化权重Tensor
 

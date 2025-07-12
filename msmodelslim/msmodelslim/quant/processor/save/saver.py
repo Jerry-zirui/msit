@@ -14,128 +14,88 @@
 #  limitations under the License.
 from abc import abstractmethod
 from collections.abc import Callable
-from typing import Optional, Dict, Type, Any
+from typing import Optional, Dict, Type, Any, Set
 
 import torch.distributed as dist
-from pydantic import BaseModel, Field
 from torch import nn
 
-from msmodelslim import logger
+import msmodelslim.quant.ir as qir
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.llm_ptq_utils import QuantType
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.save.saver.base import BaseSaver
-from msmodelslim.quant.processor.base import AutoSessionProcessor
-from msmodelslim.quant.processor.registry import PROCESSOR_REGISTRY, PROCESSOR_CONFIG_REGISTRY
+from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
 from msmodelslim.utils.dist import DistHelper
-from msmodelslim.utils.registry import Registry
 
 
-@PROCESSOR_CONFIG_REGISTRY.register_by_name("save")
-class SaverProcessorConfig(BaseModel):
-    save_output_path: Optional[str] = None
-    safetensors_name: Optional[str] = Field(default="quant_model_weights.safetensors")
-    json_name: Optional[str] = Field(default="quant_model_description.json")
-    save_type: Optional[str] = Field(default="safe_tensor")
-    part_file_size: Optional[int] = Field(default=4)
-    quant_type: Optional[str] = Field(default="w8a8")
+class AutoSaverProcessor(AutoSessionProcessor):
 
-
-class BaseSaverBackend:
-    def __init__(self, model: nn.Module, save_cfg: SaverProcessorConfig):
-        self.model = model
-        self.save_cfg = save_cfg
-        self.saver = self._create_saver()
-        self.dist_helper = None
-        self.processed_modules = set()
+    def __init__(self, model: nn.Module, config: AutoProcessorConfig, adapter: object, **kwargs: Dict[str, Any]):
+        super().__init__(model)
+        self.dist_helper: Optional[DistHelper] = None
+        self.processed_modules: Set[nn.Module] = set()
         self.process_map: Dict[Type[nn.Module], Callable[[str, nn.Module], None]] = {
-            W8A8LinearFakeQuantizer: self._process_w8a8_linear_fake_quantizer,
-            W8A8DynamicLinearFakeQuantizer: self._process_w8a8_dynamic_linear_fake_quantizer,
+            qir.W8A8StaticFakeQuantLinear: self.on_w8a8_static,
+            qir.W8A8DynamicFakeQuantLinear: self.on_w8a8_dynamic,
+            qir.W4A8DynamicTwoStageQServeFakeQuantLinear: self.on_w4a8_dynamic_two_stage,
+            qir.W4A8DynamicFakeQuantLinear: self.on_w4a8_dynamic,
+            nn.Linear: self.on_float_linear,
+            nn.Module: self.on_float_module,
         }
 
-    def save(self, prefix: str, module: nn.Module):
-
-        shared_modules_slice = set()
-
-        if dist.is_initialized():
-            self.dist_helper = DistHelper(module)
-            shared_modules_slice = self.dist_helper.get_shared_modules_slice(prefix=prefix)
-
-        for name, sub_module in module.named_modules():
-            full_name = f"{prefix}.{name}" if prefix != "" else name
-            self.processed_modules.add(full_name)
-
-            if self.dist_helper is not None:
-                is_local_only = self.dist_helper.is_local_only(full_name)
-                is_in_shared_modules_slice = full_name in shared_modules_slice
-                save_in_this_rank = is_local_only or is_in_shared_modules_slice
-                if not save_in_this_rank:
-                    continue
-
-            if type(sub_module) in self.process_map:
-                self.process_map[type(sub_module)](full_name, sub_module)
-                continue
-
-            self._process_module(full_name, QuantType.FLOAT, sub_module)
-
-        self.processed_modules.add(prefix)
-
-        self.dist_helper = None
-
-    def pre_process(self):
-        self.saver.pre_process()
-
-    def post_process(self):
-
-        if not dist.is_initialized() or (dist.is_initialized() and dist.get_rank() == 0):
-            for name, module in self.model.named_modules():
-                if name not in self.processed_modules:
-                    self._process_module(name, QuantType.FLOAT, module)
-
-        self.saver.post_process()
-
-    @abstractmethod
-    def _create_saver(self) -> BaseSaver:
-        raise NotImplementedError()
-
-    def _process_w8a8_linear_fake_quantizer(self, prefix: str, module: nn.Module):
-        return self._process_module(prefix, QuantType.W8A8, module)
-
-    def _process_w8a8_dynamic_linear_fake_quantizer(self, prefix: str, module: nn.Module):
-        return self._process_module(prefix, QuantType.W8A8_DYNAMIC, module)
-
-    def _process_module(self, prefix: str, quant_type: QuantType, module: nn.Module):
-        for key, param in module.named_parameters(recurse=False):
-            full_name = f"{prefix}.{key}" if prefix != "" else key
-            self.saver.save(full_name, quant_type, param.clone().detach().cpu())
-
-
-SAVER_BACKEND_REGISTRY = Registry[BaseSaverBackend]()
-
-
-@PROCESSOR_REGISTRY.register_by_name("save")
-class SaverProcessor(AutoSessionProcessor):
-
-    def __init__(self, model: nn.Module, cfg: SaverProcessorConfig, **kwargs: Dict[str, Any]):
-        super().__init__(model)
-        self.backend = self.create_backend(model, cfg)
-
     def support_distributed(self) -> bool:
-        return True
+        
+        """
+        是否支持分布式校准模式下保存导出件。
+
+        目前分布式校准仅使用DP模式。
+
+        分布式校准启用后，每个rank都会实例化一个AutoSaverProcessor，每个rank的
+        实例将会收到全量的on_xxx系列调用，子类应当自行筛选属于本rank的内容进行保存。
+        
+        最后，在post_run中，会调用一次merge_ranks方法，用于合并各个rank的导出件。
+        """
+        
+        return False
 
     def is_data_free(self) -> bool:
         return True
 
-    def create_backend(self, model: nn.Module, cfg: SaverProcessorConfig) -> BaseSaverBackend:
-        _ = self
-        return SAVER_BACKEND_REGISTRY.get_by_name('mindie')(model, cfg)
-
     def pre_run(self) -> None:
-        logger.info("Pre run for SaverProcessor")
-        self.backend.pre_process()
+        pass
 
     def post_run(self) -> None:
-        logger.info("Post run for SaverProcessor")
-        self.backend.post_process()
+        if self.support_distributed() and dist.is_initialized():
+            self.merge_ranks()
 
     def postprocess(self, request: BatchProcessRequest) -> None:
-        self.backend.save(request.name, request.module)
+        prefix, module = request.name, request.module
+        for name, sub_module in module.named_modules(memo=self.processed_modules, prefix=prefix):
+            full_name = f"{prefix}.{name}" if prefix != "" else name
+            if type(sub_module) in self.process_map:
+                self.process_map[type(sub_module)](full_name, sub_module)
+                continue
+            self.on_float_module(full_name, sub_module)
+
+    @abstractmethod
+    def merge_ranks(self) -> None:
+
+        """
+        合并各个rank所保存的导出件。
+        """
+        pass
+
+    def on_w8a8_static(self, prefix: str, module: qir.W8A8StaticFakeQuantLinear):
+        raise NotImplementedError(f"You should implement the on_w8a8_static method for {self.__class__.__name__}")
+
+    def on_w8a8_dynamic(self, prefix: str, module: qir.W4A8DynamicFakeQuantLinear):
+        raise NotImplementedError(f"You should implement the on_w8a8_dynamic method for {self.__class__.__name__}")
+
+    def on_w4a8_dynamic_two_stage(self, prefix: str, module: qir.W4A8DynamicTwoStageQServeFakeQuantLinear):
+        raise NotImplementedError(f"You should implement the on_w4a8_qserve method for {self.__class__.__name__}")
+
+    def on_w4a8_dynamic(self, prefix: str, module: qir.W8A8DynamicFakeQuantLinear):
+        raise NotImplementedError(f"You should implement the on_w4a8_dynamic method for {self.__class__.__name__}")
+
+    def on_float_linear(self, prefix: str, module: nn.Linear):
+        raise NotImplementedError(f"You should implement the on_linear method for {self.__class__.__name__}")
+
+    def on_float_module(self, prefix: str, module: nn.Module):
+        raise NotImplementedError(f"You should implement the on_float_module method for {self.__class__.__name__}")

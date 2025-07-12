@@ -21,4 +21,4 @@ class SafetensorsWriter(BaseWriter):
     def _close(self):
         with SafeWriteUmask(umask=0o377):
             save_file(self.safetensors_weight, self.file_path)
-        self.logger.info(f'Save safetensors to {self.file_path} successfully')
+        self.logger.info(f'[Utils] Save safetensors to {self.file_path} successfully')

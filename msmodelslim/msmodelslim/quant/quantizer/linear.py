@@ -12,6 +12,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 from typing import Optional
 
 import torch
@@ -19,7 +20,8 @@ import torch.nn.functional as F
 from pydantic import BaseModel
 from torch import nn
 
-from msmodelslim.core.QAL import QStorage
+from msmodelslim.core import QDType, QStorage
+from msmodelslim.quant.ir import AutoFakeQuantLinear
 from .base import AutoActQuantizer, AutoWeightQuantizer, QConfig
 
 
@@ -42,12 +44,17 @@ class LinearQuantizer(nn.Module):
     def setup(self, linear: nn.Linear):
         self.weight = linear.weight
         self.bias = linear.bias
-        self.weight_quantizer.init_weight(self.weight, self.bias)
+        self.weight_quantizer.init_weight(QStorage(QDType.FLOAT, value=self.weight), self.bias)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.input_quantizer(x)
         weight = self.weight_quantizer(x)
-        return F.linear(x, weight, self.linear.bias)
+        return F.linear(x, weight, self.bias)
 
     def deploy(self):
-        pass
+        return AutoFakeQuantLinear.create(
+            self.input_quantizer.get_q_param(),
+            self.weight_quantizer.get_q_param(),
+            self.weight_quantizer.get_q_storage(),
+            self.bias
+        )

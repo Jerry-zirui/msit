@@ -95,3 +95,7 @@ class QStorage:
 
     def same_like(self, new_val: torch.Tensor):
         return QStorage(dtype=self.dtype, value=new_val, ext=self.ext)
+
+    def to(self, dtype: QDType):
+        self.dtype = dtype
+        return self

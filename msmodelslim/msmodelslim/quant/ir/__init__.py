@@ -14,8 +14,14 @@
 #  limitations under the License.
 
 __all__ = [
+    "AutoFakeQuantLinear",
+    "W8A8StaticFakeQuantLinear",
+    "W8A8DynamicFakeQuantLinear",
+    "W4A8DynamicFakeQuantLinear",
+    "W4A8DynamicTwoStageQServeFakeQuantLinear",
 ]
 
+from .auto import *
 from .const import *
 from .w4a8 import *
 from .w8a8 import *

@@ -18,4 +18,6 @@ __all__ = [
     "LinearProcessorConfig",
 ]
 
+from .anti_outlier import *
 from .quant import *
+from .save import *

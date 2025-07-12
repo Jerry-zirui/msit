@@ -171,8 +171,14 @@ class QFuncRegistry:
         qapi = cls._registered_api[api_name]
 
         if dispatch_key not in qapi.impl_map:
+            logger.error(
+                f"[Core] No implementation found for API {api_name} with dispatch key: {dispatch_key},\n"
+                f"available dispatch keys are:\n"
+                f"%s",
+                "\n".join(f"- {item}" for item in list(qapi.impl_map.keys())))
+            
             raise NotImplementedError(
-                f"No implementation found for function '{api_name}' with dispatch key: {dispatch_key}, available dispatch keys: {list(qapi.impl_map.keys())}")
+                f"No implementation found for function '{api_name}' with dispatch key: {dispatch_key}")
 
         impl_func = qapi.impl_map[dispatch_key]
         return impl_func(*args, **kwargs)
@@ -273,7 +279,7 @@ class QABCRegistry:
 
         if dispatch_key not in abc.impl_map:
             logger.error(
-                f"[Dispatch] No implementation found for ABC {abc_type} with dispatch key: {dispatch_key},\n"
+                f"[Core] No implementation found for ABC {abc_type} with dispatch key: {dispatch_key},\n"
                 f"available dispatch keys are:\n"
                 f"%s",
                 "\n".join(f"- {item}" for item in list(abc.impl_map.keys())))

@@ -16,17 +16,22 @@
 
 
 import copy
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union, List
 
 import torch
-from torch import distributed as dist
+from pydantic import BaseModel
+from torch import distributed as dist, nn
 
-from msmodelslim.quant.observer.base import QObserverConfig, BaseObserver
+
+class MinMaxObserverConfig(BaseModel):
+    reshape: Optional[List[int]] = None
+    dim: Optional[Union[int, List[int]]] = None
+    keepdim: bool = False
 
 
-class MsMinMaxObserver(BaseObserver):
+class MsMinMaxObserver(nn.Module):
 
-    def __init__(self, config: QObserverConfig):
+    def __init__(self, config: MinMaxObserverConfig):
         super().__init__()
         self.config = copy.copy(config)
         self.min_val = None

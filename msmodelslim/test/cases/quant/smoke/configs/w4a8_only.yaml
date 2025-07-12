@@ -1,0 +1,35 @@
+default_qserve_w4a8: &default_qserve_w4a8
+  act:
+    dtype: "int8"
+    scope: "per_token"
+    symmetric: False
+    method: "minmax"
+  weight:
+    dtype: "int4"
+    scope: "per_group"
+    symmetric: True
+    method: "qserve"
+    ext:
+      stage1:
+        dtype: "int8"
+        scope: "per_channel"
+        symmetric: True
+        method: "hqq"
+        ext:
+          channel_dim: -1     # only work with "per_channel" scope, default is -1
+          hqq_config: # only work with "hqq" method
+            aaa: 1
+            bbb: True
+      stage2:
+        method: "minmax"
+        ext:
+          group_size: 256     # only work with "per_group" scope
+
+session_cfg:
+  processor_groups:
+    - name: "quant"
+      configs:
+        - type: "linear"
+          qconfig: *default_qserve_w4a8
+          include:
+            - "*"

@@ -31,7 +31,7 @@ class LinearProcessorConfig(AutoProcessorConfig):
     exclude: List[str] = []
 
 
-@QABCRegistry.register(dispatch_key=(LinearProcessorConfig,), abc_class=AutoSessionProcessor)
+@QABCRegistry.register(dispatch_key=LinearProcessorConfig, abc_class=AutoSessionProcessor)
 class LinearQuantProcessor(AutoSessionProcessor):
     def __init__(
             self,
@@ -46,6 +46,9 @@ class LinearQuantProcessor(AutoSessionProcessor):
 
     def is_data_free(self) -> bool:
         return False
+
+    def support_distributed(self) -> bool:
+        return True
 
     def preprocess(self, request: BatchProcessRequest) -> None:
         self._install_quantizer(request.name, request.module)

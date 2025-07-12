@@ -1,5 +1,5 @@
 #  -*- coding: utf-8 -*-
-#  Copyright (c) 2024-2024 Huawei Technologies Co., Ltd.
+#  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -13,4 +13,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from .mindie import MindIESaverBackend
+import unittest
+
+
+class ConfigBaseSessionTestCase(unittest.TestCase):
+    pass

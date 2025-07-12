@@ -17,15 +17,17 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from msmodelslim.core import QDType, QParam, QStorage, calculate_qparam
 from msmodelslim.core.API import dequantize, fake_quantize
-from msmodelslim.core.QAL import QParam, QStorage
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.quant.ir.auto import AutoFakeQuantLinear
 from .const import (
+    int8_per_token_asym_minmax,
     int8_per_tensor_asym_minmax,
     int8_per_tensor_sym_minmax,
     int8_per_channel_sym_minmax
 )
+from ...core.QAL.qbase import QScope
 
 
 @QABCRegistry.multi_register(
@@ -35,7 +37,18 @@ from .const import (
     ],
     abc_type=AutoFakeQuantLinear
 )
-class W8A8FakeQuantLinear(AutoFakeQuantLinear):
+class W8A8StaticFakeQuantLinear(AutoFakeQuantLinear):
+    """
+    W8A8 静态量化方式的伪量化IR。
+    
+    W8A8 静态量化方式可以用以下参数描述：
+        input_scale: 输入张量的量化参数，类型为torch.Tensor, dtype为torch.float32
+        input_offset: 输入张量的量化参数，类型为torch.Tensor, dtype为torch.int32
+        weight_scale: 权重张量的量化参数，类型为torch.Tensor, dtype为torch.float32
+        weight_offset: 权重张量的量化参数，类型为torch.Tensor, dtype为torch.int32
+        weight: 权重张量，类型为torch.Tensor, dtype为torch.int8
+        bias: 偏置张量，类型为torch.Tensor, dtype为torch.float32
+    """
 
     def __init__(
             self,
@@ -58,6 +71,43 @@ class W8A8FakeQuantLinear(AutoFakeQuantLinear):
         self.bias = nn.Parameter(bias) if bias is not None else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x_q_dq = fake_quantize(x, self.x_q_param)
-        weight_q_dq = dequantize(self.storage, self.w_q_param).value
-        return F.linear(x_q_dq, weight_q_dq, self.bias)
+        x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x), self.x_q_param)
+        weight_q_dq = dequantize(self.w_q_storage, self.w_q_param)
+        return F.linear(x_q_dq.value, weight_q_dq.value, self.bias)
+
+
+@QABCRegistry.multi_register(
+    dispatch_key=[
+        (int8_per_token_asym_minmax, int8_per_channel_sym_minmax),
+    ],
+    abc_type=AutoFakeQuantLinear
+)
+class W8A8DynamicFakeQuantLinear(AutoFakeQuantLinear):
+
+    def __init__(
+            self,
+            x_q_param: QParam,
+            w_q_param: QParam,
+            w_q: QStorage,
+            bias: torch.Tensor
+    ):
+        super().__init__()
+
+        self.x_q_param = x_q_param
+        self.w_q_param = w_q_param
+        self.w_q_storage = w_q
+
+        self.weight_scale = nn.Parameter(w_q_param.ext["scale"])
+        self.weight_offset = nn.Parameter(w_q_param.ext["offset"])
+        self.weight = nn.Parameter(w_q.value)
+        self.bias = nn.Parameter(bias) if bias is not None else None
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x_shape = x.shape
+        x_reshape = x.reshape(-1, x_shape[-1])
+        x_token_min = torch.amin(x_reshape, dim=0)
+        x_token_max = torch.amax(x_reshape, dim=0)
+        x_q_param = calculate_qparam(x_token_min, x_token_max, QDType.INT8, QScope.PER_TOKEN, False)
+        x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x_reshape), x_q_param)
+        weight_q_dq = dequantize(self.w_q_storage, self.w_q_param)
+        return F.linear(x_q_dq.value.reshape(x_shape), weight_q_dq.value, self.bias)

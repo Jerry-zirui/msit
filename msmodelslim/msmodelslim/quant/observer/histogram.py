@@ -18,10 +18,9 @@
 from typing import List, Optional, Tuple
 
 import torch
-from torch import distributed as dist
+from pydantic import BaseModel
+from torch import distributed as dist, nn
 from torch.ao.quantization import HistogramObserver
-
-from msmodelslim.quant.observer.base import QObserverConfig, BaseObserver
 
 
 # this code is modified from torch.ao.quantization.observer.HistogramObserver._upscale_histogram
@@ -83,13 +82,14 @@ def _merge_histogram(
     return new_histogram, new_min_val, new_max_val
 
 
-class HistogramStrategyConfig(QObserverConfig):
+class MSHistogramObserverConfig(BaseModel):
     type: str = "histogram"
 
 
-class MSHistogramObserver(BaseObserver):
+class MSHistogramObserver(nn.Module):
 
-    def __init__(self, config: HistogramStrategyConfig):
+    def __init__(self, config: MSHistogramObserverConfig):
+        super().__init__()
         self.config = config
         self.min_val = torch.tensor(float('-inf'))
         self.max_val = torch.tensor(float('inf'))

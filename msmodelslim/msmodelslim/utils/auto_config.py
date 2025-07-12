@@ -12,11 +12,14 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 import json
 from typing import Type, Dict, TypeVar, ClassVar, Any, Generic, Optional, Union
 
 from pydantic import BaseModel, ConfigDict
 from pydantic_core import PydanticCustomError
+
+from msmodelslim import logger
 
 T = TypeVar('T', bound='BaseModel')
 
@@ -33,7 +36,7 @@ class BaseAutoConfig(BaseModel, Generic[T]):
 
         if BaseAutoConfig in cls.__bases__:
             cls._registry: Dict[str, Type[T]] = {}
-            print(f"Create registry for {cls.__name__}")
+            logger.info(f"[Utils] Create registry for {cls.__name__}")
             return super().__pydantic_init_subclass__(**kwargs)
 
         cls._registry[cls.model_fields['type'].default] = cls

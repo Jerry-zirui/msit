@@ -26,7 +26,7 @@ class AutoProcessorConfig(BaseAutoConfig):
     type: str
 
 
-@QABCRegistry.register_abc(dispatch_key=[Type[AutoProcessorConfig]])
+@QABCRegistry.register_abc(dispatch_key=Type[AutoProcessorConfig])
 class AutoSessionProcessor(BaseProcessor):
     """
     会话基础处理器。
@@ -36,7 +36,7 @@ class AutoSessionProcessor(BaseProcessor):
     def from_config(cls, model: nn.Module, config: AutoProcessorConfig, adapter: object, *args, **kwargs):
         return QABCRegistry.create(
             AutoSessionProcessor,
-            (type(config),),
+            type(config),
             *(model, config, adapter, *args),
             **kwargs,
         )

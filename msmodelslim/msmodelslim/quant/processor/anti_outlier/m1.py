@@ -52,7 +52,7 @@ class M1ProcessorConfig(AutoProcessorConfig):
     alpha: float = 0.5
 
 
-@QABCRegistry.register(dispatch_key=(M1ProcessorConfig,), abc_class=AutoSessionProcessor)
+@QABCRegistry.register(dispatch_key=M1ProcessorConfig, abc_class=AutoSessionProcessor)
 class M1Processor(BaseSmoothProcessor):
 
     def __init__(self, model: nn.Module, config: M1ProcessorConfig, adapter: object, **kwargs):
