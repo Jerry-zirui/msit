@@ -14,6 +14,8 @@
 # limitations under the License.
 
 import os
+import argparse
+from textwrap import dedent
 
 from msguard import Rule
 
@@ -56,6 +58,7 @@ def precheck_handler(args):
         default_errors.update(DefaultChecker.check())
  
         if args.hardware:
+            args.threshold /= 100
             default_errors.update(StressCollector(args.threshold).check())
 
         DefaultReporter().report(default_errors)
@@ -65,45 +68,110 @@ def precheck_handler(args):
 
 
 def setup_precheck_parser(subparsers):
-    cmd_name = "precheck"
     precheck_parser = subparsers.add_parser(
-        cmd_name,
-        usage=f"msprechecker {cmd_name} OPTIONS...",
-        description="Dump the current context for later comparison",
-        epilog="Example: "
-        f"msprechecker {cmd_name} --user-config-path user_config.json"
-        " --mindie-env-path mindie_env.json"
-        " --rank-table hccl_2s_16p.json"
-        " --weight-dir ./DeepSeek --output-path out.json",
-        help="Run comprehensive precheck validations",
+        'precheck',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=dedent('''\
+            PRECHECK - Run a seires of validations and checks for different PD deployment.
+
+            Mix Mode (default):
+              - Validate environment, system, and HCCL settings.
+              - Generate 'msprechecker_env.sh' if environment issues found.
+
+            Disaggregation Mode:
+              - Validate only user_config.json and mindie_env.json.
+              - Skip environment/system/HCCL checks.
+        '''),
+        usage='msprechecker precheck [OPTIONS]',
+        epilog=dedent('''\
+            Examples:
+              msprechecker precheck --rank-table hccl_8s_64p.json --weight-dir ./Llama3-70B                   # Full validation (default)
+              msprechecker precheck --user-config-path /config/user.json --mindie-env-path /env/mindie.json   # Disaggregation mode
+              msprechecker precheck --save-env-path /tmp/repair_env.sh                                        # Custom repair script location
+        '''),
+        help="Run comprehensive system validation for different PD deployment scenarios"
     )
 
-    env_group = precheck_parser.add_argument_group("Env Options")
-    env_group.add_argument("--save-env-path")
-    env_group.add_argument("--filter", action="store_true")
+    env_group = precheck_parser.add_argument_group("Environment Options")
+    env_group.add_argument(
+        "--save-env-path",
+        metavar="",
+        default="./msprechecker_env.sh",
+        help="Specify a custom file path for the generated environment repair script. Default: './msprechecker_env.sh'"
+    )
+    env_group.add_argument(
+        "--filter",
+        action="store_true",
+        default=True,
+        help="Filter and collect only Ascend-related environment variables. Default: True."
+    )
 
     pd_disagg_group = precheck_parser.add_argument_group("PD Disaggregation Options")
-    pd_disagg_group.add_argument("--user-config-path")
-    pd_disagg_group.add_argument("--mindie-env-path")
+    pd_disagg_group.add_argument(
+        "--user-config-path",
+        metavar="",
+        help="Path to the 'user_config.json' file for Kubernetes-based deployments."
+    )
+    pd_disagg_group.add_argument(
+        "--mindie-env-path",
+        metavar="",
+        help="Path to the 'mindie_env.json' file for Kubernetes-based deployments."
+    )
 
-    pd_mix_group = precheck_parser.add_argument_group("PD Mix Options")
-    pd_mix_group.add_argument("--mies-config-path")
+    pd_mix_group = precheck_parser.add_argument_group("PD Mixed Mode Options")
+    pd_mix_group.add_argument(
+        "--mies-config-path",
+        metavar="",
+        help="Path to the 'config.json' file for daemon-based deployments."
+    )
 
     network_group = precheck_parser.add_argument_group("Network Options")
-    network_group.add_argument("--rank-table-path")
+    network_group.add_argument(
+        "--rank-table-path",
+        metavar="",
+        help="Path to the rank table file. Supports both A2 and A3 formats."
+    )
 
     model_group = precheck_parser.add_argument_group("Model Options")
-    model_group.add_argument("--weight-dir")
-    model_group.add_argument("--block-num")
+    model_group.add_argument(
+        "--weight-dir",
+        metavar="",
+        help="Directory path containing model weights."
+    )
+    model_group.add_argument(
+        "--block-num",
+        metavar="",
+        help="Specify the number of blocks for model partitioning."
+    )
 
     stress_test_group = precheck_parser.add_argument_group("Stress Test Options")
-    stress_test_group.add_argument("--hardware", action="store_true", default=False)
-    stress_test_group.add_argument("--threshold", type=float, default=0.2)
+    stress_test_group.add_argument(
+        "--hardware",
+        action="store_true",
+        default=False,
+        help="Enable hardware stress testing. Default: False."
+    )
+    stress_test_group.add_argument(
+        "--threshold",
+        type=int,
+        choices=range(0, 101),
+        default=20,
+        metavar="0-100",
+        help="Set the failure threshold percentage (0-100). Default: 20."
+    )
 
-    custom_group = precheck_parser.add_argument_group("Custom Options")
-    custom_group.add_argument("--custom-config-path")
-    custom_group.add_argument("--severity-level", default="low", help="Report only issues of a given severity level or higher.")
-    
+    custom_group = precheck_parser.add_argument_group("Custom Validation Options")
+    custom_group.add_argument(
+        "--custom-config-path",
+        metavar="",
+        help="Path to a custom validation rules configuration file."
+    )
+    custom_group.add_argument(
+        "--severity-level",
+        metavar="",
+        default="low",
+        help="Report only issues with the specified severity level or higher. Default: low."
+    )
     precheck_parser.set_defaults(func=precheck_handler)
 
     return precheck_parser

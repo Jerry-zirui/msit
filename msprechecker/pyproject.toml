@@ -29,7 +29,7 @@ dependencies = [
 requires-python = ">=3.7"
 
 [project.scripts]
-msprechecker = "msprechecker_demo.cli:main"
+msprechecker = "msprechecker.cli:main"
 
 [project.urls]
 source = "https://gitee.com/ascend/msit/tree/master/msprechecker"
