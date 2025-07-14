@@ -9,8 +9,8 @@ from diffusers import StableDiffusion3Pipeline
 from torch import nn
 from tqdm import tqdm
 
-from ascend_utils.common.security.pytorch import safe_torch_load
-from ascend_utils.common.security import get_valid_read_path, get_write_directory
+from example.common.security.pytorch import safe_torch_load
+from example.common.security.path import get_valid_read_path, get_write_directory
 from msmodelslim.quant import quant_model, SessionConfig
 from msmodelslim.quant import W8A8ProcessorConfig, W8A8QuantConfig, SaveProcessorConfig
 
@@ -62,7 +62,7 @@ def inference(args):
     model.eval()
 
     def inference_func(save_path, desc=''):
-        os.makedirs(save_path, exist_ok=True)
+        save_path = get_write_directory(save_path)
 
         prompts = load_prompt(args.prompt_path)
         for cnt, prompt in enumerate(tqdm(prompts, desc=desc)):

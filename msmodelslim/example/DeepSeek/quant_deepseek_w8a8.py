@@ -11,17 +11,18 @@ import torch_npu
 
 from tqdm import tqdm
 
-from convert_fp8_to_bf16 import auto_convert_model_fp8_to_bf16, OpsType
-from add_safetensors import add_safetensors
-from mtp_quant_module import warp_mtp_model, post_process_mtp_quant
-
-
 current_directory = os.path.dirname(os.path.abspath(__file__))
 parent_directory = os.path.abspath(os.path.join(current_directory, '..', ".."))
 sys.path.append(parent_directory)
 
-from ascend_utils.common.security import get_valid_read_path, get_write_directory, check_number
-from ascend_utils.common.security import json_safe_load, json_safe_dump, get_valid_write_path
+
+from convert_fp8_to_bf16 import auto_convert_model_fp8_to_bf16, OpsType
+from add_safetensors import add_safetensors
+from mtp_quant_module import warp_mtp_model, post_process_mtp_quant
+
+from example.common.security.path import get_valid_read_path, get_write_directory
+from example.common.security.path import json_safe_load, json_safe_dump, get_valid_write_path
+from example.common.security.type import check_number
 from example.common.utils import SafeGenerator
 from msmodelslim.tools.copy_config_files import copy_config_files, modify_config_json, modify_vllm_config_json
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlierConfig, AntiOutlier
@@ -49,6 +50,7 @@ def parse_args():
     parser.add_argument('--quant_mtp', type=str, choices=['mix', 'float', 'none'], default='none', \
                             help="Quantization mode: 'mix(w8a8 mix quant)' , or \
                             'float(save float mtp weight)' (default: %(default)s)")
+    parser.add_argument('--anti_method', type=str, choices=['m4', 'm6'], default='m4')
     return parser.parse_args()
 
 
@@ -216,7 +218,7 @@ def main():
         with torch.no_grad():
             anti_config = AntiOutlierConfig(w_bit=8,
                                             a_bit=8,
-                                            anti_method='m4',
+                                            anti_method=args.anti_method,
                                             dev_type='npu',
                                             dev_id=model.device.index)
             anti_outlier = AntiOutlier(model, calib_data=anti_dataset, cfg=anti_config)
@@ -239,6 +241,7 @@ def main():
                 disable_names.append("model.layers." + str(ids) + ".self_attn")
     if args.quant_mtp == "mix":
         disable_names.append("lm_head")
+        disable_names.append("mtp_decoder.self_attn.kv_b_proj")
 
     quant_config = QuantConfig(
         a_bit=8,
@@ -276,8 +279,6 @@ def main():
     # 适配mindie删除description里的module字段
     if args.mindie_format:
         remove_module_entries(save_path)
-    if args.quant_mtp == "mix":
-        post_process_mtp_quant(save_path)
     
     custom_hook_instance = create_custom_hook(args.quant_mtp, args.mindie_format, args.fa_quant)
     custom_hooks = {
@@ -291,6 +292,8 @@ def main():
     if args.quant_mtp == "float":
         add_safetensors(org_paths=model_path, target_dir=save_path, safetensors_prefix="mtp_float",
                         max_file_size_gb=5, prefix="model.layers.61.")
+    if args.quant_mtp == "mix":
+        post_process_mtp_quant(save_path)
     pbar.update(1)
 
 

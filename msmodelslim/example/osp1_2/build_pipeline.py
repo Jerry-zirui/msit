@@ -20,7 +20,7 @@ from opensora.npu_config import npu_config
 from opensora.acceleration.parallel_states import initialize_sequence_parallel_state, get_sequence_parallel_state
 from opensora.sample.pipeline_opensora_sp import OpenSoraPipeline
 
-from ascend_utils.common.security.path import get_valid_read_path, get_write_directory
+from example.common.security.path import get_valid_read_path, get_write_directory
 from example.osp1_2.model.model_open_sora_plan1_2_sp import OpenSoraPipelineV1x2
 from msmodelslim.tools.logger import logger
 
@@ -67,7 +67,7 @@ def get_args():
 
 def build_pipeline(args):
     def load_t2v_checkpoint(model_path):
-        logger.info('load_t2v_checkpoint, %s', str(model_path))
+        logger.info('load_t2v_checkpoint, %r', model_path)
         if args.model_type == 'dit':
             transformer_model = OpenSoraT2V.from_pretrained(model_path, 
                                                             local_files_only=True, 

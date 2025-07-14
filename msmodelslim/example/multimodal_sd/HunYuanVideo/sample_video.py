@@ -19,8 +19,8 @@ from hyvideo.config import (
 from hyvideo.inference import HunyuanVideoSampler
 from mindiesd import CacheConfig, CacheAgent
 
-from ascend_utils.common.security.pytorch import safe_torch_load
-from ascend_utils.common.security import get_write_directory, get_valid_read_path
+from example.common.security.pytorch import safe_torch_load
+from example.common.security.path import get_write_directory, get_valid_read_path
 from msmodelslim.quant import quant_model, SessionConfig, FA3ProcessorConfig, W8A8DynamicQuantConfig, \
     W8A8DynamicProcessorConfig, M3ProcessorConfig, M4ProcessorConfig, M6ProcessorConfig, M6Config
 from msmodelslim.quant import W8A8TimeStepProcessorConfig, W8A8TimeStepQuantConfig, \
@@ -69,9 +69,7 @@ def main():
 
     # Create save folder to save the samples
     save_path = args.save_path if args.save_path_suffix == "" else f'{args.save_path}_{args.save_path_suffix}'
-    if not os.path.exists(args.save_path):
-        os.makedirs(save_path, exist_ok=True)
-
+    save_path = get_write_directory(save_path)
     # Load models
     hunyuan_video_sampler = HunyuanVideoSampler.from_pretrained(models_root_path, args=args)
     transformer = hunyuan_video_sampler.pipeline.transformer
@@ -193,7 +191,7 @@ def main():
                     sample = samples[i].unsqueeze(0)
                     video_path = f"{save_path}/sample_{idx}.mp4"
                     save_videos_grid(sample, video_path, fps=24)
-                    logger.info(f'Sample save to: {video_path}')
+                    logger.info('Sample save to: %r', video_path)
 
     # quantization
     if args.do_quant:
