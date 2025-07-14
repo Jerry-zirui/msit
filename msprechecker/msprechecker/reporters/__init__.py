@@ -14,10 +14,16 @@
 # limitations under the License.
 
 
-__all__ = ['FlatReporter', 'JsonReporter']
+__all__ = [
+    'FlatReporter',
+    'JsonReporter',
+    'ConfigReporter',
+    'DefaultReporter'
+]
 
 
 from .flat import FlatReporter
 from .tree import JsonReporter
 from .config import ConfigReporter
 from .default import DefaultReporter
+from .banner import BannerReporter

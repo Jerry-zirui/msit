@@ -17,7 +17,7 @@ import os
 import argparse
 from textwrap import dedent
 
-from msguard import Rule
+from msguard import Rule, where, Path
 
 from ..checkers import (
     DefaultChecker,
@@ -29,26 +29,32 @@ from ..reporters import ConfigReporter, DefaultReporter
 
 def precheck_handler(args):
     args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
+    check_rule = where(
+        args.unsafe_mode,
+        Path.exists() & Path.is_file(),
+        Rule.input_file_read,
+        description="run msprechecker in unsafe mode"
+    )
 
     skip_default_checker = args.mindie_env_path or args.user_config_path
 
     config_errors = {}
-    if Rule.input_file_read.is_satisfied_by(args.rank_table_path):
+    if check_rule.is_satisfied_by(args.rank_table_path):
         rank_table_checker = RankTableChecker(rank_table_path=args.rank_table_path)
         rank_table_errors = rank_table_checker.check()
         config_errors['rank_table'] = (rank_table_errors, rank_table_checker.traverser)
 
-    if Rule.input_file_read.is_satisfied_by(args.user_config_path):
+    if check_rule.is_satisfied_by(args.user_config_path):
         user_config_checker = UserConfigChecker(user_config_path=args.user_config_path)
         user_config_errors = user_config_checker.check()
         config_errors['user_config'] = (user_config_errors, user_config_checker.traverser)
 
-    if Rule.input_file_read.is_satisfied_by(args.mindie_env_path):
+    if check_rule.is_satisfied_by(args.mindie_env_path):
         mindie_env_checker = MindIEEnvChecker(mindie_env_path=args.mindie_env_path)
         mindie_env_errors = mindie_env_checker.check()
         config_errors['mindie_env'] = (mindie_env_errors, mindie_env_checker.traverser)
     
-    if Rule.input_file_read.is_satisfied_by(args.model_config_path):
+    if check_rule.is_satisfied_by(args.model_config_path):
         model_config_checker = ModelConfigChecker(model_config_path=args.model_config_path)
         model_config_errors = model_config_checker.check()
         config_errors['model_config'] = (model_config_errors, model_config_checker.traverser)
@@ -171,6 +177,11 @@ def setup_precheck_parser(subparsers):
         metavar="",
         default="low",
         help="Report only issues with the specified severity level or higher. Default: low."
+    )
+    custom_group.add_argument(
+        "--unsafe-mode",
+        action="store_true",
+        help="disable seom security validations (NOT recommended for production use). Default: False"
     )
     precheck_parser.set_defaults(func=precheck_handler)
 

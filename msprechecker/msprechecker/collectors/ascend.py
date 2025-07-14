@@ -47,7 +47,7 @@ class AscendCollector(BaseCollector):
     def _collect_driver(cls):
         version_str = None
         try:
-            with open(cls.ASCEND_DRIVER_VERSION_FILE) as f:
+            with open_s(cls.ASCEND_DRIVER_VERSION_FILE) as f:
                 for line in f:
                     if line.startswith('Version='):
                         version_str = line.split('=', 1)[1].strip()

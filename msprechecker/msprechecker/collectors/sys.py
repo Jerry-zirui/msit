@@ -56,6 +56,7 @@ class VirtualMachineCollector(BaseCollector):
 
     def collect(self):
         info = {"virtual_machine": False}
+        breakpoint()
         try:
             with open_s(self.CPU_INFO_PATH) as f:
                 for line in f:
