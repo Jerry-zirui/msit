@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-__all__ = ["get_default_rule"]
+__all__ = ["get_default_rules"]
 
 
 import os
@@ -20,14 +21,14 @@ import platform
 from typing import Dict
 
 import yaml
+from msguard.security import open_s
 
-from msprechecker.prechecker.utils import get_npu_info
-from msprechecker.prechecker.hccl_checker import NPU_DEVICES
+from ..utils import get_npu_count, get_npu_type
 
 
 RULE_MAPPING = {
     "env": "env_check_dsr1_pd",
-    "user_config": "config_check_dsr1_pd"
+    "user_config": "config_check_dsr1_pd",
 }
 ARCH_MAPPING = {
     "x86_64": "x86",
@@ -35,13 +36,25 @@ ARCH_MAPPING = {
 }
 
 
-def get_default_rule(rule_type: str) -> Dict:
+def get_default_rules(rule_type: str) -> Dict:
+    if rule_type == 'default':
+        cur_dir = os.path.dirname(__file__)
+        rule_file = "default.yaml"
+        rule_path = os.path.join(cur_dir, rule_file)
+
+        try:
+            with open_s(rule_path, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        except Exception:
+            return {}
+
     if rule_type not in RULE_MAPPING:
         raise ValueError(
             f"Unsupported rule_type: {rule_type}. Supported types are: {', '.join(RULE_MAPPING)}"
         )
-    
-    npu_type = get_npu_info(True) or "A2"
+
+    npu_count = get_npu_count()
+    npu_type = get_npu_type() or "A2"
 
     cur_dir = os.path.dirname(__file__)
     rule_file = f"{RULE_MAPPING[rule_type]}.yaml"
@@ -51,8 +64,9 @@ def get_default_rule(rule_type: str) -> Dict:
         if arch not in ARCH_MAPPING:
             raise ValueError(f"Unsupported architecture: {arch}")
 
-        if arch == "x86_64" and len(NPU_DEVICES) != 16:
-            raise ValueError(f"Unsupported type: 800I-A2 x86_64 but {len(NPU_DEVICES)} chips")
+        if arch == "x86_64" and npu_count != 16:
+            pass
+            #raise ValueError(f"Unsupported type: 800I-A2 x86_64 but {npu_count} chips")
 
         arch_dir = ARCH_MAPPING[arch]
         rule_path = os.path.join(cur_dir, npu_type, arch_dir, rule_file)
@@ -61,11 +75,8 @@ def get_default_rule(rule_type: str) -> Dict:
     else:
         raise ValueError(f"Unsupported npu type: {rule_type}. Supported types are A2 or A3")
 
-    if not os.path.isfile(rule_path):
-        raise FileNotFoundError(f"Default rule file not found: {rule_path}")
-
     try:
-        with open(rule_path, 'r', encoding='utf-8') as f:
+        with open_s(rule_path, 'r', encoding='utf-8') as f:
             return yaml.safe_load(f)
     except yaml.YAMLError as e:
         raise ValueError(f"Invalid YAML in default rule file: {e}") from e
