@@ -36,7 +36,6 @@ class StateParam:
     start_num_lines: int = 8000  # 第一次读取数据全量训练的行数
     read_num_lines: int = 1000  # 读取数据的时候，一次读取的数据行数，默认1000行
     predict_field: str = "model_execute_time"
-    ohe_path: Path = field(init=False)
     state_type: StateType = StateType.DEFAULT
     plot_velocity_std: bool = True
     plot_predict_std: bool = True

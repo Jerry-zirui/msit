@@ -17,8 +17,9 @@ import shlex
 from pathlib import Path
 from typing import Optional, List, Tuple
 
+import pandas as pd
 from loguru import logger
-
+from msserviceprofiler.msguard.security import open_s, sanitize_csv_value
 from msserviceprofiler.modelevalstate.config.config import (
     BenchMarkConfig,
     DataStorageConfig,
@@ -26,7 +27,7 @@ from msserviceprofiler.modelevalstate.config.config import (
     PerformanceIndex,
     OptimizerConfigField
 )
-from msserviceprofiler.msguard.security.io import read_csv_s
+from msserviceprofiler.modelevalstate.common import read_csv_s
 
 
 class DataStorage:
@@ -53,7 +54,6 @@ class DataStorage:
 
     def save(self, performance_index: PerformanceIndex, params: Tuple[OptimizerConfigField],
              bench_mark_config: BenchMarkConfig, **kwargs):
-        from msserviceprofiler.msguard.security import open_s, sanitize_csv_value
         logger.info("Save result with DataStorage.")
         _column = []
         _value = []

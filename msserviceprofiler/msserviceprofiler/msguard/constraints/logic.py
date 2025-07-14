@@ -16,6 +16,7 @@
 import inspect
 
 from .base import BaseConstraint
+from ..utils.constants import TYPE_ERROR_MSG
 
 
 class FunctionConstraint(BaseConstraint):
@@ -30,11 +31,13 @@ class FunctionConstraint(BaseConstraint):
         self.func = func
         self.description = description or func.__name__
 
-    def _is_satisfied_by(self, path):
-        result = self.func(path)
+    def _is_satisfied_by(self, val):
+        result = self.func(val)
 
         if not isinstance(result, bool):
-            raise TypeError("The function must return a boolean value.")
+            raise TypeError(
+                TYPE_ERROR_MSG.format('result', 'bool', type(result).__name__)
+            )
         return result
 
 
@@ -46,8 +49,8 @@ class AndConstraint(BaseConstraint):
     def __str__(self):
         return "\nand ".join(f"{c}" for c in self.constraints)
 
-    def _is_satisfied_by(self, path):
-        return all(c.is_satisfied_by(path) for c in self.constraints)
+    def _is_satisfied_by(self, val):
+        return all(c.is_satisfied_by(val) for c in self.constraints)
 
 
 class OrConstraint(BaseConstraint):
@@ -58,8 +61,8 @@ class OrConstraint(BaseConstraint):
     def __str__(self):
         return "\nor ".join(f"{c}" for c in self.constraints)
 
-    def _is_satisfied_by(self, path):
-        return any(c.is_satisfied_by(path) for c in self.constraints)
+    def _is_satisfied_by(self, val):
+        return any(c.is_satisfied_by(val) for c in self.constraints)
     
     
 class NotConstraint(BaseConstraint):
@@ -68,8 +71,8 @@ class NotConstraint(BaseConstraint):
         self.constraint = constraint
         self.description = f"not {self.constraint.description}"
 
-    def _is_satisfied_by(self, path):
-        return not self.constraint.is_satisfied_by(path)
+    def _is_satisfied_by(self, val):
+        return not self.constraint.is_satisfied_by(val)
 
 
 class IfElseConstraint(BaseConstraint):
@@ -82,7 +85,9 @@ class IfElseConstraint(BaseConstraint):
         elif isinstance(condition, BaseConstraint):
             self.condition = condition
         else:
-            raise TypeError(f"'condition' must be bool or BaseConstraint. Got {type(condition).__name__} instead")
+            raise TypeError(
+                TYPE_ERROR_MSG.format('condition', 'bool or BaseConstraint', type(condition).__name__)
+            )
 
         self.if_constraint = if_constraint
         self.else_constraint = else_constraint
@@ -91,9 +96,9 @@ class IfElseConstraint(BaseConstraint):
     def __str__(self):
         return f"{self.if_constraint if self.condition_res else self.else_constraint}"
 
-    def _is_satisfied_by(self, path):
-        if self.condition.is_satisfied_by(path):
+    def _is_satisfied_by(self, val):
+        if self.condition.is_satisfied_by(val):
             self.condition_res = True
-            return self.if_constraint.is_satisfied_by(path)
+            return self.if_constraint.is_satisfied_by(val)
         else:
-            return self.else_constraint.is_satisfied_by(path)
+            return self.else_constraint.is_satisfied_by(val)

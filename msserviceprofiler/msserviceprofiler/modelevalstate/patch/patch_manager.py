@@ -20,15 +20,16 @@ from pathlib import Path
 
 from loguru import logger
 from packaging import version
-from msserviceprofiler.msguard.constraints.rule import validate_params, Rule
+from msserviceprofiler.msguard import validate_params, Rule
+from msserviceprofiler.msguard.security import open_s
 
 _patch_dir = Path(__file__).absolute().expanduser().parent.resolve()
 
 
 def check_flag(target_file, patch_file):
-    with open(target_file, "r", encoding="utf-8") as f:
+    with open_s(target_file, "r", encoding="utf-8") as f:
         data = f.readlines()
-    with open(patch_file, "r", encoding="utf-8") as f:
+    with open_s(patch_file, "r", encoding="utf-8") as f:
         patch_data = f.readlines()
     i = 0
     diff_flag = True
@@ -46,9 +47,9 @@ def check_flag(target_file, patch_file):
             diff_flag = True
     return diff_flag
  
-
+ 
 @validate_params({'patch_file': Rule.input_file_read})
-@validate_params({'target_file': Rule.output_path_write}) 
+@validate_params({'target_file': Rule.output_path_write})
 def add_patch(target_file, patch_file):
     flags = os.O_WRONLY | os.O_CREAT
     modes = stat.S_IWUSR | stat.S_IRUSR

@@ -24,9 +24,9 @@ from typing import Dict, List, Tuple, Any
 
 import pandas as pd
 from loguru import logger
-from msserviceprofiler.msguard.security.io import read_csv_s
 from msserviceprofiler.msguard.security import open_s
-from msserviceprofiler.msguard.constraints.rule import Rule
+from msserviceprofiler.msguard import Rule
+from msserviceprofiler.modelevalstate.common import read_csv_s
 
 
 def fetch_rids_from_db(db_path):
@@ -358,7 +358,7 @@ def save_processed_data_to_csv_vllm(
         os.makedirs(parrent_path, exist_ok=True)
         file_path = os.path.join(parrent_path, 'feature.csv')
 
-        with open(file_path, 'w', newline='', encoding='utf-8') as csvfile:
+        with open_s(file_path, 'w', newline='', encoding='utf-8') as csvfile:
             write_csv_header(csvfile)
             an_data = ExecutionDataVllm(exec_data, batch_data, processed_data.req_df, processed_data.rids_ori, 
                                     processed_data.kvcache_df)
@@ -380,7 +380,7 @@ def save_processed_data_to_csv_mindie(
         os.makedirs(parrent_path, exist_ok=True)
         file_path = os.path.join(parrent_path, 'feature.csv')
 
-        with open(file_path, 'w', newline='', encoding='utf-8') as csvfile:
+        with open_s(file_path, 'w', newline='', encoding='utf-8') as csvfile:
             write_csv_header(csvfile)
             an_data = ExecutionDataMindie(exec_data, batch_data, processed_data.req_df, processed_data.rids_ori, 
                                     processed_data.index_dict, processed_data.batch_id_block_sum)
@@ -440,7 +440,6 @@ def source_to_model(input_path: str, model_type: str):
 def req_decodetimes(input_path, output_path):
     csv_file = os.path.join(input_path, f'request.csv')
     json_file = os.path.join(output_path, f'req_id_and_decode_num.json')
-
     # 初始化一个空字典来存储数据
     data = {}
 
