@@ -560,14 +560,32 @@ def get_batch_concat_df(filter_df, framework_df, cacl_num, rid, name):
     return concat_df
 
 
+def get_batch_size_recommend(framework_df, name):
+    batch_df = framework_df[(framework_df['name'] == 'batchFrameworkProcessing') &
+                            (framework_df['batch_type'] == name)]
+    if batch_df.empty:
+        return [-1]
+    batch_size = batch_df['batch_size'].unique()
+    if len(batch_size) == 0:
+        logger.warning(f"{name}: The batch_size is empty")
+        return [-1]
+    return batch_size
+
+
 def process_exporter(framework_df, batch_size, batch_num, rid, name):
     # 划分组
     result_df = get_groups(framework_df, batch_size, rid, name)
     len_result_df = len(result_df)
 
-    if len(result_df) == 0:
-        logger.warning('%s: no batchFrameworkProcessing with batch_size %d' % (name, batch_size))
-        logger.warning('%s: no batchFrameworkProcessing with rid %r' % (name, rid))
+    if len_result_df == 0:
+        size_recommend = get_batch_size_recommend(framework_df, name)
+        logger.warning("%s: no batchFrameworkProcessing with batch_size %d" % (name, batch_size))
+        if size_recommend[0] == -1:
+            logger.warning("no %s data, please check." % name)
+        else:
+            logger.warning("%s: recommend batch_size from data %s" % (name, ', '.join(map(str, size_recommend))))
+
+        logger.warning("%s: no batchFrameworkProcessing with rid %r" % (name, rid))
         return pd.DataFrame()
     
     cacl_num = len_result_df if len_result_df <= batch_num else batch_num
