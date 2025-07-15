@@ -67,17 +67,22 @@ def arg_parse(subparsers):
         default='info',
         choices=['debug', 'info', 'warning', 'error', 'fatal', 'critical'],
         help='Log level to print')
-    parser.add_argument('--prefill-batch-size', type=int, default=0, help='Batch size for Prefill data.')
-    parser.add_argument('--decode-batch-size', type=int, default=0, help='Batch size for Decode data.')
-    parser.add_argument(
+    
+    prefill_group = parser.add_argument_group('Prefill Parameters')
+    prefill_group.add_argument('--prefill-batch-size', type=int, default=0, help='Batch size for Prefill data.')
+    prefill_group.add_argument(
         '--prefill-number', type=int, default=1, help='The number of Prefill batch to calc statistical data'
     )
-    parser.add_argument(
+    prefill_group.add_argument('--prefill-rid', type=lambda x: check_string_valid(x, max_length=100),
+                        default='-1', help='The rid for Prefill batch to split')
+
+    # 创建Decode参数组
+    decode_group = parser.add_argument_group('Decode Parameters')
+    decode_group.add_argument('--decode-batch-size', type=int, default=0, help='Batch size for Decode data.')
+    decode_group.add_argument(
         '--decode-number', type=int, default=1, help='The number of Decode batch to calc statistical data'
     )
-    parser.add_argument('--prefill-rid', type=lambda x: check_string_valid(x, max_length=100),
-                        default='-1', help='The rid for Prefill batch to split')
-    parser.add_argument('--decode-rid', type=lambda x: check_string_valid(x, max_length=100),
+    decode_group.add_argument('--decode-rid', type=lambda x: check_string_valid(x, max_length=100),
                         default='-1', help='The rid for Decode batch to split')
     parser.set_defaults(func=main)
 
