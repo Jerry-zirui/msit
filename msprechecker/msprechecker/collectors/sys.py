@@ -15,11 +15,12 @@
 
 import os
 import re
+import shlex
 import platform
 import subprocess
 
 import psutil
-from msguard.security import open_s, checkoutput_s
+from msguard.security import open_s
 
 from .base import BaseCollector
 
@@ -36,7 +37,7 @@ class LscpuCollector(BaseCollector):
         info = {"vendor_id": "", "model_name": ""}
 
         try:
-            output = checkoutput_s('lscpu', text=True)
+            output = subprocess.check_output(['lscpu'], stderr=subprocess.DEVNULL, text=True)
         except Exception:
             return info
 
@@ -72,19 +73,19 @@ class VirtualMachineCollector(BaseCollector):
 
 
 class CPUHighPerformanceCollector(BaseCollector):
-    DMIDECODE_CMD = "dmidecode -t processor"
+    DMIDECODE_CMD = shlex.split("dmidecode -t processor")
     DMIDECODE_PATTERNS = (
         re.compile(r'Max Speed:\s*([^\n]+)', re.IGNORECASE),
         re.compile(r'Current Speed:\s*([^\n]+)', re.IGNORECASE)
     )
 
-    CPUPOWER_CMD = "cpupower frequency-info"
+    CPUPOWER_CMD = shlex.split("cpupower frequency-info")
     CPUPOWER_PATTERNS = (
         re.compile(r'hardware limits:\s*[\d\.]+\s*[GMK]?Hz\s*-\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE),
         re.compile(r'current CPU frequency:\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE)
     )
 
-    LSHW_CMD = "lshw -c cpu"
+    LSHW_CMD = shlex.split("lshw -c cpu")
     LSHW_PATTERNS = (
         re.compile(r'size:\s*([^\n]+)', re.IGNORECASE),
         re.compile(r'capacity:\s*([^\n]+)', re.IGNORECASE)
@@ -104,7 +105,7 @@ class CPUHighPerformanceCollector(BaseCollector):
         max_speeds = []
         current_speeds = []
         try:
-            dmi_output = checkoutput_s(
+            dmi_output = subprocess.check_output(
                 cls.DMIDECODE_CMD,
                 stderr=subprocess.DEVNULL,
                 text=True
@@ -125,7 +126,7 @@ class CPUHighPerformanceCollector(BaseCollector):
     @classmethod
     def _collect_from_cpupower(cls):
         try:
-            output = checkoutput_s(
+            output = subprocess.check_output(
                 cls.CPUPOWER_CMD,
                 stderr=subprocess.DEVNULL,
                 text=True
@@ -146,7 +147,7 @@ class CPUHighPerformanceCollector(BaseCollector):
     @classmethod
     def _collect_from_lshw(cls):
         try:
-            lshw_output = checkoutput_s(
+            lshw_output = subprocess.check_output(
                 cls.LSHW_CMD,
                 stderr=subprocess.DEVNULL,
                 text=True

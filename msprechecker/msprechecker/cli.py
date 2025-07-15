@@ -21,6 +21,7 @@ from .commands import (
     setup_dump_parser,
     setup_compare_parser
 )
+from .reporters import BannerReporter
 
 
 def main():
@@ -48,6 +49,7 @@ def main():
     args = main_parser.parse_args()
 
     if not args.command:
+        BannerReporter().report()
         main_parser.print_help()
         return 1
 

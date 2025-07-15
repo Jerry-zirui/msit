@@ -17,8 +17,6 @@ import re
 import shutil
 import subprocess
 
-from msguard.security import checkoutput_s
-
 from .base import BaseCollector
 from ..utils import get_current_ip_and_addr, extract_info_from_rank_table
 
@@ -49,8 +47,8 @@ class PingCollector(BaseCollector):
 
         ret = {}
         for remote_ip in ip_to_rank_id:
-            output = checkoutput_s(
-                self.PING_COMMAND_TERMPLATE.format(remote_ip),
+            output = subprocess.check_output(
+                shlex.split(self.PING_COMMAND_TERMPLATE.format(remote_ip)),
                 stderr=subprocess.STDOUT,
                 text=True,
                 timeout=5

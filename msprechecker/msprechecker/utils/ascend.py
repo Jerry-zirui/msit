@@ -23,6 +23,15 @@ import subprocess
 from msguard.security import open_s
 
 
+NPU_DEVICE_MAPPING = {
+    'd100': '300',
+    'd500': '300I DUO',
+    'd801': '800I A1',
+    'd802': '800I A2',
+    'd803': '800I A3'
+}
+
+
 def get_npu_count():
     davinci_path_template = "/dev/davinci{}"
 
@@ -41,7 +50,11 @@ def get_npu_count():
 
 def get_npu_type():
     def extract_from_lspci():
-        output = subprocess.check_output(['lspci'], stderr=subprocess.DEVNULL, text=True)
+        try:
+            output = subprocess.check_output(['lspci'], stderr=subprocess.DEVNULL, text=True)
+        except Exception:
+            return None
+
         device_pattern = re.compile(r'device\s*(\w+)', re.IGNORECASE)
         device_list = []
         for line in output.split('\n'):
@@ -49,19 +62,26 @@ def get_npu_type():
                 m = device_pattern.search(line)
                 if not m:
                     return
-                device_list.append(m.group(0))
+                device_list.append(m.group(1))
         
         if not device_list:
-            return
+            return None
 
         if any(device != device_list[0] for device in device_list):
-            return
+            return None
         
         npu_type = device_list[0]
-        return npu_type, len(npu_type)
-    
+        if npu_type not in NPU_DEVICE_MAPPING:
+            return None
+
+        return NPU_DEVICE_MAPPING[npu_type], len(device_list)
+
     def extract_from_npu_smi():
-        output = subprocess.check_output(['npu-smi', 'info'], stderr=subprocess.DEVNULL, text=True)
+        try:
+            output = subprocess.check_output(['npu-smi', 'info'], stderr=subprocess.DEVNULL, text=True)
+        except Exception:
+            return None
+
         lines = output.split('\n')
 
         device_list = []
@@ -82,6 +102,16 @@ def get_npu_type():
 
             npu_type = fields[2]
             device_list.append(npu_type)
+        
+        if not device_list:
+            return None
+
+        if any(device != device_list[0] for device in device_list):
+            return None
+
+        return npu_type, len(device_list)
+
+    return extract_from_lspci() or extract_from_npu_smi()
 
 
 def extract_info_from_rank_table(rank_table):

@@ -14,128 +14,123 @@
 # limitations under the License.
 
 import os
+from dataclasses import dataclass, field
 
 from msguard.security import open_s
-
 from .base import BaseCollector
 
 
+@dataclass
+class VersionComponent:
+    name: str
+    env_var: str = ''
+    default_home: str = ''
+    version_file: str = ''
+    ver_keys: tuple = field(default_factory=tuple)
+    ts_key: str = ''
+    commit_key: str = ''
+
+    def get_version_file(self):
+        home = os.getenv(self.env_var) if self.env_var else ''
+        base_path = home or self.default_home
+        if self.version_file.startswith('/'):
+            return self.version_file
+        return os.path.normpath(os.path.join(base_path, self.version_file))
+
+
 class AscendCollector(BaseCollector):
-    ASCEND_DRIVER_VERSION_FILE = '/usr/local/Ascend/driver/version.info'
+    COMPONENTS = [
+        VersionComponent(
+            name='driver',
+            version_file='/usr/local/Ascend/driver/version.info',
+            ver_keys=('version',)
+        ),
+        VersionComponent(
+            name='toolkit',
+            env_var='ASCEND_TOOLKIT_HOME',
+            default_home='/usr/local/Ascend/ascend-toolkit/latest/',
+            version_file='toolkit/version.info',
+            ver_keys=('version', 'version_dir'),
+            ts_key='timestamp'
+        ),
+        VersionComponent(
+            name='opp_kernel',
+            env_var='ASCEND_TOOLKIT_HOME',
+            default_home='/usr/local/Ascend/ascend-toolkit/latest/',
+            version_file='opp_kernel/version.info',
+            ver_keys=('version', 'version_dir'),
+            ts_key='timestamp'
+        ),
+        VersionComponent(
+            name='mindstudio_toolkit',
+            env_var='ASCEND_TOOLKIT_HOME',
+            default_home='/usr/local/Ascend/ascend-toolkit/latest/',
+            version_file='mindstudio-toolkit/version.info',
+            ver_keys=('version',)
+        ),
+        VersionComponent(
+            name='atb',
+            env_var='ATB_HOME_PATH',
+            default_home='/usr/local/Ascend/nnal/atb/latest/atb/cxx_abi_0',
+            version_file='../../version.info',
+            ver_keys=('ascend-cann-atb version',),
+            commit_key='commit id'
+        ),
+        VersionComponent(
+            name='mindie',
+            env_var='MINDIE_LLM_HOME_PATH',
+            default_home='/usr/local/Ascend/mindie/latest/mindie-llm',
+            version_file='../version.info',
+            ver_keys=('ascend-mindie',),
+            ts_key='timestamp'
+        ),
+        VersionComponent(
+            name='atb-models',
+            env_var='ATB_SPEED_HOME_PATH',
+            default_home='/usr/local/Ascend/atb-models',
+            version_file='version.info',
+            ver_keys=('atb-models version',),
+            ts_key='time',
+            commit_key='commit id'
+        )
+    ]
 
-    ASCEND_TOOLKIT_HOME_ENV = "ASCEND_TOOLKIT_HOME"
-    ASCEND_TOOLKIT_DEFAULT_HOME = '/usr/local/Ascend/ascend-toolkit/latest/'
-    ASCEND_TOOLKIT_HOME = os.getenv(ASCEND_TOOLKIT_HOME_ENV) or ASCEND_TOOLKIT_DEFAULT_HOME
-    ASCEND_TOOLKIT_VERSION_FILE = os.path.join(ASCEND_TOOLKIT_HOME, "compiler", "version.info")
-
-    ATB_HOME_PATH_ENV = "ATB_HOME_PATH"
-    ATB_DEFAULT_HOME = '/usr/local/Ascend/nnal/atb/latest/atb/cxx_abi_0'
-    ATB_HOME = os.getenv(ATB_HOME_PATH_ENV) or ATB_DEFAULT_HOME
-    ATB_VERSION_FILE = os.path.join(ATB_HOME, "..", "..", "version.info")
-
-    ATB_SPEED_HOME_ENV = "ATB_SPEED_HOME_PATH"
-    ATB_SPEED_DEFAULT_HOME = '/usr/local/Ascend/atb-models'
-    ATB_SPEED_HOME = os.getenv(ATB_SPEED_HOME_ENV) or ATB_SPEED_DEFAULT_HOME
-    ATB_SPEED_VERSION_FILE = os.path.join(ATB_SPEED_HOME, "version.info")
-
-    MINDIE_LLM_HOME_ENV = "MINDIE_LLM_HOME_PATH"
-    MINDIE_LLM_DEFAULT_HOME = '/usr/local/Ascend/mindie/latest/mindie-llm'
-    MINDIE_LLM_HOME = os.getenv(MINDIE_LLM_HOME_ENV) or MINDIE_LLM_DEFAULT_HOME
-    MINDIE_VERSION_FILE = os.path.join(MINDIE_LLM_HOME, "..", "version.info")
-
-    @classmethod
-    def _collect_driver(cls):
-        version_str = None
+    @staticmethod
+    def _parse_version_file(file_path, *, ver_keys, ts_key='', commit_key=''):
+        result = {}
         try:
-            with open(cls.ASCEND_DRIVER_VERSION_FILE) as f:
+            with open_s(file_path) as f:
                 for line in f:
-                    if line.startswith('Version='):
-                        version_str = line.split('=', 1)[1].strip()
-                        break
+                    line = line.strip()
+                    if not line:
+                        continue
+                    parts = line.split('=', 1) if '=' in line else line.split(':', 1)
+                    if len(parts) != 2:
+                        continue
+                    key, value = parts[0].strip().lower(), parts[1].strip()
+                    for ver_key in ver_keys:
+                        if ver_key == key:
+                            if 'version' not in result:
+                                result['version'] = value
+                            else:
+                                result['version'] += f' ({value})'
+                    if ts_key and ts_key == key:
+                        result['timestamp'] = value
+                    if commit_key and commit_key == key:
+                        result['commit'] = value
         except Exception:
-            version_str = ""
+            pass
 
-        return {"version": version_str}
-    
-    @classmethod
-    def _collect_toolkit(cls):
-        version_str = None
-        timestamp = None
-
-        try:
-            with open_s(cls.ASCEND_TOOLKIT_VERSION_FILE) as f:
-                for line in f:
-                    if line.startswith('version_dir='):
-                        version_str = line.split('=', 1)[1].strip()
-                    elif line.startswith('timestamp='):
-                        timestamp = line.split('=', 1)[1].strip()
-        except Exception:
-            version_str = ""
-            timestamp = ""
-
-        return {"version": version_str, "timestamp": timestamp}
-
-    @classmethod
-    def _collect_atb(cls):
-        version_str = None
-        commit_id = None
-
-        try:
-            with open_s(cls.ATB_VERSION_FILE) as f:
-                for line in f:
-                    if "version" in line.lower():
-                        version_str = line.split(':', 1)[1].strip()
-                    elif "commit id" in line.lower():
-                        commit_id = line.split(':', 1)[1].strip()
-        except Exception:
-            version_str = ""
-            commit_id = ""
-
-        return {"version": version_str, "commit_id": commit_id}
-
-    @classmethod
-    def _collect_atb_speed(cls):
-        version_str = None
-        commit_id = None
-        timestamp = None
-
-        try:
-            with open_s(cls.ATB_SPEED_VERSION_FILE) as f:
-                for line in f:
-                    if "version" in line.lower():
-                        version_str = line.split(':', 1)[1].strip()
-                    elif "commit id" in line.lower():
-                        commit_id = line.split(':', 1)[1].strip()
-                    elif "time" in line.lower():
-                        timestamp = line.split(':', 1)[1].strip()
-        except Exception:
-            version_str = ""
-            commit_id = ""
-            timestamp = ""
-
-        return {"version": version_str, "commit_id": commit_id, "timestamp": timestamp}
-    
-    @classmethod
-    def _collect_mindie(cls):
-        version_str = None
-        try:
-            with open_s(cls.MINDIE_VERSION_FILE) as f:
-                for line in f:
-                    if line.startswith("mindie"):
-                        version_str = line.split(':', 1)[1].strip()
-                        break
-        except Exception:
-            version_str = ""
-
-        return {"version": version_str}
+        return result
 
     def collect(self):
-        ret = {}
-
-        ret['driver'] = self._collect_driver()
-        ret['toolkit'] = self._collect_toolkit()
-        ret['atb'] = self._collect_atb()
-        ret['mindie'] = self._collect_mindie()
-        ret['atb_speed'] = self._collect_atb_speed()
-
-        return ret
+        results = {}
+        for comp in self.COMPONENTS:
+            file_path = comp.get_version_file()
+            results[comp.name] = self._parse_version_file(
+                file_path,
+                ver_keys=comp.ver_keys,
+                ts_key=comp.ts_key,
+                commit_key=comp.commit_key
+            )
+        return results

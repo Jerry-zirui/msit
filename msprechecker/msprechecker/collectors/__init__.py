@@ -16,8 +16,11 @@
 
 __all__ = [
     'BaseCollector',
-    'EnvCollector', 'SysCollector', 'AscendCollector', 'ConfigCollector', 'PingCollector', 'HCCLCollector', 'RankTableCollector',
-    "CPUStressCollector", "NPUStressCollector", "BaseStressCollector"
+    'EnvCollector',
+    'SysCollector',
+    'AscendCollector', 'ConfigCollector', 'PingCollector', 'HCCLCollector', 'RankTableCollector',
+    "CPUStressCollector", "NPUStressCollector", "BaseStressCollector",
+    "BannerCollector"
 ]
 
 from .base import BaseCollector
@@ -28,3 +31,4 @@ from .config import ConfigCollector
 from .hccl import HCCLCollector
 from .network import PingCollector
 from .hardware import CPUStressCollector, NPUStressCollector, BaseStressCollector
+from .banner import BannerCollector
