@@ -12,40 +12,34 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 import json
-import unittest
+import os
 
 import pytest
 import torch
 from safetensors import safe_open
 
-from cases.quant.smoke.test_w8a8_only import TestW8A8Quantization
-
-if __name__ == '__main__':
-    unittest.main()
+from msmodelslim.quant.session import quant_model
+from .test_w8a8_only import TestW8A8Quantization, W8A8QuantizationBase
 
 
 @pytest.mark.smoke
-class TestW8A8AscendV1Quantization(TestW8A8Quantization):
+class TestW8A8AscendV1Quantization(W8A8QuantizationBase):
     """测试W8A8量化功能的单元测试类"""
 
     def yaml_file_name(self) -> str:
         return "w8a8_ascendV1.yaml"
 
-    def setUp(self):
-        super().setUp()
-        self.setup_ascendv1()
-
     @pytest.mark.smoke
-    def test_w8a8_quantization_basic(self):
+    def test_w8a8_and_save_ascendv1(self, test_device):
         """测试基本的W8A8量化功能"""
 
-        super().test_w8a8_quantization_basic()
+        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
 
         # 验证模型文件是否被保存
-        import os
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "quant_model_description.json")))
-        self.assertTrue(os.path.exists(os.path.join(self.temp_dir, "quant_model_weights.safetensors")))
+        assert os.path.exists(os.path.join(self.temp_dir, "quant_model_description.json"))
+        assert os.path.exists(os.path.join(self.temp_dir, "quant_model_weights.safetensors"))
 
         # 检查json内容
         with open(os.path.join(self.temp_dir, "quant_model_description.json"), "r") as f:
@@ -66,10 +60,10 @@ class TestW8A8AscendV1Quantization(TestW8A8Quantization):
             "2.quant_bias": "W8A8"
         }
 
-        self.assertEqual(config_data.keys(), expected_config_data.keys())
+        assert config_data.keys() == expected_config_data.keys()
 
         for key, value in expected_config_data.items():
-            self.assertEqual(value, config_data[key])
+            assert value == config_data[key]
 
         dtype_check = {
             "[02].weight": torch.int8,
@@ -104,8 +98,8 @@ class TestW8A8AscendV1Quantization(TestW8A8Quantization):
                         break
 
                 if matched_dtype is not None:
-                    self.assertEqual(tensor.dtype, matched_dtype,
-                                     f"Tensor {key} has incorrect dtype. Expected {matched_dtype}, got {tensor.dtype}")
+                    assert tensor.dtype == matched_dtype, \
+                        f"Tensor {key} has incorrect dtype. Expected {matched_dtype}, got {tensor.dtype}"
 
                 # 根据key的模式匹配对应的shape
                 matched_shape = None
@@ -115,5 +109,5 @@ class TestW8A8AscendV1Quantization(TestW8A8Quantization):
                         break
 
                 if matched_shape is not None:
-                    self.assertEqual(tensor.shape, matched_shape,
-                                     f"Tensor {key} has incorrect shape. Expected {matched_shape}, got {tensor.shape}")
+                    assert tensor.shape == matched_shape, \
+                        f"Tensor {key} has incorrect shape. Expected {matched_shape}, got {tensor.shape}"

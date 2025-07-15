@@ -17,10 +17,8 @@ from typing import List, Tuple
 
 from torch import nn
 
-from msmodelslim.quant.processor.anti_outlier.base import SmoothAdapter
 
-
-class BaseModelAdapter(SmoothAdapter):
+class BaseModelAdapter:
     """
     模型适配器基类。
     

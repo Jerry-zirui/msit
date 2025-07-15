@@ -17,38 +17,36 @@ from abc import abstractmethod
 from typing import Self, Optional, Dict, Any
 
 import torch
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from pydantic import validate_call
 from torch import nn
 
 from msmodelslim.core.QAL.qbase import QStorage, QParam, QScheme, QScope, QDType
 from msmodelslim.core.QAL.qregistry import QABCRegistry
-from msmodelslim.utils.auto_config import BaseAutoConfig
 
 
 class QConfig(BaseModel):
-    dtype: str
-    scope: str
+    dtype: QDType
+    scope: QScope
     method: str
     symmetric: bool
     ext: Dict[str, Any] = {}
 
+    model_config = ConfigDict(extra="forbid")
+
     def to_scheme(self):
         return QScheme(QScope(self.scope), QDType(self.dtype), self.symmetric, self.method)
-
-
-class AutoQConfig(BaseAutoConfig):
-    type: str
-
 
 @QABCRegistry.register_abc(dispatch_key=QScheme)
 class AutoActQuantizer(nn.Module):
 
     @classmethod
+    @validate_call(config=dict(arbitrary_types_allowed=True))
     def from_config(cls, config: QConfig) -> Self:
         return QABCRegistry.create(
-            abc_type=AutoActQuantizer,
-            dispatch_key=config.to_scheme(),
-            config=config
+            AutoActQuantizer,
+            config.to_scheme(),
+            *(config,)
         )
 
     @abstractmethod
@@ -67,13 +65,13 @@ class AutoActQuantizer(nn.Module):
 class AutoWeightQuantizer(nn.Module):
 
     @classmethod
+    @validate_call(config=dict(arbitrary_types_allowed=True))
     def from_config(cls, config: QConfig) -> Self:
         return QABCRegistry.create(
             AutoWeightQuantizer,
             config.to_scheme(),
-            config
+            *(config,)
         )
-
 
     @abstractmethod
     def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:

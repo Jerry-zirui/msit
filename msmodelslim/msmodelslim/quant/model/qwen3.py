@@ -15,6 +15,8 @@
 
 from typing import TYPE_CHECKING, Dict, List
 
+from msmodelslim.quant.processor.anti_outlier import SmoothAdapter
+
 if TYPE_CHECKING:
     from transformers import PreTrainedModel
 
@@ -25,7 +27,7 @@ from msmodelslim.quant.model.registry import MODEL_ADAPTER_REGISTRY
 
 @MODEL_ADAPTER_REGISTRY.register_by_name("qwen3")
 @MODEL_ADAPTER_REGISTRY.register_by_name("qwen3_moe")
-class Qwen3Adapter(BaseModelAdapter):
+class Qwen3Adapter(BaseModelAdapter, SmoothAdapter):
 
     @KIAManager.require_version("1.0.0")
     def __init__(self, model: "PreTrainedModel"):

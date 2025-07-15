@@ -13,17 +13,20 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import unittest
-
 import pytest
 import torch
 import torch.nn as nn
 
 from msmodelslim.quant.ir import W8A8DynamicFakeQuantLinear
-from msmodelslim.quant.session.v2.session import quant_model_v2
-from .base import SessionTestCaseBase
+from msmodelslim.quant.session import quant_model
+from .base import SessionTestCaseBase, is_npu_available, is_cuda_available
 
 
+@pytest.mark.parametrize("test_device", [
+    pytest.param("cpu"),
+    pytest.param("npu", marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
+    pytest.param("cuda", marks=pytest.mark.skipif(not is_cuda_available(), reason="CUDA not available"))
+])
 @pytest.mark.smoke
 class TestW8A8DynamicQuantization(SessionTestCaseBase):
     """测试W8A8动态量化功能的单元测试类"""
@@ -31,10 +34,9 @@ class TestW8A8DynamicQuantization(SessionTestCaseBase):
     def yaml_file_name(self) -> str:
         return "w8a8_dynamic_only.yaml"
 
-    def setUp(self):
-        """测试前的准备工作"""
-
-        super().setUp()
+    @pytest.fixture(autouse=True)
+    def setup_test_model(self):
+        """设置测试模型"""
 
         # 创建一个简单的模型
         self.model = nn.Sequential(
@@ -50,7 +52,7 @@ class TestW8A8DynamicQuantization(SessionTestCaseBase):
         for data in self.calib_data:
             self.model(data)
 
-    def test_w8a8_dynamic_quantization_basic(self):
+    def test_w8a8_dynamic_quantization_basic(self, test_device):
         """测试基本的W8A8动态量化功能"""
         # 记录原始模型的权重
         original_weights = []
@@ -59,15 +61,12 @@ class TestW8A8DynamicQuantization(SessionTestCaseBase):
                 original_weights.append((name, module.weight.data.clone()))
 
         # 执行量化
-        quant_model_v2(self.model, self.session_cfg, self.calib_data)
+        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
 
         # 检查伪量化成功部署
         for name, _ in original_weights:
-            self.assertIsInstance(self.model.get_submodule(name), W8A8DynamicFakeQuantLinear)
+            assert isinstance(self.model.get_submodule(name), W8A8DynamicFakeQuantLinear)
 
         # 检查伪量化推理
         for data in self.calib_data:
             self.model(data)
-
-if __name__ == '__main__':
-    unittest.main()

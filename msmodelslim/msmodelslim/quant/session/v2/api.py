@@ -21,7 +21,7 @@ from torch import nn as nn
 from msmodelslim.core.QAL.qregistry import QFuncRegistry
 from msmodelslim.core.base.runner import BaseRunner
 from msmodelslim.quant.model.base import BaseModelAdapter
-from msmodelslim.quant.session.v2.config import SessionCfgV2
+from .config import SessionCfgV2
 
 
 @QFuncRegistry.register_api(dispatch_key=None)
@@ -43,7 +43,7 @@ def quant_model_v2(
     """
 
     return QFuncRegistry.dispatch(
-        "quant_model",
+        "quant_model_v2",
         None,
-        (model, session_cfg, calib_data, runner, adapter)
+        *(model, session_cfg, calib_data, runner, adapter)
     )

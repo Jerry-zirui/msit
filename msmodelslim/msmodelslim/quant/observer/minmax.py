@@ -15,7 +15,6 @@
 #  limitations under the License.
 
 
-import copy
 from typing import Optional, Tuple, Union, List
 
 import torch
@@ -32,7 +31,7 @@ class MsMinMaxObserver(nn.Module):
 
     def __init__(self, config: MinMaxObserverConfig):
         super().__init__()
-        self.config = copy.copy(config)
+        self.config = config
         self.min_val = None
         self.max_val = None
         self.is_dynamic = True

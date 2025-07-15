@@ -17,7 +17,7 @@ default_qserve_w4a8: &default_qserve_w4a8
         method: "hqq"
         ext:
           channel_dim: -1     # only work with "per_channel" scope, default is -1
-          hqq_config: # only work with "hqq" method
+          hqq_config:         # only work with "hqq" method
             aaa: 1
             bbb: True
       stage2:

@@ -16,6 +16,7 @@
 from typing import Optional
 
 import torch
+from pydantic import validate_call
 
 import msmodelslim.quant.ir as qir
 from msmodelslim.core.API import fake_quantize, dequantize
@@ -37,8 +38,8 @@ from msmodelslim.quant.quantizer.base import AutoActQuantizer, AutoWeightQuantiz
 )
 class ActPerTensorMinmax(AutoActQuantizer):
 
-    def __init__(self, config: QConfig, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, config: QConfig):
+        super().__init__()
         self.config = config
         minmax_config = MinMaxObserverConfig.model_validate({})
         self.minmax_observer = MsMinMaxObserver(minmax_config)
@@ -57,6 +58,8 @@ class ActPerTensorMinmax(AutoActQuantizer):
         return fake_quantize(QStorage(dtype=QDType.FLOAT, value=x), self.q_param).value
 
     def get_q_param(self) -> QParam:
+        if self.q_param is None:
+            raise RuntimeError("No q_param was set, please call forward first")
         return self.q_param
 
 @QABCRegistry.multi_register(
@@ -68,8 +71,8 @@ class ActPerTensorMinmax(AutoActQuantizer):
 )
 class ActPerTokenMinmax(AutoActQuantizer):
 
-    def __init__(self, config: QConfig, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, config: QConfig):
+        super().__init__()
         self.config = config
         minmax_config = MinMaxObserverConfig.model_validate({})
         self.minmax_observer = MsMinMaxObserver(minmax_config)
@@ -96,62 +99,13 @@ class ActPerTokenMinmax(AutoActQuantizer):
 
 @QABCRegistry.multi_register(
     dispatch_key=[
-        qir.int8_per_group_sym_minmax,
-        qir.int4_per_group_sym_minmax,
-    ],
-    abc_type=AutoWeightQuantizer
-)
-class WeightPerGroupMinmax(AutoWeightQuantizer):
-
-    def __init__(self, config: QConfig, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        if "group_size" not in config.ext:
-            raise ValueError("\"group_size\" is needed in config.ext field")
-
-        minmax_config = MinMaxObserverConfig.model_validate({})
-        self.config = config
-        self.minmax_observer = MsMinMaxObserver(minmax_config)
-        self.group_size = config.ext.get("group_size")
-        self.weight: Optional[QStorage] = None
-        self.bias: Optional[torch.Tensor] = None
-        self.w_q_param: Optional[QParam] = None
-        self.w_q_storage: Optional[QStorage] = None
-
-    def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
-        grouped_w = self.weight.value.reshape(-1, self.group_size)
-        self.minmax_observer.update(grouped_w)
-        min_val, max_val = self.minmax_observer.get_min_max()
-        self.w_q_param = calculate_qparam(
-            min_val=min_val,
-            max_val=max_val,
-            q_dtype=QDType(self.config.dtype),
-            q_scope=QScope(self.config.scope),
-            symmetric=self.config.symmetric,
-        )
-        self.w_q_storage = quantize(self.weight.same_like(grouped_w), self.w_q_param)
-        return dequantize(self.w_q_storage, self.w_q_param).value
-
-    def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
-        self.weight = weight
-        self.bias = bias
-
-    def get_q_storage(self) -> QStorage:
-        return self.w_q_storage
-
-    def get_q_param(self) -> QParam:
-        return self.w_q_param
-
-
-@QABCRegistry.multi_register(
-    dispatch_key=[
         qir.int8_per_channel_sym_minmax,
     ],
     abc_type=AutoWeightQuantizer
 )
 class WeightPerChannelMinmax(AutoWeightQuantizer):
-    def __init__(self, config: QConfig, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, config: QConfig):
+        super().__init__()
         minmax_config = MinMaxObserverConfig(dim=0, keepdim=False)
         self.config = config
         self.minmax_observer = MsMinMaxObserver(minmax_config)
@@ -173,12 +127,8 @@ class WeightPerChannelMinmax(AutoWeightQuantizer):
         self.w_q_storage = quantize(self.weight.T, self.w_q_param).T
         return dequantize(self.w_q_storage.T, self.w_q_param).T.value
 
+    @validate_call(config=dict(arbitrary_types_allowed=True))
     def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
-        if not isinstance(weight, QStorage):
-            raise TypeError(f"weight must be a QStorage, but got {type(weight)}")
-        if bias is not None and not isinstance(bias, torch.Tensor):
-            raise TypeError(f"bias must be a torch.Tensor if it is not None, but got {type(bias)}")
-
         self.weight = weight
         self.bias = bias
 
@@ -187,3 +137,59 @@ class WeightPerChannelMinmax(AutoWeightQuantizer):
 
     def get_q_param(self) -> QParam:
         return self.w_q_param
+
+@QABCRegistry.multi_register(
+    dispatch_key=[
+        qir.int8_per_group_sym_minmax,
+        qir.int4_per_group_sym_minmax,
+    ],
+    abc_type=AutoWeightQuantizer
+)
+class WeightPerGroupMinmax(AutoWeightQuantizer):
+
+    def __init__(self, config: QConfig):
+        super().__init__()
+
+        if config.ext is None or "group_size" not in config.ext:
+            raise ValueError("\"group_size\" is needed in config.ext field")
+
+        minmax_config = MinMaxObserverConfig(dim=0, keepdim=False)
+        self.config = config
+        self.minmax_observer = MsMinMaxObserver(minmax_config)
+        self.group_size = config.ext.get("group_size")
+        self.weight: Optional[QStorage] = None
+        self.bias: Optional[torch.Tensor] = None
+        self.w_q_param: Optional[QParam] = None
+        self.w_q_storage: Optional[QStorage] = None
+
+    def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
+        if self.weight is None:
+            raise RuntimeError("No weight was set, please call init_weight first")
+        grouped_w = self.weight.value.reshape(-1, self.group_size)
+        self.minmax_observer.update(grouped_w)
+        min_val, max_val = self.minmax_observer.get_min_max()
+        self.w_q_param = calculate_qparam(
+            min_val=min_val,
+            max_val=max_val,
+            q_dtype=QDType(self.config.dtype),
+            q_scope=QScope(self.config.scope),
+            symmetric=self.config.symmetric,
+        )
+        self.w_q_storage = quantize(self.weight, self.w_q_param)
+        return dequantize(self.w_q_storage, self.w_q_param).value
+
+    @validate_call(config=dict(arbitrary_types_allowed=True))
+    def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
+        self.weight = weight
+        self.bias = bias
+
+    def get_q_storage(self) -> QStorage:
+        return self.w_q_storage
+
+    def get_q_param(self) -> QParam:
+        if self.w_q_param is None:
+            raise RuntimeError("No q_param was set, please call forward first")
+        return self.w_q_param
+
+
+

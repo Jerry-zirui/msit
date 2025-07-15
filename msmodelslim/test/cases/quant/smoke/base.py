@@ -16,36 +16,61 @@
 import os
 import shutil
 import tempfile
-import unittest
 from abc import abstractmethod
+from functools import lru_cache
 
+import pytest
+import torch
 import yaml
 
-from msmodelslim.quant import SessionCfgV2
 from msmodelslim.quant.processor import AscendV1Config
+from msmodelslim.quant.session import SessionCfg
 
 
-class SessionTestCaseBase(unittest.TestCase):
+class SessionTestCaseBase:
+    """pytest版本的测试基类，使用fixture模式替代unittest.TestCase"""
 
-    def setUp(self):
-        """测试前的准备工作"""
-
+    @pytest.fixture(autouse=True)
+    def setup_session_test(self):
+        """自动设置测试环境"""
         self.temp_dir = tempfile.mkdtemp()
         self.temp_dir = os.path.realpath(self.temp_dir)
-        self.assertTrue(os.path.exists(self.temp_dir))
+        assert os.path.exists(self.temp_dir)
 
         # 创建W8A8量化配置
         self.yaml_cfg_file = os.path.join(os.path.dirname(__file__), "configs", self.yaml_file_name())
-        self.session_cfg = SessionCfgV2.model_validate(yaml.safe_load(open(self.yaml_cfg_file, "r"))['session_cfg'])
+        self.session_cfg = SessionCfg.model_validate(yaml.safe_load(open(self.yaml_cfg_file, "r"))['session_cfg'])
 
-    def tearDown(self):
+        yield
+
+        # 清理资源
         shutil.rmtree(self.temp_dir)
+
+    @pytest.fixture(autouse=True)
+    def setup_ascendv1(self, setup_session_test):
+        """设置AscendV1配置"""
+        for processor_group in self.session_cfg.processor_groups:
+            for config in processor_group.configs:
+                if isinstance(config, AscendV1Config):
+                    config.save_directory = self.temp_dir
 
     @abstractmethod
     def yaml_file_name(self) -> str:
-        pass
+        raise NotImplementedError(f"You should provide a yaml name to init session")
 
-    def setup_ascendv1(self):
-        self.assertIsInstance(self.session_cfg.processor_groups[1].configs[0], AscendV1Config)
-        ascendV1_saver_cfg = self.session_cfg.processor_groups[1].configs[0]
-        ascendV1_saver_cfg.save_directory = self.temp_dir
+
+@lru_cache(maxsize=1)
+def is_npu_available():
+    try:
+        import torch_npu
+        return torch.npu.is_available()
+    except ImportError:
+        return False
+
+
+@lru_cache(maxsize=1)
+def is_cuda_available():
+    try:
+        return torch.cuda.is_available()
+    except ImportError:
+        return False

@@ -19,9 +19,8 @@ import torch
 import torch.nn as nn
 
 import msmodelslim.quant.ir as qir
-from msmodelslim import logger
-from msmodelslim.core.QAL import QParam
 from msmodelslim.core.API import dequantize
+from msmodelslim.core.QAL import QParam
 from msmodelslim.core.QAL.qbase import QStorage, QScheme
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.quant.quantizer.base import AutoWeightQuantizer, QConfig
@@ -36,9 +35,8 @@ class QServerWeightQuantizerImpl(nn.Module):
     def from_config(cls, stage1_cfg: QConfig, stage2_cfg: QConfig, *args, **kwargs) -> "QServerWeightQuantizerImpl":
         return QABCRegistry.create(
             QServerWeightQuantizerImpl,
-            (stage1_cfg.to_scheme(), stage2_cfg.to_scheme(),
-            ),
-            (stage1_cfg, stage2_cfg, *args),
+            (stage1_cfg.to_scheme(), stage2_cfg.to_scheme(),),
+            *(stage1_cfg, stage2_cfg, *args),
             **kwargs
         )
 
@@ -48,9 +46,26 @@ class QServerWeightQuantizerImpl(nn.Module):
         self.stage2_cfg = stage2_cfg
         self.stage1_quantizer = AutoWeightQuantizer.from_config(stage1_cfg)
         self.stage2_quantizer = AutoWeightQuantizer.from_config(stage2_cfg)
-        self.weight: Optional[torch.Tensor] = None
+        self.weight: Optional[QStorage] = None
         self.bias: Optional[torch.Tensor] = None
 
+
+DEFAULT_QSERVE_INT4_STAGE1_CFG = QConfig(
+    dtype="int8",
+    scope="per_channel",
+    method="minmax",
+    symmetric=True
+)
+
+DEFAULT_QSERVE_INT4_STAGE2_CFG = QConfig(
+    dtype="int4",
+    scope="per_group",
+    method="minmax",
+    symmetric=True,
+    ext={
+        "group_size": 256
+    }
+)
 
 @QABCRegistry.multi_register(
     dispatch_key=[
@@ -64,28 +79,16 @@ class QServeTwoStageWeightQuantizer(AutoWeightQuantizer):
         super().__init__(*args, **kwargs)
 
         stage1_cfg = config.ext.get('stage1', None)
+        stage2_cfg = config.ext.get('stage2', None)
 
         if stage1_cfg is None:
-            raise ValueError(
-                "Stage1 config is required when using QServeTwoStageWeightQuantizer, this quantizer uses two stages to quantize weights, for more details, please refer to paper for QServe")
+            stage1_cfg = DEFAULT_QSERVE_INT4_STAGE1_CFG
 
-        if not isinstance(stage1_cfg, QConfig):
-            raise TypeError(
-                "Stage1 config must be a QConfig, it's used to describe the first stage of quantization, but got {}".format(
-                    type(stage1_cfg)))
+        if stage2_cfg is None:
+            stage2_cfg = DEFAULT_QSERVE_INT4_STAGE2_CFG
 
-        stage2_method = config.ext.get('stage2_method', None)
-
-        if stage2_method is None:
-            logger.warning("Stage2 method is not specified, using minmax for default")
-            stage2_method = "minmax"
-
-        stage2_cfg = QConfig(
-            scope=config.scope,
-            dtype=config.dtype,
-            symmetric=config.symmetric,
-            method=stage2_method
-        )
+        stage1_cfg = QConfig.model_validate(stage1_cfg)
+        stage2_cfg = QConfig.model_validate(stage2_cfg)
 
         self.config = config
         self.impl = QServerWeightQuantizerImpl.from_config(stage1_cfg, stage2_cfg)
@@ -93,7 +96,7 @@ class QServeTwoStageWeightQuantizer(AutoWeightQuantizer):
     def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
         return self.impl(x)
 
-    def init_weight(self, weight: torch.Tensor | QStorage, bias: Optional[torch.Tensor] = None) -> None:
+    def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
         return self.impl.stage1_quantizer.init_weight(weight, bias)
 
     def get_q_storage(self) -> QStorage:
@@ -115,16 +118,10 @@ class QServeTwoStageWeightQuantizer(AutoWeightQuantizer):
     ],
     abc_type=QServerWeightQuantizerImpl
 )
-class QServerWeightQuantizerImpl1(QServerWeightQuantizerImpl):
+class QServerWeightQuantizerStage1Int8PerChannelStage2Int4PerGroup(QServerWeightQuantizerImpl):
 
     def __init__(self, stage1_cfg: QConfig, stage2_cfg: QConfig, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.stage1_cfg = stage1_cfg
-        self.stage2_cfg = stage2_cfg
-        self.stage1_quantizer = AutoWeightQuantizer.from_config(stage1_cfg)
-        self.stage2_quantizer = AutoWeightQuantizer.from_config(stage2_cfg)
-        self.weight: Optional[torch.Tensor] = None
-        self.bias: Optional[torch.Tensor] = None
+        super().__init__(stage1_cfg, stage2_cfg, *args, **kwargs)
 
     def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
         if self.weight is None:
@@ -137,7 +134,7 @@ class QServerWeightQuantizerImpl1(QServerWeightQuantizerImpl):
         weight_q = self.stage1_quantizer.get_q_storage()
         weight_q_param = self.stage1_quantizer.get_q_param()
 
-        self.stage2_quantizer.init_weight(weight_q.value.to(self.weight.dtype), self.bias)
+        self.stage2_quantizer.init_weight(weight_q.to(self.weight.dtype), self.bias)
         weight_q_q_dq = self.stage2_quantizer(x)
         weight_q_q_dq_dq = dequantize(weight_q_q_dq, weight_q_param)
 

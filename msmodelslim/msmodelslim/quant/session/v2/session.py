@@ -30,7 +30,7 @@ from .config import SessionCfgV2
 
 
 @QFuncRegistry.register(dispatch_key=None, api_name="quant_model_v2")
-def quant_model_v2(
+def quant_model_v2_impl(
         model: nn.Module,
         session_cfg: SessionCfgV2,
         calib_data: Optional[List[Any]] = None,

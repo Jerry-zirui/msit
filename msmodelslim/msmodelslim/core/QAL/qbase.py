@@ -12,7 +12,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -81,6 +81,8 @@ class QParam:
     ext: Any = None
 
 
+_TORCH_FLOAT_TYPE: torch.dtype = torch.float32
+
 @dataclass
 class QStorage:
     """
@@ -93,6 +95,15 @@ class QStorage:
     value: torch.Tensor
     ext: Any = None
 
+    @staticmethod
+    @contextmanager
+    def set_value_float_type(dtype: torch.dtype):
+        global _TORCH_FLOAT_TYPE
+        old_dtype = _TORCH_FLOAT_TYPE
+        _TORCH_FLOAT_TYPE = dtype
+        yield
+        _TORCH_FLOAT_TYPE = old_dtype
+
     @property
     def T(self):
         return self.same_like(self.value.T)
@@ -102,4 +113,15 @@ class QStorage:
 
     def to(self, dtype: QDType):
         self.dtype = dtype
+
+        if self.dtype == QDType.FLOAT:
+            self.value.to(_TORCH_FLOAT_TYPE)
+
+        if self.dtype in [QDType.INT8, QDType.INT4]:
+            self.value.to(torch.int8)
+
+        return self
+
+    def reshape(self, shape: torch.Size):
+        self.value.reshape(shape)
         return self

@@ -18,6 +18,7 @@ from typing import Optional
 import torch
 import torch.nn.functional as F
 from pydantic import BaseModel
+from pydantic import validate_call
 from torch import nn
 
 from msmodelslim.core import QDType, QStorage
@@ -32,6 +33,7 @@ class LinearQConfig(BaseModel):
 
 class LinearQuantizer(nn.Module):
 
+    @validate_call(config=dict(arbitrary_types_allowed=True))
     def __init__(self, config: LinearQConfig, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.config = config
@@ -41,14 +43,16 @@ class LinearQuantizer(nn.Module):
         self.bias: Optional[nn.Parameter] = None
         self.q_weight: Optional[QStorage] = None
 
+    @validate_call(config=dict(arbitrary_types_allowed=True))
     def setup(self, linear: nn.Linear):
         self.weight = linear.weight
         self.bias = linear.bias
         self.weight_quantizer.init_weight(QStorage(QDType.FLOAT, value=self.weight), self.bias)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = self.input_quantizer(x)
-        weight = self.weight_quantizer(x)
+        with QStorage.set_value_float_type(x.dtype):
+            x = self.input_quantizer(x)
+            weight = self.weight_quantizer(x)
         return F.linear(x, weight, self.bias)
 
     def deploy(self):

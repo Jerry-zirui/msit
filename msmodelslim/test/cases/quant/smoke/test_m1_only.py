@@ -13,16 +13,14 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import tempfile
-import unittest
 from unittest.mock import patch
 
 import pytest
 import torch
 import torch.nn as nn
 
-from msmodelslim.quant.session.v2.session import quant_model_v2
-from .base import SessionTestCaseBase
+from msmodelslim.quant.session import quant_model
+from .base import SessionTestCaseBase, is_npu_available, is_cuda_available
 
 
 def mock_smooth_quant(*args, **kwargs):
@@ -45,6 +43,12 @@ class SimpleModel(nn.Module):
         x = self.ln2(x)
         return x
 
+
+@pytest.mark.parametrize("test_device", [
+    pytest.param("cpu"),
+    pytest.param("npu", marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
+    pytest.param("cuda", marks=pytest.mark.skipif(not is_cuda_available(), reason="CUDA not available"))
+])
 @pytest.mark.smoke
 class TestM1Processor(SessionTestCaseBase):
     """测试M1处理器通过quant_model函数的功能"""
@@ -52,20 +56,19 @@ class TestM1Processor(SessionTestCaseBase):
     def yaml_file_name(self) -> str:
         return "m1_only.yaml"
 
-    def setUp(self):
-        """测试前的准备工作"""
-        super().setUp()
+    @pytest.fixture(autouse=True)
+    def setup_test_model(self):
+        """设置测试模型"""
         self.batch_size = 4
         self.hidden_size = 64
         self.model = SimpleModel(self.hidden_size)
         self.calib_data = [torch.randn(self.batch_size, self.hidden_size) for _ in range(2)]
-        self.temp_dir = tempfile.mkdtemp()
 
     @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_quant', wraps=mock_smooth_quant)
-    def test_quant_model_with_m1(self, mock_smooth_ln_fcs):
+    def test_quant_model_with_m1(self, mock_smooth_ln_fcs, test_device):
         """测试使用quant_model函数应用M1处理器"""
         # 应用量化处理
-        quant_model_v2(self.model, self.session_cfg, self.calib_data)
+        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
 
         # 验证模型是否被正确处理
         # 这里我们主要验证模型结构是否保持不变，以及是否可以正常前向传播
@@ -73,13 +76,10 @@ class TestM1Processor(SessionTestCaseBase):
         output = self.model(test_input)
 
         # 验证输出形状是否正确
-        self.assertEqual(output.shape, (self.batch_size, self.hidden_size))
+        assert output.shape == (self.batch_size, self.hidden_size)
 
         # 验证smooth_ln_fcs是否被调用
-        self.assertTrue(hasattr(mock_smooth_ln_fcs, 'call_args'))
+        assert hasattr(mock_smooth_ln_fcs, 'call_args')
         smooth_args = mock_smooth_ln_fcs.call_args[0]
-        self.assertEqual(smooth_args[0].__class__.__name__, "NormLinearSubgraph")
-        self.assertEqual(smooth_args[1].__class__.__name__, "SmoothQuantConfig")
-
-if __name__ == "__main__":
-    unittest.main()
+        assert smooth_args[0].__class__.__name__ == "NormLinearSubgraph"
+        assert smooth_args[1].__class__.__name__ == "SmoothQuantConfig"

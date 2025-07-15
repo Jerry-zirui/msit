@@ -273,7 +273,8 @@ class QABCRegistry:
                ) -> Any:
 
         if abc_type not in cls._registered_abc:
-            raise RuntimeError(f"ABC {abc_type} is not registered, available ABCs: {list(cls._registered_abc.keys())}")
+            raise NotImplementedError(
+                f"ABC {abc_type} is not registered, available ABCs: {list(cls._registered_abc.keys())}")
 
         abc = cls._registered_abc[abc_type]
 
@@ -283,7 +284,7 @@ class QABCRegistry:
                 f"available dispatch keys are:\n"
                 f"%s",
                 "\n".join(f"- {item}" for item in list(abc.impl_map.keys())))
-            raise RuntimeError(
+            raise NotImplementedError(
                 f"No implementation found for ABC {abc_type} with dispatch key: {dispatch_key}"
             )
 

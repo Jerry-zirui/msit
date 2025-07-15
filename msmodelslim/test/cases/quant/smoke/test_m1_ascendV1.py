@@ -15,7 +15,6 @@
 
 import json
 import os
-import unittest
 from unittest.mock import patch
 
 import pytest
@@ -23,6 +22,7 @@ import torch
 import torch.nn as nn
 from safetensors.torch import safe_open
 
+from msmodelslim.quant.session import quant_model
 from .test_m1_only import TestM1Processor
 
 
@@ -55,15 +55,11 @@ class TestM1AscendV1Processor(TestM1Processor):
     def yaml_file_name(self) -> str:
         return "m1_ascendV1.yaml"
 
-    def setUp(self):
-        super().setUp()
-        self.setup_ascendv1()
-
     @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_quant', wraps=mock_smooth_quant)
-    def test_quant_model_with_m1(self, mock_smooth_ln_fcs):
+    def test_m1_and_save_ascendv1(self, mock_smooth_ln_fcs, test_device):
         """测试使用quant_model函数应用M1处理器"""
 
-        super().test_quant_model_with_m1()
+        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
 
         with open(os.path.join(self.temp_dir, "quant_model_description.json"), "r") as f:
             config_data = json.load(f)
@@ -79,10 +75,10 @@ class TestM1AscendV1Processor(TestM1Processor):
             "ln2.bias": "FLOAT"
         }
 
-        self.assertEqual(config_data.keys(), expected_config_data.keys())
+        assert config_data.keys() == expected_config_data.keys()
 
         for key, value in expected_config_data.items():
-            self.assertEqual(value, config_data[key])
+            assert value == config_data[key]
 
         dtype_check = {
             "ln.weight": torch.float32,
@@ -118,8 +114,8 @@ class TestM1AscendV1Processor(TestM1Processor):
                         break
 
                 if matched_dtype is not None:
-                    self.assertEqual(tensor.dtype, matched_dtype,
-                                     f"Tensor {key} has incorrect dtype. Expected {matched_dtype}, got {tensor.dtype}")
+                    assert tensor.dtype == matched_dtype, \
+                        f"Tensor {key} has incorrect dtype. Expected {matched_dtype}, got {tensor.dtype}"
 
                 # 根据key的模式匹配对应的shape
                 matched_shape = None
@@ -129,9 +125,5 @@ class TestM1AscendV1Processor(TestM1Processor):
                         break
 
                 if matched_shape is not None:
-                    self.assertEqual(tensor.shape, matched_shape,
-                                     f"Tensor {key} has incorrect shape. Expected {matched_shape}, got {tensor.shape}")
-
-
-if __name__ == "__main__":
-    unittest.main()
+                    assert tensor.shape == matched_shape, \
+                        f"Tensor {key} has incorrect shape. Expected {matched_shape}, got {tensor.shape}"
