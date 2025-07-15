@@ -18,24 +18,26 @@ import os
 
 import pytest
 import torch
-from safetensors import safe_open
+from safetensors.torch import safe_open
 
 from msmodelslim.quant.session import quant_model
-from .test_w8a8_only import TestW8A8Quantization, W8A8QuantizationBase
+from .test_w8a8_only import TestW8A8Quantization
 
 
 @pytest.mark.smoke
-class TestW8A8AscendV1Quantization(W8A8QuantizationBase):
+class TestW8A8AscendV1Quantization(TestW8A8Quantization):
     """测试W8A8量化功能的单元测试类"""
 
     def yaml_file_name(self) -> str:
         return "w8a8_ascendV1.yaml"
 
-    @pytest.mark.smoke
-    def test_w8a8_and_save_ascendv1(self, test_device):
+    def test_w8a8_and_save_ascendv1(self, test_device, test_dtype):
         """测试基本的W8A8量化功能"""
 
-        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
+        with torch.device(test_device):
+            torch.set_default_dtype(test_dtype)
+            model = self.create_model()
+            quant_model(model, self.session_cfg, self.calib_data)
 
         # 验证模型文件是否被保存
         assert os.path.exists(os.path.join(self.temp_dir, "quant_model_description.json"))
@@ -74,16 +76,16 @@ class TestW8A8AscendV1Quantization(W8A8QuantizationBase):
         }
 
         shape_check = {
-            "0.weight": (20, 10),
+            "0.weight": (self.intermedia_size, self.hidden_size),
             "0.input_scale": (1,),
             "0.input_offset": (1,),
-            "0.deq_scale": (20,),
-            "0.quant_bias": (20,),
-            "2.weight": (5, 20),
+            "0.deq_scale": (self.intermedia_size,),
+            "0.quant_bias": (self.intermedia_size,),
+            "2.weight": (self.hidden_size, self.intermedia_size),
             "2.input_scale": (1,),
             "2.input_offset": (1,),
-            "2.deq_scale": (5,),
-            "2.quant_bias": (5,)
+            "2.deq_scale": (self.hidden_size,),
+            "2.quant_bias": (self.hidden_size,)
         }
 
         # 检查safetensors中的tensor数据类型

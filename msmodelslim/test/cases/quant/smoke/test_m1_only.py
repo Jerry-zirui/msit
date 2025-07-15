@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 
 from msmodelslim.quant.session import quant_model
-from .base import SessionTestCaseBase, is_npu_available, is_cuda_available
+from .base import SessionTestCaseBase, is_npu_available
 
 
 def mock_smooth_quant(*args, **kwargs):
@@ -31,10 +31,10 @@ class SimpleModel(nn.Module):
 
     def __init__(self, hidden_size=64):
         super().__init__()
-        self.ln = nn.LayerNorm(hidden_size)
+        self.ln = nn.LayerNorm(hidden_size, dtype=torch.float32)
         self.fc1 = nn.Linear(hidden_size, hidden_size)
         self.fc2 = nn.Linear(hidden_size, hidden_size)
-        self.ln2 = nn.LayerNorm(hidden_size)
+        self.ln2 = nn.LayerNorm(hidden_size, dtype=torch.float32)
 
     def forward(self, x):
         x = self.ln(x)
@@ -44,10 +44,10 @@ class SimpleModel(nn.Module):
         return x
 
 
-@pytest.mark.parametrize("test_device", [
-    pytest.param("cpu"),
-    pytest.param("npu", marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
-    pytest.param("cuda", marks=pytest.mark.skipif(not is_cuda_available(), reason="CUDA not available"))
+@pytest.mark.parametrize("test_device, test_dtype", [
+    pytest.param("cpu", torch.float32),
+    pytest.param("npu", torch.float16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
+    pytest.param("npu", torch.bfloat16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
 ])
 @pytest.mark.smoke
 class TestM1Processor(SessionTestCaseBase):
@@ -61,19 +61,30 @@ class TestM1Processor(SessionTestCaseBase):
         """设置测试模型"""
         self.batch_size = 4
         self.hidden_size = 64
-        self.model = SimpleModel(self.hidden_size)
-        self.calib_data = [torch.randn(self.batch_size, self.hidden_size) for _ in range(2)]
+
+    def create_model(self):
+        return SimpleModel(self.hidden_size)
+
+    @property
+    def calib_data(self):
+        return [torch.randn(self.batch_size, self.hidden_size) for _ in range(2)]
 
     @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_quant', wraps=mock_smooth_quant)
-    def test_quant_model_with_m1(self, mock_smooth_ln_fcs, test_device):
+    def test_quant_model_with_m1(self, mock_smooth_ln_fcs, test_device, test_dtype):
         """测试使用quant_model函数应用M1处理器"""
-        # 应用量化处理
-        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
 
-        # 验证模型是否被正确处理
-        # 这里我们主要验证模型结构是否保持不变，以及是否可以正常前向传播
-        test_input = torch.randn(self.batch_size, self.hidden_size)
-        output = self.model(test_input)
+        with torch.device(test_device):
+            torch.set_default_dtype(test_dtype)
+
+            model = self.create_model()
+
+            # 应用量化处理
+            quant_model(model, self.session_cfg, self.calib_data)
+
+            # 验证模型是否被正确处理
+            # 这里我们主要验证模型结构是否保持不变，以及是否可以正常前向传播
+            test_input = torch.randn(self.batch_size, self.hidden_size)
+            output = model(test_input)
 
         # 验证输出形状是否正确
         assert output.shape == (self.batch_size, self.hidden_size)

@@ -18,58 +18,71 @@ import torch
 import torch.nn as nn
 
 from msmodelslim.quant.ir import W8A8StaticFakeQuantLinear
-from msmodelslim.quant.session.v2.session import quant_model_v2_impl
-from .base import SessionTestCaseBase, is_npu_available, is_cuda_available
+from msmodelslim.quant.session import quant_model
+from .base import SessionTestCaseBase, is_npu_available
 
 
-@pytest.mark.parametrize("test_device", [
-    pytest.param("cpu"),
-    pytest.param("npu", marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
-    pytest.param("cuda", marks=pytest.mark.skipif(not is_cuda_available(), reason="CUDA not available"))
+@pytest.mark.parametrize("test_device, test_dtype", [
+    pytest.param("cpu", torch.float32),
+    pytest.param("npu", torch.float16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
+    pytest.param("npu", torch.bfloat16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
 ])
-class W8A8QuantizationBase(SessionTestCaseBase):
-    """测试W8A8量化功能的单元测试类"""
-
-    @pytest.fixture(autouse=True)
-    def setup_test_model(self):
-        """设置测试模型"""
-
-        # 创建一个简单的模型
-        self.model = nn.Sequential(
-            nn.Linear(10, 20, dtype=torch.float32),
-            nn.LayerNorm([20]),
-            nn.Linear(20, 5, dtype=torch.float32)
-        )
-
-        self.calib_data = [
-            torch.ones([10])
-        ]
-
-        for data in self.calib_data:
-            self.model(data)
-
-
 @pytest.mark.smoke
-class TestW8A8Quantization(W8A8QuantizationBase):
+class TestW8A8Quantization(SessionTestCaseBase):
+    """测试W8A8量化功能的单元测试类"""
 
     def yaml_file_name(self) -> str:
         return "w8a8_only.yaml"
 
-    def test_w8a8_quantization_basic(self, test_device):
+    @pytest.fixture(autouse=True)
+    def setup_test_model(self):
+        """设置测试模型"""
+        self.batch_size = 4
+        self.hidden_size = 64
+        self.intermedia_size = 128
+        
+        # 创建一个简单的模型
+        self.model = nn.Sequential(
+            nn.Linear(self.hidden_size, self.intermedia_size),
+            nn.LayerNorm([self.intermedia_size]),
+            nn.Linear(self.intermedia_size, self.hidden_size)
+        )
+
+    def create_model(self):
+        return nn.Sequential(
+            nn.Linear(self.hidden_size, self.intermedia_size, dtype=torch.float32),
+            nn.LayerNorm([self.intermedia_size]),
+            nn.Linear(self.intermedia_size, self.hidden_size, dtype=torch.float32)
+        )
+
+    @property
+    def calib_data(self):
+        return [torch.randn(self.batch_size, self.hidden_size) for _ in range(2)]
+
+    def test_w8a8_quantization_basic(self, test_device, test_dtype):
         """测试基本的W8A8量化功能"""
         # 记录原始模型的权重
-        original_weights = []
-        for name, module in self.model.named_modules():
-            if isinstance(module, nn.Linear):
-                original_weights.append((name, module.weight.data.clone()))
 
-        # 执行量化
-        quant_model_v2_impl(self.model.to(test_device), self.session_cfg, self.calib_data)
+        with torch.device(test_device):
 
-        # 检查伪量化成功部署
-        for name, _ in original_weights:
-            assert isinstance(self.model.get_submodule(name), W8A8StaticFakeQuantLinear)
+            torch.set_default_dtype(test_dtype)
+            model = self.create_model()
 
-        # 检查伪量化推理
-        for data in self.calib_data:
-            self.model(data)
+            linear_names = set()
+            for name, module in model.named_modules():
+                if isinstance(module, nn.Linear):
+                    linear_names.add(name)
+
+            # 执行量化
+            quant_model(model, self.session_cfg, self.calib_data)
+
+            # 检查伪量化成功部署
+            for name in linear_names:
+                assert isinstance(model.get_submodule(name), W8A8StaticFakeQuantLinear)
+
+            # 检查伪量化推理
+            test_input = torch.randn(self.batch_size, self.hidden_size)
+            output = model(test_input)
+
+        # 验证输出形状是否正确
+        assert output.shape == (self.batch_size, self.hidden_size)

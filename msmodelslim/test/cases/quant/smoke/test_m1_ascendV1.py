@@ -56,10 +56,13 @@ class TestM1AscendV1Processor(TestM1Processor):
         return "m1_ascendV1.yaml"
 
     @patch('msmodelslim.quant.processor.anti_outlier.m1.smooth_quant', wraps=mock_smooth_quant)
-    def test_m1_and_save_ascendv1(self, mock_smooth_ln_fcs, test_device):
+    def test_m1_and_save_ascendv1(self, mock_smooth_ln_fcs, test_device, test_dtype):
         """测试使用quant_model函数应用M1处理器"""
 
-        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
+        with torch.device(test_device):
+            torch.set_default_dtype(test_dtype)
+            model = self.create_model()
+            quant_model(model, self.session_cfg, self.calib_data)
 
         with open(os.path.join(self.temp_dir, "quant_model_description.json"), "r") as f:
             config_data = json.load(f)
@@ -83,23 +86,23 @@ class TestM1AscendV1Processor(TestM1Processor):
         dtype_check = {
             "ln.weight": torch.float32,
             "ln.bias": torch.float32,
-            "fc1.weight": torch.float32,
-            "fc1.bias": torch.float32,
-            "fc2.weight": torch.float32,
-            "fc2.bias": torch.float32,
+            "fc1.weight": test_dtype,
+            "fc1.bias": test_dtype,
+            "fc2.weight": test_dtype,
+            "fc2.bias": test_dtype,
             "ln2.weight": torch.float32,
             "ln2.bias": torch.float32
         }
 
         shape_check = {
-            "ln.weight": (64,),
-            "ln.bias": (64,),
-            "fc1.weight": (64, 64),
-            "fc1.bias": (64,),
-            "fc2.weight": (64, 64),
-            "fc2.bias": (64,),
-            "ln2.weight": (64,),
-            "ln2.bias": (64,)
+            "ln.weight": (self.hidden_size,),
+            "ln.bias": (self.hidden_size,),
+            "fc1.weight": (self.hidden_size, self.hidden_size),
+            "fc1.bias": (self.hidden_size,),
+            "fc2.weight": (self.hidden_size, self.hidden_size),
+            "fc2.bias": (self.hidden_size,),
+            "ln2.weight": (self.hidden_size,),
+            "ln2.bias": (self.hidden_size,)
         }
 
         # 检查safetensors中的tensor数据类型

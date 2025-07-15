@@ -18,7 +18,7 @@ import os
 
 import pytest
 import torch
-from safetensors import safe_open
+from safetensors.torch import safe_open
 
 from msmodelslim.quant.session import quant_model
 from .test_w8a8_dynamic_only import TestW8A8DynamicQuantization
@@ -31,10 +31,13 @@ class TestW8A8DynamicAscendV1Quantization(TestW8A8DynamicQuantization):
     def yaml_file_name(self) -> str:
         return "w8a8_dynamic_ascendV1.yaml"
 
-    def test_w8a8_dynamic_and_save_ascendv1(self, test_device):
+    def test_w8a8_dynamic_and_save_ascendv1(self, test_device, test_dtype):
         """测试基本的W8A8动态量化功能"""
 
-        quant_model(self.model.to(test_device), self.session_cfg, self.calib_data)
+        with torch.device(test_device):
+            torch.set_default_dtype(test_dtype)
+            model = self.create_model()
+            quant_model(model, self.session_cfg, self.calib_data)
 
         # 验证模型文件是否被保存
         assert os.path.exists(os.path.join(self.temp_dir, "quant_model_description.json"))
@@ -69,13 +72,13 @@ class TestW8A8DynamicAscendV1Quantization(TestW8A8DynamicQuantization):
         }
 
         shape_check = {
-            "0.weight": (20, 10),
-            "0.weight_scale": (20, 1),
-            "0.weight_offset": (20, 1),
-            "2.weight": (5, 20),
-            "2.weight_scale": (5, 1),
-            "2.weight_offset": (5, 1),
-            "2.bias": (5,)
+            "0.weight": (self.intermedia_size, self.hidden_size),
+            "0.weight_scale": (self.intermedia_size, 1),
+            "0.weight_offset": (self.intermedia_size, 1),
+            "2.weight": (self.hidden_size, self.intermedia_size),
+            "2.weight_scale": (self.hidden_size, 1),
+            "2.weight_offset": (self.hidden_size, 1),
+            "2.bias": (self.hidden_size,)
         }
 
         # 检查safetensors中的tensor数据类型
