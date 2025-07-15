@@ -29,7 +29,7 @@ class BannerReporter(BaseReporter):
         first_line = "platform: Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-debian-bookworm-sid -- Python 3.7.5, torch N/A, torch_npu N/A, transformers N/A, msprechecker-0.1.0"
         second_line = "cpu: Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz -- Core Nums: 12"
         thrid_line = "npu: Huawei Technologies Co., Ltd. Ascend 800I A2 -- Core Nums: 8"
-        fourth_line = "cann: driver-24.1.t33, toolkit-8.2.RC1(20250522_142641356), opp_kernel-8.2.RC1(20250522_142641356), mindie-MindIE 2.1.RC1.B030, atb:  "
+        fourth_line = "cann: driver-24.1.t33, toolkit-8.2.RC1(20250522_142641356), opp_kernel-8.2.RC1(20250522_142641356), mindie-MindIE 2.1.RC1.B030, atb-2.1.RC2.B030(2025-05-24 08:38:39 AM CST)"
 
         self.logger.info(first_line)
         self.logger.info(second_line)

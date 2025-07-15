@@ -16,7 +16,9 @@
 
 __all__ = [
     'BaseCollector',
-    'EnvCollector', 'SysCollector', 'AscendCollector', 'ConfigCollector', 'PingCollector', 'HCCLCollector', 'RankTableCollector',
+    'EnvCollector',
+    'SysCollector',
+    'AscendCollector', 'ConfigCollector', 'PingCollector', 'HCCLCollector', 'RankTableCollector',
     "CPUStressCollector", "NPUStressCollector", "BaseStressCollector"
 ]
 
