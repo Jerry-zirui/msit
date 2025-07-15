@@ -41,7 +41,11 @@ def get_npu_count():
 
 def get_npu_type():
     def extract_from_lspci():
-        output = subprocess.check_output(['lspci'], stderr=subprocess.DEVNULL, text=True)
+        try:
+            output = subprocess.check_output(['lspci'], stderr=subprocess.DEVNULL, text=True)
+        except Exception:
+            return None
+
         device_pattern = re.compile(r'device\s*(\w+)', re.IGNORECASE)
         device_list = []
         for line in output.split('\n'):
@@ -52,16 +56,20 @@ def get_npu_type():
                 device_list.append(m.group(0))
         
         if not device_list:
-            return
+            return None
 
         if any(device != device_list[0] for device in device_list):
-            return
+            return None
         
         npu_type = device_list[0]
-        return npu_type, len(npu_type)
+        return npu_type, len(device_list)
     
     def extract_from_npu_smi():
-        output = subprocess.check_output(['npu-smi', 'info'], stderr=subprocess.DEVNULL, text=True)
+        try:
+            output = subprocess.check_output(['npu-smi', 'info'], stderr=subprocess.DEVNULL, text=True)
+        except Exception:
+            return None
+
         lines = output.split('\n')
 
         device_list = []
@@ -82,6 +90,8 @@ def get_npu_type():
 
             npu_type = fields[2]
             device_list.append(npu_type)
+
+    return extract_from_lspci() or extract_from_npu_smi()
 
 
 def extract_info_from_rank_table(rank_table):
