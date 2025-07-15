@@ -43,9 +43,9 @@ class TestW8A8DynamicQuantization(SessionTestCaseBase):
 
     def create_model(self):
         return nn.Sequential(
-            nn.Linear(self.hidden_size, self.intermedia_size, dtype=torch.float32),
+            nn.Linear(self.hidden_size, self.intermedia_size),
             nn.LayerNorm([self.intermedia_size]),
-            nn.Linear(self.intermedia_size, self.hidden_size, dtype=torch.float32, bias=True)
+            nn.Linear(self.intermedia_size, self.hidden_size, bias=True)
         )
 
     @property

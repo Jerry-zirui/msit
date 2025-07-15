@@ -31,10 +31,10 @@ class SimpleModel(nn.Module):
 
     def __init__(self, hidden_size=64):
         super().__init__()
-        self.ln = nn.LayerNorm(hidden_size, dtype=torch.float32)
+        self.ln = nn.LayerNorm(hidden_size)
         self.fc1 = nn.Linear(hidden_size, hidden_size)
         self.fc2 = nn.Linear(hidden_size, hidden_size)
-        self.ln2 = nn.LayerNorm(hidden_size, dtype=torch.float32)
+        self.ln2 = nn.LayerNorm(hidden_size)
 
     def forward(self, x):
         x = self.ln(x)

@@ -84,14 +84,14 @@ class TestM1AscendV1Processor(TestM1Processor):
             assert value == config_data[key]
 
         dtype_check = {
-            "ln.weight": torch.float32,
-            "ln.bias": torch.float32,
+            "ln.weight": test_dtype,
+            "ln.bias": test_dtype,
             "fc1.weight": test_dtype,
             "fc1.bias": test_dtype,
             "fc2.weight": test_dtype,
             "fc2.bias": test_dtype,
-            "ln2.weight": torch.float32,
-            "ln2.bias": torch.float32
+            "ln2.weight": test_dtype,
+            "ln2.bias": test_dtype
         }
 
         shape_check = {

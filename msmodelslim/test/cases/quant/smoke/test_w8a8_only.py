@@ -40,19 +40,12 @@ class TestW8A8Quantization(SessionTestCaseBase):
         self.batch_size = 4
         self.hidden_size = 64
         self.intermedia_size = 128
-        
-        # 创建一个简单的模型
-        self.model = nn.Sequential(
-            nn.Linear(self.hidden_size, self.intermedia_size),
-            nn.LayerNorm([self.intermedia_size]),
-            nn.Linear(self.intermedia_size, self.hidden_size)
-        )
 
     def create_model(self):
         return nn.Sequential(
-            nn.Linear(self.hidden_size, self.intermedia_size, dtype=torch.float32),
+            nn.Linear(self.hidden_size, self.intermedia_size),
             nn.LayerNorm([self.intermedia_size]),
-            nn.Linear(self.intermedia_size, self.hidden_size, dtype=torch.float32)
+            nn.Linear(self.intermedia_size, self.hidden_size)
         )
 
     @property
