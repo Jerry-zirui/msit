@@ -197,8 +197,7 @@ class M4Processor(BaseSmoothProcessor):
         """
         # Find normalization classes in the module
         norm_classes = [
-            m.__class__ for m in module.modules() 
-            if "norm" in m.__class__.__name__.lower()
+            m.__class__ for m in module.modules() if "norm" in m.__class__.__name__.lower()
         ]
         
         if not norm_classes:

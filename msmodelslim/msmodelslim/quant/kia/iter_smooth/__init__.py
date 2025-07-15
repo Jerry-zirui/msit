@@ -21,6 +21,7 @@ from torch import nn
 
 from msmodelslim.pytorch.llm_ptq.anti_outlier.config import AntiOutlierConfig
 
+
 @lru_cache(maxsize=None)
 def get_kia_iter_smooth() -> Callable:
     """
@@ -32,13 +33,14 @@ def get_kia_iter_smooth() -> Callable:
     from msmodelslim.pytorch.llm_ptq.anti_outlier.anti_utils import iter_smooth as kia_iter_smooth
     return kia_iter_smooth
 
+
 def iter_smooth(
         layer_norm: nn.Module,
         linears: Union[nn.Module, List[nn.Module]],
         statis: Dict[str, torch.Tensor],
         num_attention_heads: int,
         cfg: Optional[AntiOutlierConfig] = None,
-        smooth_kwargs = {}
+        smooth_kwargs: Optional[Dict] = None
     ) -> None:
     """
     Apply iterative smoothing to the model layers.
@@ -55,5 +57,6 @@ def iter_smooth(
         None
     """
     cfg = cfg or AntiOutlierConfig(anti_method="m4")
+    smooth_kwargs = smooth_kwargs or {}
     kia_smooth_func = get_kia_iter_smooth()
     return kia_smooth_func(cfg, layer_norm, linears, statis, num_attention_heads, **smooth_kwargs)
