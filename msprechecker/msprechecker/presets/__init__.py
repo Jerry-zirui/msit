@@ -42,11 +42,8 @@ def get_default_rules(rule_type: str) -> Dict:
         rule_file = "default.yaml"
         rule_path = os.path.join(cur_dir, rule_file)
 
-        try:
-            with open_s(rule_path, 'r', encoding='utf-8') as f:
-                return yaml.safe_load(f)
-        except Exception:
-            return {}
+        with open_s(rule_path, 'r', encoding='utf-8') as f:
+            return yaml.safe_load(f)
 
     if rule_type not in RULE_MAPPING:
         raise ValueError(
@@ -65,18 +62,16 @@ def get_default_rules(rule_type: str) -> Dict:
             raise ValueError(f"Unsupported architecture: {arch}")
 
         if arch == "x86_64" and npu_count != 16:
-            pass
-            #raise ValueError(f"Unsupported type: 800I-A2 x86_64 but {npu_count} chips")
+            raise ValueError(f"Unsupported type: 800I-A2 x86_64 but {npu_count} chips")
 
         arch_dir = ARCH_MAPPING[arch]
         rule_path = os.path.join(cur_dir, npu_type, arch_dir, rule_file)
     elif npu_type == "A3":
         rule_path = os.path.join(cur_dir, npu_type, rule_file)
     else:
-        raise ValueError(f"Unsupported npu type: {rule_type}. Supported types are A2 or A3")
+        rule_path = os.path.join(cur_dir, "A3", rule_file)
 
-    try:
-        with open_s(rule_path, 'r', encoding='utf-8') as f:
-            return yaml.safe_load(f)
-    except yaml.YAMLError as e:
-        raise ValueError(f"Invalid YAML in default rule file: {e}") from e
+
+    with open_s(rule_path, 'r', encoding='utf-8') as f:
+        return yaml.safe_load(f)
+

@@ -27,6 +27,7 @@ class EnvCollector(BaseCollector):
 
     def __init__(self, filter_env: bool = False):
         self.filter_env = filter_env
+        super().__init__()
 
     def collect(self):
         if self.filter_env:

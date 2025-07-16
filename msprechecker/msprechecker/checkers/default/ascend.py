@@ -13,14 +13,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseChecker
+from ..base import BaseDictChecker
 from ...collectors import AscendCollector
 from ...presets import get_default_rules
+from ...utils import ErrorContext, CollectErrorContainer
 
 
-class AscendChecker(BaseChecker):
-    def __init__(self, *, collector=AscendCollector()):
-        super().__init__(collector=collector)
+class AscendChecker(BaseDictChecker):
+    def __init__(self):
+        self._collector = AscendCollector()
+        super().__init__()
 
     def get_rules(self):
-        return get_default_rules('default').get('ascend')
+        try:
+            rules = get_default_rules('default').get('ascend')
+        except Exception as e:
+            self.collect_errors.append(CollectErrorContainer(
+                ErrorContext(__file__, 'get_rules', 28),
+                what=f"获取昇腾配置校验规则失败",
+                reason=str(e)
+            ))
+            return {}
+
+        return rules

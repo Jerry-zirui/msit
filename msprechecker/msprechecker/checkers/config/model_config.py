@@ -13,14 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseChecker
-from ...collectors import ConfigCollector
+from ..base import BaseDictChecker
+from ...collectors import ConfigRawCollector
 from ...utils import get_pkg_version
 
 
-class ModelConfigChecker(BaseChecker):
-    def __init__(self, *, collector=ConfigCollector, model_config_path: str):
-        super().__init__(collector=collector(model_config_path, raw=True))
+class ModelConfigChecker(BaseDictChecker):
+    def __init__(self, *, model_config_path: str):
+        self._collector = ConfigRawCollector(model_config_path)
+        super().__init__()
 
     @staticmethod
     def _create_expect_rule(type, value, reason="", severity="high"):

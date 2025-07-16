@@ -14,9 +14,25 @@
 # limitations under the License.
 
 from abc import ABC, abstractmethod
+from ..utils import ErrorContext, CollectErrorContainer
 
 
 class BaseCollector(ABC):
+    def __init__(self):
+        self.errors = []
+
     @abstractmethod
     def collect(self):
         pass
+
+    @staticmethod
+    def create_error_context(filename: str, function: str, lineno: int):
+        return ErrorContext(filename, function, lineno)
+
+    def add_error(self, context: ErrorContext, what: str, reason: str):
+        collect_error = CollectErrorContainer(
+            context=context,
+            what=what,
+            reason=reason
+        )
+        self.errors.append(collect_error)

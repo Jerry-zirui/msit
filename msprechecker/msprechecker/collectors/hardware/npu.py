@@ -18,13 +18,19 @@ from ...utils import SimpleProgressBar
 
 class NPUStressCollector(BaseStressCollector):
     def __init__(self):
+        super().__init__()
         try:
             import torch_npu
-        except Exception:
+        except ImportError as e:
+            error_context = self.create_error_context(__file__, '__init__', 22)
+            self.add_error(
+                error_context,
+                "当前环境没有安装 torch_npu",
+                str(e)
+            )
             self.torch_npu = None
         else:
             self.torch_npu = torch_npu
-        super().__init__()
 
     def collect(self):
         if not self.torch_npu:

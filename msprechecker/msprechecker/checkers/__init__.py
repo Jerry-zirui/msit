@@ -16,9 +16,9 @@
 __all__ = [
     'DefaultChecker',
     'RankTableChecker', 'UserConfigChecker', 'MindIEEnvChecker', 'ModelConfigChecker',
-    'StressCollector'
+    'StressChecker'
 ]
 
 from .default import DefaultChecker
 from .config import RankTableChecker, UserConfigChecker, MindIEEnvChecker, ModelConfigChecker
-from .hardware import StressCollector
+from .hardware import StressChecker

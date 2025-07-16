@@ -17,17 +17,18 @@ import shlex
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-from ..base import BaseChecker
-from ...collectors import ConfigCollector, HCCLCollector
-from ...utils import ErrorContainer, get_npu_count, get_current_ip_and_addr, extract_info_from_rank_table
+from ..base import BaseDictChecker
+from ...collectors import ConfigRawCollector, HCCLCollector
+from ...utils import CheckErrorContainer, get_npu_count, get_current_ip_and_addr, extract_info_from_rank_table
 
 
-class RankTableChecker(BaseChecker):
-    def __init__(self, *, collector=ConfigCollector, rank_table_path: str):
+class RankTableChecker(BaseDictChecker):
+    def __init__(self, *, rank_table_path=None):
+        self._collector = ConfigRawCollector(rank_table_path)
         self.hccl_data = HCCLCollector().collect()
         self.connection = self.get_connection_mode()
         self.ip_to_rank_id = extract_info_from_rank_table(rank_table_path)
-        super().__init__(collector=collector(rank_table_path, raw=True))
+        super().__init__()
 
     @staticmethod
     def get_connection_mode():
@@ -151,7 +152,7 @@ class RankTableChecker(BaseChecker):
                         error_path_to_device_lists[error_path].append(local_device_id)
             
             for error_path, device_lists in error_path_to_device_lists.items():
-                self.errors.append(ErrorContainer(
+                self.errors.append(CheckErrorContainer(
                     path=error_path,
                     actual="",
                     expected="",

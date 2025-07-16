@@ -61,10 +61,11 @@ class CpuInfoSection(InfoSection):
 
 class NpuInfoSection(InfoSection):
     def get_info(self):
-        npu_type = get_npu_type()
-        npu_count = get_npu_count()
+        npu_type, npu_device_nums = get_npu_type()
         npu_type = npu_type or "Unknown Type"
-        return f"NPU: {npu_type} ({npu_count} chips)"
+        npu_device_nums = npu_device_nums or 0
+        npu_count = get_npu_count()
+        return f"NPU: {npu_type} ({npu_device_nums} devices {npu_count} chips)"
 
 
 class AscendInfoSection(InfoSection):
@@ -105,6 +106,7 @@ class BannerCollector(BaseCollector):
             NpuInfoSection(),
             AscendInfoSection()
         ]
+        super().__init__()
 
     def collect(self):
         return [section.get_info() for section in self.sections]

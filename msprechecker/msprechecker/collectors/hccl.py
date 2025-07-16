@@ -16,11 +16,12 @@
 import os
 import re
 import shlex
+import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 from .base import BaseCollector
-from ..utils import get_npu_count
+from ..utils import get_npu_count, is_in_container
 
 
 class HCCLCollector(BaseCollector):
@@ -35,7 +36,7 @@ class HCCLCollector(BaseCollector):
         "tls":  re.compile(r"tls switch\[(\d)\]", re.IGNORECASE)
     }
 
-    def _run_hccn_cmd(self, option: str, device: int) -> str:
+    def _run_hccn_cmd(self, option: str, device: int):
         regex = self.HCCN_OPTIONS_TO_REGEX[option]
         command = self.COMMON_CMD_TEMPLATE.format(device=device, option="-" + option)
         output = None
@@ -53,8 +54,18 @@ class HCCLCollector(BaseCollector):
         return None
 
     def collect(self):
+        if not shutil.which('hccn_tool'):
+            error_context = self.create_error_context(__file__, 'collect', 57)
+            working_place = "宿主机" if not is_in_container() else "容器内"
+            self.add_error(
+                context=error_context,
+                what=f"{working_place}上没有找到 'hccn_tool' 命令",
+                reason="没有 'hccn_tool' 命令，无法进行 HCCL 连通性测试"
+            )
+            return {}
+
         npu_count = get_npu_count()
-        max_workers = max(npu_count * len(self.HCCN_OPTIONS_TO_REGEX), os.cpu_count())
+        max_workers = max(npu_count * len(self.HCCN_OPTIONS_TO_REGEX), os.cpu_count() or 0)
 
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             option_to_futures = {option: [executor.submit(self._run_hccn_cmd, option, device) for device in range(npu_count)] for option in self.HCCN_OPTIONS_TO_REGEX}

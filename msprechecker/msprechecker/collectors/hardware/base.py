@@ -22,9 +22,16 @@ from ..base import BaseCollector
 
 class BaseStressCollector(BaseCollector):
     def __init__(self):
+        super().__init__()
         try:
             import torch
-        except ImportError:
+        except ImportError as e:
+            error_context = self.create_error_context(__file__, '__init__', 26)
+            self.add_error(
+                error_context,
+                "当前环境没有安装 torch",
+                str(e)
+            )
             self.torch = None
         else:
             self.torch = torch

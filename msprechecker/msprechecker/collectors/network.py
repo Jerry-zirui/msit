@@ -14,6 +14,7 @@
 # limitations under the License.
 
 import re
+import shlex
 import shutil
 import subprocess
 
@@ -29,6 +30,7 @@ class PingCollector(BaseCollector):
 
     def __init__(self, rank_table_file: str):
         self.rank_table_file = rank_table_file
+        super().__init__()
 
     def collect(self):
         if shutil.which("ping") is None:

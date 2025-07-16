@@ -16,15 +16,16 @@
 import shlex
 import subprocess
 
-from ..base import BaseChecker
+from ..base import BaseDictChecker
 from ...utils import get_npu_count
 from ...collectors import HCCLCollector
 
 
-class HCCLChecker(BaseChecker):
-    def __init__(self, *, collector=HCCLCollector()):
-        super().__init__(collector=collector)
+class HCCLChecker(BaseDictChecker):
+    def __init__(self):
+        self._collector = HCCLCollector()
         self.connection = self.get_connection_mode()
+        super().__init__()
 
     @staticmethod
     def get_connection_mode():

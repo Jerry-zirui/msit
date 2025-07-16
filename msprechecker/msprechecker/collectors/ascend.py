@@ -16,7 +16,6 @@
 import os
 from dataclasses import dataclass, field
 
-from msguard.security import open_s
 from .base import BaseCollector
 
 
@@ -98,28 +97,30 @@ class AscendCollector(BaseCollector):
     @staticmethod
     def _parse_version_file(file_path, *, ver_keys, ts_key='', commit_key=''):
         result = {}
-        try:
-            with open_s(file_path) as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    parts = line.split('=', 1) if '=' in line else line.split(':', 1)
-                    if len(parts) != 2:
-                        continue
-                    key, value = parts[0].strip().lower(), parts[1].strip()
-                    for ver_key in ver_keys:
-                        if ver_key == key:
-                            if 'version' not in result:
-                                result['version'] = value
-                            else:
-                                result['version'] += f' ({value})'
-                    if ts_key and ts_key == key:
-                        result['timestamp'] = value
-                    if commit_key and commit_key == key:
-                        result['commit'] = value
-        except Exception:
-            pass
+
+         # CANN 默认可信，只校验存在性
+        if not os.path.isfile(file_path):
+            return result
+
+        with open(file_path) as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                parts = line.split('=', 1) if '=' in line else line.split(':', 1)
+                if len(parts) != 2:
+                    continue
+                key, value = parts[0].strip().lower(), parts[1].strip()
+                for ver_key in ver_keys:
+                    if ver_key == key:
+                        if 'version' not in result:
+                            result['version'] = value
+                        else:
+                            result['version'] += f' ({value})'
+                if ts_key and ts_key == key:
+                    result['timestamp'] = value
+                if commit_key and commit_key == key:
+                    result['commit'] = value
 
         return result
 
@@ -127,10 +128,24 @@ class AscendCollector(BaseCollector):
         results = {}
         for comp in self.COMPONENTS:
             file_path = comp.get_version_file()
-            results[comp.name] = self._parse_version_file(
-                file_path,
-                ver_keys=comp.ver_keys,
-                ts_key=comp.ts_key,
-                commit_key=comp.commit_key
-            )
+
+            try:
+                result = self._parse_version_file(
+                    file_path,
+                    ver_keys=comp.ver_keys,
+                    ts_key=comp.ts_key,
+                    commit_key=comp.commit_key
+                )
+            except Exception as e:
+                error_context = self.create_error_context(__file__, 'collect', 134)
+                self.add_error(
+                    context=error_context,
+                    what=f"尝试处理文件失败：{file_path}",
+                    reason=str(e),
+                    severity='medium',
+                )
+                result = {}
+
+            results[comp.name] = result
+
         return results

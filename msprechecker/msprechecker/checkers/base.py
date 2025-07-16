@@ -13,114 +13,52 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import re
-import json
 from collections import deque
 from abc import ABC, abstractmethod
 
-from ..collectors import BaseCollector
 from ..validators import get_validator
-from ..utils import ErrorContainer, ExpandError, MacroExpander, Compiler, ErrorSeverity
-
-
-class BaseTraverser(ABC):
-    def __init__(self, data):
-        self.data = data
-        self.visited_path = {}
-        self._traverse()
-
-    def _traverse(self):
-        queue = deque()
-        queue.append((self.data, ""))
-
-        while queue:
-            node, path = queue.popleft()
-
-            if path:
-                self.visited_path[path] = node
-
-            if isinstance(node, dict):
-                self._traverse_dict(node, path, queue)
-            elif isinstance(node, list):
-                self._traverse_list(node, path, queue)
-
-    @abstractmethod
-    def _traverse_dict(self, node: dict, path: str, queue: deque):
-        pass
-
-    def _traverse_list(self, node: list, path: str, queue: deque):
-        for i, v in enumerate(node):
-            new_path = f"[{i}]" if not path else path + f"[{i}]"
-            queue.append((v, new_path))
-
-
-class SimpleTraverser(BaseTraverser):
-    def _traverse_dict(self, node: dict, path: str, queue: deque):
-        for k, v in node.items():
-            new_path = k if not path else path + "." + k
-            queue.append((v, new_path))
-
-
-class SourceMappingTraverer(BaseTraverser):
-    def __init__(self, lines, structure):
-        self.lines = lines
-        self.structure = structure
-        self.key_map = {}
-        self.seen_line_idx = set()
-        super().__init__(json.loads('\n'.join(lines)) if lines else {})
-
-    def _traverse_dict(self, node: dict, path: str, queue: deque):
-        current_line = 0
-        
-        for k, v in node.items():
-            new_path = k if not path else path + "." + k
-            found = False
-            
-            for line_idx in range(current_line, len(self.lines)):
-                cur = self.lines[line_idx]
-                m = re.search(rf'\s*"{(re.escape(k))}"\s*:', cur)
-                if m:
-                    start_col = m.start(0) + len(m.group(0).split('"')[0])
-                    self.key_map[new_path] = (line_idx, start_col, start_col + len(k))
-                    if line_idx in self.seen_line_idx:
-                        continue
-                    self.seen_line_idx.add(line_idx)
-                    found = True
-                    break
-                    
-            if not found:
-                raise ValueError(f"Key '{k}' not found in JSON")
-                
-            queue.append((v, new_path))
-
-
-def get_traverser(data):
-    if isinstance(data, tuple):
-        if not len(data) == 2:
-            raise ValueError(f"Unknown data: {data}")
-        
-        lines, structure = data
-        return SourceMappingTraverer(lines, structure)
-
-    if isinstance(data, dict):
-        return SimpleTraverser(data)
-
-    raise ValueError(f"Unknown data type: {type(data).__name__}")
+from ..traversers import get_traverser
+from ..utils import CheckErrorContainer, ExpandError, MacroExpander, Compiler, ErrorSeverity
 
 
 class BaseChecker(ABC):
-    def __init__(self, *, collector: BaseCollector):
-        self.traverser = get_traverser(collector.collect())
+    def __init__(self):
+        self.check_errors = []
+
+    @abstractmethod
+    def check(self):
+        pass
+
+
+class BaseDictChecker(BaseChecker):
+    def __init__(self):
+        super().__init__()
+        collector = getattr(self, '_collector', None)
+        if collector is None:
+            raise NotImplementedError("Must implement 'self.collector'")
+
+        self._traverser = get_traverser(collector)
+        self.collect_errors = self._collector.errors
         self.rules = self.get_rules()
-        self.errors = []
+
+    @property
+    def collector(self):
+        return self._collector
+
+    @property
+    def traverser(self):
+        return self._traverser
 
     @abstractmethod
     def get_rules(self):
         pass
 
     def check(self):
+        if self.collect_errors:
+            return self.collect_errors
+
         self._validate_node()
-        return self.errors
+        return self.check_errors
 
     def _validate_node(self):
         queue = deque()
@@ -184,7 +122,7 @@ class BaseChecker(ABC):
             queue.append((v, new_path))
 
     def _add_error(self, **kwargs):
-        self.errors.append(ErrorContainer(**kwargs))
+        self.check_errors.append(CheckErrorContainer(**kwargs))
 
     def _add_missing_error(self, node: dict, path: str):
         self._add_error(

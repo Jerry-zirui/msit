@@ -13,14 +13,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseChecker
+from ..base import BaseDictChecker
 from ...collectors import EnvCollector
 from ...presets import get_default_rules
+from ...utils import ErrorContext, CollectErrorContainer
 
 
-class EnvChecker(BaseChecker):
-    def __init__(self, *, collector=EnvCollector()):
-        super().__init__(collector=collector)
+class EnvChecker(BaseDictChecker):
+    def __init__(self):
+        self._collector = EnvCollector()
+        super().__init__()
 
     def get_rules(self):
-        return get_default_rules('default').get('env')
+        try:
+            rules = get_default_rules('default').get('env')
+        except Exception as e:
+            self.collect_errors.append(CollectErrorContainer(
+                ErrorContext(__file__, 'get_rules', 28),
+                what=f"获取环境变量校验规则失败",
+                reason=str(e)
+            ))
+            return {}
+
+        return rules

@@ -13,14 +13,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseChecker
+from ..base import BaseDictChecker
 from ...collectors import SysCollector
 from ...presets import get_default_rules
+from ...utils import ErrorContext, CollectErrorContainer
 
 
-class SysChecker(BaseChecker):
-    def __init__(self, *, collector=SysCollector()):
-        super().__init__(collector=collector)
+class SysChecker(BaseDictChecker):
+    def __init__(self):
+        self._collector = SysCollector()
+        super().__init__()
 
     def get_rules(self):
-        return get_default_rules('default').get('sys')
+        try:
+            rules = get_default_rules('default').get('sys')
+        except Exception as e:
+            self.collect_errors.append(CollectErrorContainer(
+                ErrorContext(__file__, 'get_rules', 28),
+                what=f"获取系统配置校验规则失败",
+                reason=str(e),
+                severity='high'
+            ))
+            return {}
+
+        return rules

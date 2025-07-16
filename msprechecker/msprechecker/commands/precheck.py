@@ -22,7 +22,7 @@ from msguard import Rule, where, Path
 from ..checkers import (
     DefaultChecker,
     RankTableChecker, UserConfigChecker, MindIEEnvChecker, ModelConfigChecker,
-    StressCollector
+    StressChecker
 )
 from ..reporters import ConfigReporter, DefaultReporter
 
@@ -43,8 +43,8 @@ def precheck_handler(args):
         rank_table_checker = RankTableChecker(rank_table_path=args.rank_table_path)
         rank_table_errors = rank_table_checker.check()
         config_errors['rank_table'] = (rank_table_errors, rank_table_checker.traverser)
-
-    if check_rule.is_satisfied_by(args.user_config_path):
+    
+    if args.user_config_path:
         user_config_checker = UserConfigChecker(user_config_path=args.user_config_path)
         user_config_errors = user_config_checker.check()
         config_errors['user_config'] = (user_config_errors, user_config_checker.traverser)
@@ -65,7 +65,7 @@ def precheck_handler(args):
  
         if args.hardware:
             args.threshold /= 100
-            default_errors.update(StressCollector(args.threshold).check())
+            default_errors.update(StressChecker(args.threshold).check())
 
         DefaultReporter().report(default_errors)
 
@@ -104,12 +104,6 @@ def setup_precheck_parser(subparsers):
         metavar="",
         default="./msprechecker_env.sh",
         help="Specify a custom file path for the generated environment repair script. Default: './msprechecker_env.sh'"
-    )
-    env_group.add_argument(
-        "--filter",
-        action="store_true",
-        default=True,
-        help="Filter and collect only Ascend-related environment variables. Default: True."
     )
 
     pd_disagg_group = precheck_parser.add_argument_group("PD Disaggregation Options")

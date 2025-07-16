@@ -14,20 +14,22 @@
 # limitations under the License.
 
 __all__ = [
-    'ErrorContainer', 'ErrorSeverity',
+    'CheckErrorContainer', 'ErrorSeverity', 'CollectErrorContainer', 'ErrorContext',
     'Version', 'get_pkg_version',
     'get_npu_count', 'get_npu_type', 'extract_info_from_rank_table',
     'get_current_ip_and_addr',
     "MacroExpander", "ExpandError",
     'Compiler',
-    'SimpleProgressBar'
+    'SimpleProgressBar',
+    'is_in_container'
 ]
 
 
-from .config import ErrorContainer, ErrorSeverity
+from .error_container import CheckErrorContainer, ErrorSeverity, CollectErrorContainer, ErrorContext
 from .version import Version, get_pkg_version
 from .ascend import get_npu_count, get_npu_type, extract_info_from_rank_table
 from .network import get_current_ip_and_addr
 from .macro_expander import MacroExpander, ExpandError
 from .compiler import Compiler
 from .progress_bar import SimpleProgressBar
+from .context import is_in_container

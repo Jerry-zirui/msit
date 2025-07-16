@@ -14,9 +14,20 @@
 # limitations under the License.
 
 from .base import BaseReporter
+from ..utils import CollectErrorContainer, CheckErrorContainer
 
 
 class DefaultReporter(BaseReporter):
+    def _print_check_error(self, errors):
+        for error in errors:
+            self.logger.error(f"\033[96m-- {error.path}\033[0m {error.severity}")
+            self.logger.error(
+                f"    - \033[1;91m{error.actual}\033[0m "
+                f"\033[1;97m->\033[0m "
+                f"\033[1;92m{error.expected}\033[0m "
+                f"\033[38;5;247m<-- {error.reason}\033[0m"
+            )
+
     def report(self, errors_dict):
         for check_type, errors in errors_dict.items():
             self.print_title(f"{check_type} check report".upper(), '=')
@@ -25,11 +36,9 @@ class DefaultReporter(BaseReporter):
                 self.logger.error('\033[92mAll checks passed\033[0m')
                 continue
 
-            for error in errors:
-                self.logger.error(f"\033[96m-- {error.path} \033[0m{error.severity}")
-                self.logger.error(
-                    f"    - \033[1;91m{error.actual}\033[0m "
-                    f"\033[1;97m->\033[0m "
-                    f"\033[1;92m{error.expected}\033[0m "
-                    f"\033[38;5;247m<-- {error.reason}\033[0m"
-                )
+            if isinstance(errors[0], CheckErrorContainer):
+                self._print_check_error(errors)
+            elif isinstance(errors[0], CollectErrorContainer):
+                self._print_collect_error(errors)
+            else:
+                raise TypeError(f"Expected 'errors' to be List of CheckErrorContainer or CollectErrorContainer. Got List of {type(errors[0]).__name__} instead")

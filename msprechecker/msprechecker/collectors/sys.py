@@ -18,6 +18,7 @@ import re
 import shlex
 import platform
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import psutil
 from msguard.security import open_s
@@ -38,7 +39,13 @@ class LscpuCollector(BaseCollector):
 
         try:
             output = subprocess.check_output(['lscpu'], stderr=subprocess.DEVNULL, text=True)
-        except Exception:
+        except Exception as e:
+            error_context = self.create_error_context(__file__, 'collect', 42)
+            self.add_error(
+                context=error_context,
+                what="执行命令失败：lscpu",
+                reason=str(e)
+            )
             return info
 
         for line in output.splitlines():
@@ -63,8 +70,14 @@ class VirtualMachineCollector(BaseCollector):
                     if self._check_hypervisor_keyword(line):
                         info["virtual_machine"] = True
                         break
-        except Exception:
-            info = {"virtual_machine": False}
+        except Exception as e:
+            error_context = self.create_error_context(__file__, 'collect', 70)
+            self.add_error(
+                context=error_context,
+                what=f"打开文件失败：{self.CPU_INFO_PATH}",
+                reason=str(e)
+            )
+            info["virtual_machine"] = ""
 
         return info
     
@@ -204,7 +217,13 @@ class KernelInfoCollector(BaseCollector):
         try:
             with open_s(self.TRANSPARENT_HUGEPAGE_PATH) as f:
                 content = f.read()
-        except Exception:
+        except Exception as e:
+            error_context = self.create_error_context(__file__, 'collect', 220)
+            self.add_error(
+                context=error_context,
+                what=f"打开文件失败：{self.TRANSPARENT_HUGEPAGE_PATH}",
+                reason=str(e)
+            )
             content = None
 
         if content is None:
@@ -222,24 +241,48 @@ class MemoryInfoCollector(BaseCollector):
         mem_info = {}
         try:
             mem_info['page_size'] = os.sysconf("SC_PAGESIZE")
-        except Exception:
+        except Exception as e:
+            error_context = self.create_error_context(__file__, 'collect', 246)
+            self.add_error(
+                context=error_context,
+                what="获取 PAGESIZE 失败：os.sysconf('SC_PAGESIZE')",
+                reason=str(e)
+            )
             mem_info['page_size'] = None
+
         try:
             with open_s(self.OVERCOMMIT_MEMORY_PATH) as f:
                 mem_info['overcommit_memory'] = f.read().strip()
-        except Exception:
+        except Exception as e:
+            error_context = self.create_error_context(__file__, 'collect', 258)
+            self.add_error(
+                context=error_context,
+                what=f"打开文件失败：{self.OVERCOMMIT_MEMORY_PATH}",
+                reason=str(e)
+            )
             mem_info['overcommit_memory'] = None
         
         return mem_info
 
 
 class SysCollector(BaseCollector):
-    def collect(self):
+    SUB_COLLECTORS = [
+        LscpuCollector(),
+        VirtualMachineCollector(),
+        CPUHighPerformanceCollector(),
+        KernelInfoCollector(),
+        MemoryInfoCollector()
+    ]
+
+    def collect(self): 
+        max_workers = min(len(self.SUB_COLLECTORS), os.cpu_count() or 0)
         ret = {}
-        ret.update(LscpuCollector().collect())
-        ret.update(VirtualMachineCollector().collect())
-        ret.update(CPUHighPerformanceCollector().collect())
-        ret.update(KernelInfoCollector().collect())
-        ret.update(MemoryInfoCollector().collect())
+
+        with ThreadPoolExecutor(max_workers) as executor:
+            futures = {executor.submit(collector.collect): collector for collector in self.SUB_COLLECTORS}
+            for future in as_completed(futures):
+                result = future.result()
+                self.errors.extend(futures[future].errors)
+                ret.update(result)
 
         return ret

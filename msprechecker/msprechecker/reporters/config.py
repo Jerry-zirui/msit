@@ -16,6 +16,7 @@
 import bisect
 
 from .base import BaseReporter
+from ..utils import CollectErrorContainer, CheckErrorContainer
 
 
 class ConfigReporter(BaseReporter):
@@ -92,31 +93,40 @@ class ConfigReporter(BaseReporter):
             return
 
         for config_type, (errors, traverser) in errors_dict.items():
-            self.print_title(f'{config_type}'.upper(), '-')
+            self.print_title(f'{config_type}'.upper(), '*')
 
             if not errors:
                 self.logger.error('\033[92mAll checks passed\033[0m')
-                return
+                continue
 
-            forward_list = self._prepare_error_locations(traverser.lines, traverser.structure)
-            shown, lineno_to_error = self._map_errors_to_lines(forward_list, traverser.key_map, errors)
+            if isinstance(errors[0], CheckErrorContainer):
+                self._print_check_error(errors, traverser)
+            elif isinstance(errors[0], CollectErrorContainer):
+                self._print_collect_error(errors)
+            else:
+                raise TypeError(f"Expected 'errors' to be List of CheckErrorContainer or CollectErrorContainer. Got List of {type(errors[0]).__name__} instead")
 
-            for lineno in sorted(shown):
-                if lineno in lineno_to_error:
-                    error_info = lineno_to_error[lineno]
-                    path = error_info['path']
-                    actual = error_info['actual']
-                    reason = error_info['reason']
-                    severity = error_info['severity']
-                    start_col = error_info['start_col']
-                    end_col = error_info['end_col']
 
-                    if isinstance(lineno, float):
-                        self.logger.error(f'{self.COLOR_CYAN}?:{self.COLOR_RESET} {" " * (start_col + 1)} "{path}": {actual} {severity} <--- {reason}')
-                    else:
-                        print(f"{lineno + 1}: {traverser.lines[lineno]} {severity} <--- {reason}")
+    def _print_check_error(self, check_errors, traverser):
+        forward_list = self._prepare_error_locations(traverser.lines, traverser.structure)
+        shown, lineno_to_error = self._map_errors_to_lines(forward_list, traverser.key_map, check_errors)
 
-                    marker = ' ' * (start_col + 1) + self.COLOR_RED + '^' * (end_col - start_col) + self.COLOR_RESET
-                    self.logger.error(f"     {marker}")
+        for lineno in sorted(shown):
+            if lineno in lineno_to_error:
+                error_info = lineno_to_error[lineno]
+                path = error_info['path']
+                actual = error_info['actual']
+                reason = error_info['reason']
+                severity = error_info['severity']
+                start_col = error_info['start_col']
+                end_col = error_info['end_col']
+
+                if isinstance(lineno, float):
+                    self.logger.error(f'{self.COLOR_CYAN}?:{self.COLOR_RESET} {" " * (start_col + 1)} "{path}": {actual} {severity} <--- {reason}')
                 else:
-                    self.logger.error(f"{lineno + 1}: {traverser.lines[lineno]}")
+                    print(f"{lineno + 1}: {traverser.lines[lineno]} {severity} <--- {reason}")
+
+                marker = ' ' * (start_col + 1) + self.COLOR_RED + '^' * (end_col - start_col) + self.COLOR_RESET
+                self.logger.error(f"     {marker}")
+            else:
+                self.logger.error(f"{lineno + 1}: {traverser.lines[lineno]}")

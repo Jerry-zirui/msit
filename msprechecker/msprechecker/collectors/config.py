@@ -21,21 +21,44 @@ from .base import BaseCollector
 
 
 class ConfigCollector(BaseCollector):
-    def __init__(self, config_path: str, raw=False):
+    def __init__(self, config_path: str):
         self.config_path = config_path
-        self.raw = raw
+        super().__init__()
 
-    @staticmethod
-    def _load_data(config_path):
+    def collect(self):
+        data = {}
+        if not self.config_path:
+            return data
+
+        try:
+            with open_s(self.config_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception as e:
+            error_context = self.create_error_context(__file__, 'collect', 34)
+            self.add_error(
+                context=error_context,
+                what=f"处理 Json 配置文件失败：{self.config_path}",
+                reason=str(e)
+            )
+        
+        return data
+
+
+class ConfigRawCollector(BaseCollector):
+    def __init__(self, config_path: str):
+        self.config_path = config_path
+        super().__init__()
+
+    def collect(self):
         total_lines = []
         structure = {}
 
-        if not config_path:
+        if not self.config_path:
             return total_lines, structure
 
         depth = 0
         try:
-            with open_s(config_path, 'r', encoding='utf-8') as f:
+            with open_s(self.config_path, 'r', encoding='utf-8') as f:
                 for lineno, line in enumerate(f):
                     line = line.rstrip('\n')
                     total_lines.append(line)
@@ -52,27 +75,12 @@ class ConfigCollector(BaseCollector):
 
                     if prev_depth != depth:
                         structure[lineno] = depth
-            return total_lines, structure
-        except Exception:
-            return total_lines, structure
-    
-    @staticmethod
-    def _load_json(config_path):
-        if not config_path:
-            return {}
+        except Exception as e:
+            error_context = self.create_error_context(__file__, 'collect_raw', 56)
+            self.add_error(
+                context=error_context,
+                what=f"打开文件失败：{self.config_path}",
+                reason=str(e)
+            )
 
-        try:
-            with open_s(config_path, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except Exception:
-            return {}
-
-    def collect(self):
-        total_lines = []
-        structure = {}
-    
-        if self.raw:
-            total_lines, structure = self._load_data(self.config_path)
-            return (total_lines, structure)
-        else:
-            return self._load_json(self.config_path)
+        return total_lines, structure

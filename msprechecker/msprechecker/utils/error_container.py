@@ -55,12 +55,34 @@ class ErrorSeverity(Enum):
 
 
 @dataclass
-class ErrorContainer:
+class CheckErrorContainer:
     path: str
     actual: str
     expected: str
     reason: str
     severity: str
+
+    def __post_init__(self):
+        if isinstance(self.severity, str):
+            self.severity = ErrorSeverity(self.severity)
+
+
+@dataclass
+class ErrorContext:
+    filename: str
+    function: str
+    lineno: int
+
+    def __str__(self):
+        return f"{self.filename}({self.lineno}){self.function}()"
+
+
+@dataclass
+class CollectErrorContainer:
+    context: ErrorContext
+    what: str
+    reason: str
+    severity: str = 'medium'
 
     def __post_init__(self):
         if isinstance(self.severity, str):

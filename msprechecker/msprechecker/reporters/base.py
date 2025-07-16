@@ -18,6 +18,8 @@ import logging
 
 from abc import ABC, abstractmethod
 
+from ..utils import CollectErrorContainer
+
 
 class BaseReporter(ABC):
     def __init__(self):
@@ -39,6 +41,11 @@ class BaseReporter(ABC):
     @abstractmethod
     def report(self, data):
         pass
+
+    def _print_collect_error(self, errors):
+        for error in errors:
+            self.print_title(error.context, '-')
+            self.logger.error("%s \033[91m%s\033[0m -- \033[94m%s\033[0m", error.severity, error.what, error.reason)
     
     def print_title(self, title: str, fillchar="="):
         cols, _ = shutil.get_terminal_size()
