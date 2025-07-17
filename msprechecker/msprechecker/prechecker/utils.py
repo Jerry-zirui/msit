@@ -23,9 +23,6 @@ import time
 import re
 from collections import namedtuple
 
-import psutil
-from msguard.security import open_s
-
 
 _RUN_MODES = ["precheck", "dump", "compare", "distribute_compare"]
 RUN_MODES = namedtuple("RUN_MODES", _RUN_MODES)(*_RUN_MODES)
@@ -56,6 +53,23 @@ def str_to_digit(input_str, default_value=None):
 
 def is_deepseek_model(model_name):
     return "deepseek" in model_name.lower().replace(" ", "").replace("-", "").replace("_", "")
+
+
+def walk_dict(data, parent_key=""):
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if not isinstance(value, (dict, tuple, list)):
+                yield key, value, parent_key
+            else:
+                new_key = f"{parent_key}.{key}" if parent_key else key
+                yield from walk_dict(value, new_key)
+    elif isinstance(data, (tuple, list)):
+        for index, item in enumerate(data):
+            if not isinstance(item, (dict, tuple, list)):
+                yield index, item, parent_key
+            else:
+                new_key = f"{parent_key}.{index}" if parent_key else index
+                yield from walk_dict(item, new_key)
 
 
 def same(array):
@@ -171,7 +185,7 @@ def read_csv(file_path):
 
 
 def read_json(file_path):
-    with open_s(file_path) as ff:
+    with open(file_path) as ff:
         try:
             result = json.load(ff)
         except json.JSONDecodeError:
