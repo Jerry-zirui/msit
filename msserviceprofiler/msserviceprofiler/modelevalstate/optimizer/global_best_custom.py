@@ -6,7 +6,14 @@ import sys
 import types
 import numpy as np
 from loguru import logger
-from msserviceprofiler.modelevalstate.optimizer.utils import NoOpReporter
+
+
+class NoOpReporter:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def log(self, *args, **kwargs):
+        pass
 fake_module = types.ModuleType("pyswarms.utils.reporter.reporter")
 fake_module.Reporter = NoOpReporter
 fake_package = types.ModuleType("pyswarms.utils.reporter")
