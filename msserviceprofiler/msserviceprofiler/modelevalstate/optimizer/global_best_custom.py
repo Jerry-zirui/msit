@@ -2,14 +2,16 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) Huawei Technologies Co., Ltd. 2023-2024. All rights reserved.
 from typing import List, Optional
-
-import numpy as np
-from loguru import logger
 import sys
 import types
+import numpy as np
+from loguru import logger
+
+
 class NoOpReporter:
     def __init__(self, *args, **kwargs):
         pass
+
     def log(self, *args, **kwargs):
         pass
 fake_module = types.ModuleType("pyswarms.utils.reporter.reporter")
@@ -20,6 +22,7 @@ fake_package.reporter = fake_module
 fake_package.Reporter = NoOpReporter
 sys.modules["pyswarms.utils.reporter"] = fake_package
 sys.modules["pyswarms.utils.reporter.reporter"] = fake_module
+
 from pyswarms.backend.operators import compute_pbest
 from pyswarms.single.global_best import GlobalBestPSO
 
