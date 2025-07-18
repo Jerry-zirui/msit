@@ -23,6 +23,14 @@ from msserviceprofiler.msguard import Rule
 from msserviceprofiler.msguard.security import walk_s
 
 
+class NoOpReporter:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def log(self, *args, **kwargs):
+        pass
+
+    
 def remove_file(output_path: Path):
     if not output_path:
         return
