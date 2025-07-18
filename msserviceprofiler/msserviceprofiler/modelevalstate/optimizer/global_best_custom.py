@@ -22,8 +22,6 @@ fake_package.reporter = fake_module
 fake_package.Reporter = NoOpReporter
 sys.modules["pyswarms.utils.reporter"] = fake_package
 sys.modules["pyswarms.utils.reporter.reporter"] = fake_module
-
-from pyswarms.backend.operators import compute_pbest
 from pyswarms.single.global_best import GlobalBestPSO
 
 
@@ -36,6 +34,7 @@ class CustomGlobalBestPSO(GlobalBestPSO):
             self.computer_next_pos()
 
     def computer_next_pos(self):
+        from pyswarms.backend.operators import compute_pbest
         self.swarm.pbest_cost = np.full(self.swarm_size[0], np.inf)
         if self.n_particles == 0:
             raise ValueError("n_particles cannot be zero")
