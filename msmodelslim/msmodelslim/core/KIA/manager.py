@@ -14,19 +14,25 @@
 #  limitations under the License.
 
 import importlib
-import logging
+from dataclasses import dataclass
 from types import ModuleType
-from typing import Optional
+from typing import Optional, Dict
 
 from packaging import version
 
 from msmodelslim import logger
 
 
+@dataclass
+class FuncMark:
+    min_version: str
+    max_version: str
+
 class KIAManager:
     MAX_VERSION: str = "9999.9999.9999"
     KIA_MODULE: Optional[ModuleType] = None
     INITIALIZED: bool = False
+    MARKED_FUNC: Dict[str, FuncMark] = {}
 
     @classmethod
     def init_module(cls):
@@ -37,7 +43,7 @@ class KIAManager:
             return
 
         try:
-            cls.KIA_MODULE = importlib.import_module("..impl", __name__)
+            cls.KIA_MODULE = importlib.import_module("..impl.kia_main", __name__)
         except ImportError as e:
             logger.warning(
                 f"[Core] Load KIA module failed, please check if the kia_impl package is installed, exception info : {e}")
@@ -55,7 +61,15 @@ class KIAManager:
         return cls.KIA_MODULE.__version__ if cls.KIA_MODULE is not None else "0.0.0"
 
     @classmethod
-    def require_version(cls, min_version: str, max_version: str = MAX_VERSION, throw_when_define: bool = False):
+    def check_version(cls):
+        kia_version = version.parse(cls.get_version())
+        for func_name, mark in cls.MARKED_FUNC.items():
+            if kia_version < version.parse(mark.min_version) or kia_version > version.parse(mark.max_version):
+                logger.warning(f"Function {func_name} requires KIA version {mark.min_version}-{mark.max_version}, "
+                               f"but the current KIA version is {cls.get_version()}")
+
+    @classmethod
+    def mark_require_version(cls, min_version: str, max_version: str = MAX_VERSION):
 
         """
         检查KIA版本是否满足要求。
@@ -69,37 +83,18 @@ class KIAManager:
         Args:
             min_version: 最小版本
             max_version: 最大版本
-            throw_when_define: 函数定义阶段，是否在版本不满足时抛出异常
 
         Raises:
             ImportError: 函数定义阶段，版本不满足时抛出异常
             RuntimeError: 函数运行阶段，版本不满足时抛出异常
         """
 
-        KIAManager.init_module()
-
         def decorator(func):
-
-            kia_version = version.parse(cls.get_version())
-            func_name = func.__name__
-
-            # Function Introduce Check
-
-            if kia_version < version.parse(min_version) or kia_version > version.parse(max_version):
-                if throw_when_define:
-                    raise ImportError(
-                        f"Trying to introduce function {func_name}, "
-                        f"which requires KIA version {min_version}-{max_version}, "
-                        f"but the current KIA version is {cls.get_version()}"
-                    )
-                else:
-                    logging.warning(
-                        f"Trying to introduce function {func_name}, "
-                        f"which requires KIA version {min_version}-{max_version}, "
-                        f"but the current KIA version is {cls.get_version()}"
-                    )
+            cls.MARKED_FUNC[func.__name__] = FuncMark(min_version, max_version)
 
             def wrapped_func(*args, **kwargs):
+                kia_version = version.parse(cls.get_version())
+                func_name = func.__name__
 
                 # Runtime Check
 

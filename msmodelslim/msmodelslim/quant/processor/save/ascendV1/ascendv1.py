@@ -32,6 +32,9 @@ from msmodelslim.quant.processor.save.utils.safetensors import SafetensorsWriter
 from msmodelslim.utils.dist import DistHelper
 
 
+class ValidJsonExt:
+    JSON_APPEND = "json_append"
+
 class AscendV1Config(AutoProcessorConfig):
     """
     ascendV1 量化模型保存器配置。该配置用于配置ascendV1量化模型保存器。
@@ -41,6 +44,8 @@ class AscendV1Config(AutoProcessorConfig):
         - version: 量化模型保存器版本，固定为"v1.0.0"
         - save_directory: 量化模型保存目录，默认为"."
         - part_file_size: 量化模型权重文件大小，默认为4，单位为GB，若part_file_size为0，则不进行分文件保存
+        - ext: 扩展配置，用于配置量化模型保存器的扩展功能
+            - json_append: 该字段下的内容会被追加至量化模型描述文件中
 
     Notes:
 
@@ -72,6 +77,7 @@ class AscendV1Config(AutoProcessorConfig):
     version: str = "v1.0.0"
     save_directory: str = "."
     part_file_size: int = 4
+    ext: Dict[str, Any] = {}
 
 
 ASCENDV1_DESC_JSON_NAME = "quant_model_description.json"
@@ -140,6 +146,12 @@ class AscendV1Saver(AutoSaverProcessor):
         return True
 
     def post_run(self) -> None:
+
+        if ValidJsonExt.JSON_APPEND in self.config.ext.keys():
+            json_append = self.config.ext.get(ValidJsonExt.JSON_APPEND)
+            for key, val in json_append.items():
+                self.json_writer.write(key, val)
+
         self.json_writer.close()
         self.safetensors_writer.close()
 

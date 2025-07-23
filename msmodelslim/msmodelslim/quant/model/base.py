@@ -13,7 +13,10 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import List, Tuple
+from typing import List, Tuple, Dict, Any
+
+from msmodelslim.core.QAL.qtypes import NormLinearSubgraph, LinearLinearSubgraph, OVSubgraph, UpDownSubgraph
+
 
 from torch import nn
 
@@ -47,3 +50,13 @@ class BaseModelAdapter:
             raise NotImplementedError("Can't find decoder layers in the model")
 
         return decoder_layers
+    
+    def get_all_subgraph(self) -> Dict[str, Any]:
+        """
+        获取模型所有子图。
+        
+        返回:
+            Dict[str, Any]: 模型所有子图，key为子图的pattern，value为子图具体描述，分别对应
+            某种Subgraph。
+        """
+        raise NotImplementedError("This method should be implemented in the subclass")

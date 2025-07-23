@@ -25,3 +25,6 @@ session_cfg:
           json_name: "quant_model_description.json"
           safetensors_name: "quant_model_weight.safetensors"
           part_file_size: 4
+          ext:
+            json_ext:
+              model_quant_type: "W8A8"

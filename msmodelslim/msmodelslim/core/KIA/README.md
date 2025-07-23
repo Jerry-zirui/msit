@@ -52,7 +52,7 @@ module = KIAManager.get_module()
 提供完善的版本管理机制，确保API的向后兼容性：
 
 ```python
-@KIAManager.require_version("1.0.0", "2.0.0")
+@KIAManager.mark_require_version("1.0.0", "2.0.0")
 def some_function():
     # 该函数需要KIA版本在1.0.0-2.0.0之间
     pass
@@ -113,7 +113,7 @@ print(f"Current KIA version: {current_version}")
 
 
 # 使用版本装饰器
-@KIAManager.require_version("1.0.0", "2.0.0")
+@KIAManager.mark_require_version("1.0.0", "2.0.0")
 def my_quantization_function():
     # 该函数需要特定版本的KIA支持
     pass

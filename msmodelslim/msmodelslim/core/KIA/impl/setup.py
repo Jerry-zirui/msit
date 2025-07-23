@@ -13,14 +13,19 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from deprecated import deprecated
+from Cython.Build import cythonize
+from setuptools import Extension
+from setuptools import setup
 
-from msmodelslim.core.KIA import KIAManager
-from msmodelslim.core.QAL.qregistry import QFuncRegistry
-
-
-@deprecated(reason="This function is deprecated, please use smooth_quant instead.", version="1.0.0")
-@KIAManager.require_version(min_version="0.0.0", max_version="1.0.0")
-@QFuncRegistry.register_api(dispatch_key=None)
-def smooth_ln_fcs():
-    pass
+setup(
+    ext_modules=cythonize(
+        Extension(
+            "kia_main",  # 输出的.so文件名
+            sources=["int8.py", "fp8.py", "kia_main.py"],  # 所有源文件
+        ),
+        compiler_directives={
+            'language_level': "3",
+            'embedsignature': True
+        }
+    )
+)

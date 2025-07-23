@@ -15,7 +15,7 @@
 
 from typing import Dict, List
 
-from transformers import PreTrainedModel
+from torch import nn
 
 from msmodelslim.quant.model.base import BaseModelAdapter
 from msmodelslim.quant.model.registry import MODEL_ADAPTER_REGISTRY
@@ -35,11 +35,11 @@ _DEEPSEEK_V2_MODEL_TYPES = [
 @MODEL_ADAPTER_REGISTRY.register_by_name("deepseek_v3")
 class DeepSeekAdapter(BaseModelAdapter, SmoothAdapter):
 
-    def __init__(self, model: PreTrainedModel):
+    def __init__(self, model: nn.Module):
         super().__init__(model)
 
     @staticmethod
-    def is_deepseek_v2_chat(model: PreTrainedModel):
+    def is_deepseek_v2_chat(model: nn.Module):
         if hasattr(model.config, 'model_type') and model.config.model_type in _DEEPSEEK_V2_MODEL_TYPES:
             if hasattr(model.config, 'q_lora_rank') and getattr(model.config, 'q_lora_rank') is not None:
                 return True
@@ -47,7 +47,7 @@ class DeepSeekAdapter(BaseModelAdapter, SmoothAdapter):
         return False
 
     @staticmethod
-    def is_deepseek_v2_lite(model: PreTrainedModel):
+    def is_deepseek_v2_lite(model: nn.Module):
         if hasattr(model.config, 'model_type') and model.config.model_type in _DEEPSEEK_V2_MODEL_TYPES:
             if hasattr(model.config, 'q_lora_rank') and getattr(model.config, 'q_lora_rank') is None:
                 return True

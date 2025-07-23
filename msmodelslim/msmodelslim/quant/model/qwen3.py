@@ -29,7 +29,7 @@ from msmodelslim.quant.model.registry import MODEL_ADAPTER_REGISTRY
 @MODEL_ADAPTER_REGISTRY.register_by_name("qwen3_moe")
 class Qwen3Adapter(BaseModelAdapter, SmoothAdapter):
 
-    @KIAManager.require_version("1.0.0")
+    @KIAManager.mark_require_version("1.0.0")
     def __init__(self, model: "PreTrainedModel"):
         super().__init__(model)
         self.is_moe = "moe" in self.model.config.model_type

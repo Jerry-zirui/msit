@@ -21,30 +21,13 @@ import torch.distributed as dist
 import torch.nn as nn
 
 from msmodelslim import logger
-from msmodelslim.core.API import NormLinearSubgraph, NormBias, smooth_quant, SmoothQuantConfig
+from msmodelslim.core.API import smooth_quant
 from msmodelslim.core.QAL.qregistry import QABCRegistry
+from msmodelslim.core.QAL.qtypes import NormLinearSubgraph, RMSNormBias, SmoothQuantConfig
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.anti_outlier.base import StatKey, BaseSmoothProcessor, SmoothAdapter
 from msmodelslim.quant.processor.base import AutoProcessorConfig, AutoSessionProcessor
 from msmodelslim.utils.dist import DistHelper
-
-
-class RMSNormBias(nn.Module):
-    def __init__(self, norm_bias: NormBias, eps=1e-6):
-        super().__init__()
-        self.weight = nn.Parameter(norm_bias.weight.data)
-        self.bias = nn.Parameter(norm_bias.bias.data)
-        self.variance_epsilon = eps
-
-    def forward(self, hidden_states: torch.Tensor):
-        variance = hidden_states.to(torch.float32).pow(2).mean(-1, keepdim=True)
-        hidden_states = hidden_states * torch.rsqrt(variance + self.variance_epsilon)
-
-        # convert into half-precision if necessary
-        if self.weight.dtype in [torch.float16, torch.bfloat16]:
-            hidden_states = hidden_states.to(self.weight.dtype)
-
-        return self.weight * hidden_states + self.bias
 
 
 class M1ProcessorConfig(AutoProcessorConfig):
@@ -72,7 +55,7 @@ class M1Processor(BaseSmoothProcessor):
         for norm_name, _ in self.smooth_pair.items():
             norm_module = self.model.get_submodule(norm_name)
             norm_module_type = type(norm_module)
-            norm_bias = NormBias(norm_module)
+            norm_bias = RMSNormBias(norm_module.weight.shape[-1])
             self.model.set_submodule(norm_name, norm_bias)
             logger.debug(f"{norm_name}: {norm_module_type} -> {type(norm_bias)}")
 
@@ -146,15 +129,12 @@ class M1Processor(BaseSmoothProcessor):
             linear_modules = [self.model.get_submodule(linear_name) for linear_name in linear_names]
             linear_modules = [mod for mod in linear_modules if isinstance(mod, nn.Linear)]
 
+            if not isinstance(norm_module, RMSNormBias):
+                raise RuntimeError()
+
             subgraph = NormLinearSubgraph(norm_module, linear_modules)
             smooth_quant_cfg = SmoothQuantConfig(alpha=self.config.alpha)
             smooth_quant(subgraph, smooth_quant_cfg)
-
-            # deploy NormBias to RMSNormBias
-            if isinstance(norm_module, NormBias):
-                llama_norm_bias = RMSNormBias(norm_module)
-                logger.debug(f"{norm_name}: {type(norm_module)} -> {type(llama_norm_bias)}")
-                self.model.set_submodule(norm_name, llama_norm_bias)
 
         self.act_stats.clear()
         self.smooth_pair.clear()

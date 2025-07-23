@@ -39,22 +39,47 @@ class StatKey(str, Enum):
 
 
 class SmoothAdapter:
+    """
+    通用子图适配器，支持通过简单字符串pattern和scope限定作用域自动查找子图。
+    """
 
-    @abc.abstractmethod
-    def get_global_norm_linear_smooth_pair(self) -> Dict[str, List[str]]:
+    def find_subgraphs_by_pattern(
+        self,
+        pattern: str,
+        *,
+        scope: str = "",
+        return_names: bool = True,
+        **kwargs
+    ) -> list:
         """
-        获取模型全局的用于进行Smooth处理的Norm->Linear子图
-        """
+        根据pattern字符串和scope查找所有匹配的子图。
 
+        Args:
+            pattern (str): 子图模式字符串，例如 "LayerNorm->Linear"。
+            scope (str): 作用域前缀，只在该层/子模块下查找（如"encoder.layer1"），为空则全局查找。
+            return_names (bool): 是否返回模块名（True）或模块对象（False）。
+            **kwargs: 其他可选参数。
+        Returns:
+            list: 匹配到的子图，每个子图为节点名/对象的列表。
+        """
+        # 自动化建议：
+        # 1. scope为空自动全局查找，否则限定在scope下。
+        # 2. pattern支持常见模块名链式描述，后续可扩展为正则/通配符。
+        # 3. 返回格式统一，便于后续处理。
+        # 4. 可自动处理scope与pattern的全名拼接。
         raise NotImplementedError()
 
-    @abc.abstractmethod
-    def get_global_linear_linear_smooth_pair(self) -> Dict[str, List[str]]:
+    def get_global_norm_linear_smooth_pair(self) -> dict:
         """
-        获取模型全局的用于进行Smooth处理的Linear->Linear子图
+        兼容旧接口，等价于 find_subgraphs_by_pattern("LayerNorm->Linear")
         """
+        return self.find_subgraphs_by_pattern("LayerNorm->Linear", return_names=True)
 
-        raise NotImplementedError()
+    def get_global_linear_linear_smooth_pair(self) -> dict:
+        """
+        兼容旧接口，等价于 find_subgraphs_by_pattern("Linear->Linear")
+        """
+        return self.find_subgraphs_by_pattern("Linear->Linear", return_names=True)
 
 
 class BaseSmoothProcessor(AutoSessionProcessor):

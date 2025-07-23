@@ -18,3 +18,4 @@ from .QAL import *
 from .API import *
 
 KIAManager.init_module()
+KIAManager.check_version()
