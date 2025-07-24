@@ -20,11 +20,19 @@ run_test_cpp() {
   cd .
 }
 
+build_test_env() {
+  pip3 install coverage
+}
+
 run_test_python() {
   python3 --version
+  build_test_env
   #pip3 install pytest "pandas>=2.2"
   export PYTHONPATH=${TOP_DIR}:${PYTHONPATH}
-  python3 -m coverage run --branch --source ${TOP_DIR}/'ms_service_profiler_ext' -m pytest ${TEST_DIR}/ut
+  python3 -m coverage run --branch --source ${TOP_DIR}/'msserviceprofiler' -m pytest ${TEST_DIR}/ut
+
+  # python3 -m pytest ${TEST_DIR}/ut --cov-config ${CUR_DIR}/.coveragerc \
+  #   --cov=${TOP_DIR}/'msserviceprofiler' --cov-branch --cov-report=xml:${TEST_DIR}
 
   if [ $? -ne 0 ]; then
     echo "UT Failure"
