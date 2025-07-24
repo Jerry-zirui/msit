@@ -18,7 +18,7 @@ import torch
 import torch.nn as nn
 
 from msmodelslim.quant.ir import W8A8StaticFakeQuantLinear
-from msmodelslim.quant.session import quant_model
+from msmodelslim.quant.session.v1 import quant_model
 from .base import SessionTestCaseBase, is_npu_available
 
 

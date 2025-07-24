@@ -42,5 +42,5 @@ class ProcessorGroupConfig(BaseModel):
         return v
 
 
-class SessionCfgV2(BaseModel):
+class SessionCfg(BaseModel):
     processor_groups: List[ProcessorGroupConfig]

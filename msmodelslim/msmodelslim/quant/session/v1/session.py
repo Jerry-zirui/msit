@@ -26,13 +26,13 @@ from msmodelslim.quant.model.registry import create_model_adapter
 from msmodelslim.quant.processor.base import AutoSessionProcessor
 from msmodelslim.quant.session.utils import create_runner
 from msmodelslim.quant.session.utils.merge import ProcessorMerger
-from .config import SessionCfgV2
+from .config import SessionCfg
 
 
-@QFuncRegistry.register(dispatch_key=None, api_name="quant_model_v2")
-def quant_model_v2_impl(
+@QFuncRegistry.register(dispatch_key=None, api_name="quant_model_v1")
+def quant_model_v1_impl(
         model: nn.Module,
-        session_cfg: SessionCfgV2,
+        session_cfg: SessionCfg,
         calib_data: Optional[List[Any]] = None,
         runner: Optional[BaseRunner] = None,
         adapter: Optional[BaseModelAdapter] = None

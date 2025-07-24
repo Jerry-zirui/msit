@@ -24,7 +24,7 @@ import torch
 import yaml
 
 from msmodelslim.quant.processor import AscendV1Config
-from msmodelslim.quant.session import SessionCfg
+from msmodelslim.quant.session.v1 import SessionCfg
 
 
 class SessionTestCaseBase:

@@ -15,7 +15,6 @@
 #  limitations under the License.
 
 
-from testing_utils.mock import mock_kia_library, mock_security_library
+from testing_utils.mock import mock_security_library
 
-mock_kia_library()
 mock_security_library()

@@ -12,38 +12,3 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
-__all__ = [
-    "quant_model",
-    "SessionConfig",
-    "M3ProcessorConfig",
-    "M4ProcessorConfig",
-    "M6Config",
-    "M6ProcessorConfig",
-    "W8A8QuantConfig",
-    "W8A8ProcessorConfig",
-    "FA3ProcessorConfig",
-    "W8A8DynamicQuantConfig",
-    "W8A8DynamicProcessorConfig",
-    "W8A8TimeStepQuantConfig",
-    "W8A8TimeStepProcessorConfig",
-    "SaveProcessorConfig",
-]
-__all__ = [
-    "quant_model_v2",
-    "SessionCfgV2",
-    "SaverProcessorConfig",
-    "M1ProcessorConfig"
-]
-
-from msmodelslim.quant.processor.anti_outlier.m1 import M1ProcessorConfig
-from msmodelslim.quant.processor.save.saver import SaverProcessorConfig
-from msmodelslim.quant.session.session import quant_model, SessionConfig
-from msmodelslim.quant.session.session import M4ProcessorConfig, W8A8QuantConfig, W8A8ProcessorConfig, \
-FA3ProcessorConfig, W8A8DynamicQuantConfig, W8A8DynamicProcessorConfig, W8A8TimeStepQuantConfig, \
-W8A8TimeStepProcessorConfig, SaveProcessorConfig, M3ProcessorConfig, M6ProcessorConfig, M6Config
-from msmodelslim.quant.session.v1.session import SessionConfig
-from msmodelslim.quant.session import quant_model
-
-from msmodelslim.quant.session.api import quant_model_v2
-from .session.v2.config import SessionCfgV2

@@ -20,7 +20,7 @@ import pytest
 import torch
 from safetensors.torch import safe_open
 
-from msmodelslim.quant.session import quant_model
+from msmodelslim.quant.session.v1 import quant_model
 from .test_w8a8_dynamic_only import TestW8A8DynamicQuantization
 
 

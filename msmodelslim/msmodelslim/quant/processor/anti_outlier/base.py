@@ -13,7 +13,6 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-import abc
 from enum import Enum
 from typing import Dict, List, Any, Tuple, Optional
 
@@ -22,8 +21,8 @@ from torch import nn as nn
 from ascend_utils.common.utils import CallParams
 from msmodelslim import logger
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.pytorch.llm_ptq.anti_outlier.graph_utils import extract_dag
 from msmodelslim.quant.processor.base import AutoSessionProcessor
+from msmodelslim.utils.graph_utils import extract_dag
 
 
 class StatKey(str, Enum):

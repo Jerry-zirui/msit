@@ -22,7 +22,7 @@ import torch
 import torch.nn as nn
 from safetensors.torch import safe_open
 
-from msmodelslim.quant.session import quant_model
+from msmodelslim.quant.session.v1 import quant_model
 from .test_m1_only import TestM1Processor
 
 
