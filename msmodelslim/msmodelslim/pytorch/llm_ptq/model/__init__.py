@@ -20,3 +20,4 @@ from .deepseek_v2 import DeepseekV2Adapter
 from .hunyuan import HunyuanLargeAdapter, HunyuanVideoAdapter
 from .qwen3 import Qwen3Adapter
 from .flux import FluxAdapter
+from .pangu import PanguUltraMoEAdapter
