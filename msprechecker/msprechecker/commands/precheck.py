@@ -17,9 +17,11 @@ import os
 import argparse
 from textwrap import dedent
 
+from .legacy import add_legacy_argument, show_legacy_warnings
+
 
 def precheck_handler(args):
-
+    show_legacy_warnings(args)
     args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
 
     skip_default_checker = args.mindie_env_path or args.user_config_path
@@ -89,6 +91,8 @@ def setup_precheck_parser(subparsers):
         '''),
         help="Run comprehensive system validation for different PD deployment scenarios"
     )
+
+    add_legacy_argument(precheck_parser)
 
     pd_disagg_group = precheck_parser.add_argument_group("PD Disaggregation Options")
     pd_disagg_group.add_argument(

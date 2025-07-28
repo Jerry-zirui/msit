@@ -13,22 +13,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
+import json
 import argparse
 from textwrap import dedent
 
+from msguard.security import open_s
+
+from .legacy import add_legacy_argument, show_legacy_warnings
+from ..utils import global_logger
+
 
 def dump_handler(args):
-    import os
-    import json
-    from msguard.security import open_s
-
     from ..collectors import (
         EnvCollector, SysCollector, ConfigCollector,
         AscendCollector, HCCLCollector, PingCollector,
         WeightCollector
     )
-    from ..utils import global_logger
 
+    show_legacy_warnings(args)
     # Prepare config paths
     args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
     if args.chunk_size:
@@ -76,7 +79,7 @@ def dump_handler(args):
     with open_s(args.output_path, "w") as f:
         json.dump(dump_info, f, indent=4)
         
-        global_logger.debug("All information has been saved in: %r. You can use '--output-path' to specify the save location.", args.output_path)
+        global_logger.info("All information has been saved in: %r. You can use '--output-path' to specify the save location.", args.output_path)
         global_logger.info("What's Next?\n\tYou may now use 'msprechecker compare' to compare two or more dumped files for discrepancies")
 
 
@@ -99,6 +102,8 @@ def setup_dump_parser(subparsers):
         '''),
         help="Dump the current context for later comparison",
     )
+
+    add_legacy_argument(dump_parser, True)
 
     dump_parser.add_argument(
         "--output-path",
