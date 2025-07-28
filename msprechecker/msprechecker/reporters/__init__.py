@@ -18,12 +18,13 @@ __all__ = [
     'FlatReporter',
     'JsonReporter',
     'ConfigReporter',
-    'DefaultReporter'
+    'DefaultReporter',
+    'BannerReporter'
 ]
 
 
-from .flat import FlatReporter
-from .tree import JsonReporter
-from .config import ConfigReporter
-from .default import DefaultReporter
+from .diff.flat import FlatReporter
+from .diff.tree import JsonReporter
+from .check.config import ConfigReporter
+from .check.default import DefaultReporter
 from .banner import BannerReporter

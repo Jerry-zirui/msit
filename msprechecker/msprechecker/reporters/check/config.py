@@ -15,18 +15,11 @@
 
 import bisect
 
-from .base import BaseReporter
-from ..utils import CollectErrorContainer, CheckErrorContainer
+from ..base import BaseReporter
+from ...utils import CollectErrorContainer, CheckErrorContainer
 
 
 class ConfigReporter(BaseReporter):
-    COLOR_RESET = "\033[0m"
-    COLOR_RED = "\033[91m"
-    COLOR_GREEN = "\033[92m"
-    COLOR_YELLOW = "\033[93m"
-    COLOR_BLUE = "\033[94m"
-    COLOR_CYAN = "\033[96m"
-
     @staticmethod
     def _prepare_error_locations(lines, structure):
         max_line = len(lines) - 1
@@ -108,6 +101,11 @@ class ConfigReporter(BaseReporter):
 
 
     def _print_check_error(self, check_errors, traverser):
+        check_errors = self._filter_by_severity(check_errors, self.severity_level)
+        if not check_errors:
+            self.logger.error(f'{self.COLOR_GREEN}All checks passed for current severity: {self.severity_level} {self.COLOR_RESET}')
+            return
+        
         forward_list = self._prepare_error_locations(traverser.lines, traverser.structure)
         shown, lineno_to_error = self._map_errors_to_lines(forward_list, traverser.key_map, check_errors)
 

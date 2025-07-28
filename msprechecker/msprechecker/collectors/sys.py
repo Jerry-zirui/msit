@@ -27,18 +27,35 @@ from .base import BaseCollector
 
 
 class LscpuCollector(BaseCollector):
-    TRANSLATION_KEYS = {
-        "Vendor ID": "vendor_id",
-        "Model name": "model_name",
-        "厂商 ID": "vendor_id",
-        "型号名称": "model_name"
+    VENDOR_ID = "vendor_id"
+    MODEL_NAME = "model_name"
+    
+    # 将翻译映射和优先级逻辑整合在一起
+    KEY_MAPPINGS = {
+        # 主键优先
+        "Vendor ID": VENDOR_ID,
+        "Model name": MODEL_NAME,
+        "厂商 ID": VENDOR_ID,
+        "型号名称": MODEL_NAME,
+        # 备选键（仅在主键未找到时使用）
+        "BIOS Vendor ID": VENDOR_ID,
+        "BIOS Model name": MODEL_NAME
     }
+    
+    # 主键集合，用于判断是否已经找到主要信息
+    PRIMARY_KEYS = {"Vendor ID", "Model name", "厂商 ID", "型号名称"}
 
     def collect(self):
-        info = {"vendor_id": "", "model_name": ""}
+
+        info = {self.VENDOR_ID: "", self.MODEL_NAME: ""}
+        found_primary_info = {self.VENDOR_ID: False, self.MODEL_NAME: False}
 
         try:
-            output = subprocess.check_output(['lscpu'], stderr=subprocess.DEVNULL, text=True)
+            output = subprocess.check_output(
+                ['lscpu'], 
+                stderr=subprocess.DEVNULL, 
+                text=True
+            )
         except Exception as e:
             error_context = self.create_error_context(__file__, 'collect', 42)
             self.add_error(
@@ -51,9 +68,20 @@ class LscpuCollector(BaseCollector):
         for line in output.splitlines():
             if ':' not in line:
                 continue
+                
             key, value = [x.strip() for x in line.split(':', 1)]
-            if key in self.TRANSLATION_KEYS:
-                info[self.TRANSLATION_KEYS[key]] = value
+            
+            if key in self.KEY_MAPPINGS:
+                target_field = self.KEY_MAPPINGS[key]
+                
+                # 如果是主键或者对应字段还未设置
+                if (key in self.PRIMARY_KEYS or 
+                    not found_primary_info[target_field]):
+                    info[target_field] = value
+                    
+                    # 标记主键是否已找到
+                    if key in self.PRIMARY_KEYS:
+                        found_primary_info[target_field] = True
 
         return info
 

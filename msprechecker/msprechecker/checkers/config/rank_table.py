@@ -19,50 +19,20 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ..base import BaseDictChecker
 from ...collectors import ConfigRawCollector, HCCLCollector
-from ...utils import CheckErrorContainer, get_npu_count, get_current_ip_and_addr, extract_info_from_rank_table
+from ...utils import (
+    CheckErrorContainer,
+    get_npu_count, get_current_ip_and_addr,
+    extract_info_from_rank_table, get_conn_mode
+)
 
 
 class RankTableChecker(BaseDictChecker):
     def __init__(self, *, rank_table_path=None):
         self._collector = ConfigRawCollector(rank_table_path)
         self.hccl_data = HCCLCollector().collect()
-        self.connection = self.get_connection_mode()
+        self.connection = get_conn_mode()
         self.ip_to_rank_id = extract_info_from_rank_table(rank_table_path)
         super().__init__()
-
-    @staticmethod
-    def get_connection_mode():
-        lldp_cmd = "hccn_tool -i 0 -lldp -g"
-        try:
-            output = subprocess.check_output(
-                shlex.split(lldp_cmd), 
-                stderr=subprocess.DEVNULL, 
-                text=True
-            )
-        except Exception:
-            return None
-        
-        if not output:
-            return None
-        
-        fields = output.split('\n')
-        tlv_desc = 'System Description TLV'
-        if tlv_desc not in fields:
-            return None
-        
-        desc_idx = fields.index(tlv_desc)
-        if desc_idx >= len(fields):
-            return None
-        
-        route_fields = "Routing"
-        fiber_fields = "AscendNPU"
-        if route_fields in fields[desc_idx + 1]:
-            return "route"
-        
-        if fiber_fields in fields[desc_idx + 1]:
-            return "fiber"
-        
-        return None
 
     @staticmethod
     def _create_expect_rule(type, value, reason="", severity="high"):

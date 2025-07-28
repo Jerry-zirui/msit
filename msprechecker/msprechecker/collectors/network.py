@@ -28,12 +28,21 @@ class PingCollector(BaseCollector):
         r"rtt min/avg/max/mdev = (?P<min>\d+\.\d+)/(?P<avg>\d+\.\d+)/(?P<max>\d+\.\d+)/(?P<mdev>\d+\.\d+) ms"
     )
 
-    def __init__(self, rank_table_file: str):
+    def __init__(self, rank_table_file=None):
         self.rank_table_file = rank_table_file
         super().__init__()
 
     def collect(self):
         if shutil.which("ping") is None:
+            error_context = self.create_error_context(__file__, 'collect', 36)
+            self.add_error(
+                error_context,
+                what="当前环境没有 'ping' 命令",
+                reason="需要使用 'ping' 命令来进行多机的连通性检测"
+            )
+            return {}
+        
+        if not self.rank_table_file:
             return {}
         
         _, current_ip = get_current_ip_and_addr()

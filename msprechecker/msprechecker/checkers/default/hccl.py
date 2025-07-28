@@ -13,49 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import shlex
-import subprocess
-
 from ..base import BaseDictChecker
-from ...utils import get_npu_count
+from ...utils import get_npu_count, get_conn_mode
 from ...collectors import HCCLCollector
 
 
 class HCCLChecker(BaseDictChecker):
     def __init__(self):
         self._collector = HCCLCollector()
-        self.connection = self.get_connection_mode()
+        self.connection = get_conn_mode()
         super().__init__()
-
-    @staticmethod
-    def get_connection_mode():
-        lldp_cmd = "hccn_tool -i 0 -lldp -g"
-        try:
-            output = subprocess.check_output(shlex.split(lldp_cmd), stderr=subprocess.DEVNULL, text=True)
-        except Exception:
-            return None
-        
-        if not output:
-            return None
-        
-        fields = output.split('\n')
-        tlv_desc = 'System Description TLV'
-        if tlv_desc not in fields:
-            return None
-        
-        desc_idx = fields.index(tlv_desc)
-        if desc_idx >= len(fields):
-            return None
-        
-        route_fields = "Routing"
-        fiber_fields = "AscendNPU"
-        if route_fields in fields[desc_idx + 1]:
-            return "route"
-        
-        if fiber_fields in fields[desc_idx + 1]:
-            return "fiber"
-        
-        return None
     
     @staticmethod
     def _create_expect_rule(type, value, reason="", severity="high"):

@@ -15,7 +15,7 @@
 
 import json
 
-from .base import BaseReporter
+from ..base import BaseReporter
 
 
 class JsonReporter(BaseReporter):

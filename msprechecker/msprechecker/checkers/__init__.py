@@ -14,7 +14,7 @@
 # limitations under the License.
 
 __all__ = [
-    'DefaultChecker',
+    'DefaultChecker', 'EnvChecker',
     'RankTableChecker', 'UserConfigChecker', 'MindIEEnvChecker', 'ModelConfigChecker',
     'StressChecker'
 ]

@@ -21,7 +21,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 from .base import BaseCollector
-from ..utils import get_npu_count, is_in_container
+from ..utils import get_npu_count, is_in_container, get_conn_mode
 
 
 class HCCLCollector(BaseCollector):
@@ -70,5 +70,7 @@ class HCCLCollector(BaseCollector):
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             option_to_futures = {option: [executor.submit(self._run_hccn_cmd, option, device) for device in range(npu_count)] for option in self.HCCN_OPTIONS_TO_REGEX}
             metric = {option: [future.result() for future in futures] for option, futures in option_to_futures.items()}
+
+        metric['conn'] = get_conn_mode()
 
         return metric

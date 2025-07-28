@@ -21,7 +21,8 @@ __all__ = [
     'AscendCollector', 'ConfigCollector', 'ConfigRawCollector',
     'PingCollector', 'HCCLCollector', 'RankTableCollector',
     "CPUStressCollector", "NPUStressCollector", "BaseStressCollector",
-    "BannerCollector"
+    "BannerCollector",
+    'WeightCollector'
 ]
 
 from .base import BaseCollector
@@ -33,3 +34,4 @@ from .hccl import HCCLCollector
 from .network import PingCollector
 from .hardware import CPUStressCollector, NPUStressCollector, BaseStressCollector
 from .banner import BannerCollector
+from .weight import WeightCollector

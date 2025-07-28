@@ -15,15 +15,22 @@
 
 import shutil
 import logging
-
 from abc import ABC, abstractmethod
 
-from ..utils import CollectErrorContainer
+from ..utils import ErrorSeverity
 
 
 class BaseReporter(ABC):
-    def __init__(self):
+    COLOR_RESET = "\033[0m"
+    COLOR_RED = "\033[91m"
+    COLOR_GREEN = "\033[92m"
+    COLOR_YELLOW = "\033[93m"
+    COLOR_BLUE = "\033[94m"
+    COLOR_CYAN = "\033[96m"
+
+    def __init__(self, severity_level='low'):
         self.logger = self._init_logger()
+        self.severity_level = ErrorSeverity(severity_level)
 
     @staticmethod
     def _init_logger():
@@ -37,16 +44,32 @@ class BaseReporter(ABC):
             stream_handler.setFormatter(formatter)
             local_logger.addHandler(stream_handler)
         return local_logger
+    
+    @staticmethod
+    def _filter_by_severity(errors, severity_level):
+        filtered_result = []
+        for error in errors:
+            error_severity = error.severity
+            if severity_level > error_severity:
+                continue
+            filtered_result.append(error)
+        
+        return filtered_result
 
     @abstractmethod
-    def report(self, data):
+    def report(self, errors_dict):
         pass
+
+    def print_title(self, title: str, fillchar="="):
+        cols, _ = shutil.get_terminal_size()
+        self.logger.info(f" {title} ".center(cols, fillchar))
 
     def _print_collect_error(self, errors):
         for error in errors:
+            if self.severity_level > error.severity:
+                continue
+
             self.print_title(error.context, '-')
-            self.logger.error("%s \033[91m%s\033[0m -- \033[94m%s\033[0m", error.severity, error.what, error.reason)
-    
-    def print_title(self, title: str, fillchar="="):
-        cols, _ = shutil.get_terminal_size()
-        self.logger.error(f" {title} ".center(cols, fillchar))
+            self.logger.info(
+                "%s \033[91m%s\033[0m -- \033[94m%s\033[0m", error.severity, error.what, error.reason
+            )

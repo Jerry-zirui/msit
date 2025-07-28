@@ -13,17 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import json
 import argparse
-
-from msguard.security import open_s
-
-from ..comparators import DefaultComparator, ConfigComparator
-from ..reporters import FlatReporter, JsonReporter
 from textwrap import dedent
 
 
 def load_dumped_files(file_paths):
+    import json
+    from msguard.security import open_s
+
     path_to_default_data = {}
     path_to_conf_data = {}
 
@@ -40,8 +37,14 @@ def load_dumped_files(file_paths):
 
 
 def compare_handler(args):
+    from ..utils import global_logger
+
     if len(args.dumped_path) < 2:
-        raise argparse.ArgumentError(args.dumped_path, "You need two or more files to compare")
+        global_logger.error("You need two or more files to compare!")
+        return 1
+    
+    from ..comparators import DefaultComparator, ConfigComparator
+    from ..reporters import FlatReporter, JsonReporter
 
     path_to_default_data, path_to_conf_data = load_dumped_files(args.dumped_path)
     default_diff = DefaultComparator().compare(path_to_default_data)

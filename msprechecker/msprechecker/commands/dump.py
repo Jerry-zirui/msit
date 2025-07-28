@@ -13,45 +13,71 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import json
 import argparse
 from textwrap import dedent
 
-from msguard import Rule
-from msguard.security import open_s
-
-from ..collectors import (
-    EnvCollector, SysCollector, ConfigCollector,
-    AscendCollector, HCCLCollector, PingCollector
-)
-
 
 def dump_handler(args):
+    import os
+    import json
+    from msguard.security import open_s
+
+    from ..collectors import (
+        EnvCollector, SysCollector, ConfigCollector,
+        AscendCollector, HCCLCollector, PingCollector,
+        WeightCollector
+    )
+    from ..utils import global_logger
+
+    # Prepare config paths
     args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
-    config_type_to_path = {
+    if args.chunk_size:
+        args.chunk_size *= args.chunk_size * 1024
+    elif args.weight_dir:
+        global_logger.warning("Skipping sha256sum of model tensors because '--chunk-size' is not specified.")
+
+    # Define collectors
+    config_collectors = {
         'user_config': args.user_config_path,
         'mindie_env': args.mindie_env_path,
         'mies_config': args.mies_config_path,
         'model_config': args.model_config_path,
         'rank_table': args.rank_table_path
     }
+    main_collectors = {
+        'env': EnvCollector(args.filter),
+        'sys': SysCollector(),
+        'ascend': AscendCollector(),
+        'hccl': HCCLCollector(),
+        'network': PingCollector(args.rank_table_path),
+        'model_weight': WeightCollector(weight_dir=args.weight_dir, chunk_size=args.chunk_size)
+    }
 
     dump_info = {}
-    dump_info['env'] = EnvCollector(args.filter).collect()
-    dump_info['sys'] = SysCollector().collect()
+    # Collect main info
+    for key, collector in main_collectors.items():
+        res = collector.collect()
+        if getattr(collector, "errors", []):
+            for error in collector.errors:
+                global_logger.warning("Error occured at '%s': %s\n%s", error.context, error.what, error.reason)
+        dump_info[key] = res
+
+    # Collect config info
     dump_info['conf'] = {}
-    for config_type, config_path in config_type_to_path.items():
-        dump_info['conf'][config_type] = ConfigCollector(config_path).collect()
+    for config_type, config_path in config_collectors.items():
+        collector = ConfigCollector(config_path)
+        res = collector.collect()
+        if getattr(collector, "errors", []):
+            for error in collector.errors:
+                global_logger.warning("Error occured at '%s': %s\n%s", error.context, error.what, error.reason)
+        dump_info['conf'][config_type] = res
 
-    dump_info['ascend'] = AscendCollector().collect()
-    dump_info['hccl'] = HCCLCollector().collect()
-
-    if Rule.input_file_read.is_satisfied_by(args.rank_table_path):
-        dump_info['network'] = PingCollector(args.rank_table_path).collect()
-
+    # Save to file
     with open_s(args.output_path, "w") as f:
         json.dump(dump_info, f, indent=4)
+        
+        global_logger.debug("All information has been saved in: %r. You can use '--output-path' to specify the save location.", args.output_path)
+        global_logger.info("What's Next?\n\tYou may now use 'msprechecker compare' to compare two or more dumped files for discrepancies")
 
 
 def setup_dump_parser(subparsers):
@@ -112,6 +138,13 @@ def setup_dump_parser(subparsers):
         "--weight-dir",
         metavar="",
         help="Directory path containing model weights."
+    )
+    extra_group.add_argument(
+        "--chunk-size",
+        metavar="",
+        choices=[32, 64, 128, 256],
+        type=int,
+        help="Specify the chunk size (in MB) for calculating sha256sum of model tensors. Only tensors will be checksummed if this option is set. Supported values: 32, 64, 128, 256."
     )
 
     dump_parser.set_defaults(func=dump_handler)

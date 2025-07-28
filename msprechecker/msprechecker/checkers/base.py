@@ -36,9 +36,9 @@ class BaseDictChecker(BaseChecker):
         collector = getattr(self, '_collector', None)
         if collector is None:
             raise NotImplementedError("Must implement 'self.collector'")
-
-        self._traverser = get_traverser(collector)
+        data = collector.collect()
         self.collect_errors = self._collector.errors
+        self._traverser = get_traverser(data) if not self.collect_errors else None
         self.rules = self.get_rules()
 
     @property
@@ -107,17 +107,27 @@ class BaseDictChecker(BaseChecker):
 
     def _validate_dict(self, node: dict, path: str, queue: deque):
         for k, v in node.items():
-            new_path = k if not path else path + "." + k
+            new_path = k if not path else f"{path}.{k}"
             if new_path not in self.traverser.visited_path:
-                self._add_missing_error(v, new_path)
+                expected = v.get('expected', {})
+                expected_type = expected.get('type', "")
+                expected_value = expected.get('value', "")
+                # If type is 'eq' and value is None, we expect the key to be missing, so skip error
+                if not (expected_type == 'eq' and expected_value is None):
+                    self._add_missing_error(v, new_path)
                 continue
             queue.append((v, new_path))
 
     def _validate_list(self, node: list, path: str, queue: deque):
         for i, v in enumerate(node):
-            new_path = f"[{i}]" if not path else path + f"[{i}]"
+            new_path = f"[{i}]" if not path else f"{path}[{i}]"
             if new_path not in self.traverser.visited_path:
-                self._add_missing_error(v, new_path)
+                expected = v.get('expected', {})
+                expected_type = expected.get('type', "")
+                expected_value = expected.get('value', "")
+                # If type is 'eq' and value is None, we expect the key to be missing, so skip error
+                if not (expected_type == 'eq' and expected_value is None):
+                    self._add_missing_error(v, new_path)
                 continue
             queue.append((v, new_path))
 

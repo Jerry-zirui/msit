@@ -22,6 +22,7 @@ class ErrorSeverity(Enum):
     MEDIUM = "MEDIUM"
     LOW = "LOW"
 
+
     @property
     def symbol(self):
         return {
@@ -52,6 +53,19 @@ class ErrorSeverity(Enum):
                 if member.value == value:
                     return member
         raise ValueError(f"Invalid severity: {value}. Must be one of {list(ErrorSeverity)}")
+
+    def __gt__(self, other):
+        _order = {
+            "LOW": 0,
+            "MEDIUM": 1,
+            "HIGH": 2
+        }
+        if isinstance(other, ErrorSeverity):
+            return _order[self.value] > _order[other.value]
+
+        if isinstance(other, str):
+            return _order[self.value] > _order[other.upper()]
+        return NotImplemented
 
 
 @dataclass

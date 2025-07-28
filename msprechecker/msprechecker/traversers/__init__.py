@@ -3,9 +3,7 @@ from .simple import SimpleTraverser
 from .source_map import SourceMappingTraverer
 
 
-def get_traverser(collector):
-    data = collector.collect()
-
+def get_traverser(data):
     if isinstance(data, tuple):
         if not len(data) == 2:
             raise ValueError(f"Unknown data: {data}")

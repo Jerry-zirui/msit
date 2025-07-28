@@ -52,5 +52,5 @@ def main():
         BannerReporter().report()
         main_parser.print_help()
         return 1
-
+    
     args.func(args)
