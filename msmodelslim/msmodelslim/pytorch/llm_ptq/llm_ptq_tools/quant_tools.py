@@ -1071,3 +1071,7 @@ def set_ratio(model, ratio=0.9, logger=None):
             if logger:
                 logger.debug('Set the ratio: %r', name)
             module.set_ratio(ratio)
+
+
+def lmy_test(t=None):
+    print('The Test.')
