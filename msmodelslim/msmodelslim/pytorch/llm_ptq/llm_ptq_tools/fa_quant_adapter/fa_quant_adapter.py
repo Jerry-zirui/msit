@@ -12,6 +12,7 @@ class AttentionType(Enum):
     MQA = "mqa"  # Multi-Query Attention
     GQA = "gqa"  # Group-Query Attention
     MLA = "mla"  # Multi-Head Latent Attention
+    TLA = "tla"  # Test Latent Attention
 
 
 class ForwardFactory:
