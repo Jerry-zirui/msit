@@ -21,7 +21,7 @@ class FluxAdapter(ModelAdapter):
         double_layer_num = self.model.config.num_layers
         if not isinstance(double_layer_num, int):
             raise TypeError("num_layers must be an integer.")
-        if double_layer_num < 1 or double_layer_num > 999:
+        if double_layer_num < 1 or double_layer_num > 50:
             raise ValueError("num_layers must be in the range 1 to 999.")
 
         for layer in range(double_layer_num):
@@ -30,28 +30,6 @@ class FluxAdapter(ModelAdapter):
             k_proj = 'transformer_blocks.' + str(layer) + '.attn.to_k'
             v_proj = 'transformer_blocks.' + str(layer) + '.attn.to_v'
             norm_linear[input_layernorm] = [q_proj, k_proj, v_proj]
-
-            input_layernorm = str(layer) + 'qkv_context_anti'
-            add_q_proj = 'transformer_blocks.' + str(layer) + '.attn.add_q_proj'
-            add_k_proj = 'transformer_blocks.' + str(layer) + '.attn.add_k_proj'
-            add_v_proj = 'transformer_blocks.' + str(layer) + '.attn.add_v_proj'
-            norm_linear[input_layernorm] = [add_q_proj, add_k_proj, add_v_proj]
-
-            input_layernorm = str(layer) + 'out_anti'
-            out_proj = 'transformer_blocks.' + str(layer) + '.attn.to_out.0'
-            norm_linear[input_layernorm] = [out_proj]
-
-            input_layernorm = str(layer) + 'out_context_anti'
-            out_proj_context = 'transformer_blocks.' + str(layer) + '.attn.to_add_out'
-            norm_linear[input_layernorm] = [out_proj_context]
-
-            input_layernorm = str(layer) + 'ff0_anti'
-            up_proj = 'transformer_blocks.' + str(layer) + '.ff.net.0.proj'
-            norm_linear[input_layernorm] = [up_proj]
-
-            input_layernorm = str(layer) + 'ff0_context_anti'
-            up_proj_context = 'transformer_blocks.' + str(layer) + '.ff_context.net.0.proj'
-            norm_linear[input_layernorm] = [up_proj_context]
 
         return norm_linear
 
