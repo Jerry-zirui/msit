@@ -18,7 +18,7 @@ import platform
 
 import yaml
 from msguard.security import open_s
-from ..utils import get_npu_count, get_npu_type, global_logger
+from ..utils import get_npu_count, get_npu_type, global_logger, NpuType
 
 
 class RuleManager:
@@ -69,15 +69,15 @@ class RuleManager:
             rule_path = os.path.join(cur_dir, rule_file)
         else:
             # 根据NPU类型和架构获取正确的规则路径
-            if self._npu_type == "800I A2":
+            if self._npu_type == NpuType.TP_A2:
                 arch_dir = self.ARCH_MAPPING.get(self._arch)
                 if not arch_dir:
-                    global_logger.warning("Unsupported architecture: %s. Using '800I A2' as a fall back", self._arch)
+                    global_logger.warning("Unsupported architecture: %s. Using '%s' as a fall back", self._arch, NpuType.TP_A2.display)
                     arch_dir = "arm"   
                 rule_path = os.path.join(cur_dir, "A2", arch_dir, rule_file)
 
                 if self._arch == "x86_64" and self._npu_count != 16:
-                    global_logger.warning("Unsupported type: 800I-A2 x86_64 but %s chips (expected 16 chips). Use '800I A3' as a fall back", self._npu_count)
+                    global_logger.warning("Unsupported type: %s x86_64 but %s chips (expected 16 chips). Use '%s' as a fall back", NpuType.TP_A2.display, self._npu_count, NpuType.TP_A3)
                     rule_path = os.path.join(cur_dir, "A3", rule_file)
             else:  # A3 or default to A3
                 rule_path = os.path.join(cur_dir, "A3", rule_file)
