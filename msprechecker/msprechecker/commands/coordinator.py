@@ -185,14 +185,13 @@ class Coordinator:
         
         # Collect main info
         for key, collector in main_collectors.items():
-            collect_result = collector.collect()
-            if getattr(collector, "errors", []):
-                for error in collect_result.errors:
-                    global_logger.warning(
-                        "Error occured at '%s': %s", 
-                        error.context, 
-                        error.what
-                    )
+            collect_result = collector.collect()            
+            for error in collect_result.errors:
+                global_logger.warning(
+                    "Error occured at '%s': %s", 
+                    error.context, 
+                    error.what
+                )
             dump_info[key] = collect_result.data
 
         # Collect config info
@@ -201,13 +200,12 @@ class Coordinator:
             if config_path:
                 collector = self.collectors['config'](config_path)
                 collect_result = collector.collect()
-                if getattr(collector, "errors", []):
-                    for error in collect_result.errors:
-                        global_logger.warning(
-                            "Error occured at '%s': %s", 
-                            error.context, 
-                            error.what
-                        )
+                for error in collect_result.errors:
+                    global_logger.warning(
+                        "Error occured at '%s': %s", 
+                        error.context, 
+                        error.what
+                    )
                 dump_info['conf'][config_type] = collect_result.data[0]
 
         # Save to file

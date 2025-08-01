@@ -174,12 +174,32 @@ class CheckConfigErrorContainer:
     lineno: str
     line: str
     start_col: int
-    end_col: int
     severity: str
     reason: str
 
 
 class ConfigRuleChecker(HardCodedRuleChecker):
+    @staticmethod
+    def _find_lineno_and_col(path, key_mapping, sorted_key_mapping, count, total_errors):
+        if path in key_mapping:
+            lineno, start_col = key_mapping[path]
+        else:
+            path_pos = bisect.bisect_left(sorted_key_mapping, path)
+            if path_pos == 0:
+                nearest_path = sorted_key_mapping[path_pos]
+            elif path_pos == len(sorted_key_mapping) - 1:
+                nearest_path = sorted_key_mapping[path_pos - 1]
+            else:
+                candidate = sorted_key_mapping[path_pos]
+                second_candidate = sorted_key_mapping[path_pos - 1]
+                if abs(len(candidate) - len(path)) < abs(len(second_candidate) - len(path)):
+                    nearest_path = candidate
+                else:
+                    nearest_path = second_candidate
+            lineno, start_col = key_mapping[nearest_path]
+            lineno += count / total_errors
+        return lineno, start_col
+
     def check(self):
         collect_result = self.collector.collect()
         if collect_result.errors:
@@ -192,7 +212,7 @@ class ConfigRuleChecker(HardCodedRuleChecker):
         self._validate_nodes(rules, visited_nodes)
 
         config_errors = self._generate_config_errors(
-            self.check_errors, key_mapping, context_hierarchy, file_lines
+            key_mapping, context_hierarchy, file_lines
         )
         self.check_errors = config_errors
         return config_errors
@@ -200,42 +220,50 @@ class ConfigRuleChecker(HardCodedRuleChecker):
     def _validate_collect_result_type(self, collect_result):
         if not isinstance(collect_result.data, tuple):
             raise TypeError(f"Expected 'collect_result' to be tuple. Got '{type(collect_result.data).__name__}' instead.")
-        if not len(collect_result) != 4:
-            raise ValueError(f"Expected 'collect_result' containing 4 elements. Got '{len(collect_result)}' instead.")
+        if len(collect_result.data) != 4:
+            raise ValueError(f"Expected 'collect_result' containing 4 elements. Got '{len(collect_result.data)}' instead.")
 
-    def _generate_config_errors(self, errors, key_mapping, context_hierarchy, file_lines):
-        shown = set()
+    def _generate_config_errors(self, key_mapping, context_hierarchy, file_lines):
+        context_lineno_set = set()
+        error_lineno = set()
+
         sorted_key_mapping = sorted(key_mapping)
-        count = 1
-        total_errors = len(errors)
+        total_errors = len(self.check_errors)
         config_errors = []
 
-        for error in errors:
-            lineno, start_col, end_col, shown = self._get_error_position(
-                error.path, key_mapping, context_hierarchy, sorted_key_mapping, shown, count, total_errors
+        for count, error in enumerate(self.check_errors, start=1):
+            lineno, start_col = self._find_lineno_and_col(
+                error.path, key_mapping, sorted_key_mapping, count, total_errors
             )
-            line = file_lines[lineno] if isinstance(lineno, int) else f'"{error.path}": 缺失'
+            if isinstance(lineno, int):
+                context_lineno_set.update(context_hierarchy[lineno])
+            path = error.path.split('.')[-1]
+            config_errors.append(self._create_config_error(
+                lineno, file_lines, path, start_col, error
+            ))
+            error_lineno.add(lineno)
+
+        context_lineno_set -= error_lineno
+        for lineno in context_lineno_set:
             config_errors.append(CheckConfigErrorContainer(
                 lineno=lineno,
-                line=line,
-                start_col=start_col,
-                end_col=end_col,
-                severity=error.severity,
-                reason=error.reason
+                line=file_lines[lineno],
+                start_col=-1,
+                severity="high",
+                reason=""
             ))
-            count += 1
+
         return config_errors
 
-    def _get_error_position(self, path, key_mapping, context_hierarchy, sorted_key_mapping, shown, count, total_errors):
-        if path in key_mapping:
-            lineno, start_col, end_col = key_mapping[path]
-            shown.add(lineno)
-            shown.update(context_hierarchy[lineno])
+    def _create_config_error(self, lineno, file_lines, path, start_col, error):
+        if isinstance(lineno, int):
+            line = file_lines[lineno]
         else:
-            path_pos = bisect.bisect_left(sorted_key_mapping, path)
-            nearest_path = sorted_key_mapping[path_pos - 1] if path_pos > 0 else sorted_key_mapping[0]
-            lineno, start_col, end_col = key_mapping[nearest_path]
-            shown.update(context_hierarchy[lineno])
-            lineno += count / len(total_errors)
-            shown.add(lineno)
-        return lineno, start_col, end_col, shown
+            line = f'"{path}": 缺失'
+        return CheckConfigErrorContainer(
+            lineno=lineno,
+            line=line,
+            start_col=start_col,
+            severity=error.severity,
+            reason=error.reason
+        )

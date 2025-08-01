@@ -63,6 +63,9 @@ class BaseReporter(ABC):
     def print_title(self, title: str, fillchar="="):
         cols, _ = shutil.get_terminal_size()
         self.logger.info(f" {title} ".center(cols, fillchar))
+    
+    def _print_all_passed(self):
+        self.logger.error('\033[92mAll checks passed\033[0m')
 
     def _print_collect_error(self, errors):
         for error in errors:

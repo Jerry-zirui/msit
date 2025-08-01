@@ -97,7 +97,7 @@ class ConfigCollector(BaseCollector):
                         
                         if match:
                             col_start = match.start(0) + len(match.group(0).split('"')[0])
-                            key_location_map[full_path] = (line_num, col_start, col_start + len(key))
+                            key_location_map[full_path] = (line_num, col_start)
                             
                             if line_num not in processed_lines:
                                 processed_lines.add(line_num)

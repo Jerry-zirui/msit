@@ -13,118 +13,63 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import bisect
-
 from ..base import BaseReporter
-from ...utils import CollectErrorContainer, CheckErrorContainer
+from ...checkers import CheckConfigErrorContainer
+from ...collectors import CollectErrorContainer
 
 
 class ConfigReporter(BaseReporter):
-    @staticmethod
-    def _prepare_error_locations(lines, structure):
-        max_line = len(lines) - 1
-        forward_list = [[] for _ in range(max_line + 1)]
-
-        stack = []
-        for l in range(max_line + 1):
-            if l in structure:
-                depth = structure[l]
-                if not stack or depth > structure[stack[-1]]:
-                    stack.append(l)
-                elif depth < structure[stack[-1]]:
-                    stack.pop()
-                forward_list[l] = stack.copy()
-
-        prev = []
-        for i, l in enumerate(forward_list):
-            if not l:
-                forward_list[i] = prev
-            else:
-                prev = l
-
-        return forward_list
-
-    @staticmethod
-    def _map_errors_to_lines(forward_list, key_map, errors):
-        shown = set()
-        sorted_map = sorted(key_map)
-        lineno_to_error = {}
-
-        count = 1
-        for error in errors:
-            path = error.path
-            if path in key_map:
-                lineno, start_col, end_col = key_map[path]
-                shown.add(lineno)
-                shown.update(forward_list[lineno])
-            else:
-                path_pos = bisect.bisect_left(sorted_map, path)
-                nearest_path = sorted_map[path_pos - 1] if path_pos > 0 else sorted_map[0]
-                lineno, start_col, end_col = key_map[nearest_path]
-                shown.update(forward_list[lineno])
-                lineno += count / len(errors)
-                shown.add(lineno)
-                count += 1
-
-            lineno_to_error[lineno] = {
-                'path': path.split('.')[-1],
-                'actual': error.actual,
-                'expected': error.expected,
-                'reason': error.reason,
-                'severity': error.severity,
-                'start_col': start_col,
-                'end_col': end_col
-            }
-        
-        return shown, lineno_to_error
-
     def report(self, errors_dict):
         self.print_title('config check report'.upper())
 
         if not errors_dict:
-            self.logger.error('\033[92mAll checks passed\033[0m')
+            self._print_all_passed()
             return
 
-        for config_type, (errors, traverser) in errors_dict.items():
+        for config_type, errors in errors_dict.items():
             self.print_title(f'{config_type}'.upper(), '*')
 
             if not errors:
-                self.logger.error('\033[92mAll checks passed\033[0m')
+                self._print_all_passed()
                 continue
 
-            if isinstance(errors[0], CheckErrorContainer):
-                self._print_check_error(errors, traverser)
-            elif isinstance(errors[0], CollectErrorContainer):
-                self._print_collect_error(errors)
-            else:
-                raise TypeError(f"Expected 'errors' to be List of CheckErrorContainer or CollectErrorContainer. Got List of {type(errors[0]).__name__} instead")
+            self._dispatch_error(errors)
 
+    def _dispatch_error(self, errors):
+        first_error = errors[0]
+        if isinstance(first_error, CheckConfigErrorContainer):
+            self._print_check_error(errors)
+        elif isinstance(first_error, CollectErrorContainer):
+            self._print_collect_error(errors)
+        else:
+            raise TypeError(
+                f"Expected 'errors' to be List of CheckConfigErrorContainer or CollectErrorContainer. "
+                f"Got List of {type(first_error).__name__} instead"
+            )
 
-    def _print_check_error(self, check_errors, traverser):
-        check_errors = self._filter_by_severity(check_errors, self.severity_level)
-        if not check_errors:
-            self.logger.error(f'{self.COLOR_GREEN}All checks passed for current severity: {self.severity_level} {self.COLOR_RESET}')
+    def _print_check_error(self, check_errors):
+        filtered_errors = self._filter_by_severity(check_errors, self.severity_level)
+        if not filtered_errors:
+            self.logger.error(
+                f'{self.COLOR_GREEN}All checks passed for current severity: {self.severity_level} {self.COLOR_RESET}'
+            )
             return
-        
-        forward_list = self._prepare_error_locations(traverser.lines, traverser.structure)
-        shown, lineno_to_error = self._map_errors_to_lines(forward_list, traverser.key_map, check_errors)
 
-        for lineno in sorted(shown):
-            if lineno in lineno_to_error:
-                error_info = lineno_to_error[lineno]
-                path = error_info['path']
-                actual = error_info['actual']
-                reason = error_info['reason']
-                severity = error_info['severity']
-                start_col = error_info['start_col']
-                end_col = error_info['end_col']
+        for error in sorted(filtered_errors, key=lambda e: e.lineno):
+            self._print_single_check_error(error)
 
-                if isinstance(lineno, float):
-                    self.logger.error(f'{self.COLOR_CYAN}?:{self.COLOR_RESET} {" " * (start_col + 1)} "{path}": {actual} {severity} <--- {reason}')
-                else:
-                    print(f"{lineno + 1}: {traverser.lines[lineno]} {severity} <--- {reason}")
+    def _print_single_check_error(self, error):
+        lineno = error.lineno + 1
+        line = error.line
+        start_col = error.start_col
+        severity = error.severity
+        reason = error.reason
 
-                marker = ' ' * (start_col + 1) + self.COLOR_RED + '^' * (end_col - start_col) + self.COLOR_RESET
-                self.logger.error(f"     {marker}")
-            else:
-                self.logger.error(f"{lineno + 1}: {traverser.lines[lineno]}")
+        if start_col < 0:
+            self.logger.error(f"{lineno}: {line}")
+            return
+
+        if isinstance(lineno, float):
+            lineno = "?"
+            line = " " * start_col + line
+        self.logger.error(f"{lineno}: {line} {severity} <--- {reason}")

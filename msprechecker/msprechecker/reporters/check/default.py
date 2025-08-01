@@ -22,20 +22,38 @@ class DefaultReporter(BaseReporter):
     def _print_check_error(self, errors):
         errors = self._filter_by_severity(errors, self.severity_level)
         if not errors:
-            self.logger.error(f'{self.COLOR_GREEN}All checks passed for current severity: {self.severity_level} {self.COLOR_RESET}')
+            self._print_all_checks_passed()
             return
 
         for error in errors:
-            self.logger.error(f"\033[96m-- {error.path}\033[0m {error.severity}")
-            self.logger.error(
-                f"    - \033[1;91m{error.actual}\033[0m "
-                f"\033[1;97m->\033[0m "
-                f"\033[1;92m{error.expected}\033[0m "
-                f"\033[38;5;247m<-- {error.reason}\033[0m"
-            )
+            self._print_single_check_error(error)
+
+    def _print_all_checks_passed(self):
+        self.logger.error(
+            f'{self.COLOR_GREEN}All checks passed for current severity: {self.severity_level} {self.COLOR_RESET}'
+        )
+
+    def _print_single_check_error(self, error):
+        self.logger.error(f"\033[96m-- {error.path}\033[0m {error.severity}")
+        self.logger.error(
+            f"    - \033[1;91m{error.actual}\033[0m "
+            f"\033[1;97m->\033[0m "
+            f"\033[1;92m{error.expected}\033[0m "
+            f"\033[38;5;247m<-- {error.reason}\033[0m"
+        )
 
     def _generate_env_script(self, errors):
-        script_template = '''#!/bin/bash
+        script_template = self._get_env_script_template()
+        activate_cmds = [self._get_activate_cmd(error) for error in errors]
+        deactivate_cmds = [self._get_deactivate_cmd(error) for error in errors]
+
+        return script_template.format(
+            deactivate='\n    '.join(deactivate_cmds),
+            activate='\n    '.join(activate_cmds)
+        )
+
+    def _get_env_script_template(self):
+        return '''#!/bin/bash
 # --------------------------------------------------
 # 环境变量管理脚本 (直接 source 执行)
 # 使用方式:
@@ -49,25 +67,16 @@ else
     {activate}
 fi
 '''
-        activate_cmds = []
-        deactivate_cmds = []
 
-        for error in errors:
-            # Activate: set to expected or unset
-            if error.expected is None:
-                activate_cmds.append(f"unset {error.path}  # {error.reason}")
-            else:
-                activate_cmds.append(f'export {error.path}="{error.expected}"  # {error.reason}')
-            # Deactivate: restore to actual or unset if missing
-            if error.actual == 'missing':
-                deactivate_cmds.append(f"unset {error.path}")
-            else:
-                deactivate_cmds.append(f'export {error.path}="{error.actual}"')
+    def _get_activate_cmd(self, error):
+        if error.expected is None:
+            return f"unset {error.path}  # {error.reason}"
+        return f'export {error.path}="{error.expected}"  # {error.reason}'
 
-        return script_template.format(
-            deactivate='\n    '.join(deactivate_cmds),
-            activate='\n    '.join(activate_cmds)
-        )
+    def _get_deactivate_cmd(self, error):
+        if error.actual == 'missing':
+            return f"unset {error.path}"
+        return f'export {error.path}="{error.actual}"'
 
     def report(self, errors_dict):
         for check_type, errors in errors_dict.items():
@@ -77,23 +86,29 @@ fi
                 self.logger.error('\033[92mAll checks passed\033[0m')
                 continue
 
-            if isinstance(errors[0], CheckErrorContainer):
-                self._print_check_error(errors)
-            elif isinstance(errors[0], CollectErrorContainer):
-                self._print_collect_error(errors)
-            else:
-                raise TypeError(
-                    f"Expected 'errors' to be List of CheckErrorContainer or CollectErrorContainer. "
-                    f"Got List of {type(errors[0]).__name__} instead"
-                )
+            self._handle_errors_by_type(errors, check_type)
 
-            if check_type == 'env':
-                script_content = self._generate_env_script(errors)
-                with open('./msprechecker_env.sh', 'w') as f:
-                    f.write(script_content)
-                self.logger.info(
-                    "\n# To apply the environment changes, use\n#\n"
-                    "#    $ source ./msprechecker_env.sh\n#\n"
-                    "# To restore the previous environment changes, use\n#\n"
-                    "#    $ source ./msprechecker_env.sh 0"
-                )
+    def _handle_errors_by_type(self, errors, check_type):
+        if isinstance(errors[0], CheckErrorContainer):
+            self._print_check_error(errors)
+        elif isinstance(errors[0], CollectErrorContainer):
+            self._print_collect_error(errors)
+        else:
+            raise TypeError(
+                f"Expected 'errors' to be List of CheckErrorContainer or CollectErrorContainer. "
+                f"Got List of {type(errors[0]).__name__} instead"
+            )
+
+        if check_type == 'env':
+            self._write_env_script(errors)
+
+    def _write_env_script(self, errors):
+        script_content = self._generate_env_script(errors)
+        with open('./msprechecker_env.sh', 'w') as f:
+            f.write(script_content)
+        self.logger.info(
+            "\n# To apply the environment changes, use\n#\n"
+            "#    $ source ./msprechecker_env.sh\n#\n"
+            "# To restore the previous environment changes, use\n#\n"
+            "#    $ source ./msprechecker_env.sh 0"
+        )
