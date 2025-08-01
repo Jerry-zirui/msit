@@ -37,7 +37,10 @@ class RuleManager:
     
     def __init__(self, custom_rule_path):
         self.custom_rule_path = custom_rule_path
-        self._npu_type, _ = get_npu_type() or "800I A2"
+        self._npu_type, _ = get_npu_type()
+        if not self._npu_type:
+            self._npu_type = NpuType.TP_A2
+
         self._npu_count = get_npu_count()
         self._arch = platform.machine().lower()
     
