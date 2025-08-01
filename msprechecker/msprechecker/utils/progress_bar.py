@@ -48,10 +48,13 @@ class SimpleProgressBar:
     def _init_logger():
         local_logger = logging.getLogger(__name__)
         local_logger.setLevel(logging.INFO)
+        local_logger.propagate = False
 
-        handler = ProcessBarStreamHandler(sys.stdout)
-        handler.setFormatter(logging.Formatter("%(message)s"))
-        local_logger.addHandler(handler)
+        if not local_logger.handlers:
+            handler = ProcessBarStreamHandler(sys.stdout)
+            handler.setFormatter(logging.Formatter("%(message)s"))
+            local_logger.addHandler(handler)
+
         return local_logger
 
     def update(self, n=1):
