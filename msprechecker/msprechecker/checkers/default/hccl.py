@@ -13,12 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import RuleChecker
+from ..base import HardCodedRuleChecker
 from ...utils import get_npu_count, get_conn_mode
 from ...collectors import HCCLCollector
 
 
-class HCCLChecker(RuleChecker):
+class HCCLChecker(HardCodedRuleChecker):
     def __init__(self, collector=None, custom_rule_path: str = None):
         collector = HCCLCollector()
         super().__init__(collector=collector, custom_rule_path=custom_rule_path)
