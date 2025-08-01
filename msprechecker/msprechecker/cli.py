@@ -19,9 +19,9 @@ from textwrap import dedent
 from .commands import (
     setup_precheck_parser,
     setup_dump_parser,
-    setup_compare_parser
+    setup_compare_parser,
+    Coordinator
 )
-from .reporters import BannerReporter
 
 
 def main():
@@ -45,12 +45,6 @@ def main():
     setup_precheck_parser(subparsers)
     setup_dump_parser(subparsers)
     setup_compare_parser(subparsers)
-    
-    args = main_parser.parse_args()
-
-    if not args.command:
-        BannerReporter().report()
-        main_parser.print_help()
-        return 1
-    
-    args.func(args)
+       
+    coordinator = Coordinator()
+    return coordinator.execute(main_parser)

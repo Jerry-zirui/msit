@@ -20,17 +20,29 @@ import json
 import shlex
 import itertools
 import subprocess
+from enum import Enum
+from abc import ABC, abstractmethod
 
 from msguard.security import open_s
+from .log import global_logger
 
 
-NPU_DEVICE_MAPPING = {
-    'd100': '300',
-    'd500': '300I DUO',
-    'd801': '800I A1',
-    'd802': '800I A2',
-    'd803': '800I A3'
-}
+class NpuType(Enum):
+    TP_300 = "d100"
+    TP_300I_DUO = "d500"
+    TP_A1 = "d801"
+    TP_A2 = "d802"
+    TP_A3 = "d803"
+
+    @property
+    def display(self):
+        return {
+            NpuType.TP_300: "300",
+            NpuType.TP_300I_DUO: "300I Duo",
+            NpuType.TP_A1: "800I A1",
+            NpuType.TP_A2: "800I A2",
+            NpuType.TP_A3: "800I A3",
+        }[self]
 
 
 def get_npu_count():
@@ -73,33 +85,10 @@ def get_npu_type():
         return None, None
     
     npu_type = device_list[0]
-    if npu_type not in NPU_DEVICE_MAPPING:
+    if npu_type not in (member.value for member in NpuType):
         return None, None
 
-    return NPU_DEVICE_MAPPING[npu_type], len(device_list) - zip_engine_nums
-
-
-def extract_info_from_rank_table(rank_table):
-    if isinstance(rank_table, str):
-        with open_s(rank_table) as f:
-            rank_table = json.load(f)
-
-    elif not isinstance(rank_table, dict):
-        raise TypeError(f"'rank_table' expected to be str and dict. Got {type(rank_table).__name__} instead.")
-
-    ip_to_rank_id = {}
-    for server in rank_table.get("server_list", []):
-        server_id = server["server_id"]
-
-        rank_id_to_device_ip = {}
-        ip_to_rank_id[server_id] = rank_id_to_device_ip
-    
-        for device in server.get("device", []):
-            rank_id = device.get("rank_id")
-            device_ip = device.get("device_ip")
-            rank_id_to_device_ip[rank_id] = device_ip
-
-    return ip_to_rank_id
+    return NpuType(npu_type), len(device_list) - zip_engine_nums
 
 
 def get_conn_mode():
@@ -130,3 +119,61 @@ def get_conn_mode():
         return "fiber"
     
     return None
+
+
+class RankTableParser(ABC):
+    def __init__(self, rank_table):
+        if isinstance(rank_table, str):
+            self.rank_table = self.load(rank_table)
+        elif isinstance(rank_table, dict):
+            self.rank_table = rank_table
+        else:
+            raise TypeError(f"'rank_table' expected to be str or dict. Got {type(rank_table).__name__} instead.")
+
+    @staticmethod
+    def load(rank_table_path: str):
+        with open_s(rank_table_path) as f:
+            return json.load(f)
+
+    @abstractmethod
+    def parse(self):
+        pass
+
+
+class A2RankTableParser(RankTableParser):
+    def parse(self):
+        ip_to_rank_id = {}
+        for server in self.rank_table.get("server_list", []):
+            server_id = server["server_id"]
+            rank_id_to_device_ip = {}
+            ip_to_rank_id[server_id] = rank_id_to_device_ip
+
+            for device in server.get("device", []):
+                rank_id = device.get("rank_id")
+                device_ip = device.get("device_ip")
+                rank_id_to_device_ip[rank_id] = device_ip
+
+        return ip_to_rank_id
+
+
+class A3RankTableParser(RankTableParser):
+    def parse(self):
+        pass
+
+
+def get_rank_table_parser() -> RankTableParser:
+    NPU_TYPE_TO_RARSER = {
+        NpuType.TP_A2: A2RankTableParser,
+        NpuType.TP_A3: A3RankTableParser
+    }
+
+    npu_type, _ = get_npu_type()
+    if not npu_type:
+        npu_type = NpuType.TP_A2
+        global_logger.warning("Auto-detect npu device failed, set to '%s' as a fall back", npu_type.display)
+    
+    elif npu_type not in NPU_TYPE_TO_RARSER:
+        npu_type = NpuType.TP_A2
+        global_logger.warning("No appropriate rank table parser found for current npu type (%s), using 'A2' format instead.", npu_type.display)
+
+    return NPU_TYPE_TO_RARSER[npu_type]

@@ -14,7 +14,8 @@
 # limitations under the License.
 
 import argparse
-import warnings
+
+from ..utils import global_logger
 
 
 def add_legacy_argument(parser: argparse.ArgumentParser, dump_mode=False):
@@ -76,68 +77,48 @@ def add_legacy_argument(parser: argparse.ArgumentParser, dump_mode=False):
 
 
 def show_legacy_warnings(args: argparse.Namespace):
-    warnings.simplefilter('always', DeprecationWarning)
-
     if getattr(args, "log_level", None):
-        warnings.warn(
-            "The '--log_level' argument is deprecated. Please use '--severity-level' instead.",
-            DeprecationWarning,
-            stacklevel=3
+        global_logger.warning(
+            "DeprecationWarning: The '--log_level' argument is deprecated. Please use '--severity-level' instead.",
         )
     if getattr(args, "checkers", None):
-        warnings.warn(
-            "The '--checkers' argument is deprecated. HCCL will be checked whenever '--rank-table-path' is given, "
+        global_logger.warning(
+            "DeprecationWarning: The '--checkers' argument is deprecated. HCCL will be checked whenever '--rank-table-path' is given, "
             "model is triggered by '--weight-dir', and hardware is triggered by '--hardware'. "
             "This API is maintained for backward compatibility.",
-            DeprecationWarning,
-            stacklevel=3
         )
     if getattr(args, "service_config_path", None):
-        warnings.warn(
-            "The '--service_config_path' argument is deprecated. Please use '--mies-config-path' instead.",
-            DeprecationWarning,
-            stacklevel=3
+        global_logger.warning(
+            "DeprecationWarning: The '--service_config_path' argument is deprecated. Please use '--mies-config-path' instead.",
         )
         args.mies_config_path = args.service_config_path
     if getattr(args, "mindie_env_config_path", None):
-        warnings.warn(
-            "The '--mindie_env_config_path' argument is deprecated. Please use '--mindie-env-path' instead.",
-            DeprecationWarning,
-            stacklevel=3
+        global_logger.warning(
+            "DeprecationWarning: The '--mindie_env_config_path' argument is deprecated. Please use '--mindie-env-path' instead.",
         )
         args.mindie_env_config_path = args.mies_config_path
     if getattr(args, "ranktable_file", None):
-        warnings.warn(
-            "The '--ranktable_file' argument is deprecated. Please use '--rank-table-path' instead.",
-            DeprecationWarning,
-            stacklevel=3
+        global_logger.warning(
+            "DeprecationWarning: The '--ranktable_file' argument is deprecated. Please use '--rank-table-path' instead.",
         )
         args.ranktable_file = args.rank_table_path
     if getattr(args, "sha256_blocknum", None):
-        warnings.warn(
-            "The '--sha256_blocknum' argument is deprecated. It is now migrated to 'msprechecker dump' option and "
+        global_logger.warning(
+            "DeprecationWarning: The '--sha256_blocknum' argument is deprecated. It is now migrated to 'msprechecker dump' option and "
             "use '--chunk-size' instead. No check will be applied. This API is maintained for backward compatibility.",
-            DeprecationWarning,
-            stacklevel=3
         )
         args.chunk_size = args.sha256_blocknum
     if getattr(args, "additional_checks_yaml", None):
-        warnings.warn(
-            "The '--additional_checks_yaml' argument is deprecated. Please use '--custom-config-path' instead.",
-            DeprecationWarning,
-            stacklevel=3
+        global_logger.warning(
+            "DeprecationWarning: The '--additional_checks_yaml' argument is deprecated. Please use '--custom-config-path' instead.",
         )
         args.custom_config_path = args.additional_checks_yaml
     if getattr(args, "save_env", None):
-        warnings.warn(
-            "The '--save_env' argument is deprecated. Environment changes file will be stored under current working directory.",
-            DeprecationWarning,
-            stacklevel=3
+        global_logger.warning(
+            "DeprecationWarning: The '--save_env' argument is deprecated. Environment changes file will be stored under current working directory.",
         )
     if getattr(args, "dump_file_path", None):
-        warnings.warn(
-            "The '--dump_file_path' argument is deprecated. Please use '--output-path' instead.",
-            DeprecationWarning,
-            stacklevel=3
+        global_logger.warning(
+            "DeprecationWarning: The '--dump_file_path' argument is deprecated. Please use '--output-path' instead.",
         )
         args.output_path = args.dump_file_path

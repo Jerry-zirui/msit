@@ -13,9 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-__all__ = ['setup_precheck_parser', 'setup_compare_parser', 'setup_dump_parser']
+__all__ = ['setup_precheck_parser', 'setup_compare_parser', 'setup_dump_parser', 'Coordinator']
 
 
 from .precheck import setup_precheck_parser
 from .compare import setup_compare_parser
 from .dump import setup_dump_parser
+from .coordinator import Coordinator

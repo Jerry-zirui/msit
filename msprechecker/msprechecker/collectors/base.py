@@ -14,25 +14,57 @@
 # limitations under the License.
 
 from abc import ABC, abstractmethod
-from ..utils import ErrorContext, CollectErrorContainer
+from dataclasses import dataclass
+
+from ..utils import ErrorSeverity
+
+
+@dataclass
+class CollectResult:
+    data: dict  
+    errors: list
+
+
+@dataclass
+class ErrorContext:
+    filename: str
+    function: str
+    lineno: int
+
+    def __str__(self):
+        return f"{self.filename}({self.lineno}){self.function}()"
+
+
+@dataclass
+class CollectErrorContainer:
+    context: ErrorContext
+    what: str
+    reason: str
+    severity = ErrorSeverity.MEDIUM
 
 
 class BaseCollector(ABC):
     def __init__(self):
-        self.errors = []
-
-    @abstractmethod
-    def collect(self):
-        pass
-
+        self.collect_errors: CollectErrorContainer = []
+    
     @staticmethod
-    def create_error_context(filename: str, function: str, lineno: int):
-        return ErrorContext(filename, function, lineno)
+    def create_collect_result(data, errors):
+        return CollectResult(data, errors)
 
-    def add_error(self, context: ErrorContext, what: str, reason: str):
+    def add_collect_error(self, filename: str, function: str, lineno: int, what: str, reason: str):
+        context = ErrorContext(filename, function, lineno)
+
         collect_error = CollectErrorContainer(
             context=context,
             what=what,
             reason=reason
         )
-        self.errors.append(collect_error)
+        self.collect_errors.append(collect_error)
+    
+    @abstractmethod
+    def _collect_data(self) -> dict:
+        pass
+
+    def collect(self) -> CollectResult:
+        data = self._collect_data()
+        return CollectResult(data, self.collect_errors)

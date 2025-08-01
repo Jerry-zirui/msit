@@ -14,13 +14,12 @@
 # limitations under the License.
 
 __all__ = [
-    'RankTableChecker',
     'UserConfigChecker',
     'MindIEEnvChecker',
     'ModelConfigChecker'
 ]
 
-from .rank_table import RankTableChecker
 from .user_config import UserConfigChecker
 from .mindie_env import MindIEEnvChecker
 from .model_config import ModelConfigChecker
+

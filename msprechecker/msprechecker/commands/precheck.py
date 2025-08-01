@@ -13,59 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import argparse
 from textwrap import dedent
 
-from .legacy import add_legacy_argument, show_legacy_warnings
-
-
-def precheck_handler(args):
-    show_legacy_warnings(args)
-    args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
-
-    skip_default_checker = args.mindie_env_path or args.user_config_path
-
-    config_errors = {}
-    if args.rank_table_path:
-        from ..checkers import RankTableChecker
-        rank_table_checker = RankTableChecker(rank_table_path=args.rank_table_path)
-        rank_table_errors = rank_table_checker.check()
-        config_errors['rank_table'] = (rank_table_errors, rank_table_checker.traverser)
-    
-    if args.user_config_path:
-        from ..checkers import UserConfigChecker
-        user_config_checker = UserConfigChecker(user_config_path=args.user_config_path)
-        user_config_errors = user_config_checker.check()
-        config_errors['user_config'] = (user_config_errors, user_config_checker.traverser)
-
-    if args.mindie_env_path:
-        from ..checkers import MindIEEnvChecker
-        mindie_env_checker = MindIEEnvChecker(mindie_env_path=args.mindie_env_path)
-        mindie_env_errors = mindie_env_checker.check()
-        config_errors['mindie_env'] = (mindie_env_errors, mindie_env_checker.traverser)
-    
-    if args.model_config_path:
-        from ..checkers import ModelConfigChecker
-        model_config_checker = ModelConfigChecker(model_config_path=args.model_config_path)
-        model_config_errors = model_config_checker.check()
-        config_errors['model_config'] = (model_config_errors, model_config_checker.traverser)
-    
-    if not skip_default_checker:
-        from ..checkers import DefaultChecker, StressChecker
-        from ..reporters import DefaultReporter
-
-        default_errors = DefaultChecker.check()
- 
-        if args.hardware:
-            args.threshold /= 100
-            default_errors.update(StressChecker(args.threshold).check())
-
-        DefaultReporter(args.severity_level).report(default_errors)
-
-    if config_errors:
-        from ..reporters import ConfigReporter
-        ConfigReporter(args.severity_level).report(config_errors)
+from .legacy import add_legacy_argument
 
 
 def setup_precheck_parser(subparsers):
@@ -156,6 +107,5 @@ def setup_precheck_parser(subparsers):
         default="low",
         help="Report only issues with the specified severity level or higher. Default: low."
     )
-    precheck_parser.set_defaults(func=precheck_handler)
 
     return precheck_parser

@@ -7,17 +7,17 @@
 # --------------------------------------------------
 
 if [ "$1" = "0" ]; then
-    unset CPU_AFFINITY_CONF
-    unset NPU_MEMORY_FRACTION
-    unset TASK_QUEUE_ENABLE
-    unset HCCL_OP_EXPANSION_MODE
-    unset HCCL_DETERMINISTIC
-    unset HCCL_RDMA_PCIE_DIRECT_POST_NOSTRICT
-    unset MINDIE_LOG_LEVEL
-    unset ASCEND_GLOBAL_LOG_LEVEL
-    unset ATB_WORKSPACE_MEM_ALLOC_ALG_TYPE
-    unset ATB_WORKSPACE_MEM_ALLOC_GLOBAL
-    unset PYTORCH_NPU_ALLOC_CONF
+    export CPU_AFFINITY_CONF="缺失"
+    export NPU_MEMORY_FRACTION="缺失"
+    export TASK_QUEUE_ENABLE="缺失"
+    export HCCL_OP_EXPANSION_MODE="缺失"
+    export HCCL_DETERMINISTIC="缺失"
+    export HCCL_RDMA_PCIE_DIRECT_POST_NOSTRICT="缺失"
+    export MINDIE_LOG_LEVEL="缺失"
+    export ASCEND_GLOBAL_LOG_LEVEL="缺失"
+    export ATB_WORKSPACE_MEM_ALLOC_ALG_TYPE="缺失"
+    export ATB_WORKSPACE_MEM_ALLOC_GLOBAL="缺失"
+    export PYTORCH_NPU_ALLOC_CONF="缺失"
 else
     export CPU_AFFINITY_CONF="2"  # CPU 细粒度绑核
     export NPU_MEMORY_FRACTION="0.97"  # NPU内存占用比例，建议逐渐调高，但是太高会引起OOM

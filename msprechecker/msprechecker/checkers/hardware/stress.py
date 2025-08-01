@@ -15,32 +15,34 @@
 from statistics import mean
 
 from ..base import BaseChecker
-from ...collectors import CPUStressCollector, NPUStressCollector
 from ...utils import CheckErrorContainer
 
 
-class StressChecker(BaseChecker):
-    def __init__(self, threshold=0.2):
-        super().__init__()
+class BaseStressChecker(BaseChecker):
+    def __init__(self, collector=None, threshold=0.2):
+        super().__init__(collector=collector)
         self.threshold = threshold
 
-    @staticmethod
-    def _check(collector, threshold):
-        errors = []
-        collected_data = collector.collect()
+    def check(self):
+        collect_data = self.collector.collect()
+        if collect_data.errors:
+            return collect_data.errors
+        
+        data = collect_data.data
+        if not isinstance(data, dict):
+            raise TypeError(f"Expected 'collect_data.data' to be dict. Got {type(data).__name__} instead.")
+        if not data:
+            raise ValueError(f"No data collected and no errors occured during collection.")
 
-        if collector.errors or not collected_data:
-            return collector.errors
-
-        mean_time_cost = mean(collected_data)
+        mean_time_cost = mean(data.values())
         if mean_time_cost == 0:
             mean_time_cost += 1e-6 # this should not happen since there will be no negative time cost
 
-        expected_time_cost = threshold * mean_time_cost + mean_time_cost
-        for i, time_cost in enumerate(collected_data):
+        expected_time_cost = self.threshold * mean_time_cost + mean_time_cost
+        for i, time_cost in data.items():
             score = (time_cost - mean_time_cost) / mean_time_cost
-            if score > threshold:
-                errors.append(CheckErrorContainer(
+            if score > self.threshold:
+                self.check_errors.append(CheckErrorContainer(
                     path=f"Core ID: {i}",
                     actual=f"Time Cost: {time_cost:.3f}ms",
                     expected=f"Time Cost <= {expected_time_cost:.3f}ms",
@@ -48,10 +50,4 @@ class StressChecker(BaseChecker):
                     severity="high" 
                 ))
 
-        return errors
-    
-    def check(self):
-        return {
-            'cpu': self._check(CPUStressCollector(), self.threshold),
-            'npu': self._check(NPUStressCollector(), self.threshold)
-        }
+        return self.check_errors

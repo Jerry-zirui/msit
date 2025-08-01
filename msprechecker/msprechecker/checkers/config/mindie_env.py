@@ -13,16 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseDictChecker
-from ...collectors import ConfigRawCollector
-
-from ...presets import get_default_rules
+from ..base import ConfigRuleChecker
+from ...collectors import ConfigCollector
 
 
-class MindIEEnvChecker(BaseDictChecker):
-    def __init__(self, *, mindie_env_path: str):
-        self._collector = ConfigRawCollector(mindie_env_path)
-        super().__init__()
+class MindIEEnvChecker(ConfigRuleChecker):
+    def __init__(self, collector=None, custom_rule_path=None, mindie_env_path: str = None):
+        collector = ConfigCollector(mindie_env_path)
+        super().__init__(collector, custom_rule_path)
 
-    def get_rules(self):
-        return get_default_rules('env')
+    def _get_rules(self):
+        return self.rule_manager.get_rules('mindie_env')

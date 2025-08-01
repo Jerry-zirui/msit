@@ -13,16 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseDictChecker
-from ...collectors import ConfigRawCollector
-
-from ...presets import get_default_rules
+from ..base import ConfigRuleChecker
+from ...collectors import ConfigCollector
 
 
-class UserConfigChecker(BaseDictChecker):
-    def __init__(self, *, user_config_path=None):
-        self._collector = ConfigRawCollector(user_config_path)
-        super().__init__()
+class UserConfigChecker(ConfigRuleChecker):
+    def __init__(self, collector=None, custom_rule_path=None, user_config_path: str = None):
+        collector = ConfigCollector(user_config_path)
+        super().__init__(collector, custom_rule_path)
 
-    def get_rules(self):
-        return get_default_rules('user_config')
+    def _get_rules(self):
+        return self.rule_manager.get_rules('user_config')

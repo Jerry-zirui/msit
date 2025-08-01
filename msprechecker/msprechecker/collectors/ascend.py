@@ -98,54 +98,56 @@ class AscendCollector(BaseCollector):
     def _parse_version_file(file_path, *, ver_keys, ts_key='', commit_key=''):
         result = {}
 
-         # CANN 默认可信，只校验存在性
         if not os.path.isfile(file_path):
             return result
 
         with open(file_path) as f:
             for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                parts = line.split('=', 1) if '=' in line else line.split(':', 1)
-                if len(parts) != 2:
-                    continue
-                key, value = parts[0].strip().lower(), parts[1].strip()
-                for ver_key in ver_keys:
-                    if ver_key == key:
-                        if 'version' not in result:
-                            result['version'] = value
-                        else:
-                            result['version'] += f' ({value})'
-                if ts_key and ts_key == key:
-                    result['timestamp'] = value
-                if commit_key and commit_key == key:
-                    result['commit'] = value
+                AscendCollector._parse_line(line, result, ver_keys, ts_key, commit_key)
 
         return result
 
-    def collect(self):
+    @staticmethod
+    def _parse_line(line, result, ver_keys, ts_key, commit_key):
+        line = line.strip()
+        if not line:
+            return
+        parts = line.split('=', 1) if '=' in line else line.split(':', 1)
+        if len(parts) != 2:
+            return
+        key, value = parts[0].strip().lower(), parts[1].strip()
+        for ver_key in ver_keys:
+            if ver_key == key:
+                if 'version' not in result:
+                    result['version'] = value
+                else:
+                    result['version'] += f' ({value})'
+        if ts_key and ts_key == key:
+            result['timestamp'] = value
+        if commit_key and commit_key == key:
+            result['commit'] = value
+
+    def _collect_data(self):
         results = {}
         for comp in self.COMPONENTS:
             file_path = comp.get_version_file()
-
-            try:
-                result = self._parse_version_file(
-                    file_path,
-                    ver_keys=comp.ver_keys,
-                    ts_key=comp.ts_key,
-                    commit_key=comp.commit_key
-                )
-            except Exception as e:
-                error_context = self.create_error_context(__file__, 'collect', 134)
-                self.add_error(
-                    context=error_context,
-                    what=f"尝试处理文件失败：{file_path}",
-                    reason=str(e),
-                    severity='medium',
-                )
-                result = {}
-
+            result = self._get_component_version(comp, file_path)
             results[comp.name] = result
-
         return results
+
+    def _get_component_version(self, comp, file_path):
+        result = {}
+        try:
+            result = self._parse_version_file(
+                file_path,
+                ver_keys=comp.ver_keys,
+                ts_key=comp.ts_key,
+                commit_key=comp.commit_key
+            )
+        except Exception as e:
+            self.add_collect_error(
+                __file__, '_get_component_version', 141,
+                what=f"尝试处理文件失败：{file_path!r}",
+                reason=str(e),
+            )
+        return result

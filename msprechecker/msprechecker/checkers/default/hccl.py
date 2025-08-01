@@ -13,33 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseDictChecker
+from ..base import RuleChecker
 from ...utils import get_npu_count, get_conn_mode
 from ...collectors import HCCLCollector
 
 
-class HCCLChecker(BaseDictChecker):
-    def __init__(self):
-        self._collector = HCCLCollector()
+class HCCLChecker(RuleChecker):
+    def __init__(self, collector=None, custom_rule_path: str = None):
+        collector = HCCLCollector()
+        super().__init__(collector=collector, custom_rule_path=custom_rule_path)
         self.connection = get_conn_mode()
-        super().__init__()
     
-    @staticmethod
-    def _create_expect_rule(type, value, reason="", severity="high"):
-        return {
-            "expected":
-                {
-                    "type": type,
-                    "value": value
-                },
-            "reason": reason,
-            "severtiy": severity
-        }
-
-    def get_rules(self):
+    def _get_rules(self):
         npu_count = get_npu_count()
 
-        # if there is no npu devices, then no need to check hccl
         if not npu_count:
             return {}
 

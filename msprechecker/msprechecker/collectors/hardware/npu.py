@@ -22,22 +22,21 @@ class NPUStressCollector(BaseStressCollector):
         try:
             import torch_npu
         except ImportError as e:
-            error_context = self.create_error_context(__file__, '__init__', 22)
-            self.add_error(
-                error_context,
+            self.add_collect_error(
+                __file__, '__init__', 22,
                 "当前环境没有安装 torch_npu",
-                str(e)
+                "需要 'torch_npu' 来进行 NPU 压测"
             )
             self.torch_npu = None
         else:
             self.torch_npu = torch_npu
 
-    def collect(self):
+    def _collect_data(self):
         if not self.torch_npu:
             return []
 
         device_ids = self.torch_npu.npu.device_count()
-        output = [0 for _ in range(device_ids)]
+        output = {device_id: 0 for device_id in range(device_ids)}
 
         for device_id in SimpleProgressBar(range(device_ids)):
             # 创建事件对象，用于记录运算的开始和结束时间
@@ -54,23 +53,3 @@ class NPUStressCollector(BaseStressCollector):
             output[device_id] = npu_time
 
         return output
-
-#     def do_precheck(self, envs: str, **kwargs):
-#         if not envs:
-#             logger.warning("No NPUs available for hardware checking")
-#             return
-
-#         time_all = envs
-        
-#         npu_analyze = TimeAnalyze(time_all)
-#         slow_rank, slow_time, max_ratio, is_problem = npu_analyze.time_analyze()
-
-#         if is_problem:
-#             action = f"检查npu {slow_rank} 状态"
-#             reason = f"npu计算时长 {slow_time}ms 大于平均时长的 {round(max_ratio * 100)}%"
-#             show_check_result("hardware", "npu_checker", CheckResult.ERROR, action=action, reason=reason)
-#         else:
-#             show_check_result("hardware", "npu_checker", CheckResult.OK)
-
-
-# npu_checker = NPUChecker()

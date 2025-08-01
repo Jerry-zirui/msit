@@ -13,29 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import BaseDictChecker
-from ...collectors import ConfigRawCollector
+from ..base import ConfigRuleChecker
+from ...collectors import ConfigCollector
 from ...utils import get_pkg_version
 
 
-class ModelConfigChecker(BaseDictChecker):
-    def __init__(self, *, model_config_path: str):
-        self._collector = ConfigRawCollector(model_config_path)
-        super().__init__()
+class ModelConfigChecker(ConfigRuleChecker):
+    def __init__(self, collector=None, custom_rule_path=None, model_config_path: str = None):
+        collector = ConfigCollector(model_config_path)
+        super().__init__(collector, custom_rule_path)
 
-    @staticmethod
-    def _create_expect_rule(type, value, reason="", severity="high"):
-        return {
-            "expected":
-                {
-                    "type": type,
-                    "value": value
-                },
-            "reason": reason,
-            "severtiy": severity
-        }
-
-    def get_rules(self):
+    def _get_rules(self):
         cur_transformers_version = get_pkg_version('transformers')
 
         return {

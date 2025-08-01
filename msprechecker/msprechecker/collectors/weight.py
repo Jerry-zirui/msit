@@ -28,39 +28,75 @@ class WeightCollector(BaseCollector):
         self.weight_dir = weight_dir
         self.chunk_size = chunk_size
         super().__init__()
-    
+
     @staticmethod
     def _calculate_hash256(filepath, chunk_size):
         sha256_hash = hashlib.sha256()
-
         with open(filepath, 'rb') as f:
             while True:
                 data = f.read(chunk_size)
                 if not data:
                     break
                 sha256_hash.update(data)
-        
         return sha256_hash.hexdigest()
 
-    def collect(self):
-        results = {}
-
-        if self.weight_dir is None or self.chunk_size is None:
-            return results
-        
-        tensor_suffix = '.safetensors'
-        tensor_files = [path for path in walk_s(self.weight_dir) if path.endswith(tensor_suffix)]
-
-        if not tensor_files:
-            error_context = self.create_error_context(__file__, 'collect', 52)
-            self.add_error(
-                error_context,
-                "权重目录下没有找到符合条件的权重路径",
-                reason=f"工具只会收集 {tensor_suffix!r} 结尾的权重路径，且符合安全要求。如需跳过安全校验，添加 '--unsafe-mode' 选项来运行工具"
+    def _validate_inputs(self):
+        if self.weight_dir is None:
+            self.add_collect_error(
+                __file__, '_validate_inputs', 44,
+                "未传入权重目录",
+                reason=f"未传入权重目录前不应该调用 'WeightCollector'"
             )
+            return False
+        valid_sizes = [size * 1024 for size in [32, 64, 128, 256]]
+        if self.chunk_size not in valid_sizes:
+            self.add_collect_error(
+                __file__, '_validate_inputs', 51,
+                "'chunk_size' 不符合要求",
+                reason=f"'chunk_size' 需要为 {valid_sizes}"
+            )
+            return False
+        return True
+
+    def _get_tensor_files(self, tensor_suffix):
+        tensor_files = [
+            path for path in walk_s(self.weight_dir)
+            if os.path.isfile(path) and path.endswith(tensor_suffix)
+        ]
+        if not tensor_files:
+            self.add_collect_error(
+                __file__, '_get_tensor_files', 62,
+                "权重目录下没有找到符合条件的权重路径",
+                reason=f"工具只会收集 {tensor_suffix!r} 结尾的权重路径，且符合安全要求"
+            )
+        return tensor_files
+
+    def _process_futures(self, futures, tensor_id_pattern):
+        results = {}
+        for future in as_completed(futures):
+            tensor_file = futures[future]
+            tensor_basename = os.path.basename(tensor_file)
+            m = tensor_id_pattern.search(tensor_basename)
+            tensor_id = m.group(1) if m else tensor_basename
+            try:
+                result = future.result()
+            except Exception as e:
+                self.add_collect_error(__file__, '_process_futures', 82, f"计算文件 sha256 哈希失败: {tensor_file}", reason=str(e))
+                result = "Unknown"
+            results[tensor_id] = result
+        return results
+
+    def _collect_data(self):
+        results = {}
+        if not self._validate_inputs():
             return results
 
-        max_workers = min(len(tensor_files), os.cpu_count())
+        tensor_suffix = '.safetensors'
+        tensor_files = self._get_tensor_files(tensor_suffix)
+        if not tensor_files:
+            return results
+
+        max_workers = min(len(tensor_files), os.cpu_count() or 1)
         tensor_id_pattern = re.compile(rf'(\d+)-of-\d+{re.escape(tensor_suffix)}')
 
         with ProcessPoolExecutor(max_workers=max_workers) as executor:
@@ -68,19 +104,6 @@ class WeightCollector(BaseCollector):
                 executor.submit(self._calculate_hash256, tensor_file, self.chunk_size): tensor_file
                 for tensor_file in tensor_files
             }
+            results = self._process_futures(futures, tensor_id_pattern)
 
-            for future in as_completed(futures):
-                tensor_file = futures[future]
-                tensor_basename = os.path.basename(tensor_file)
-                m = tensor_id_pattern.search(tensor_basename)
-                tensor_id = m.group(1) if m else tensor_basename
-
-                try:
-                    result = future.result()
-                except Exception as e:
-                    error_context = self.create_error_context(__file__, 'collect', 60)
-                    self.add_error(error_context, f"计算文件 sha256 哈希失败: {tensor_file}", reason=str(e))
-                    result = "Unknown"
-                results[tensor_id] = result
-        
         return results

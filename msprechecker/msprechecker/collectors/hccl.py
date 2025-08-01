@@ -33,44 +33,49 @@ class HCCLCollector(BaseCollector):
         "gateway": re.compile(r"gateway:\s*([\d.]+)", re.IGNORECASE),
         "lldp": re.compile(r"Ifname: ([\w/:.]+)", re.IGNORECASE),
         "link": re.compile(r"link status: (\w+)", re.IGNORECASE),
-        "tls":  re.compile(r"tls switch\[(\d)\]", re.IGNORECASE)
+        "tls": re.compile(r"tls switch\[(\d)\]", re.IGNORECASE)
     }
 
     def _run_hccn_cmd(self, option: str, device: int):
+        """
+        Run hccn_tool command for a specific option and device, and extract result using regex.
+        """
         regex = self.HCCN_OPTIONS_TO_REGEX[option]
         command = self.COMMON_CMD_TEMPLATE.format(device=device, option="-" + option)
-        output = None
         try:
             output = subprocess.check_output(
                 shlex.split(command), stderr=subprocess.STDOUT, text=True
             )
         except Exception:
-            return output
+            return None
 
-        m = regex.search(output)
-        if m:
-            return m.group(1)
+        match = regex.search(output)
+        return match.group(1) if match else None
 
-        return None
-
-    def collect(self):
+    def _collect_data(self):
+        """
+        Collect HCCL related data for all NPUs and options.
+        """
         if not shutil.which('hccn_tool'):
-            error_context = self.create_error_context(__file__, 'collect', 57)
-            working_place = "宿主机" if not is_in_container() else "容器内"
-            self.add_error(
-                context=error_context,
+            working_place = "宿主机" if not is_in_container() else "容器"
+            self.add_collect_error(
+                __file__, '_collect_data', 59,
                 what=f"{working_place}上没有找到 'hccn_tool' 命令",
                 reason="没有 'hccn_tool' 命令，无法进行 HCCL 连通性测试"
             )
             return {}
 
         npu_count = get_npu_count()
-        max_workers = max(npu_count * len(self.HCCN_OPTIONS_TO_REGEX), os.cpu_count() or 0)
+        max_workers = min(npu_count * len(self.HCCN_OPTIONS_TO_REGEX), os.cpu_count() or 1)
 
+        metric = {}
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            option_to_futures = {option: [executor.submit(self._run_hccn_cmd, option, device) for device in range(npu_count)] for option in self.HCCN_OPTIONS_TO_REGEX}
-            metric = {option: [future.result() for future in futures] for option, futures in option_to_futures.items()}
+            for option in self.HCCN_OPTIONS_TO_REGEX:
+                futures = [
+                    executor.submit(self._run_hccn_cmd, option, device)
+                    for device in range(npu_count)
+                ]
+                metric[option] = [future.result() for future in futures]
 
         metric['conn'] = get_conn_mode()
-
         return metric

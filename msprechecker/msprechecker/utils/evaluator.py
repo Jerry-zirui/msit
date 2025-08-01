@@ -16,10 +16,10 @@ import re
 import operator
 from typing import Any
 
-from ..utils.version import Version
+from .version import Version
 
 
-class Compiler:
+class Evaluator:
     OPS = {
         '+': (1, operator.add),
         '-': (1, operator.sub),
@@ -50,7 +50,7 @@ class Compiler:
         has_int_or_float = False
         has_version = False
         has_op = False
-        for mo in Compiler._TOKEN_REGEX.finditer(expr):
+        for mo in Evaluator._TOKEN_REGEX.finditer(expr):
             kind = mo.lastgroup
             value = mo.group()
 
@@ -63,7 +63,7 @@ class Compiler:
                     has_version = True
                 else:
                     has_int_or_float = True
-                tokens.append((func_name.upper(), Compiler._FUNC_MAP[func_name](func_arg)))
+                tokens.append((func_name.upper(), Evaluator._FUNC_MAP[func_name](func_arg)))
             elif kind == 'NUMBER':
                 has_number = True
                 tokens.append(('NUMBER', value))
@@ -79,13 +79,13 @@ class Compiler:
         return tokens
 
     @classmethod
-    def compile(cls, expr: str):
+    def evaluate(cls, expr: str):
         if isinstance(expr, list):
-            return [cls.compile(ex) for ex in expr]
+            return [cls.evaluate(ex) for ex in expr]
         elif isinstance(expr, dict):
-            return {k: cls.compile(ex) for k, ex in expr.items()}
+            return {k: cls.evaluate(ex) for k, ex in expr.items()}
         elif isinstance(expr, str):
-            return cls._compile(expr)
+            return cls._evaluate(expr)
         else:
             return expr
 
@@ -165,7 +165,7 @@ class Compiler:
         return stack[0]
 
     @classmethod
-    def _compile(cls, expr: Any):
+    def _evaluate(cls, expr: Any):
         tokens = cls._split_tokens(expr)
         if not tokens or all(t[0] == 'NUMBER' for t in tokens):
             return expr

@@ -20,12 +20,12 @@ from ...utils import SimpleProgressBar
 
 
 class CPUStressCollector(BaseStressCollector):
-    def collect(self):
+    def _collect_data(self):
         if not self.torch:
             return []
 
         cpu_ids = os.cpu_count()
-        output = [0 for _ in range(cpu_ids)]        
+        output = {device_id: 0 for device_id in range(cpu_ids)}
 
         self.torch.set_num_threads(cpu_ids)
 

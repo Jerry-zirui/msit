@@ -12,37 +12,38 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
-from abc import ABC, abstractmethod
 from collections import deque
 
 
-class BaseTraverser(ABC):
-    def __init__(self, data):
-        self.data = data
-        self.visited_path = {}
-        self._traverse()
-
-    def _traverse(self):
+class Traverser:
+    @staticmethod
+    def traverse(data):
         queue = deque()
-        queue.append((self.data, ""))
+        queue.append((data, ""))
+
+        visited_nodes = {}
 
         while queue:
             node, path = queue.popleft()
 
             if path:
-                self.visited_path[path] = node
+                visited_nodes[path] = node
 
             if isinstance(node, dict):
-                self._traverse_dict(node, path, queue)
+                Traverser._traverse_dict(node, path, queue)
             elif isinstance(node, list):
-                self._traverse_list(node, path, queue)
+                Traverser._traverse_list(node, path, queue)
+        
+        return visited_nodes
 
-    @abstractmethod
-    def _traverse_dict(self, node: dict, path: str, queue: deque):
-        pass
+    @staticmethod
+    def _traverse_dict(node: dict, path: str, queue: deque):
+        for k, v in node.items():
+            new_path = k if not path else path + "." + k
+            queue.append((v, new_path))
 
-    def _traverse_list(self, node: list, path: str, queue: deque):
+    @staticmethod
+    def _traverse_list(node: list, path: str, queue: deque):
         for i, v in enumerate(node):
             new_path = f"[{i}]" if not path else path + f"[{i}]"
             queue.append((v, new_path))

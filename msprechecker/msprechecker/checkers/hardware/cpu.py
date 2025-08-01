@@ -1,3 +1,4 @@
+
 # Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,13 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from collections import deque
+from .stress import BaseStressChecker
+from ...collectors import CPUStressCollector
 
-from .base import BaseTraverser
 
-
-class SimpleTraverser(BaseTraverser):
-    def _traverse_dict(self, node: dict, path: str, queue: deque):
-        for k, v in node.items():
-            new_path = k if not path else path + "." + k
-            queue.append((v, new_path))
+class CPUStressChecker(BaseStressChecker):
+    def __init__(self, collector=None, threshold=0.2):
+        collector = collector or CPUStressCollector()
+        super().__init__(collector=collector, threshold=threshold)

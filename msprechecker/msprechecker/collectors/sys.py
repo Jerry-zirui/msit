@@ -26,6 +26,7 @@ from msguard.security import open_s
 from .base import BaseCollector
 
 
+# *** LSCPU ***
 class LscpuCollector(BaseCollector):
     VENDOR_ID = "vendor_id"
     MODEL_NAME = "model_name"
@@ -45,25 +46,9 @@ class LscpuCollector(BaseCollector):
     # 主键集合，用于判断是否已经找到主要信息
     PRIMARY_KEYS = {"Vendor ID", "Model name", "厂商 ID", "型号名称"}
 
-    def collect(self):
-
-        info = {self.VENDOR_ID: "", self.MODEL_NAME: ""}
+    def _parse_output(self, output):
+        info = {}
         found_primary_info = {self.VENDOR_ID: False, self.MODEL_NAME: False}
-
-        try:
-            output = subprocess.check_output(
-                ['lscpu'], 
-                stderr=subprocess.DEVNULL, 
-                text=True
-            )
-        except Exception as e:
-            error_context = self.create_error_context(__file__, 'collect', 42)
-            self.add_error(
-                context=error_context,
-                what="执行命令失败：lscpu",
-                reason=str(e)
-            )
-            return info
 
         for line in output.splitlines():
             if ':' not in line:
@@ -82,79 +67,91 @@ class LscpuCollector(BaseCollector):
                     # 标记主键是否已找到
                     if key in self.PRIMARY_KEYS:
                         found_primary_info[target_field] = True
-
+        
         return info
 
+    def _collect_data(self):
+        try:
+            output = subprocess.check_output(
+                ['lscpu'], 
+                stderr=subprocess.DEVNULL, 
+                text=True
+            )
+        except Exception as e:
+            self.add_collect_error(
+                __file__, '_collect_data', 81,
+                what="执行命令失败：lscpu",
+                reason=str(e)
+            )
+            return {}
+        
+        return self._parse_output(output)
 
+
+# *** Virtual Machine ***
 class VirtualMachineCollector(BaseCollector):
     CPU_INFO_PATH = "/proc/cpuinfo"
     HYPERVISOR_KEYWORDS = ["hypervisor", "vmware", "virtualbox", "kvm", "xen"]
 
-    def collect(self):
-        info = {"virtual_machine": False}
+    def _collect_data(self):
         try:
-            with open_s(self.CPU_INFO_PATH) as f:
-                for line in f:
-                    if self._check_hypervisor_keyword(line):
-                        info["virtual_machine"] = True
-                        break
+            return self._parse_content()
         except Exception as e:
-            error_context = self.create_error_context(__file__, 'collect', 70)
-            self.add_error(
-                context=error_context,
+            self.add_collect_error(
+                __file__, '_collect_data', 96,
                 what=f"打开文件失败：{self.CPU_INFO_PATH}",
                 reason=str(e)
             )
-            info["virtual_machine"] = ""
-
+            return {}
+    
+    def _parse_content(self):
+        info = {}
+        with open_s(self.CPU_INFO_PATH) as f:
+            for line in f:
+                if self._check_hypervisor_keyword(line):
+                    info["virtual_machine"] = True
+        info["virtual_machine"] = False
         return info
     
     def _check_hypervisor_keyword(self, line):
         return any(keyword in line.lower() for keyword in self.HYPERVISOR_KEYWORDS)
 
 
-class CPUHighPerformanceCollector(BaseCollector):
+# *** CPU High Performance ***
+class CPUHighPerformanceStrategy:
+    """Abstract base class for CPU high performance detection strategies."""
+    def check(self):
+        raise NotImplementedError
+
+
+class PsutilStrategy(CPUHighPerformanceStrategy):
+    def check(self):
+        cpu_freq = psutil.cpu_freq()
+        if not cpu_freq:
+            return False
+        return cpu_freq.current == cpu_freq.max
+
+
+class DmidecodeStrategy(CPUHighPerformanceStrategy):
     DMIDECODE_CMD = shlex.split("dmidecode -t processor")
     DMIDECODE_PATTERNS = (
         re.compile(r'Max Speed:\s*([^\n]+)', re.IGNORECASE),
         re.compile(r'Current Speed:\s*([^\n]+)', re.IGNORECASE)
     )
 
-    CPUPOWER_CMD = shlex.split("cpupower frequency-info")
-    CPUPOWER_PATTERNS = (
-        re.compile(r'hardware limits:\s*[\d\.]+\s*[GMK]?Hz\s*-\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE),
-        re.compile(r'current CPU frequency:\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE)
-    )
-
-    LSHW_CMD = shlex.split("lshw -c cpu")
-    LSHW_PATTERNS = (
-        re.compile(r'size:\s*([^\n]+)', re.IGNORECASE),
-        re.compile(r'capacity:\s*([^\n]+)', re.IGNORECASE)
-    )
-
-    SCALING_GOVERNOR_PATH = '/sys/devices/system/cpu/cpu{}/cpufreq/scaling_governor'
-
-    @staticmethod
-    def _collect_from_psutil():
-        cpu_freq = psutil.cpu_freq()
-        if not cpu_freq:
-            return False
-        return cpu_freq.current == cpu_freq.max
-
-    @classmethod
-    def _collect_from_dmidecode(cls):
+    def check(self):
         max_speeds = []
         current_speeds = []
         try:
             dmi_output = subprocess.check_output(
-                cls.DMIDECODE_CMD,
+                self.DMIDECODE_CMD,
                 stderr=subprocess.DEVNULL,
                 text=True
             )
         except Exception:
             return False
 
-        max_pattern, cur_pattern = cls.DMIDECODE_PATTERNS
+        max_pattern, cur_pattern = self.DMIDECODE_PATTERNS
         for line in dmi_output.splitlines():
             m_max = max_pattern.search(line)
             m_cur = cur_pattern.search(line)
@@ -164,18 +161,25 @@ class CPUHighPerformanceCollector(BaseCollector):
                 current_speeds.append(m_cur.group(1).strip())
         return bool(max_speeds and current_speeds and max_speeds == current_speeds)
 
-    @classmethod
-    def _collect_from_cpupower(cls):
+
+class CpupowerStrategy(CPUHighPerformanceStrategy):
+    CPUPOWER_CMD = shlex.split("cpupower frequency-info")
+    CPUPOWER_PATTERNS = (
+        re.compile(r'hardware limits:\s*[\d\.]+\s*[GMK]?Hz\s*-\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE),
+        re.compile(r'current CPU frequency:\s*([\d\.]+\s*[GMK]?Hz)', re.IGNORECASE)
+    )
+
+    def check(self):
         try:
             output = subprocess.check_output(
-                cls.CPUPOWER_CMD,
+                self.CPUPOWER_CMD,
                 stderr=subprocess.DEVNULL,
                 text=True
             )
         except Exception:
             return False
 
-        limit_pattern, cur_pattern = cls.CPUPOWER_PATTERNS
+        limit_pattern, cur_pattern = self.CPUPOWER_PATTERNS
         max_limit_match = limit_pattern.search(output)
         cur_freq_match = cur_pattern.search(output)
 
@@ -185,11 +189,18 @@ class CPUHighPerformanceCollector(BaseCollector):
             return max_limit == cur_freq
         return False
 
-    @classmethod
-    def _collect_from_lshw(cls):
+
+class LshwStrategy(CPUHighPerformanceStrategy):
+    LSHW_CMD = shlex.split("lshw -c cpu")
+    LSHW_PATTERNS = (
+        re.compile(r'size:\s*([^\n]+)', re.IGNORECASE),
+        re.compile(r'capacity:\s*([^\n]+)', re.IGNORECASE)
+    )
+
+    def check(self):
         try:
             lshw_output = subprocess.check_output(
-                cls.LSHW_CMD,
+                self.LSHW_CMD,
                 stderr=subprocess.DEVNULL,
                 text=True
             )
@@ -199,7 +210,7 @@ class CPUHighPerformanceCollector(BaseCollector):
         sizes = []
         capacities = []
 
-        size_pattern, capacity_pattern = cls.LSHW_PATTERNS
+        size_pattern, capacity_pattern = self.LSHW_PATTERNS
         for line in lshw_output.splitlines():
             m_size = size_pattern.search(line)
             m_capacity = capacity_pattern.search(line)
@@ -210,14 +221,17 @@ class CPUHighPerformanceCollector(BaseCollector):
 
         return bool(sizes and capacities and sizes == capacities)
 
-    @classmethod
-    def _collect_from_scaling_governor(cls):
+
+class ScalingGovernorStrategy(CPUHighPerformanceStrategy):
+    SCALING_GOVERNOR_PATH = '/sys/devices/system/cpu/cpu{}/cpufreq/scaling_governor'
+
+    def check(self):
         cpu_count = os.cpu_count()
         if cpu_count is None:
             return False
 
         for core_id in range(cpu_count):
-            gov_path = cls.SCALING_GOVERNOR_PATH.format(core_id)
+            gov_path = self.SCALING_GOVERNOR_PATH.format(core_id)
             try:
                 with open_s(gov_path, 'r', encoding='utf-8') as f:
                     if f.read().strip() != "performance":
@@ -226,69 +240,68 @@ class CPUHighPerformanceCollector(BaseCollector):
                 return False
         return True
 
-    def collect(self):
-        high_performance = (
-            self._collect_from_dmidecode() or
-            self._collect_from_lshw() or
-            self._collect_from_scaling_governor() or
-            self._collect_from_cpupower() or
-            self._collect_from_psutil()
-        )
+
+class CPUHighPerformanceCollector(BaseCollector):
+    STRATEGIES = [
+        DmidecodeStrategy(),
+        LshwStrategy(),
+        ScalingGovernorStrategy(),
+        CpupowerStrategy(),
+        PsutilStrategy()
+    ]
+
+    def _collect_data(self):
+        high_performance = any(strategy.check() for strategy in self.STRATEGIES)
         return {"high_performance": high_performance}
 
 
+# *** Kernel Info ***
 class KernelInfoCollector(BaseCollector):
     TRANSPARENT_HUGEPAGE_PATH = '/sys/kernel/mm/transparent_hugepage/enabled'
 
-    def collect(self):
+    def _collect_data(self):
         kernel_info = platform.uname()._asdict()
         try:
             with open_s(self.TRANSPARENT_HUGEPAGE_PATH) as f:
                 content = f.read()
         except Exception as e:
-            error_context = self.create_error_context(__file__, 'collect', 220)
-            self.add_error(
-                context=error_context,
-                what=f"打开文件失败：{self.TRANSPARENT_HUGEPAGE_PATH}",
+            self.add_collect_error(
+                __file__, '_collect_data', 266,
+                what=f"打开文件失败：{self.TRANSPARENT_HUGEPAGE_PATH!r}",
                 reason=str(e)
             )
             content = None
 
-        if content is None:
-            kernel_info['transparent_hugepage'] = None
-        else:
+        if content:
             m = re.search(r'\[(\w+)\]', content)
             kernel_info['transparent_hugepage'] = m.group(1) if m else content.strip()
         return kernel_info
 
 
+# *** Memory Info ***
 class MemoryInfoCollector(BaseCollector):
     OVERCOMMIT_MEMORY_PATH = '/proc/sys/vm/overcommit_memory'
 
-    def collect(self):
+    def _collect_data(self):
         mem_info = {}
         try:
             mem_info['page_size'] = os.sysconf("SC_PAGESIZE")
         except Exception as e:
-            error_context = self.create_error_context(__file__, 'collect', 246)
-            self.add_error(
-                context=error_context,
+            self.add_collect_error(
+                __file__, '_collect_data', 289,
                 what="获取 PAGESIZE 失败：os.sysconf('SC_PAGESIZE')",
                 reason=str(e)
             )
-            mem_info['page_size'] = None
 
         try:
             with open_s(self.OVERCOMMIT_MEMORY_PATH) as f:
                 mem_info['overcommit_memory'] = f.read().strip()
         except Exception as e:
-            error_context = self.create_error_context(__file__, 'collect', 258)
-            self.add_error(
-                context=error_context,
-                what=f"打开文件失败：{self.OVERCOMMIT_MEMORY_PATH}",
+            self.add_collect_error(
+                __file__, '_collect_data', 298,
+                what=f"打开文件失败：{self.OVERCOMMIT_MEMORY_PATH!r}",
                 reason=str(e)
             )
-            mem_info['overcommit_memory'] = None
         
         return mem_info
 
@@ -302,15 +315,15 @@ class SysCollector(BaseCollector):
         MemoryInfoCollector()
     ]
 
-    def collect(self): 
-        max_workers = min(len(self.SUB_COLLECTORS), os.cpu_count() or 0)
+    def _collect_data(self): 
+        max_workers = min(len(self.SUB_COLLECTORS), os.cpu_count() or 1)
         ret = {}
 
         with ThreadPoolExecutor(max_workers) as executor:
-            futures = {executor.submit(collector.collect): collector for collector in self.SUB_COLLECTORS}
+            futures = [executor.submit(collector.collect) for collector in self.SUB_COLLECTORS]
             for future in as_completed(futures):
                 result = future.result()
-                self.errors.extend(futures[future].errors)
-                ret.update(result)
+                self.collect_errors.extend(result.errors)
+                ret.update(result.data)
 
         return ret

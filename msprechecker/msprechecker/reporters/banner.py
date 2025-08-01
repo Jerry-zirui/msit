@@ -18,9 +18,16 @@ from ..collectors import BannerCollector
 
 
 class BannerReporter(BaseReporter):
-    def report(self, data=BannerCollector().collect()):
+    def __init__(self):
+        self.collector = BannerCollector()
+        super().__init__()
+
+    def report(self):
         self.print_title('Mindstudio Prechecker Tool')
 
-        for item in data:
-            self.logger.error(item)
+        result = self.collector.collect()
+
+        for item in result.data.values():
+            self.logger.info(item)
         self.print_title('-', '-')
+

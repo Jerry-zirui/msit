@@ -29,10 +29,22 @@ class EnvCollector(BaseCollector):
         self.filter_env = filter_env
         super().__init__()
 
-    def collect(self):
+    def _collect_data(self):
+        try:
+            env_items = os.environ.items()
+        except Exception as e:
+            self.add_collect_error(
+                filename=__file__,
+                function="_collect_data",
+                lineno=34,
+                what="使用 'os.environ' 失败",
+                reason=str(e)
+            )
+            env_items = {}
+
         if self.filter_env:
             return {
-                k: v for k, v in os.environ.items() 
+                k: v for k, v in env_items
                 if any(item in k for item in self.ENV_FILTERS)
             }
-        return dict(os.environ.items())
+        return dict(env_items)

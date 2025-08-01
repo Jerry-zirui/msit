@@ -14,7 +14,8 @@
 # limitations under the License.
 
 from ..base import BaseReporter
-from ...utils import CollectErrorContainer, CheckErrorContainer
+from ...checkers import CheckErrorContainer
+from ...collectors import CollectErrorContainer
 
 
 class DefaultReporter(BaseReporter):

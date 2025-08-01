@@ -19,7 +19,7 @@ import shutil
 import subprocess
 
 from .base import BaseCollector
-from ..utils import get_current_ip_and_addr, extract_info_from_rank_table
+from ..utils import get_current_ip_and_addr, get_rank_table_parser
 
 
 class PingCollector(BaseCollector):
@@ -30,45 +30,108 @@ class PingCollector(BaseCollector):
 
     def __init__(self, rank_table_file=None):
         self.rank_table_file = rank_table_file
+        self.rank_table_parser = get_rank_table_parser()
         super().__init__()
 
-    def collect(self):
+    def _collect_data(self):
+        if not self._check_ping_command():
+            return {}
+
+        if not self._check_rank_table_file():
+            return {}
+
+        cur_ip = self._get_current_ip()
+
+        ip_to_rank_id = self._parse_rank_table()
+        if not ip_to_rank_id:
+            return {}
+
+        if cur_ip in ip_to_rank_id:
+            ip_to_rank_id.pop(cur_ip)
+
+        return self._ping_all_ips(ip_to_rank_id)
+
+    def _check_ping_command(self):
         if shutil.which("ping") is None:
-            error_context = self.create_error_context(__file__, 'collect', 36)
-            self.add_error(
-                error_context,
+            self.add_collect_error(
+                __file__, '_collect_data', 37,
                 what="当前环境没有 'ping' 命令",
                 reason="需要使用 'ping' 命令来进行多机的连通性检测"
             )
-            return {}
-        
+            return False
+        return True
+
+    def _check_rank_table_file(self):
         if not self.rank_table_file:
-            return {}
-        
+            self.add_collect_error(
+                __file__, '_collect_data', 45,
+                what="未传入 'rank table'",
+                reason="需要使用 'rank table' 获取所有机器 IP"
+            )
+            return False
+        return True
+
+    def _get_current_ip(self):
         _, current_ip = get_current_ip_and_addr()
-        if current_ip is None:
-            raise RuntimeError("Failed to get current IP address.")
-        
-        ip_to_rank_id = extract_info_from_rank_table(self.rank_table_file)
+        if not current_ip:
+            self.add_collect_error(
+                __file__, '_get_current_ip', 78,
+                what="获取当前机器 IP 失败",
+                reason="需要获取当前 IP 从而获取其他机器的 device ip"
+            )
+            return ""
+        return current_ip
+
+    def _parse_rank_table(self):
+        try:
+            parser = self.rank_table_parser(self.rank_table_file)
+        except Exception as e:
+            self.add_collect_error(
+                __file__, '_parse_rank_table', 87,
+                what="尝试读取传入的 'rank table' 失败",
+                reason=str(e)
+            )
+            return {}
+        try:
+            ip_to_rank_id = parser.parse()
+        except Exception as e:
+            self.add_collect_error(
+                __file__, '_parse_rank_table', 96,
+                what="尝试解析传入的 'rank table' 失败",
+                reason=str(e)
+            )
+            return {}
         if not ip_to_rank_id:
-            raise RuntimeError("Failed to extract server and device information from rank table.")
+            self.add_collect_error(
+                __file__, '_parse_rank_table', 104,
+                what="传入的 'rank table' 没有解析出任何信息",
+                reason="请检查 'rank table' 是否负责格式规范"
+            )
+            return {}
+        return ip_to_rank_id
 
-        if current_ip in ip_to_rank_id:
-            ip_to_rank_id.pop(current_ip)
-
+    def _ping_all_ips(self, ip_to_rank_id):
         ret = {}
         for remote_ip in ip_to_rank_id:
+            output = self._ping_ip(remote_ip)
+            avg = self._parse_ping_output(output)
+            ret[remote_ip] = avg if avg is not None else output
+        return ret
+
+    def _ping_ip(self, remote_ip):
+        try:
             output = subprocess.check_output(
                 shlex.split(self.PING_COMMAND_TERMPLATE.format(remote_ip)),
                 stderr=subprocess.STDOUT,
                 text=True,
                 timeout=5
             )
-            m = self.PING_RESULT_PATTERN.search(output)
+            return output
+        except Exception as e:
+            return str(e)
 
-            if not m:
-                ret[remote_ip] = output
-            else:
-                ret[remote_ip] = m.group("avg")
-
-        return ret
+    def _parse_ping_output(self, output):
+        m = self.PING_RESULT_PATTERN.search(output)
+        if m:
+            return m.group("avg")
+        return None

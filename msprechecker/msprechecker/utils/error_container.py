@@ -22,7 +22,6 @@ class ErrorSeverity(Enum):
     MEDIUM = "MEDIUM"
     LOW = "LOW"
 
-
     @property
     def symbol(self):
         return {
@@ -69,16 +68,27 @@ class ErrorSeverity(Enum):
 
 
 @dataclass
-class CheckErrorContainer:
-    path: str
-    actual: str
-    expected: str
+class ErrorContainer:
     reason: str
     severity: str
 
     def __post_init__(self):
         if isinstance(self.severity, str):
             self.severity = ErrorSeverity(self.severity)
+
+
+class CheckErrorContainer(ErrorContainer):
+    path: str
+    actual: str
+    expected: str
+
+
+@dataclass
+class CheckConfigErrorContainer(ErrorContainer):
+    lineno: int
+    path: str
+    start_col: int
+    end_col: int
 
 
 @dataclass
@@ -92,12 +102,19 @@ class ErrorContext:
 
 
 @dataclass
-class CollectErrorContainer:
+class CollectErrorContainer(ErrorContainer):
     context: ErrorContext
     what: str
     reason: str
-    severity: str = 'medium'
+    severity: str
 
     def __post_init__(self):
         if isinstance(self.severity, str):
             self.severity = ErrorSeverity(self.severity)
+
+
+@dataclass
+class CollectResult:
+    data: dict  
+    errors: list
+

@@ -17,14 +17,3 @@ from .env import EnvChecker
 from .sys import SysChecker
 from .ascend import AscendChecker
 from .hccl import HCCLChecker
-
-
-class DefaultChecker:
-    @staticmethod
-    def check():
-        return {
-            "env": EnvChecker().check(),
-            'sys': SysChecker().check(),
-            'ascend': AscendChecker().check(),
-            'hccl': HCCLChecker().check()
-        }

@@ -23,9 +23,6 @@ from .sys import LscpuCollector
 from ..utils import get_pkg_version, get_npu_type, get_npu_count
 
 
-PYTHON_INFO_PACKAGES = ['msprechecker', 'torch', 'torch_npu', 'transformers']
-
-
 class InfoSection(ABC):
     @abstractmethod
     def get_info(self):
@@ -55,14 +52,15 @@ class PythonInfoSection(InfoSection):
 class CpuInfoSection(InfoSection):
     def get_info(self):
         ret = LscpuCollector().collect()
-        model_name = ret.get('model_name') or 'Unknown Type'
+        data = ret.data
+        model_name = data.get('model_name', 'Unknown Type')
         return f"CPU: {model_name} ({os.cpu_count()} cores)"
 
 
 class NpuInfoSection(InfoSection):
     def get_info(self):
         npu_type, npu_device_nums = get_npu_type()
-        npu_type = npu_type or "Unknown Type"
+        npu_type = npu_type.display if npu_type else "Unknown Type"
         npu_device_nums = npu_device_nums or 0
         npu_count = get_npu_count()
         return f"NPU: {npu_type} ({npu_device_nums} devices {npu_count} chips)"
@@ -71,19 +69,19 @@ class NpuInfoSection(InfoSection):
 class AscendInfoSection(InfoSection):
     def get_info(self):
         ret = AscendCollector().collect()
-        if not ret:
+        data = ret.data
+        if not data:
             return "Ascend: not found"
+        return self._format_ascend_info(data)
 
+    def _format_ascend_info(self, data):
         prefix = "Ascend: "
         indent = " " * len(prefix)
-
-        items = list(ret.items())
-        first_comp, first_info = items[0]
-        lines = [f"{prefix}{first_comp}: {self._format_version(first_info)}"]
-
-        for comp, info in items[1:]:
-            lines.append(f"{indent}{comp}: {self._format_version(info)}")
-
+        items = list(data.items())
+        lines = []
+        for idx, (comp, info) in enumerate(items):
+            line_prefix = prefix if idx == 0 else indent
+            lines.append(f"{line_prefix}{comp}: {self._format_version(info)}")
         return "\n".join(lines)
 
     def _format_version(self, info):
@@ -98,15 +96,17 @@ class AscendInfoSection(InfoSection):
 
 
 class BannerCollector(BaseCollector):
-    def __init__(self):
-        self.sections = [
+    PYTHON_INFO_PACKAGES = ['msprechecker', 'torch', 'torch_npu', 'transformers']
+
+    def __init__(self, sections=None):
+        self.sections = sections or [
             PlatformInfoSection(),
-            PythonInfoSection(PYTHON_INFO_PACKAGES),
+            PythonInfoSection(self.PYTHON_INFO_PACKAGES),
             CpuInfoSection(),
             NpuInfoSection(),
             AscendInfoSection()
         ]
         super().__init__()
 
-    def collect(self):
-        return [section.get_info() for section in self.sections]
+    def _collect_data(self):
+        return {section.__class__.__name__: section.get_info() for section in self.sections}
