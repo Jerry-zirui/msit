@@ -14,8 +14,7 @@
 
 from statistics import mean
 
-from ..base import BaseChecker
-from ...utils import CheckErrorContainer
+from ..base import BaseChecker, CheckErrorContainer
 
 
 class BaseStressChecker(BaseChecker):
