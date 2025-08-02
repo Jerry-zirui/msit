@@ -21,7 +21,7 @@ __all__ = [
     "MacroExpander", "ExpandError",
     'Evaluator',
     'SimpleProgressBar',
-    'is_in_container',
+    'is_in_container', 'singleton',
     'global_logger',
     'Traverser'
 ]
@@ -34,6 +34,7 @@ from .network import get_current_ip_and_addr
 from .macro_expander import MacroExpander, ExpandError
 from .evaluator import Evaluator
 from .progress_bar import SimpleProgressBar
-from .context import is_in_container
+from .helper import is_in_container, singleton
 from .log import global_logger
 from .traverser import Traverser
+from .errors import get_handler, ErrorType, CollectError, BaseError, CheckError, ErrorHandler, CollectErrorHandler, CheckErrorHandler, ConfigErrorHandler

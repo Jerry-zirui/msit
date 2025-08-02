@@ -13,14 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import RuleChecker
-from ...collectors import AscendCollector
+from ..base import NodeChecker
 
 
-class AscendChecker(RuleChecker):
-    def __init__(self, collector=None, custom_rule_path: str = None):
-        collector = AscendCollector()
-        super().__init__(collector=collector, custom_rule_path=custom_rule_path)
-
+class AscendChecker(NodeChecker):
     def _get_rules(self):
         return self.rule_manager.get_rules('default').get('ascend')

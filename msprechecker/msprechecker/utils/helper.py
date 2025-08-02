@@ -40,3 +40,14 @@ def is_in_container():
         return True
     
     return check_docker_env_file() or check_first_process()
+
+
+def singleton(cls):
+    instances = {}
+    
+    def get_instance(*args, **kwargs):
+        if cls not in instances:
+            instances[cls] = cls(*args, **kwargs)
+        return instances[cls]
+    
+    return get_instance

@@ -15,56 +15,23 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-
-from ..utils import ErrorSeverity
+from typing import Tuple, Dict
+from ..utils import get_handler, ErrorType, ErrorHandler
 
 
 @dataclass
 class CollectResult:
-    data: dict  
-    errors: list
-
-
-@dataclass
-class ErrorContext:
-    filename: str
-    function: str
-    lineno: int
-
-    def __str__(self):
-        return f"{self.filename}({self.lineno}){self.function}()"
-
-
-@dataclass
-class CollectErrorContainer:
-    context: ErrorContext
-    what: str
-    reason: str
-    severity = ErrorSeverity.MEDIUM
+    data: Dict
+    error_handler: ErrorHandler
 
 
 class BaseCollector(ABC):
-    def __init__(self):
-        self.collect_errors: CollectErrorContainer = []
-    
-    @staticmethod
-    def create_collect_result(data, errors):
-        return CollectResult(data, errors)
+    def __init__(self, error_handler: ErrorHandler = None):
+        self.error_handler = error_handler or get_handler(ErrorType.ERR_COLLECT)
 
-    def add_collect_error(self, filename: str, function: str, lineno: int, what: str, reason: str):
-        context = ErrorContext(filename, function, lineno)
-
-        collect_error = CollectErrorContainer(
-            context=context,
-            what=what,
-            reason=reason
-        )
-        self.collect_errors.append(collect_error)
-    
     @abstractmethod
-    def _collect_data(self) -> dict:
+    def _collect_data(self) -> Dict:
         pass
 
     def collect(self) -> CollectResult:
-        data = self._collect_data()
-        return CollectResult(data, self.collect_errors)
+        return CollectResult(self._collect_data(), self.error_handler)

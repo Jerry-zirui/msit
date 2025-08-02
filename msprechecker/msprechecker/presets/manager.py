@@ -18,9 +18,11 @@ import platform
 
 import yaml
 from msguard.security import open_s
-from ..utils import get_npu_count, get_npu_type, global_logger, NpuType
+
+from ..utils import get_npu_count, get_npu_type, global_logger, NpuType, ErrorSeverity, singleton
 
 
+@singleton
 class RuleManager:
     """规则管理器，负责加载内置规则和用户自定义规则并进行合并"""
     
@@ -43,6 +45,19 @@ class RuleManager:
 
         self._npu_count = get_npu_count()
         self._arch = platform.machine().lower()
+
+    @staticmethod
+    def create_rule(type, value, reason="", severity=ErrorSeverity.HIGH):
+        return {
+            "expected":
+                {
+                    "type": type,
+                    "value": value
+                },
+            "reason": reason,
+            "severtiy": severity
+        }
+
     
     def get_rules(self, scene: str):
         # 1. 获取内置规则
@@ -91,7 +106,6 @@ class RuleManager:
     def _get_custom_rules(self):
         """获取用户自定义规则，如果没有则返回空字典"""
         if not self.custom_rule_path:
-            global_logger.warning("'--custom-rule-path' passed an empty path, skipped")
             return {}
 
         try:

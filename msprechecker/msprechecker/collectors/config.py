@@ -22,9 +22,9 @@ from .base import BaseCollector
 
 
 class ConfigCollector(BaseCollector):
-    def __init__(self, config_path: str = None):
+    def __init__(self, error_handler=None, *, config_path: str = None):
+        super().__init__(error_handler)
         self.config_path = config_path
-        super().__init__()
 
     @staticmethod
     def _parse_file_structure(file):
@@ -131,7 +131,7 @@ class ConfigCollector(BaseCollector):
             with open_s(self.config_path, 'r', encoding='utf-8') as config_file:
                 return self._parse_file_structure(config_file)
         except Exception as error:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_read_file_lines_and_depth', 131,
                 what=f"尝试打开文件失败: {self.config_path!r}",
                 reason=str(error)
@@ -142,7 +142,7 @@ class ConfigCollector(BaseCollector):
         try:
             return json.loads('\n'.join(file_lines)) if file_lines else {}
         except Exception as error:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_parse_json_content', 143,
                 what=f"尝试用 Json 格式解析文件失败: {self.config_path!r}",
                 reason=str(error)

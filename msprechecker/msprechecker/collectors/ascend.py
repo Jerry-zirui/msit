@@ -145,7 +145,7 @@ class AscendCollector(BaseCollector):
                 commit_key=comp.commit_key
             )
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_get_component_version', 141,
                 what=f"尝试处理文件失败：{file_path!r}",
                 reason=str(e),

@@ -14,13 +14,12 @@
 # limitations under the License.
 
 import os
+import shutil
 import platform
 from abc import ABC, abstractmethod
 
-from .base import BaseCollector
-from .ascend import AscendCollector
-from .sys import LscpuCollector
-from ..utils import get_pkg_version, get_npu_type, get_npu_count
+from ..collectors import AscendCollector, LscpuCollector
+from ..utils import get_pkg_version, get_npu_type, get_npu_count, global_logger
 
 
 class InfoSection(ABC):
@@ -95,18 +94,29 @@ class AscendInfoSection(InfoSection):
         return comp_ver
 
 
-class BannerCollector(BaseCollector):
-    PYTHON_INFO_PACKAGES = ['msprechecker', 'torch', 'torch_npu', 'transformers']
-
-    def __init__(self, sections=None):
+class BannerPresenter:
+    def __init__(self, *, sections=None):
+        PYTHON_INFO_PACKAGES = ['msprechecker', 'torch', 'torch_npu', 'transformers']
         self.sections = sections or [
             PlatformInfoSection(),
-            PythonInfoSection(self.PYTHON_INFO_PACKAGES),
+            PythonInfoSection(PYTHON_INFO_PACKAGES),
             CpuInfoSection(),
             NpuInfoSection(),
             AscendInfoSection()
         ]
-        super().__init__()
 
-    def _collect_data(self):
-        return {section.__class__.__name__: section.get_info() for section in self.sections}
+    def add_section(self, section: InfoSection):
+        self.sections.append(section)
+    
+    def print_banner(self):
+        title = "MindStudio Prechecker Tool"
+        self._print_title(title)
+
+        for section in self.sections:
+            global_logger.info(section.get_info())
+        
+        self._print_title('-', '-')
+
+    def _print_title(self, title: str, fillchar="="):
+        cols, _ = shutil.get_terminal_size()
+        global_logger.info(f" {title} ".center(cols, fillchar))

@@ -25,15 +25,15 @@ class EnvCollector(BaseCollector):
         "LCCL_", "LCAL_", "OPS", "INF_"
     ]
 
-    def __init__(self, filter_env: bool = False):
+    def __init__(self, error_handler=None, *, filter_env: bool = False):
+        super().__init__(error_handler)
         self.filter_env = filter_env
-        super().__init__()
 
     def _collect_data(self):
         try:
             env_items = os.environ.items()
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 filename=__file__,
                 function="_collect_data",
                 lineno=34,

@@ -15,26 +15,24 @@
 
 
 __all__ = [
-    'BaseCollector', 'CollectResult', 'CollectErrorContainer',
+    'BaseCollector', 'CollectResult',
     'EnvCollector',
-    'SysCollector',
+    'SysCollector', 'LscpuCollector',
     'AscendCollector',
     'ConfigCollector',
     'PingCollector',
     'HCCLCollector',
     'RankTableCollector',
     "CPUStressCollector", "NPUStressCollector", "BaseStressCollector",
-    "BannerCollector",
     'WeightCollector'
 ]
 
-from .base import BaseCollector, CollectResult, CollectErrorContainer
+from .base import BaseCollector, CollectResult
 from .env import EnvCollector
-from .sys import SysCollector
+from .sys import SysCollector, LscpuCollector
 from .ascend import AscendCollector
 from .config import ConfigCollector
 from .hccl import HCCLCollector
 from .network import PingCollector
 from .hardware import CPUStressCollector, NPUStressCollector, BaseStressCollector
-from .banner import BannerCollector
 from .weight import WeightCollector

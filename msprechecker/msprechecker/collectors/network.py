@@ -28,10 +28,10 @@ class PingCollector(BaseCollector):
         r"rtt min/avg/max/mdev = (?P<min>\d+\.\d+)/(?P<avg>\d+\.\d+)/(?P<max>\d+\.\d+)/(?P<mdev>\d+\.\d+) ms"
     )
 
-    def __init__(self, rank_table_file=None):
+    def __init__(self, error_handler=None, *, rank_table_file=None, rank_table_parser=None):
+        super().__init__(error_handler)
         self.rank_table_file = rank_table_file
-        self.rank_table_parser = get_rank_table_parser()
-        super().__init__()
+        self.rank_table_parser = rank_table_parser or get_rank_table_parser()
 
     def _collect_data(self):
         if not self._check_ping_command():
@@ -53,7 +53,7 @@ class PingCollector(BaseCollector):
 
     def _check_ping_command(self):
         if shutil.which("ping") is None:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_collect_data', 37,
                 what="当前环境没有 'ping' 命令",
                 reason="需要使用 'ping' 命令来进行多机的连通性检测"
@@ -63,7 +63,7 @@ class PingCollector(BaseCollector):
 
     def _check_rank_table_file(self):
         if not self.rank_table_file:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_collect_data', 45,
                 what="未传入 'rank table'",
                 reason="需要使用 'rank table' 获取所有机器 IP"
@@ -74,7 +74,7 @@ class PingCollector(BaseCollector):
     def _get_current_ip(self):
         _, current_ip = get_current_ip_and_addr()
         if not current_ip:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_get_current_ip', 78,
                 what="获取当前机器 IP 失败",
                 reason="需要获取当前 IP 从而获取其他机器的 device ip"
@@ -86,7 +86,7 @@ class PingCollector(BaseCollector):
         try:
             parser = self.rank_table_parser(self.rank_table_file)
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_parse_rank_table', 87,
                 what="尝试读取传入的 'rank table' 失败",
                 reason=str(e)
@@ -95,14 +95,14 @@ class PingCollector(BaseCollector):
         try:
             ip_to_rank_id = parser.parse()
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_parse_rank_table', 96,
                 what="尝试解析传入的 'rank table' 失败",
                 reason=str(e)
             )
             return {}
         if not ip_to_rank_id:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_parse_rank_table', 104,
                 what="传入的 'rank table' 没有解析出任何信息",
                 reason="请检查 'rank table' 是否负责格式规范"

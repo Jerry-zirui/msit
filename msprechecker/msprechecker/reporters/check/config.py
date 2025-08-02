@@ -14,19 +14,17 @@
 # limitations under the License.
 
 from ..base import BaseReporter
-from ...checkers import CheckConfigErrorContainer
-from ...collectors import CollectErrorContainer
 
 
 class ConfigReporter(BaseReporter):
-    def report(self, errors_dict):
+    def report(self, error_handler):
         self.print_title('config check report'.upper())
 
-        if not errors_dict:
+        if error_handler.empty():
             self._print_all_passed()
-            return
+            return 0
 
-        for config_type, errors in errors_dict.items():
+        for error in error_handler:
             self.print_title(f'{config_type}'.upper(), '*')
 
             if not errors:
@@ -54,22 +52,30 @@ class ConfigReporter(BaseReporter):
                 f'{self.COLOR_GREEN}All checks passed for current severity: {self.severity_level} {self.COLOR_RESET}'
             )
             return
+        
+        errors = sorted(filtered_errors, key=lambda e: e.lineno)
+        max_lineno = max(
+            len(str(e.lineno + 1))
+            for e in filtered_errors
+            if isinstance(e.lineno, int)
+        )
 
-        for error in sorted(filtered_errors, key=lambda e: e.lineno):
-            self._print_single_check_error(error)
+        for error in errors:
+            lineno = error.lineno + 1
+            line = error.line
+            start_col = error.start_col
+            severity = error.severity
+            reason = error.reason
 
-    def _print_single_check_error(self, error):
-        lineno = error.lineno + 1
-        line = error.line
-        start_col = error.start_col
-        severity = error.severity
-        reason = error.reason
+            if start_col < 0:
+                self.logger.error(f"{lineno:>{max_lineno}}: {line}")
+                continue
 
-        if start_col < 0:
-            self.logger.error(f"{lineno}: {line}")
-            return
+            if isinstance(lineno, float):
+                lineno = "?"
+                line = " " * start_col + line
+            self.logger.error(f"{lineno:>{max_lineno}}: {line} {severity} <--- {reason}")
+            indent = max_lineno + 2 + start_col + 1
+            width = len(line)
+            self.logger.error(f"{' ' * indent}{'^' * width}")
 
-        if isinstance(lineno, float):
-            lineno = "?"
-            line = " " * start_col + line
-        self.logger.error(f"{lineno}: {line} {severity} <--- {reason}")

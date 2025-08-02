@@ -18,6 +18,7 @@ import re
 import shlex
 import platform
 import subprocess
+from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import psutil
@@ -28,27 +29,23 @@ from .base import BaseCollector
 
 # *** LSCPU ***
 class LscpuCollector(BaseCollector):
-    VENDOR_ID = "vendor_id"
     MODEL_NAME = "model_name"
     
     # 将翻译映射和优先级逻辑整合在一起
     KEY_MAPPINGS = {
         # 主键优先
-        "Vendor ID": VENDOR_ID,
         "Model name": MODEL_NAME,
-        "厂商 ID": VENDOR_ID,
         "型号名称": MODEL_NAME,
         # 备选键（仅在主键未找到时使用）
-        "BIOS Vendor ID": VENDOR_ID,
         "BIOS Model name": MODEL_NAME
     }
     
     # 主键集合，用于判断是否已经找到主要信息
-    PRIMARY_KEYS = {"Vendor ID", "Model name", "厂商 ID", "型号名称"}
+    PRIMARY_KEYS = {"Model name", "型号名称"}
 
     def _parse_output(self, output):
         info = {}
-        found_primary_info = {self.VENDOR_ID: False, self.MODEL_NAME: False}
+        found_primary_info = {self.MODEL_NAME: False}
 
         for line in output.splitlines():
             if ':' not in line:
@@ -78,7 +75,7 @@ class LscpuCollector(BaseCollector):
                 text=True
             )
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_collect_data', 81,
                 what="执行命令失败：lscpu",
                 reason=str(e)
@@ -97,7 +94,7 @@ class VirtualMachineCollector(BaseCollector):
         try:
             return self._parse_content()
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_collect_data', 96,
                 what=f"打开文件失败：{self.CPU_INFO_PATH}",
                 reason=str(e)
@@ -105,23 +102,22 @@ class VirtualMachineCollector(BaseCollector):
             return {}
     
     def _parse_content(self):
-        info = {}
         with open_s(self.CPU_INFO_PATH) as f:
-            for line in f:
-                if self._check_hypervisor_keyword(line):
-                    info["virtual_machine"] = True
-        info["virtual_machine"] = False
-        return info
+            if any(self._check_hypervisor_keyword(line) for line in f):
+                return {"virtual_machine": True}
+
+        return {"virtual_machine": False}
     
     def _check_hypervisor_keyword(self, line):
         return any(keyword in line.lower() for keyword in self.HYPERVISOR_KEYWORDS)
 
 
 # *** CPU High Performance ***
-class CPUHighPerformanceStrategy:
+class CPUHighPerformanceStrategy(ABC):
     """Abstract base class for CPU high performance detection strategies."""
+    @abstractmethod
     def check(self):
-        raise NotImplementedError
+        pass
 
 
 class PsutilStrategy(CPUHighPerformanceStrategy):
@@ -265,7 +261,7 @@ class KernelInfoCollector(BaseCollector):
             with open_s(self.TRANSPARENT_HUGEPAGE_PATH) as f:
                 content = f.read()
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_collect_data', 266,
                 what=f"打开文件失败：{self.TRANSPARENT_HUGEPAGE_PATH!r}",
                 reason=str(e)
@@ -287,7 +283,7 @@ class MemoryInfoCollector(BaseCollector):
         try:
             mem_info['page_size'] = os.sysconf("SC_PAGESIZE")
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_collect_data', 289,
                 what="获取 PAGESIZE 失败：os.sysconf('SC_PAGESIZE')",
                 reason=str(e)
@@ -297,7 +293,7 @@ class MemoryInfoCollector(BaseCollector):
             with open_s(self.OVERCOMMIT_MEMORY_PATH) as f:
                 mem_info['overcommit_memory'] = f.read().strip()
         except Exception as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_collect_data', 298,
                 what=f"打开文件失败：{self.OVERCOMMIT_MEMORY_PATH!r}",
                 reason=str(e)
@@ -323,7 +319,7 @@ class SysCollector(BaseCollector):
             futures = [executor.submit(collector.collect) for collector in self.SUB_COLLECTORS]
             for future in as_completed(futures):
                 result = future.result()
-                self.collect_errors.extend(result.errors)
+                self.error_handler.extend(result.error_handler)
                 ret.update(result.data)
 
         return ret

@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+__all__ = ['BaseStressCollector', 'CPUStressCollector', 'NPUStressCollector']
+
 from .base import BaseStressCollector
 from .cpu import CPUStressCollector
 from .npu import NPUStressCollector

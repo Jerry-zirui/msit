@@ -24,10 +24,10 @@ from .base import BaseCollector
 
 
 class WeightCollector(BaseCollector):
-    def __init__(self, *, weight_dir=None, chunk_size=None):
+    def __init__(self, error_handler=None, *, weight_dir=None, chunk_size=None):
+        super().__init__(error_handler)
         self.weight_dir = weight_dir
         self.chunk_size = chunk_size
-        super().__init__()
 
     @staticmethod
     def _calculate_hash256(filepath, chunk_size):
@@ -42,7 +42,7 @@ class WeightCollector(BaseCollector):
 
     def _validate_inputs(self):
         if self.weight_dir is None:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_validate_inputs', 44,
                 "未传入权重目录",
                 reason=f"未传入权重目录前不应该调用 'WeightCollector'"
@@ -50,7 +50,7 @@ class WeightCollector(BaseCollector):
             return False
         valid_sizes = [size * 1024 for size in [32, 64, 128, 256]]
         if self.chunk_size not in valid_sizes:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_validate_inputs', 51,
                 "'chunk_size' 不符合要求",
                 reason=f"'chunk_size' 需要为 {valid_sizes}"
@@ -64,7 +64,7 @@ class WeightCollector(BaseCollector):
             if os.path.isfile(path) and path.endswith(tensor_suffix)
         ]
         if not tensor_files:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '_get_tensor_files', 62,
                 "权重目录下没有找到符合条件的权重路径",
                 reason=f"工具只会收集 {tensor_suffix!r} 结尾的权重路径，且符合安全要求"
@@ -81,7 +81,7 @@ class WeightCollector(BaseCollector):
             try:
                 result = future.result()
             except Exception as e:
-                self.add_collect_error(__file__, '_process_futures', 82, f"计算文件 sha256 哈希失败: {tensor_file}", reason=str(e))
+                self.error_handler.add_error(__file__, '_process_futures', 82, f"计算文件 sha256 哈希失败: {tensor_file}", reason=str(e))
                 result = "Unknown"
             results[tensor_id] = result
         return results

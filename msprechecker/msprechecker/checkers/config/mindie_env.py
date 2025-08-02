@@ -13,14 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import ConfigRuleChecker
-from ...collectors import ConfigCollector
+from ..base import NodeChecker
 
 
-class MindIEEnvChecker(ConfigRuleChecker):
-    def __init__(self, collector=None, custom_rule_path=None, mindie_env_path: str = None):
-        collector = ConfigCollector(mindie_env_path)
-        super().__init__(collector, custom_rule_path)
-
+class MindIEEnvChecker(NodeChecker):
     def _get_rules(self):
         return self.rule_manager.get_rules('mindie_env')

@@ -17,12 +17,12 @@ from ...utils import SimpleProgressBar
 
 
 class NPUStressCollector(BaseStressCollector):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, error_handler=None):
+        super().__init__(error_handler)
         try:
             import torch_npu
         except ImportError as e:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '__init__', 22,
                 "当前环境没有安装 torch_npu",
                 "需要 'torch_npu' 来进行 NPU 压测"

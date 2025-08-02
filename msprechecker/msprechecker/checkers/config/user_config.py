@@ -13,14 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import ConfigRuleChecker
-from ...collectors import ConfigCollector
+from ..base import NodeChecker
 
 
-class UserConfigChecker(ConfigRuleChecker):
-    def __init__(self, collector=None, custom_rule_path=None, user_config_path: str = None):
-        collector = ConfigCollector(user_config_path)
-        super().__init__(collector, custom_rule_path)
-
+class UserConfigChecker(NodeChecker):
     def _get_rules(self):
         return self.rule_manager.get_rules('user_config')

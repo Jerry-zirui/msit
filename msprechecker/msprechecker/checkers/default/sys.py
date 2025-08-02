@@ -14,14 +14,9 @@
 # limitations under the License.
 
 
-from ..base import RuleChecker
-from ...collectors import SysCollector
+from ..base import NodeChecker
 
 
-class SysChecker(RuleChecker):
-    def __init__(self, collector=None, custom_rule_path: str = None):
-        collector = SysCollector()
-        super().__init__(collector=collector, custom_rule_path=custom_rule_path)
-    
+class SysChecker(NodeChecker):
     def _get_rules(self):
         return self.rule_manager.get_rules('default').get('sys')

@@ -16,7 +16,7 @@
 import os
 import json
 from msguard.security import open_s
-from ..utils import global_logger
+from ..utils import global_logger, ConfigErrorHandler
 from ..collectors import (
     EnvCollector, SysCollector, ConfigCollector,
     AscendCollector, HCCLCollector, PingCollector,
@@ -25,15 +25,15 @@ from ..collectors import (
 from ..checkers import (
     UserConfigChecker, MindIEEnvChecker, 
     ModelConfigChecker, EnvChecker, SysChecker,
-    AscendChecker, HCCLChecker, CPUStressChecker,
-    NPUStressChecker
+    AscendChecker, HCCLChecker
 )
 from ..comparators import DefaultComparator, ConfigComparator
 from ..reporters import (
-    BannerReporter, FlatReporter, JsonReporter,
-    DefaultReporter, ConfigReporter
+    Reporter
 )
 from .legacy import show_legacy_warnings
+from .banner import BannerPresenter
+from ..presets import RuleManager
 
 
 class Coordinator:
@@ -55,7 +55,8 @@ class Coordinator:
         elif args.command == "compare":
             return self._execute_compare(args)
         else:
-            self.reporters['banner']().report()
+            banner_presenter = BannerPresenter()
+            banner_presenter.print_banner()
             parser.print_help()
             return 1
     
@@ -80,9 +81,7 @@ class Coordinator:
             'env': EnvChecker,
             'sys': SysChecker,
             'ascend': AscendChecker,
-            'hccl': HCCLChecker,
-            'cpu': CPUStressChecker,
-            'npu': NPUStressChecker
+            'hccl': HCCLChecker
         }
     
     def _setup_comparators(self):
@@ -95,59 +94,34 @@ class Coordinator:
     def _setup_reporters(self):
         """Initialize reporter components"""
         self.reporters = {
-            'banner': BannerReporter,
-            'flat': FlatReporter,
-            'json': JsonReporter,
-            'default': DefaultReporter,
-            'config': ConfigReporter
         }
     
     def _execute_precheck(self, args):
         """Execute precheck operations"""
-        args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
-        skip_default_checker = args.mindie_env_path or args.user_config_path
+        rule_manager = RuleManager(args.custom_config_path)
+        reporter = Reporter()
 
-        config_errors = {}
-        
-        # Run config checkers
         if args.user_config_path:
-            checker = self.checkers['user_config'](user_config_path=args.user_config_path)
-            errors = checker.check()
-            config_errors['user_config'] = errors
-
+            collector = ConfigCollector(config_path=args.user_config_path)
+            collect_result = collector.collect()
+            if not collect_result.error_handler.empty():
+                reporter.report(collect_result.error_handler)
+                return
+            json_content, file_lines, key_mapping, context_hierarchy = collect_result.data
+            error_handler = ConfigErrorHandler(args.severity_level, file_lines, key_mapping, context_hierarchy)
+            checker = UserConfigChecker(error_handler, rule_manager)
+            reporter.report(checker.check(json_content))
+        
         if args.mindie_env_path:
-            checker = self.checkers['mindie_env'](mindie_env_path=args.mindie_env_path)
-            errors = checker.check()
-            config_errors['mindie_env'] = errors
-        
-        if args.model_config_path:
-            checker = self.checkers['model_config'](model_config_path=args.model_config_path)
-            errors = checker.check()
-            config_errors['model_config'] = errors
-        
-        # Run default checkers if not in disaggregation mode
-        if not skip_default_checker:
-            default_errors = {
-                'env': self.checkers['env']().check(),
-                'sys': self.checkers['sys']().check(),
-                'ascend': self.checkers['ascend']().check(),
-                'hccl': self.checkers['hccl']().check()
-            }
-            
-            if args.hardware:
-                args.threshold /= 100
-                default_errors.update({
-                    "cpu": self.checkers['cpu'](threshold=args.threshold).check(),
-                    'npu': self.checkers['npu'](threshold=args.threshold).check(),
-                })
-
-            self.reporters['default'](args.severity_level).report(default_errors)
-
-        # Report config errors if any
-        if config_errors:
-            self.reporters['config'](args.severity_level).report(config_errors)
-        
-        return 0
+            collector = ConfigCollector(config_path=args.mindie_env_path)
+            collect_result = collector.collect()
+            if not collect_result.error_handler.empty():
+                reporter.report(collect_result.error_handler)
+                return
+            json_content, file_lines, key_mapping, context_hierarchy = collect_result.data
+            error_handler = ConfigErrorHandler(args.severity_level, file_lines, key_mapping, context_hierarchy)
+            checker = MindIEEnvChecker(error_handler, rule_manager)
+            reporter.report(checker.check(json_content))
     
     def _execute_dump(self, args):
         """Execute dump operations"""

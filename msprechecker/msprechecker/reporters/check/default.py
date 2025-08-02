@@ -14,8 +14,6 @@
 # limitations under the License.
 
 from ..base import BaseReporter
-from ...checkers import CheckErrorContainer
-from ...collectors import CollectErrorContainer
 
 
 class DefaultReporter(BaseReporter):
@@ -78,13 +76,11 @@ fi
             return f"unset {error.path}"
         return f'export {error.path}="{error.actual}"'
 
-    def report(self, errors_dict):
-        for check_type, errors in errors_dict.items():
-            self.print_title(f"{check_type} check report".upper(), '=')
+    def report(self, check_type, errors_handler):
+        self.print_title(f"{check_type} check report".upper(), '=')
 
-            if not errors:
-                self.logger.error('\033[92mAll checks passed\033[0m')
-                continue
+        if not errors_handler.empty():
+            self.logger.error('\033[92mAll checks passed\033[0m')
 
             self._handle_errors_by_type(errors, check_type)
 

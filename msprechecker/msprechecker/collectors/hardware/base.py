@@ -21,12 +21,12 @@ from ..base import BaseCollector
 
 
 class BaseStressCollector(BaseCollector):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, error_handler=None):
+        super().__init__(error_handler)
         try:
             import torch
         except ImportError:
-            self.add_collect_error(
+            self.error_handler.add_error(
                 __file__, '__init__', 26,
                 "当前环境没有安装 torch",
                 "需要 'torch' 来进行 CPU 和 NPU 的压测"

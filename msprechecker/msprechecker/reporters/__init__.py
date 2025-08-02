@@ -23,8 +23,4 @@ __all__ = [
 ]
 
 
-from .diff.flat import FlatReporter
-from .diff.tree import JsonReporter
-from .check.config import ConfigReporter
-from .check.default import DefaultReporter
-from .banner import BannerReporter
+from .base import Reporter

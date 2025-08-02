@@ -13,17 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import HardCodedRuleChecker
-from ...utils import get_npu_count, get_conn_mode
-from ...collectors import HCCLCollector
+from ..base import NodeChecker
+from ...utils import get_npu_count
 
 
-class HCCLChecker(HardCodedRuleChecker):
-    def __init__(self, collector=None, custom_rule_path: str = None):
-        collector = HCCLCollector()
-        super().__init__(collector=collector, custom_rule_path=custom_rule_path)
-        self.connection = get_conn_mode()
-    
+class HCCLChecker(NodeChecker):
     def _get_rules(self):
         npu_count = get_npu_count()
 
@@ -31,10 +25,10 @@ class HCCLChecker(HardCodedRuleChecker):
             return {}
 
         return {
-            'gateway': self._create_expect_rule('ne', ['null' for _ in range(npu_count)], '当前的机器的 RoCE 网卡默认网关需要配置，如果是光纤直连请忽略此项', 'low'),
-            'ip': self._create_expect_rule('ne', ['null' for _ in range(npu_count)], '当前机器的 RoCE 网卡 IP 需要配置在同一网段'),
-            'link': self._create_expect_rule('eq', ['UP' for _ in range(npu_count)], '当前机器的网卡 LINK 状态应该为全 "UP"'),
-            'net_health': self._create_expect_rule('eq', ['Success' for _ in range(npu_count)], '当前机器的 RoCE 网卡与配置对端 IP 连通应该都为 "Success"', 'medium'),
-            'netdetect': self._create_expect_rule('ne', ['null' for _ in range(npu_count)], '当前机器的 RoCE 网卡对端 IP 需要配置', 'medium'),
-            'tls': self._create_expect_rule('eq', ['0' for _ in range(npu_count)], '当前机器的 TLS 证书需要被使能，需要在 root 用户下执行该项检测', 'low')
+            'gateway': self.rule_manager.create_rule('ne', ['null' for _ in range(npu_count)], '当前的机器的 RoCE 网卡默认网关需要配置，如果是光纤直连请忽略此项', 'low'),
+            'ip': self.rule_manager.create_rule('ne', ['null' for _ in range(npu_count)], '当前机器的 RoCE 网卡 IP 需要配置在同一网段'),
+            'link': self.rule_manager.create_rule('eq', ['UP' for _ in range(npu_count)], '当前机器的网卡 LINK 状态应该为全 "UP"'),
+            'net_health': self.rule_manager.create_rule('eq', ['Success' for _ in range(npu_count)], '当前机器的 RoCE 网卡与配置对端 IP 连通应该都为 "Success"', 'low'),
+            'netdetect': self.rule_manager.create_rule('ne', ['null' for _ in range(npu_count)], '当前机器的 RoCE 网卡对端 IP 需要配置', 'low'),
+            'tls': self.rule_manager.create_rule('eq', ['0' for _ in range(npu_count)], '当前机器的 TLS 证书需要被使能，需要在 root 用户下执行该项检测', 'low')
         }
