@@ -6,7 +6,7 @@ from pathlib import Path
 from ascend_utils.common.security.path import get_valid_read_path
 from msmodelslim.app.base import BaseModel
 from msmodelslim.model import ModelFactory
-from msmodelslim.app.quant_service import ModelslimV0QuantService
+from msmodelslim.app.quant_service import load_plugins
 from msmodelslim.app.naive_quantization import NaiveQuantizationApplication
 from msmodelslim.infra.dataset_loader import FileDatasetLoader
 from msmodelslim.infra.practice_manager import PracticeManager
@@ -27,16 +27,22 @@ def get_dataset_dir():
 
 
 def main(args):
+    load_plugins()
     config_dir = get_practice_dir()
     practice_manager = PracticeManager(official_config_dir=config_dir)
     dataset_dir = get_dataset_dir()
     dataset_loader = FileDatasetLoader(dataset_dir)
-    quant_service = ModelslimV0QuantService(dataset_loader)
     model_factory = functools.partial(ModelFactory.create, interface=BaseModel)
 
     app = NaiveQuantizationApplication(
+        dataset_loader=dataset_loader,
         practice_manager=practice_manager,
-        quant_service=quant_service,
         model_factory=model_factory)
-    app.quant(model_type=args.model_type, model_path=args.model_path, save_path=args.save_path, device=args.device,
-            quant_type=args.quant_type)
+    app.quant(
+        model_type=args.model_type,
+        model_path=args.model_path,
+        save_path=args.save_path,
+        device=args.device,
+        quant_type=args.quant_type,
+        config_path=args.config_path,
+    )

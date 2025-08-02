@@ -79,6 +79,7 @@ def copy_files(input_path, output_path):
 
 
 class ModelslimV0QuantService(BaseQuantService):
+    backend_name: str = "modelsim_v0"
     logger = msmodelslim_logger.get_logger()
 
     def __init__(self, dataset_loader: DatasetLoaderInterface):

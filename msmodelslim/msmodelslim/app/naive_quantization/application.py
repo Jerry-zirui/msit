@@ -7,7 +7,7 @@ from msmodelslim.app.base import QuantType
 from msmodelslim.tools import logger as msmodelslim_logger
 from .practice_interface import PracticeManagerInterface
 from ..base import BaseQuantConfig, BaseModel, DeviceType
-from ..quant_service import BaseQuantService
+from ..quant_service import BaseQuantService, DatasetLoaderInterface, load_quant_service_cls
 
 DEFAULT_PEDIGREE = 'default'
 DEFAULT_CONFIG_ID = 'default'
@@ -17,11 +17,12 @@ class NaiveQuantizationApplication:
     logger = msmodelslim_logger.get_logger()
 
     def __init__(self,
+                 dataset_loader: DatasetLoaderInterface,
                  practice_manager: PracticeManagerInterface,
-                 quant_service: BaseQuantService,
                  model_factory: Callable[[str], Type[BaseModel]]):
-        self.practice_manager = practice_manager
-        self.quant_service = quant_service
+        self.dataset_loader: DatasetLoaderInterface = dataset_loader
+        self.practice_manager: PracticeManagerInterface = practice_manager
+        self.quant_service: Optional[BaseQuantService] = None
         self.model_factory = model_factory
 
     @staticmethod
@@ -155,6 +156,7 @@ class NaiveQuantizationApplication:
             trust_remote_code=trust_remote_code)
         self.logger.info(f"Load model {model_type} from {model_path} to {device} success.")
 
+
         self.logger.info(f"===========GET BEST PRACTICE===========")
         quant_config = self.get_best_practice(
             model_type=model.type,
@@ -162,6 +164,7 @@ class NaiveQuantizationApplication:
             quant_type=quant_type,
             config_path=config_path
         )
+        self.quant_service = load_quant_service_cls(quant_config.apiversion)(self.dataset_loader)
         self.logger.info(f"Get best practice {quant_config.metadata.config_id} success.")
 
         self.logger.info(f"===========QUANTIZE MODEL===========")
