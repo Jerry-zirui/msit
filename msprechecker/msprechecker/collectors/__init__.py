@@ -19,7 +19,7 @@ __all__ = [
     'EnvCollector',
     'SysCollector', 'LscpuCollector',
     'AscendCollector',
-    'ConfigCollector',
+    'ConfigCollector', 'UserConfigCollector', 'MindIEEnvCollector', 'ModelConfigCollector',
     'PingCollector',
     'HCCLCollector',
     "CPUStressCollector", "NPUStressCollector", "BaseStressCollector",
@@ -30,7 +30,7 @@ from .base import BaseCollector, CollectResult
 from .env import EnvCollector
 from .sys import SysCollector, LscpuCollector
 from .ascend import AscendCollector
-from .config import ConfigCollector
+from .config import ConfigCollector, UserConfigCollector, MindIEEnvCollector, ModelConfigCollector
 from .hccl import HCCLCollector
 from .network import PingCollector
 from .hardware import CPUStressCollector, NPUStressCollector, BaseStressCollector

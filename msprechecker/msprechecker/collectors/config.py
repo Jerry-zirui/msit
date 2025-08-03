@@ -148,3 +148,15 @@ class ConfigCollector(BaseCollector):
                 reason=str(error)
             )
             return {}
+
+
+class UserConfigCollector(ConfigCollector):
+    pass
+
+
+class MindIEEnvCollector(ConfigCollector):
+    pass
+
+
+class ModelConfigCollector(ConfigCollector):
+    pass

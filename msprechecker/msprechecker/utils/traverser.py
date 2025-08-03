@@ -18,6 +18,9 @@ from collections import deque
 class Traverser:
     @staticmethod
     def traverse(data):
+        if not isinstance(data, (dict, list)):
+            raise TypeError(f"Expected 'data' to be dict or list. Got {type(data).__name__} instead.")
+            
         queue = deque()
         queue.append((data, ""))
 
@@ -33,7 +36,7 @@ class Traverser:
                 Traverser._traverse_dict(node, path, queue)
             elif isinstance(node, list):
                 Traverser._traverse_list(node, path, queue)
-        
+
         return visited_nodes
 
     @staticmethod

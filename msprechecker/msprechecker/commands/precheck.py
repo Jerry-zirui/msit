@@ -16,12 +16,14 @@
 import argparse
 from textwrap import dedent
 
+from .base import CommandType
 from .legacy import add_legacy_argument
+from ..utils import ErrorSeverity
 
 
 def setup_precheck_parser(subparsers):
     precheck_parser = subparsers.add_parser(
-        'precheck',
+        CommandType.CMD_PRECHECK.value,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description=dedent('''\
             PRECHECK - Run a seires of validations and checks for different PD deployment.
@@ -103,8 +105,9 @@ def setup_precheck_parser(subparsers):
     custom_group.add_argument(
         "-l", "--severity-level",
         metavar="",
-        choices=['low', 'medium', 'high'],
-        default="low",
+        choices=[ErrorSeverity.LOW.value, ErrorSeverity.MEDIUM.value, ErrorSeverity.HIGH.value],
+        default=ErrorSeverity.LOW,
+        type=ErrorSeverity,
         help="Report only issues with the specified severity level or higher. Default: low."
     )
 
