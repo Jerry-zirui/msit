@@ -23,8 +23,9 @@ from ..validators import get_validator
 
 
 class BaseChecker(ABC):
-    def __init__(self, error_handler: ErrorHandler = None):
+    def __init__(self, *, error_handler: ErrorHandler = None, rule_manager: RuleManager = None):
         self.error_handler = error_handler or get_handler(ErrorType.ERR_CHECK)
+        self.rule_manager = rule_manager or RuleManager("")
 
     @abstractmethod
     def check(self, result: Dict) -> CheckError:
@@ -32,10 +33,6 @@ class BaseChecker(ABC):
 
 
 class NodeChecker(BaseChecker):
-    def __init__(self, error_handler: ErrorHandler = None, rule_manager: RuleManager = None):
-        super().__init__(error_handler)
-        self.rule_manager = rule_manager or RuleManager("")
-    
     @abstractmethod
     def _get_rules(self):
         pass

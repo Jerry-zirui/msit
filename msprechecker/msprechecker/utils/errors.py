@@ -21,10 +21,10 @@ from typing import List, Dict, Tuple
 
 
 class ErrorType(Enum):
-    ERR_COLLECT = auto
-    ERR_CHECK = auto
-    ERR_COMPARE = auto
-    ERR_UNKNOWN = auto
+    ERR_COLLECT = 0
+    ERR_CHECK = 1
+    ERR_COMPARE = 2
+    ERR_UNKNOWN = 3
 
 
 @total_ordering
@@ -69,16 +69,17 @@ class ErrorSeverity(Enum):
 
 
 class BaseError(ABC):
-    def __init__(self, severity: ErrorSeverity):
+    def __init__(self, reason: str, severity: ErrorSeverity):
         if isinstance(severity, str):
             severity = ErrorSeverity(severity)
 
+        self.reason = reason
         self.severity = severity
 
 
 class CollectError(BaseError):
-    def __init__(self, filename: str, function: str, lineno: int, what: str, severity: ErrorSeverity):
-        super().__init__(severity)
+    def __init__(self, filename: str, function: str, lineno: int, what: str, reason: str, severity: ErrorSeverity):
+        super().__init__(reason, severity)
         self.filename = filename
         self.function = function
         self.lineno = lineno
@@ -87,11 +88,11 @@ class CollectError(BaseError):
 
 class CheckError(BaseError):
     def __init__(self, path: str, actual: str, expected: str, reason: str, severity: ErrorSeverity):
-        super().__init__(severity)
+        super().__init__(reason, severity)
         self.path = path
         self.actual = actual
         self.expected = expected
-        self.reason = reason
+        
 
 
 class ConfigError(CheckError):
@@ -144,7 +145,7 @@ class ErrorHandler(ABC):
 
 
 class CollectErrorHandler(ErrorHandler):
-    def add_error(self, filename: str, function: str, lineno: int, what: str, severity: ErrorSeverity = ErrorSeverity.ERR_MEDIUM):
+    def add_error(self, filename: str, function: str, lineno: int, what: str, reason: str, severity: ErrorSeverity = ErrorSeverity.ERR_MEDIUM):
         if severity < self._severity:
             return
 
@@ -153,9 +154,9 @@ class CollectErrorHandler(ErrorHandler):
             function=function,
             lineno=lineno,
             what=what,
+            reason=reason,
             severity=severity
         ))
-
 
 
 class CheckErrorHandler(ErrorHandler):

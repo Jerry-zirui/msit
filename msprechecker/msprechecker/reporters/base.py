@@ -112,19 +112,24 @@ class CollectErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
         for error in error_handler:
             self.logger.info(
-                f"%s {self.COLOR_RED}%s{self.COLOR_RESET}",
+                f"%s {self.COLOR_YELLOW}%s. Details are below:{self.COLOR_RESET}\n%s",
                 error.severity,
-                error.what
+                error.what,
+                error.reason
             )
+
 
 class CheckErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
         for error in error_handler:
-            self.logger.info(
-                f"%s {self.COLOR_RED}%s{self.COLOR_RESET}",
-                error.severity,
-                error.path
+            self.logger.error(f"\033[96m-- {error.path}\033[0m {error.severity}")
+            self.logger.error(
+                f"    - \033[1;91m{error.actual}\033[0m "
+                f"\033[1;97m->\033[0m "
+                f"\033[1;92m{error.expected}\033[0m "
+                f"\033[38;5;247m<-- {error.reason}\033[0m"
             )
+
 
 class ConfigErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):

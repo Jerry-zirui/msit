@@ -18,8 +18,8 @@ from .base import BaseChecker
 
 
 class StressChecker(BaseChecker):
-    def __init__(self, error_handler=None, *, threshold=0.2):
-        super().__init__(error_handler)
+    def __init__(self, *, error_handler=None, rule_manager=None, threshold=0.2):
+        super().__init__(error_handler=error_handler, rule_manager=rule_manager)
         self.threshold = threshold
 
     def check(self, result):

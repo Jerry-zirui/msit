@@ -22,7 +22,6 @@ __all__ = [
     'ConfigCollector',
     'PingCollector',
     'HCCLCollector',
-    'RankTableCollector',
     "CPUStressCollector", "NPUStressCollector", "BaseStressCollector",
     'WeightCollector'
 ]

@@ -15,215 +15,223 @@
 
 import os
 import json
+from abc import ABC, abstractmethod
+from typing import Dict, Type
 from msguard.security import open_s
 from ..utils import global_logger, ConfigErrorHandler
 from ..collectors import (
     EnvCollector, SysCollector, ConfigCollector,
     AscendCollector, HCCLCollector, PingCollector,
-    WeightCollector
+    WeightCollector, CPUStressCollector, NPUStressCollector
 )
 from ..checkers import (
     UserConfigChecker, MindIEEnvChecker, 
     ModelConfigChecker, EnvChecker, SysChecker,
-    AscendChecker, HCCLChecker
+    AscendChecker, HCCLChecker, StressChecker
 )
 from ..comparators import DefaultComparator, ConfigComparator
-from ..reporters import (
-    Reporter
-)
+from ..reporters import Reporter
 from .legacy import show_legacy_warnings
 from .banner import BannerPresenter
 from ..presets import RuleManager
 
 
+class CollectorFactory:
+    """Collector工厂类"""
+    _registry = {}
+
+    @classmethod
+    def register(cls, collector_cls):
+        def decorator(checker_cls):
+            cls._registry[collector_cls] = checker_cls
+            return checker_cls
+        return decorator
+
+    @staticmethod
+    def get_collectors(args) -> list:
+        """根据参数返回需要的collectors"""
+        collectors = [
+            EnvCollector(),
+            SysCollector(),
+            HCCLCollector(),
+            AscendCollector()
+        ]
+        
+        if args.user_config_path:
+            collectors.append(ConfigCollector(config_path=args.user_config_path))
+        
+        if args.mindie_env_path:
+            collectors.append(ConfigCollector(config_path=args.mindie_env_path))
+        
+        if args.rank_table_path:
+            collectors.extend([
+                ConfigCollector(config_path=args.rank_table_path),
+                PingCollector(rank_table_file=args.rank_table_path)
+            ])
+        
+        if args.weight_dir:
+            config_path = os.path.join(args.weight_dir, 'config.json')
+            collectors.append(ConfigCollector(config_path=config_path))
+        
+        if args.hardware:
+            collectors.extend([
+                CPUStressCollector(),
+                NPUStressCollector()
+            ])
+        
+        if getattr(args, 'chunk_size', None) and args.weight_dir:
+            collectors.append(WeightCollector(weight_dir=args.weight_dir, chunk_size=args.chunk_size))
+
+        return collectors
+
+
+class CheckerFactory:
+    """Checker工厂类"""
+    COLLECTOR_CHECKER_MAPPING = {
+        EnvCollector: EnvChecker,
+        SysCollector: SysChecker,
+        HCCLCollector: HCCLChecker,
+        AscendCollector: AscendChecker,
+        CPUStressCollector: StressChecker,
+        NPUStressCollector: StressChecker,
+        ConfigCollector: None  # 特殊处理
+    }
+
+    @classmethod
+    def register(cls, collector_cls):
+        def decorator(checker_cls):
+            cls.COLLECTOR_CHECKER_MAPPING[collector_cls] = checker_cls
+            return checker_cls
+        return decorator
+
+    @classmethod
+    def create_checker(cls, collector_class, rule_manager, collect_data, args):
+        """根据collector类型创建对应的checker"""
+        if collector_class == ConfigCollector:
+            return cls._create_config_checker(collect_data, rule_manager, args)
+        
+        checker_class = cls.COLLECTOR_CHECKER_MAPPING.get(collector_class)
+        if checker_class:
+            return checker_class(rule_manager=rule_manager)
+        return None
+    
+    @staticmethod
+    def _create_config_checker(collect_data, rule_manager, args):
+        """处理ConfigCollector的特殊情况"""
+        _, file_lines, key_mapping, context_hierarchy = collect_data
+        error_handler = ConfigErrorHandler(
+            args.severity_level, 
+            file_lines, 
+            key_mapping, 
+            context_hierarchy
+        )
+        
+        config_path = collect_data[0].get('config_path', '')
+        if args.user_config_path and args.user_config_path in config_path:
+            return UserConfigChecker(error_handler=error_handler, rule_manager=rule_manager)
+        elif args.mindie_env_path and args.mindie_env_path in config_path:
+            return MindIEEnvChecker(error_handler=error_handler, rule_manager=rule_manager)
+        elif args.weight_dir and args.weight_dir in config_path:
+            return ModelConfigChecker(error_handler=error_handler, rule_manager=rule_manager)
+        return None
+
+
+class CommandStrategy(ABC):
+    """抽象基类，定义命令执行策略接口"""
+    @abstractmethod
+    def execute(self, args) -> int:
+        pass
+
+
+class PrecheckStrategy(CommandStrategy):
+    def __init__(self, collector_factory: CollectorFactory, checker_factory: CheckerFactory):  # 直接依赖工厂
+        self.collector_factory = collector_factory
+        self.checker_factory = checker_factory
+
+    def execute(self, args) -> int:
+        self._validate_arguments(args)
+
+        rule_manager = RuleManager(args.custom_config_path)
+        reporter = Reporter()
+        
+        # 使用Collector工厂创建并执行收集器
+        collectors = self.collector_factory.get_collectors(args)
+        for collector in collectors:
+            collect_result = collector.collect()
+            if not collect_result.error_handler.empty():
+                reporter.report(collect_result.error_handler)
+                continue
+                
+            # 使用Checker工厂创建检查器
+            checker = self.checker_factory.create_checker(
+                collector.__class__, 
+                rule_manager,
+                collect_result.data,
+                args
+            )
+            if checker:
+                reporter.report(checker.check(collect_result.data))
+        
+        return 0
+    
+    def _validate_arguments(self, args):
+        """验证参数组合的有效性"""
+        if args.threshold and not args.hardware:
+            global_logger.warning("Hardware stress threshold specified without hardware testing flag. "
+                                "Threshold values will be ignored. To test hardware performance, "
+                                "please include the '--hardware' flag.")
+        
+        if args.checkers == "model" and not args.weight_dir:
+            global_logger.warning("Model checker selected but no weight directory provided. "
+                                "Model configuration checks will be skipped. "
+                                "Specify '--weight-dir' to enable model configuration validation.")
+        
+        if args.checkers == "hccl" and not args.rank_table_path:
+            global_logger.warning("HCCL checker selected but no rank table path provided. "
+                                "HCCL configuration checks will be limited. "
+                                "Specify '--rank-table-path' for comprehensive HCCL validation.")
+
+
+class DumpStrategy(CommandStrategy):
+    """转储命令策略实现"""
+    def execute(self, args) -> int:
+        # 实现dump逻辑
+        return 0
+
+
+class CompareStrategy(CommandStrategy):
+    """比较命令策略实现"""
+    def execute(self, args) -> int:
+        # 实现compare逻辑
+        return 0
+
+
 class Coordinator:
-    def __init__(self):
-        self._setup_collectors()
-        self._setup_checkers()
-        self._setup_comparators()
-        self._setup_reporters()
+    def __init__(
+        self,
+        collector_factory: CollectorFactory = None,
+        checker_factory: CheckerFactory = None,
+        command_strategies: Dict[str, CommandStrategy] = None,
+    ):
+        self.collector_factory = collector_factory or CollectorFactory
+        self.checker_factory = checker_factory or CheckerFactory
+        self._command_strategies = command_strategies or {
+            "precheck": PrecheckStrategy(self.collector_factory, self.checker_factory),  # 传入工厂
+            "dump": DumpStrategy(),
+            "compare": CompareStrategy(),
+        }
     
     def execute(self, parser):
         """Execute the appropriate action based on command"""
         args = parser.parse_args()
         show_legacy_warnings(args)
         
-        if args.command == "precheck":
-            return self._execute_precheck(args)
-        elif args.command == "dump":
-            return self._execute_dump(args)
-        elif args.command == "compare":
-            return self._execute_compare(args)
+        strategy = self._command_strategies.get(args.command)
+        if strategy:
+            return strategy.execute(args)
         else:
+            # 显示帮助信息
             banner_presenter = BannerPresenter()
             banner_presenter.print_banner()
             parser.print_help()
             return 1
-    
-    def _setup_collectors(self):
-        """Initialize collector components"""
-        self.collectors = {
-            'env': EnvCollector,
-            'sys': SysCollector,
-            'ascend': AscendCollector,
-            'hccl': HCCLCollector,
-            'network': PingCollector,
-            'model_weight': WeightCollector,
-            'config': ConfigCollector
-        }
-    
-    def _setup_checkers(self):
-        """Initialize checker components"""
-        self.checkers = {
-            'user_config': UserConfigChecker,
-            'mindie_env': MindIEEnvChecker,
-            'model_config': ModelConfigChecker,
-            'env': EnvChecker,
-            'sys': SysChecker,
-            'ascend': AscendChecker,
-            'hccl': HCCLChecker
-        }
-    
-    def _setup_comparators(self):
-        """Initialize comparator components"""
-        self.comparators = {
-            'default': DefaultComparator,
-            'config': ConfigComparator
-        }
-    
-    def _setup_reporters(self):
-        """Initialize reporter components"""
-        self.reporters = {
-        }
-    
-    def _execute_precheck(self, args):
-        """Execute precheck operations"""
-        rule_manager = RuleManager(args.custom_config_path)
-        reporter = Reporter()
-
-        if args.user_config_path:
-            collector = ConfigCollector(config_path=args.user_config_path)
-            collect_result = collector.collect()
-            if not collect_result.error_handler.empty():
-                reporter.report(collect_result.error_handler)
-                return
-            json_content, file_lines, key_mapping, context_hierarchy = collect_result.data
-            error_handler = ConfigErrorHandler(args.severity_level, file_lines, key_mapping, context_hierarchy)
-            checker = UserConfigChecker(error_handler, rule_manager)
-            reporter.report(checker.check(json_content))
-        
-        if args.mindie_env_path:
-            collector = ConfigCollector(config_path=args.mindie_env_path)
-            collect_result = collector.collect()
-            if not collect_result.error_handler.empty():
-                reporter.report(collect_result.error_handler)
-                return
-            json_content, file_lines, key_mapping, context_hierarchy = collect_result.data
-            error_handler = ConfigErrorHandler(args.severity_level, file_lines, key_mapping, context_hierarchy)
-            checker = MindIEEnvChecker(error_handler, rule_manager)
-            reporter.report(checker.check(json_content))
-    
-    def _execute_dump(self, args):
-        """Execute dump operations"""
-        # Prepare config paths
-        args.model_config_path = os.path.join(args.weight_dir, "config.json") if args.weight_dir else ""
-        if args.chunk_size:
-            args.chunk_size *= args.chunk_size * 1024
-        elif args.weight_dir:
-            global_logger.warning(
-                "Skipping sha256sum of model tensors because '--chunk-size' is not specified."
-            )
-
-        # Define collectors
-        config_collectors = {
-            'user_config': args.user_config_path,
-            'mindie_env': args.mindie_env_path,
-            'mies_config': args.mies_config_path,
-            'model_config': args.model_config_path,
-            'rank_table': args.rank_table_path
-        }
-        
-        main_collectors = {
-            'env': self.collectors['env'](args.filter),
-            'sys': self.collectors['sys'](),
-            'ascend': self.collectors['ascend'](),
-            'hccl': self.collectors['hccl'](),
-            'network': self.collectors['network'](args.rank_table_path),
-            'model_weight': self.collectors['model_weight'](
-                weight_dir=args.weight_dir, 
-                chunk_size=args.chunk_size
-            )
-        }
-
-        dump_info = {}
-        
-        # Collect main info
-        for key, collector in main_collectors.items():
-            collect_result = collector.collect()            
-            for error in collect_result.errors:
-                global_logger.warning(
-                    "Error occured at '%s': %s", 
-                    error.context, 
-                    error.what
-                )
-            dump_info[key] = collect_result.data
-
-        # Collect config info
-        dump_info['conf'] = {}
-        for config_type, config_path in config_collectors.items():
-            if config_path:
-                collector = self.collectors['config'](config_path)
-                collect_result = collector.collect()
-                for error in collect_result.errors:
-                    global_logger.warning(
-                        "Error occured at '%s': %s", 
-                        error.context, 
-                        error.what
-                    )
-                dump_info['conf'][config_type] = collect_result.data[0]
-
-        # Save to file
-        with open_s(args.output_path, "w") as f:
-            json.dump(dump_info, f, indent=4)
-            
-            global_logger.info(
-                "All information has been saved in: %r. You can use '--output-path' to specify the save location.", 
-                args.output_path
-            )
-            global_logger.info(
-                "What's Next?\n\tYou may now use 'msprechecker compare' to compare two or more dumped files for discrepancies"
-            )
-        
-        return 0
-    
-    def _execute_compare(self, args):
-        """Execute compare operations"""
-        if len(args.dumped_path) < 2:
-            global_logger.error("You need two or more files to compare!")
-            return 1
-        
-        path_to_default_data, path_to_conf_data = self._load_dumped_files(args.dumped_path)
-        
-        default_diff = self.comparators['default']().compare(path_to_default_data)
-        config_diff = self.comparators['config']().compare(path_to_conf_data)
-        
-        self.reporters['flat']().report(default_diff)
-        self.reporters['json']().report(config_diff)
-        
-        return 0
-    
-    def _load_dumped_files(self, file_paths):
-        """Load dumped JSON files for comparison"""
-        path_to_default_data = {}
-        path_to_conf_data = {}
-
-        for path in file_paths:
-            with open_s(path) as f:
-                json_data = json.load(f)
-                conf_data = {}
-                if 'conf' in json_data:
-                    conf_data = json_data.pop('conf')
-                path_to_default_data[path] = json_data
-                path_to_conf_data[path] = conf_data
-
-        return path_to_default_data, path_to_conf_data
