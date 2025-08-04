@@ -14,7 +14,6 @@
 # limitations under the License.
 
 __all__ = [
-    'CheckErrorContainer', 'ErrorSeverity', 'CollectErrorContainer', 'ErrorContext',
     'Version', 'get_pkg_version',
     'get_npu_count', 'get_npu_type', 'RankTableParser', 'get_conn_mode', 'get_rank_table_parser', 'NpuType',
     'get_current_ip_and_addr',
@@ -23,11 +22,10 @@ __all__ = [
     'SimpleProgressBar',
     'is_in_container', 'singleton',
     'global_logger',
-    'Traverser'
+    'Traverser',
+    'get_handler', 'ErrorType', 'CollectError', 'BaseError', 'CheckError', 'ErrorHandler', 'CollectErrorHandler', 'CheckErrorHandler', 'ConfigErrorHandler'
 ]
 
-
-from .error_container import CheckErrorContainer, ErrorSeverity, CollectErrorContainer, ErrorContext
 from .version import Version, get_pkg_version
 from .ascend import get_npu_count, get_npu_type, get_conn_mode, get_rank_table_parser, NpuType
 from .network import get_current_ip_and_addr

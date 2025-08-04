@@ -105,7 +105,7 @@ def setup_precheck_parser(subparsers):
     custom_group.add_argument(
         "-l", "--severity-level",
         metavar="",
-        choices=[ErrorSeverity.LOW.value, ErrorSeverity.MEDIUM.value, ErrorSeverity.HIGH.value],
+        choices=[ErrorSeverity.LOW, ErrorSeverity.MEDIUM, ErrorSeverity.HIGH],
         default=ErrorSeverity.LOW,
         type=ErrorSeverity,
         help="Report only issues with the specified severity level or higher. Default: low."
