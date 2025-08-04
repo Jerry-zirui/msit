@@ -14,7 +14,10 @@
 # limitations under the License.
 
 import os
+import json
 import argparse
+
+from msguard.security import open_s
 
 from .base import CommandType
 from .legacy import show_legacy_warnings
@@ -23,9 +26,7 @@ from ..collectors import ConfigCollector
 from ..reporters import Reporter
 from ..presets import RuleManager
 from .base import CommandStrategy, CommandType
-from ..utils import CheckErrorHandler, ConfigErrorHandler
-
-
+from ..utils import CheckErrorHandler, ConfigErrorHandler, global_logger
 from ..collectors import (
     EnvCollector, SysCollector, ConfigCollector,
     AscendCollector, HCCLCollector, PingCollector,
@@ -126,10 +127,52 @@ class PrecheckStrategy(CommandStrategy):
         return 0
 
 
+class DumpStrategy(CommandStrategy):
+    @staticmethod
+    def execute(args: argparse.Namespace) -> int:
+        collectors = CollectorFactory.create(args)
+
+        dump_content = {}
+        for collector in collectors:
+            collect_result = collector.collect()
+            if not collect_result.error_handler.empty():
+                DumpStrategy._display_collect_warning(collect_result.error_handler)
+                continue
+
+            collect_type = collect_result.error_handler.type
+            data = collect_result.data
+
+            if isinstance(collector, ConfigCollector):
+                data, _, _, _ = collect_result.data
+            
+            dump_content[collect_type] = data
+
+        with open_s(args.output_path, "w") as f:
+            json.dump(dump_content, f, indent=4)
+            
+            global_logger.info(
+                "All information has been saved in: %r. You can use '--output-path' to specify the save location.", 
+                args.output_path
+            )
+            global_logger.info(
+                "What's Next?\n\tYou may now use 'msprechecker compare' to compare two or more dumped files for discrepancies"
+            )
+    
+    @staticmethod
+    def _display_collect_warning(error_handler):
+        for error in error_handler:
+            global_logger.warning(
+                "Error occured while collecting '%s': %s", 
+                error_handler.type, 
+                error.what
+            )
+
+
 class CommandStrategyFactory:    
     def __init__(self) -> None:
         self._registry = {
             CommandType.CMD_PRECHECK: PrecheckStrategy,
+            CommandType.CMD_DUMP: DumpStrategy,
         }
 
     def register(self, cmd_type, strategy_class) -> None:

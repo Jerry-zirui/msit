@@ -25,8 +25,9 @@ class CommandType(Enum):
 
 
 class CommandStrategy(ABC):
+    @staticmethod
     @abstractmethod
-    def execute(self, args: argparse.Namespace) -> int:
+    def execute(args: argparse.Namespace) -> int:
         """Execute the command strategy"""
         pass
 
