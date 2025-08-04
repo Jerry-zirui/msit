@@ -102,6 +102,8 @@ class ErrorDisplayStrategy(ABC):
         cols, _ = shutil.get_terminal_size()
         self.logger.info(f" {title} ".center(cols, fillchar))
 
+    def _print_success(self):
+        self.logger.error('\033[92mAll checks passed\033[0m')
 
     @abstractmethod
     def display(self, error_handler: ErrorHandler):
@@ -112,6 +114,10 @@ class CollectErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
         title = f"{error_handler.type} collect report".upper()
         self._print_title(title)
+
+        if not error_handler.errors:
+            self._print_success()
+
         for error in error_handler:
             self._print_title(f"{error.filename}({error.lineno}){error.function}()")
             self.logger.info(
@@ -126,6 +132,10 @@ class CheckErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
         title = f"{error_handler.type} check report".upper()
         self._print_title(title)
+
+        if not error_handler.errors:
+            self._print_success()
+
         for error in error_handler:
             self.logger.error(f"\033[96m-- {error.path}\033[0m {error.severity}")
             self.logger.error(
@@ -138,11 +148,14 @@ class CheckErrorDisplay(ErrorDisplayStrategy):
 
 class ConfigErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
-        lineno_mapping = dict()
-        max_lineno = 0
-
         title = f"{error_handler.type} check report".upper()
         self._print_title(title)
+
+        if not error_handler.errors:
+            self._print_success()
+
+        lineno_mapping = dict()
+        max_lineno = 0
 
         for error in error_handler:
             lineno_mapping.update(error.context_lines)
