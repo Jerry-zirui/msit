@@ -46,8 +46,5 @@ def main():
     setup_dump_parser(subparsers)
     setup_compare_parser(subparsers)
 
-    import time
-    start = time.time()
     coordinator = Coordinator()
-    coordinator.execute(main_parser)
-    print(time.time() - start)
+    return coordinator.execute(main_parser)
