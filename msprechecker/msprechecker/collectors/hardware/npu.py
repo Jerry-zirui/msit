@@ -55,3 +55,16 @@ class NPUStressCollector(BaseStressCollector):
             output[device_id] = npu_time
 
         return output
+
+    def _get_free_memory(self, device):
+        if self.torch.npu.is_available():
+            total_memory = self.torch.npu.get_device_properties(device).total_memory
+            used_memory = self.torch.npu.memory_allocated(device)
+            return total_memory - used_memory
+        else:
+            self.error_handler.add_error(
+                __file__, '_get_free_memory', 60,
+                f"尝试获取 device '{device}' 上剩余的内存失败",
+                "'self.torch.npu.is_available()' 返回了 False"
+            )
+            return 0

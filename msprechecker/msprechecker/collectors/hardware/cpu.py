@@ -15,6 +15,8 @@
 import os
 import time
 
+import psutil
+
 from .base import BaseStressCollector
 from ...utils import SimpleProgressBar
 
@@ -41,3 +43,6 @@ class CPUStressCollector(BaseStressCollector):
 
             output[cpu_id] = cpu_time
         return output
+    
+    def _get_free_memory(self, device):
+        return psutil.virtual_memory().available

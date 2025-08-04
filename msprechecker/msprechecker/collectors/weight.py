@@ -18,7 +18,7 @@ import os
 import hashlib
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-from msguard.security import walk_s
+from msguard.security import walk_s, open_s
 
 from .base import BaseCollector
 
@@ -33,7 +33,7 @@ class WeightCollector(BaseCollector):
     @staticmethod
     def _calculate_hash256(filepath, chunk_size):
         sha256_hash = hashlib.sha256()
-        with open(filepath, 'rb') as f:
+        with open_s(filepath, 'rb') as f:
             while True:
                 data = f.read(chunk_size)
                 if not data:
