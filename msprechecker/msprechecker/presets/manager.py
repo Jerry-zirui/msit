@@ -47,7 +47,7 @@ class RuleManager:
         self._arch = platform.machine().lower()
 
     @staticmethod
-    def create_rule(type, value, reason="", severity=ErrorSeverity.HIGH):
+    def create_rule(type, value, reason="", severity=ErrorSeverity.ERR_HIGH):
         return {
             "expected":
                 {
