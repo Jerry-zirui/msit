@@ -66,8 +66,8 @@ class CollectorFactory:
             model_config_path = os.path.join(args.weight_dir, "config.json")
             collectors.append(ModelConfigCollector(config_path=model_config_path))
 
-            if getattr(args, 'dump', None) and getattr(args, 'chunk_size', None):
-                collectors.append(WeightCollector(weight_dir=args.weight_dir, chunk_size=args.chunk_size))
+            if args.command == CommandType.CMD_DUMP and getattr(args, 'chunk_size', None):
+                collectors.append(WeightCollector(weight_dir=args.weight_dir, chunk_size=args.chunk_size * 1024))
 
         return collectors
 
@@ -206,8 +206,8 @@ class Coordinator:
             parser.print_help()
             return 1
         
-        cmd = CommandType(cmd)
-        strategy = self._strategy_factory.create_strategy(cmd)
+        args.command = CommandType(cmd)
+        strategy = self._strategy_factory.create_strategy(args.command)
         return strategy.execute(args)
 
 
