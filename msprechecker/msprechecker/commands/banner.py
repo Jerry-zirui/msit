@@ -118,4 +118,4 @@ class BannerPresenter:
         for section in self.sections:
             global_logger.info(section.get_info())
 
-        global_logger.info("-".center(cols, "-"))
+        global_logger.info("-" * cols)
