@@ -98,7 +98,7 @@ class ErrorDisplayStrategy(ABC):
             local_logger.addHandler(stream_handler)
         return local_logger
     
-    def print_title(self, title: str, fillchar="="):
+    def _print_title(self, title: str, fillchar="="):
         cols, _ = shutil.get_terminal_size()
         self.logger.info(f" {title} ".center(cols, fillchar))
 
@@ -110,7 +110,10 @@ class ErrorDisplayStrategy(ABC):
 
 class CollectErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
+        title = f"{error_handler.type} collect report".upper()
+        self._print_title(title)
         for error in error_handler:
+            self._print_title(f"{error.filename}({error.lineno}){error.function}()")
             self.logger.info(
                 f"%s {self.COLOR_YELLOW}%s. Details are below:{self.COLOR_RESET}\n%s",
                 error.severity,
@@ -121,6 +124,8 @@ class CollectErrorDisplay(ErrorDisplayStrategy):
 
 class CheckErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
+        title = f"{error_handler.type} check report".upper()
+        self._print_title(title)
         for error in error_handler:
             self.logger.error(f"\033[96m-- {error.path}\033[0m {error.severity}")
             self.logger.error(
@@ -135,6 +140,9 @@ class ConfigErrorDisplay(ErrorDisplayStrategy):
     def display(self, error_handler):
         lineno_mapping = dict()
         max_lineno = 0
+
+        title = f"{error_handler.type} check report".upper()
+        self._print_title(title)
 
         for error in error_handler:
             lineno_mapping.update(error.context_lines)
@@ -157,7 +165,8 @@ class ConfigErrorDisplay(ErrorDisplayStrategy):
 
             if isinstance(lineno, float):
                 lineno = "?"
-            line = " " * start_col + f'{self.COLOR_RESET}"{path}": {error.actual}{self.COLOR_RESET}'
+
+            line = " " * start_col + f'{self.COLOR_RESET}"{path}": {value.actual}{self.COLOR_RESET}'
             self.logger.error(f"{self.COLOR_RED}{lineno:>{max_lineno}}:{self.COLOR_RESET} {line} {severity}")
             indent = max_lineno + 2 + start_col + 1
             width = len(path)

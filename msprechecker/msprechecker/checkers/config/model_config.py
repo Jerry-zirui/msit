@@ -18,6 +18,10 @@ from ...utils import get_pkg_version
 
 
 class ModelConfigChecker(NodeChecker):
+    def __init__(self, *, error_handler = None, rule_manager = None):
+        super().__init__(error_handler=error_handler, rule_manager=rule_manager)
+        self.error_handler.type = "model config"
+
     def _get_rules(self):
         cur_transformers_version = get_pkg_version('transformers')
 

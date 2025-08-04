@@ -20,6 +20,10 @@ from ...utils import SimpleProgressBar
 
 
 class CPUStressCollector(BaseStressCollector):
+    def __init__(self, error_handler=None):
+        super().__init__(error_handler)
+        self.error_handler.type = "cpu stress"
+
     def _collect_data(self):
         if not self.torch:
             return []

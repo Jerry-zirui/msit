@@ -18,6 +18,10 @@ from ...utils import get_npu_count
 
 
 class HCCLChecker(NodeChecker):
+    def __init__(self, *, error_handler = None, rule_manager = None):
+        super().__init__(error_handler=error_handler, rule_manager=rule_manager)
+        self.error_handler.type = "hccl"
+
     def _get_rules(self):
         npu_count = get_npu_count()
 

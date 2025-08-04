@@ -311,6 +311,10 @@ class SysCollector(BaseCollector):
         MemoryInfoCollector()
     ]
 
+    def __init__(self, error_handler = None):
+        super().__init__(error_handler)
+        self.error_handler.type = "system"
+
     def _collect_data(self): 
         max_workers = min(len(self.SUB_COLLECTORS), os.cpu_count() or 1)
         ret = {}

@@ -27,6 +27,7 @@ class EnvCollector(BaseCollector):
 
     def __init__(self, error_handler=None, *, filter_env: bool = False):
         super().__init__(error_handler)
+        self.error_handler.type = "env"
         self.filter_env = filter_env
 
     def _collect_data(self):

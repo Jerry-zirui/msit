@@ -26,6 +26,7 @@ from .base import BaseCollector
 class WeightCollector(BaseCollector):
     def __init__(self, error_handler=None, *, weight_dir=None, chunk_size=None):
         super().__init__(error_handler)
+        self.error_handler.type = "weight"
         self.weight_dir = weight_dir
         self.chunk_size = chunk_size
 

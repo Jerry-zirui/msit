@@ -30,6 +30,7 @@ class PingCollector(BaseCollector):
 
     def __init__(self, error_handler=None, *, rank_table_file=None, rank_table_parser=None):
         super().__init__(error_handler)
+        self.error_handler.type = "ping"
         self.rank_table_file = rank_table_file
         self.rank_table_parser = rank_table_parser or get_rank_table_parser()
 

@@ -105,7 +105,7 @@ class NodeChecker(BaseChecker):
         if not (expected_type == 'eq' and expected_value is None):
             self.error_handler.add_error(
                 path=path,
-                actual='缺失',
+                actual='missing',
                 expected=node.get('expected', {}).get('value', '存在'),
                 reason=node.get('reason', '这个字段应该存在'),
                 severity=node.get('severity', 'high')

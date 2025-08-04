@@ -94,6 +94,10 @@ class AscendCollector(BaseCollector):
         )
     ]
 
+    def __init__(self, error_handler = None):
+        super().__init__(error_handler)
+        self.error_handler.type = "ascend"
+
     @staticmethod
     def _parse_version_file(file_path, *, ver_keys, ts_key='', commit_key=''):
         result = {}

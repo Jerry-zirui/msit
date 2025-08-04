@@ -19,6 +19,8 @@ from ...utils import SimpleProgressBar
 class NPUStressCollector(BaseStressCollector):
     def __init__(self, error_handler=None):
         super().__init__(error_handler)
+        self.error_handler.type = "npu stress"
+
         try:
             import torch_npu
         except ImportError as e:

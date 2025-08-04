@@ -41,25 +41,24 @@ from ..checkers import (
 class CollectorFactory:
     @staticmethod
     def create(args: argparse.Namespace):
-        collectors = {
-            'env': EnvCollector(),
-            'sys': SysCollector(),
-            'ascend': AscendCollector(),
-            'hccl': HCCLCollector(),
-        }
+        collectors = [
+            EnvCollector(),
+            SysCollector(),
+            AscendCollector(),
+            HCCLCollector(),
+        ]
         
         if getattr(args, "hardware", False):
-            collectors['cpu_stress'] = CPUStressCollector()
-            collectors['npu_stress'] = NPUStressCollector()
-        
-        if getattr(args, "user_config", False):
-            collectors['user_config'] = UserConfigCollector()
-        
-        if getattr(args, "mindie_env", False):
-            collectors['mindie_env'] = MindIEEnvCollector()
-        
-        if getattr(args, "model_config", False):
-            collectors['model_config'] = ModelConfigCollector()
+            collectors.extend((CPUStressCollector(), NPUStressCollector()))
+
+        if getattr(args, "user_config_path", None):
+            collectors.append(UserConfigCollector(config_path=args.user_config_path))
+
+        if getattr(args, "mindie_env_path", None):
+            collectors.append(MindIEEnvCollector(config_path=args.mindie_env_path))
+
+        if getattr(args, "model_config_path", None):
+            collectors.append(ModelConfigCollector(config_path=args.model_config_path))
         
         return collectors
 
@@ -98,14 +97,14 @@ class PrecheckStrategy(CommandStrategy):
         reporter = Reporter()
         
         collectors = CollectorFactory.create(args)
-        for collect_type, collector in collectors.items():
+        for collector in collectors:
             collect_result = collector.collect()
             if not collect_result.error_handler.empty():
                 reporter.report(collect_result.error_handler)
                 continue
             
             data = collect_result.data
-            error_handler = CheckErrorHandler(args.severity_level)
+            error_handler = CheckErrorHandler(severity=args.severity_level)
             
             if isinstance(collector, ConfigCollector):
                 data, file_lines, key_mapping, context_hierarchy = collect_result.data

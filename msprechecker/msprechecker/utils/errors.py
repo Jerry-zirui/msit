@@ -14,7 +14,7 @@
 # limitations under the License.
 
 import bisect
-from enum import Enum, auto
+from enum import Enum
 from functools import total_ordering
 from abc import ABC, abstractmethod
 from typing import List, Dict, Tuple
@@ -109,8 +109,9 @@ class CompareError(BaseError):
 
 
 class ErrorHandler(ABC):
-    def __init__(self, severity: ErrorSeverity = None):
+    def __init__(self, *, severity: ErrorSeverity = None, type: str = ""):
         self._errors: List[BaseError] = []
+        self._type = type
         self._severity = severity or ErrorSeverity.ERR_LOW
     
     def __iter__(self):
@@ -127,6 +128,14 @@ class ErrorHandler(ABC):
     @property
     def severity(self):
         return self._severity
+    
+    @property
+    def type(self):
+        return self._type
+    
+    @type.setter
+    def type(self, another_type):
+        self._type = another_type
 
     def empty(self) -> bool:
         return len(self._errors) == 0
@@ -174,8 +183,8 @@ class CheckErrorHandler(ErrorHandler):
 
 
 class ConfigErrorHandler(ErrorHandler):
-    def __init__(self, severity: ErrorSeverity = None, file_lines: List[str] = None, key_mapping: Dict[str, Tuple[int, int]] = None, context_hierarchy: List[List[int]] = None):
-        super().__init__(severity)
+    def __init__(self, severity: ErrorSeverity = None, file_lines: List[str] = None, key_mapping: Dict[str, Tuple[int, int]] = None, context_hierarchy: List[List[int]] = None, type: str = ""):
+        super().__init__(severity=severity, type=type)
         self._file_lines = file_lines
         self._key_mapping = key_mapping
         self._sorted_key = sorted(key_mapping)

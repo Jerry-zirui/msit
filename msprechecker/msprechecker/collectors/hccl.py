@@ -36,6 +36,10 @@ class HCCLCollector(BaseCollector):
         "tls": re.compile(r"tls switch\[(\d)\]", re.IGNORECASE)
     }
 
+    def __init__(self, error_handler = None):
+        super().__init__(error_handler)
+        self.error_handler.type = "hccl"
+
     def _run_hccn_cmd(self, option: str, device: int):
         """
         Run hccn_tool command for a specific option and device, and extract result using regex.
