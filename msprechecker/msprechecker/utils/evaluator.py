@@ -31,7 +31,7 @@ class Evaluator:
     }
 
     _TOKEN_REGEX = re.compile(
-        r'(?P<FUNC>float|int|Version|FilePerm)\((?P<FUNC_ARG>[^()]*?)\)'    # Function calls
+        r'(?P<FUNC>float|int|Version)\((?P<FUNC_ARG>[^()]*?)\)'    # Function calls
         r'|(?P<OP>\*\*|//|[+\-*/%()])'                                      # Operators3
         r'|(?P<NUMBER>\d+([.]\d*)?)'                                        # Integer or decimal number
         r'|(?P<SKIP>[ \t]+)'                                                # Whitespace
@@ -167,7 +167,9 @@ class Evaluator:
     @classmethod
     def _evaluate(cls, expr: Any):
         tokens = cls._split_tokens(expr)
-        if not tokens or all(t[0] == 'NUMBER' for t in tokens):
+        if not tokens or \
+           all(t[0] == 'NUMBER' for t in tokens) or \
+           all(t[0] == 'OP' and t[1] == r"/" for t in tokens): # in case we have a path
             return expr
 
         rpn = cls._convert_tokens_to_rpn(tokens)
