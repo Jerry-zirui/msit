@@ -175,6 +175,66 @@ class ConfigErrorDisplay(ErrorDisplayStrategy):
             self.logger.error("%s", guess)
 
 
+class EnvErrorDisplayDecorator(ErrorDisplayStrategy):
+    """Decorator for special handling of env errors."""
+    def __init__(self, decorated_strategy: ErrorDisplayStrategy):
+        self.decorated = decorated_strategy
+        self.logger = self.decorated.logger
+
+    @staticmethod
+    def _generate_env_script(error_handler):
+        activate_cmds = []
+        deactivate_cmds = []
+        for error in error_handler:
+            var = error.path
+            reason = error.reason
+            expected = error.expected
+            actual = error.actual
+
+            if expected is None:
+                activate_cmds.append(f"unset {var} # {reason}")
+            else:
+                activate_cmds.append(f"export {var}={expected} # {reason}")
+
+            if actual == "missing":
+                deactivate_cmds.append(f"unset {var}")
+            else:
+                deactivate_cmds.append(f"export {var}={actual}")
+
+        script = (
+            "#!/bin/bash\n"
+            "# --------------------------------------------------\n"
+            "# 环境变量管理脚本 (直接 source 执行)\n"
+            "# 使用方式:\n"
+            "#   source msprechecker_env.sh    # 应用预期配置\n"
+            "#   source msprechecker_env.sh 0  # 还原为原始状态\n"
+            "# --------------------------------------------------\n\n"
+            'if [ "$1" = "0" ]; then\n'
+            "    {deactivate}\n"
+            "else\n"
+            "    {activate}\n"
+            "fi\n"
+        ).format(
+            deactivate='\n    '.join(deactivate_cmds),
+            activate='\n    '.join(activate_cmds)
+        )
+        return script
+
+    def display(self, error_handler):
+        self.decorated.display(error_handler)
+        script_content = self._generate_env_script(error_handler)
+
+        with open('./msprechecker_env.sh', 'w') as f:
+            f.write(script_content)
+
+        self.logger.info(
+            "\n# To apply the environment changes, use\n#\n"
+            "#    $ source ./msprechecker_env.sh\n#\n"
+            "# To restore the previous environment changes, use\n#\n"
+            "#    $ source ./msprechecker_env.sh 0"
+        )
+
+
 @singleton
 class ErrorDisplayStrategyFactory:
     _strategy_map = {
@@ -187,9 +247,13 @@ class ErrorDisplayStrategyFactory:
     def get_strategy(cls, error_handler: ErrorHandler) -> ErrorDisplayStrategy:
         for handler_type, strategy in cls._strategy_map.items():
             if isinstance(error_handler, handler_type):
-                return strategy()
+                base_strategy = strategy()
+                # 如果是env类型，用装饰器包装基础策略
+                if error_handler.type == "env":
+                    return EnvErrorDisplayDecorator(base_strategy)
+                return base_strategy
         raise TypeError
-    
+
     @classmethod
     def register_strategy(cls, error_type, strategy: ErrorDisplayStrategy):
         cls._strategy_map[error_type] = strategy
