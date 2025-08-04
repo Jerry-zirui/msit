@@ -240,10 +240,10 @@ class ScalingGovernorStrategy(CPUHighPerformanceStrategy):
 class CPUHighPerformanceCollector(BaseCollector):
     STRATEGIES = [
         DmidecodeStrategy(),
-        LshwStrategy(),
         ScalingGovernorStrategy(),
         CpupowerStrategy(),
-        PsutilStrategy()
+        PsutilStrategy(),
+        LshwStrategy()
     ]
 
     def _collect_data(self):
