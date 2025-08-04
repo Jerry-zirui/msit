@@ -157,8 +157,12 @@ class UserConfigCollector(ConfigCollector):
 
 
 class MindIEEnvCollector(ConfigCollector):
-    pass
+    def __init__(self, error_handler=None, *, config_path = None):
+        super().__init__(error_handler, config_path=config_path)
+        self.error_handler.type = "mindie env"
 
 
 class ModelConfigCollector(ConfigCollector):
-    pass
+    def __init__(self, error_handler=None, *, config_path = None):
+        super().__init__(error_handler, config_path=config_path)
+        self.error_handler.type = "model config"

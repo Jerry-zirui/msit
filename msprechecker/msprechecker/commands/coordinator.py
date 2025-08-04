@@ -61,7 +61,7 @@ class CollectorFactory:
         if getattr(args, "weight_dir", None):
             model_config_path = os.path.join(args.weight_dir, "config.json")
             collectors.append(ModelConfigCollector(config_path=model_config_path))
-        
+
         return collectors
 
 
