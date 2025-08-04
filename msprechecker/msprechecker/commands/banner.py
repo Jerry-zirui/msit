@@ -110,11 +110,12 @@ class BannerPresenter:
         self.sections.append(section)
     
     def print_banner(self):
+        cols, _ = shutil.get_terminal_size()
+
         title = "MindStudio Prechecker Tool"
-        self._print_title(title)
+        global_logger.info(f" {title} ".center(cols, "="))
 
         for section in self.sections:
             global_logger.info(section.get_info())
-        
-        cols, _ = shutil.get_terminal_size()
-        global_logger.info(f" {title} ".center(cols, "="))
+
+        global_logger.info("-".center(cols, "-"))

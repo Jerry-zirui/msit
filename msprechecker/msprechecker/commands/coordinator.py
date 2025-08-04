@@ -184,7 +184,7 @@ class CompareStrategy(CommandStrategy):
     def execute(args: argparse.Namespace) -> int:
         if len(args.dumped_path) < 2:
             global_logger.error("You need two or more files to compare!")
-            return
+            return 1
 
         path_to_data = CompareStrategy._load_dumped_files(args.dumped_path)
         reporter = Reporter()
