@@ -25,11 +25,11 @@ class BaseStressCollector(BaseCollector):
         super().__init__(error_handler)
         try:
             import torch
-        except ImportError:
+        except ImportError as e:
             self.error_handler.add_error(
                 __file__, '__init__', 26,
                 "当前环境没有安装 torch",
-                "需要 'torch' 来进行 CPU 和 NPU 的压测"
+                str(e)
             )
             self.torch = None
         else:

@@ -27,7 +27,7 @@ class NPUStressCollector(BaseStressCollector):
             self.error_handler.add_error(
                 __file__, '__init__', 22,
                 "当前环境没有安装 torch_npu",
-                "需要 'torch_npu' 来进行 NPU 压测"
+                str(e)
             )
             self.torch_npu = None
         else:
