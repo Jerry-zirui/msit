@@ -14,7 +14,7 @@
 # limitations under the License.
 
 
-from ..base import NodeChecker
+from .base import NodeChecker
 
 
 class SysChecker(NodeChecker):

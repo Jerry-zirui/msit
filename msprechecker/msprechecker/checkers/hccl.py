@@ -13,8 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ..base import NodeChecker
-from ...utils import get_npu_count
+from .base import NodeChecker
+from ..utils import get_npu_count
 
 
 class HCCLChecker(NodeChecker):

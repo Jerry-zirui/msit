@@ -21,6 +21,9 @@ __all__ = [
 ]
 
 from .base import BaseChecker, NodeChecker
-from .default import EnvChecker, SysChecker, AscendChecker, HCCLChecker
+from .env import EnvChecker
+from .sys import SysChecker
+from .ascend import AscendChecker
+from .hccl import HCCLChecker
 from .config import UserConfigChecker, MindIEEnvChecker, ModelConfigChecker
 from .stress import StressChecker
