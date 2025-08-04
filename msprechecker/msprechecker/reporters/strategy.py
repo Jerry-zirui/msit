@@ -69,11 +69,12 @@ class CollectErrorDisplay(ErrorDisplayStrategy):
             return
 
         for error in error_handler:
-            self._print_title(f"{error.filename}({error.lineno}){error.function}()")
+            context = error.context
+            self._print_title(f"{context.filename}({context.lineno}){context.function}()")
             self.logger.info(
                 f"%s {self.COLOR_YELLOW}%s{self.COLOR_RESET}. %s",
                 error.severity,
-                error.what,
+                context.what,
                 error.reason
             )
 
@@ -88,11 +89,12 @@ class CheckErrorDisplay(ErrorDisplayStrategy):
             return
 
         for error in error_handler:
-            self.logger.error(f"\033[96m-- {error.path}\033[0m {error.severity}")
+            context = error.context
+            self.logger.error(f"\033[96m-- {context.path}\033[0m {error.severity}")
             self.logger.error(
-                f"    - \033[1;91m{error.actual}\033[0m "
+                f"    - \033[1;91m{context.actual}\033[0m "
                 f"\033[1;97m->\033[0m "
-                f"\033[1;92m{error.expected}\033[0m "
+                f"\033[1;92m{context.expected}\033[0m "
                 f"\033[38;5;247m<-- {error.reason}\033[0m"
             )
 
@@ -160,10 +162,11 @@ class EnvCheckErrorDisplayDecorator(ErrorDisplayStrategy):
         activate_cmds = []
         deactivate_cmds = []
         for error in error_handler:
-            var = error.path
+            context = error.context
             reason = error.reason
-            expected = error.expected
-            actual = error.actual
+            var = context.path
+            expected = context.expected
+            actual = context.actual
 
             if expected is None:
                 activate_cmds.append(f"unset {var} # {reason}")
