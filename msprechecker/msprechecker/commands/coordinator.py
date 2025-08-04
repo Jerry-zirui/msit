@@ -59,9 +59,15 @@ class CollectorFactory:
         if getattr(args, "mindie_env_path", None):
             collectors.append(MindIEEnvCollector(config_path=args.mindie_env_path))
 
+        if getattr(args, 'rank_table_path', None):
+            collectors.append(PingCollector(rank_table_file=args.rank_table_path))
+
         if getattr(args, "weight_dir", None):
             model_config_path = os.path.join(args.weight_dir, "config.json")
             collectors.append(ModelConfigCollector(config_path=model_config_path))
+
+            if getattr(args, 'dump', None) and getattr(args, 'chunk_size', None):
+                collectors.append(WeightCollector(weight_dir=args.weight_dir, chunk_size=args.chunk_size))
 
         return collectors
 
