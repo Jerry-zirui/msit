@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import argparse
 
 from .base import CommandType
@@ -57,8 +58,9 @@ class CollectorFactory:
         if getattr(args, "mindie_env_path", None):
             collectors.append(MindIEEnvCollector(config_path=args.mindie_env_path))
 
-        if getattr(args, "model_config_path", None):
-            collectors.append(ModelConfigCollector(config_path=args.model_config_path))
+        if getattr(args, "weight_dir", None):
+            model_config_path = os.path.join(args.weight_dir, "config.json")
+            collectors.append(ModelConfigCollector(config_path=model_config_path))
         
         return collectors
 

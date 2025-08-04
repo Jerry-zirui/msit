@@ -48,7 +48,7 @@ class HCCLCollector(BaseCollector):
         command = self.COMMON_CMD_TEMPLATE.format(device=device, option="-" + option)
         try:
             output = subprocess.check_output(
-                shlex.split(command), stderr=subprocess.STDOUT, text=True
+                shlex.split(command), stderr=subprocess.STDOUT, text=True, timeout=2
             )
         except Exception:
             return None
