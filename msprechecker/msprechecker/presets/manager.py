@@ -55,7 +55,7 @@ class RuleManager:
                     "value": value
                 },
             "reason": reason,
-            "severtiy": severity
+            "severity": severity
         }
 
     
