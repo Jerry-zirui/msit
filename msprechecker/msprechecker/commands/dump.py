@@ -52,8 +52,7 @@ def setup_dump_parser(subparsers):
     extra_group.add_argument(
         "--filter",
         action="store_true",
-        default=True,
-        help="Filter and collect only Ascend-related environment variables. Default: True."
+        help="Filter and collect only Ascend-related environment variables. Default: False."
     )
     extra_group.add_argument(
         "--user-config-path",

@@ -13,63 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import shutil
 import logging
-
-from ..utils import ErrorHandler, CollectErrorHandler, ConfigErrorHandler, CheckErrorHandler, singleton
-
-    # COLOR_RESET = "\033[0m"
-    # COLOR_RED = "\033[91m"
-    # COLOR_GREEN = "\033[92m"
-    # COLOR_YELLOW = "\033[93m"
-    # COLOR_BLUE = "\033[94m"
-    # COLOR_CYAN = "\033[96m"
-
-    # def __init__(self):
-    #     self.logger = self._init_logger()
-
-    # @staticmethod
-    # def _init_logger():
-    #     local_logger = logging.getLogger(__name__)
-    #     local_logger.setLevel(logging.INFO)
-    #     local_logger.propagate = False
-
-    #     if not local_logger.handlers:
-    #         stream_handler = logging.StreamHandler()
-    #         formatter = logging.Formatter("%(message)s")
-    #         stream_handler.setFormatter(formatter)
-    #         local_logger.addHandler(stream_handler)
-    #     return local_logger
-
-    # def report(error_handler: ErrorHandler) -> None:
-    #     if isinstance(error_handler, CollectErrorHandler):
-    #         CollectReporter().report(error_handler)
-    #     elif isinstance(error_handler, CheckErrorHandler):
-    #         CheckReporter().report(error_handler)
-    #     elif isinstance(error_handler, ConfigErrorHandler):
-    #         ConfigErrorHandler().report(error_handler)
-    #     else:
-    #         raise TypeError
-
-    # def _print_title(self, title: str, fillchar="="):
-    #     cols, _ = shutil.get_terminal_size()
-    #     self.logger.info(f" {title} ".center(cols, fillchar))
-    
-    # def _print_all_passed(self):
-    #     self.logger.error('\033[92mAll checks passed\033[0m')
-
-    # def _print_collect_error(self, errors):
-    #     for error in errors:
-    #         if self.severity_level > error.severity:
-    #             continue
-
-    #         self._print_title(error.context, '-')
-    #         self.logger.info(
-    #             "%s \033[91m%s\033[0m -- \033[94m%s\033[0m", error.severity, error.what, error.reason
-    #         )
-
-
 from abc import ABC, abstractmethod
+
+from ..utils import ErrorHandler, CollectErrorHandler, ConfigErrorHandler, CheckErrorHandler, CompareErrorHandler
 
 
 class ErrorDisplayStrategy(ABC):
@@ -188,7 +137,7 @@ class ConfigErrorDisplay(ErrorDisplayStrategy):
             self.logger.error("%s", guess)
 
 
-class EnvErrorDisplayDecorator(ErrorDisplayStrategy):
+class EnvCheckErrorDisplayDecorator(ErrorDisplayStrategy):
     """Decorator for special handling of env errors."""
     def __init__(self, decorated_strategy: ErrorDisplayStrategy):
         self.decorated = decorated_strategy
@@ -248,12 +197,25 @@ class EnvErrorDisplayDecorator(ErrorDisplayStrategy):
         )
 
 
-@singleton
+class CompareErrorDisplay(ErrorDisplayStrategy):
+    def display(self, error_handler):
+        for diff in error_handler:
+            title = f"{diff.key} diff report".upper()
+            self._print_title(title)
+
+            if not diff.values:
+                self.logger.error('\033[92mThere is no difference found.\033[0m')
+                continue
+
+            self.logger.error(json.dumps(diff.values, indent=2))
+
+
 class ErrorDisplayStrategyFactory:
     _strategy_map = {
         CollectErrorHandler: CollectErrorDisplay,
         CheckErrorHandler: CheckErrorDisplay,
-        ConfigErrorHandler: ConfigErrorDisplay
+        ConfigErrorHandler: ConfigErrorDisplay,
+        CompareErrorHandler: CompareErrorDisplay
     }
 
     @classmethod
@@ -262,21 +224,11 @@ class ErrorDisplayStrategyFactory:
             if isinstance(error_handler, handler_type):
                 base_strategy = strategy()
                 # 如果是env类型，用装饰器包装基础策略
-                if error_handler.type == "env":
-                    return EnvErrorDisplayDecorator(base_strategy)
+                if isinstance(error_handler, CheckErrorHandler) and error_handler.type == "env":
+                    return EnvCheckErrorDisplayDecorator(base_strategy)
                 return base_strategy
         raise TypeError
 
     @classmethod
     def register_strategy(cls, error_type, strategy: ErrorDisplayStrategy):
         cls._strategy_map[error_type] = strategy
-
-
-@singleton
-class Reporter:
-    def __init__(self):
-        self._factory = ErrorDisplayStrategyFactory()
-    
-    def report(self, error_handler):
-        display_strategy = self._factory.get_strategy(error_handler)
-        display_strategy.display(error_handler)

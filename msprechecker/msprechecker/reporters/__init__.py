@@ -13,14 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
-__all__ = [
-    'FlatReporter',
-    'JsonReporter',
-    'ConfigReporter',
-    'DefaultReporter',
-    'BannerReporter'
-]
+from ..utils import singleton
+from .strategy import ErrorDisplayStrategyFactory
 
 
-from .base import Reporter
+@singleton
+class Reporter:
+    def __init__(self):
+        self._factory = ErrorDisplayStrategyFactory()
+
+    def report(self, error_handler):
+        display_strategy = self._factory.get_strategy(error_handler)
+        display_strategy.display(error_handler)

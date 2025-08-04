@@ -38,13 +38,15 @@ from ..checkers import (
     ModelConfigChecker, EnvChecker, SysChecker,
     AscendChecker, HCCLChecker, StressChecker
 )
+from ..comparators import Comparator
+from ..reporters import Reporter
 
 
 class CollectorFactory:
     @staticmethod
     def create(args: argparse.Namespace):
         collectors = [
-            EnvCollector(),
+            EnvCollector(filter_env=getattr(args, 'filter', False)),
             SysCollector(),
             AscendCollector(),
             HCCLCollector(),
@@ -174,11 +176,38 @@ class DumpStrategy(CommandStrategy):
             )
 
 
+class CompareStrategy(CommandStrategy):
+    @staticmethod
+    def execute(args: argparse.Namespace) -> int:
+        if len(args.dumped_path) < 2:
+            global_logger.error("You need two or more files to compare!")
+            return 1
+        
+        path_to_data = CompareStrategy._load_dumped_files(args.dumped_path)
+        reporter = Reporter()
+
+        comparator = Comparator()
+        reporter.report(comparator.compare(path_to_data))
+
+
+    @staticmethod
+    def _load_dumped_files(file_paths):
+        """Load dumped JSON files for comparison"""
+        path_to_data = {}
+
+        for path in file_paths:
+            with open_s(path) as f:
+                path_to_data[path] = json.load(f)
+
+        return path_to_data
+
+
 class CommandStrategyFactory:    
     def __init__(self) -> None:
         self._registry = {
             CommandType.CMD_PRECHECK: PrecheckStrategy,
             CommandType.CMD_DUMP: DumpStrategy,
+            CommandType.CMD_COMPARE: CompareStrategy
         }
 
     def register(self, cmd_type, strategy_class) -> None:

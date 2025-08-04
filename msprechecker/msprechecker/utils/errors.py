@@ -104,8 +104,10 @@ class ConfigError(CheckError):
 
 
 class CompareError(BaseError):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, key, values, reason="", severity=ErrorSeverity.ERR_LOW):
+        super().__init__(reason, severity)
+        self.key = key
+        self.values = values
 
 
 class ErrorHandler(ABC):
@@ -237,11 +239,19 @@ class ConfigErrorHandler(ErrorHandler):
         return nearest_path
 
 
+class CompareErrorHandler(ErrorHandler):
+    def add_error(self, key: str, values: Dict[str, str]):
+        self._errors.append(CompareError(
+            key=key,
+            values=values
+        ))
+
+
 def get_handler(error_type: ErrorType) -> ErrorHandler:
     cmd_to_handler = {
         ErrorType.ERR_COLLECT: CollectErrorHandler,
         ErrorType.ERR_CHECK: CheckErrorHandler,
-        # CommandType.CMD_COMPARE: CompareErrorHandler,
+        ErrorType.ERR_COMPARE: CompareErrorHandler,
     }
 
     if not isinstance(error_type, ErrorType):
