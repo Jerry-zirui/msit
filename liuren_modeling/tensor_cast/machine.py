@@ -9,7 +9,7 @@ class MachineConfig:
 
     DTYPES: ClassVar[List[torch.dtype]] = [torch.float32, torch.half, torch.bfloat16, torch.float8_e5m2, torch.int8]
     
-    compute_ops: Dict[torch.dtype, float] = field(default_factory=dict)
+    ops: Dict[torch.dtype, float] = field(default_factory=dict)
     memory_size_bytes: float = 0
     memory_bandwidth_bytes_ps: float = 0  # Bytes/s
 
@@ -19,7 +19,7 @@ class MachineConfig:
 # TODO: name various SKUs correctly
 # A3 = MachineConfig(
 #     name="910C",
-#     compute_ops = {
+#     ops = {
 #         torch.float32: 88*1e12,
 #         torch.bfloat16: 560*1e12,
 #         torch.half: 560*1e12,
@@ -31,7 +31,7 @@ class MachineConfig:
 
 A2 = MachineConfig(
     name="910B",
-    compute_ops = {
+    ops = {
         torch.float32: 44*1e12,
         torch.bfloat16: 280*1e12,
         torch.half: 280*1e12,
