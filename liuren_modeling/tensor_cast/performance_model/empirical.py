@@ -10,6 +10,6 @@ class EmpiricalPerformanceModel(PerformanceModel):
         super().__init__(machine_config)
 
     @override
-    def estimate(self, op_invoke_info: OpInvokeInfo) -> Dict[str, float]:
+    def estimate(self, op_invoke_info: OpInvokeInfo) -> float:
         # TODO:
-        pass
+        return 0

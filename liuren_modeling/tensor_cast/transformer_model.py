@@ -5,7 +5,7 @@ import contextlib
 
 from transformers import AutoConfig, AutoModel
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
-from attention import flash_attention_forward
+from .attention import flash_attention_forward, AttentionTensorCast
 
 ALL_ATTENTION_FUNCTIONS["tensor_cast"] = flash_attention_forward
 
@@ -130,7 +130,6 @@ class TransformerModel(ModelBase):
         self.attention_by_layers = {}
         for i in range(self.text_config.num_hidden_layers):
             # TODO: should not hard-code AttentionTensorCast class here
-            from attention import AttentionTensorCast
             self.attention_by_layers[i] = AttentionTensorCast()
 
     def patch_model(self):

@@ -2,6 +2,7 @@ import logging
 from typing import Callable, Dict
 from overrides import override
 import torch
+import itertools
 
 from ..performance_model import PerformanceModel, OpInvokeInfo
 from ..machine import MachineConfig
@@ -46,20 +47,14 @@ def _get_op_estimator(op, machine_name) -> Callable[[OpInvokeInfo, MachineConfig
 @register_op_estimator(None, None)
 def _estimate_default(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> float:
     """The default estimator function that assumes the op is memory-bandwidth bound"""
-    logging.warn(
+    logging.warning(
         f"No performance estimator defined for {op_invoke_info.func} on {machine_config.name}, "
         f"assuming it is memory-bandwidth bound."
     )
     mem_access_bytes = 0
-    for arg in op_invoke_info.args:
+    for arg in itertools.chain(op_invoke_info.args, op_invoke_info.kwargs.values(), op_invoke_info.out):
         if isinstance(arg, torch.Tensor):
             mem_access_bytes += arg.element_size() * arg.nelement()
-    for _, arg in op_invoke_info.kwargs:
-        if isinstance(arg, torch.Tensor):
-            mem_access_bytes += arg.element_size() * arg.nelement()
-    out = op_invoke_info.out
-    if isinstance(out, torch.Tensor):
-        mem_access_bytes += out.element_size() * out.nelement()
     memory_access_time_s = mem_access_bytes / machine_config.memory_bandwidth_bytes_ps
     return memory_access_time_s
 
@@ -72,7 +67,7 @@ class AnalyticPerformanceModel(PerformanceModel):
         super().__init__(machine_config)
 
     @override
-    def estimate(self, op_invoke_info: OpInvokeInfo) -> Dict[str, float]:
+    def estimate(self, op_invoke_info: OpInvokeInfo) -> float:
         op_estimator = _get_op_estimator(op_invoke_info.func, self.machine_config.name)
         time = op_estimator(op_invoke_info, self.machine_config)
-        return {self.EXEC_TIME_KEY: time}
+        return time

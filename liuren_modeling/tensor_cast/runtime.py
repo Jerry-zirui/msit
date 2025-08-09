@@ -1,8 +1,10 @@
 import logging
 import threading
+from typing import Optional
 from torch.utils._python_dispatch import TorchDispatchMode
-from machine import MachineConfig
-from performance_model import PerformanceModel, OpInvokeInfo
+from .machine import MachineConfig
+from .performance_model import PerformanceModel, OpInvokeInfo
+from .performance_model.memory_tracker import MemoryTracker
 
 logger = logging.getLogger(__name__)
 
@@ -16,9 +18,10 @@ class Runtime(TorchDispatchMode):
     """
     Runtime of TensorCast that simulates the execution of a PyTorch program.
     """
-    def __init__(self, perf_model: PerformanceModel, machine_config: MachineConfig):
-        self.perf_model = PerformanceModel
+    def __init__(self, perf_model: PerformanceModel, machine_config: MachineConfig, memory_tracker: Optional[MemoryTracker]=None):
+        self.perf_model = perf_model
         self.machine_config = machine_config
+        self.memory_tracker: Optional[MemoryTracker] = memory_tracker
         self.execution_traces = []
         # TODO: add multi-stream support
     
@@ -26,7 +29,9 @@ class Runtime(TorchDispatchMode):
         kwargs = {} if kwargs is None else kwargs
         out = func(*args, **kwargs)
         op_invoke_info = OpInvokeInfo(func, args, kwargs, out)
-        estimated_result = self.perf_model.estimate(op_invoke_info, self.machine_config)
+        if self.memory_tracker:
+            self.memory_tracker.track_op_invocation(op_invoke_info)
+        estimated_result = self.perf_model.estimate(op_invoke_info)
         self.execution_traces.append((op_invoke_info, estimated_result))
         return out
 
