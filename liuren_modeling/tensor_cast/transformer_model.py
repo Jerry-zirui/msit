@@ -75,6 +75,7 @@ def init_on_device_without_buffers(device: torch.device):
         "empty",
         "zeros",
         "ones",
+        "arange",
         "randn",
         "rand",
         "randint",
