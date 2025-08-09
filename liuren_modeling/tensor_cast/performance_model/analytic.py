@@ -6,6 +6,7 @@ import itertools
 
 from ..performance_model import PerformanceModel, OpInvokeInfo
 from ..machine import MachineConfig
+from .utils import run_once
 
 logger = logging.getLogger(__name__)
 
@@ -36,20 +37,27 @@ def register_op_estimator(op, machine_name):
         return estimator
     return decorator
 
+def view_op_estimator(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> float:
+    # zero cost
+    return 0
+
 def _get_op_estimator(op, machine_name) -> Callable[[OpInvokeInfo, MachineConfig], float]:
+    if op.is_view or op == torch.ops.aten._unsafe_view.default:
+        return view_op_estimator
     if machine_name not in _op_estimator_table:
         machine_name = None
     if op not in _op_estimator_table[machine_name]:
         op = None
     return _op_estimator_table[machine_name][op]
 
-
 @register_op_estimator(None, None)
 def _estimate_default(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> float:
     """The default estimator function that assumes the op is memory-bandwidth bound"""
-    logging.warning(
+    run_once(
+        (op_invoke_info.func, machine_config.name),
+        logging.warning,
         f"No performance estimator defined for {op_invoke_info.func} on {machine_config.name}, "
-        f"assuming it is memory-bandwidth bound."
+        f"assuming it is memory-bandwidth bound.",
     )
     mem_access_bytes = 0
     for arg in itertools.chain(op_invoke_info.args, op_invoke_info.kwargs.values(), op_invoke_info.out):
