@@ -63,12 +63,13 @@ class AnalyticPerformanceModel(PerformanceModel):
     """
     Analytic performance model uses simple roofline model to estimate the
     op execution time.
+    TODO: add cache model to more accurately estimate the execution time.
     """
     def __init__(self, machine_config: MachineConfig):
         super().__init__(machine_config)
 
     @override
-    def estimate(self, op_invoke_info: OpInvokeInfo) -> float:
+    def process_op(self, op_invoke_info: OpInvokeInfo) -> float:
         op_estimator = _get_op_estimator(op_invoke_info.func, self.machine_config.name)
         time = op_estimator(op_invoke_info, self.machine_config)
         return time

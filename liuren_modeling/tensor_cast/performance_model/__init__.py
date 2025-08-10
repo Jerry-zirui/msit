@@ -108,10 +108,9 @@ class PerformanceModel(ABC):
         self.machine_config = machine_config
 
     @abstractmethod
-    def estimate(self, op_invoke_info: OpInvokeInfo) -> float:
+    def process_op(self, op_invoke_info: OpInvokeInfo) -> float:
         """
         Estimate the execution time of an op invocation on the given machine.
-        # TODO: add runtime states for more accurate cache hit/miss estimation
         Returns:
             op execution time in seconds
         """

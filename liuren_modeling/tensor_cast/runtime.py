@@ -31,7 +31,7 @@ class Runtime(TorchDispatchMode):
         op_invoke_info = OpInvokeInfo(func, args, kwargs, out)
         if self.memory_tracker:
             self.memory_tracker.track_op_invocation(op_invoke_info)
-        estimated_result = self.perf_model.estimate(op_invoke_info)
+        estimated_result = self.perf_model.process_op(op_invoke_info)
         self.execution_traces.append((op_invoke_info, estimated_result))
         return out
 
