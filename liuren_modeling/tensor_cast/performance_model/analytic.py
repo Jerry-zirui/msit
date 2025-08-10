@@ -25,7 +25,6 @@ def register_op_estimator(op, machine_names: Union[str, List[str]]):
     return decorator
 
 def _get_op_estimator(op, machine_name) -> Callable[[OpInvokeInfo, MachineConfig], float]:
-
     if machine_name not in _op_estimator_table:
         machine_name = None
     if op not in _op_estimator_table[machine_name]:

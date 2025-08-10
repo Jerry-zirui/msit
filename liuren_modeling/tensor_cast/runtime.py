@@ -40,7 +40,6 @@ class Runtime(TorchDispatchMode):
         _current_runtime.value = self
         return self
 
-
     def __exit__(self, exc_type, exc_val, exc_tb):
         _current_runtime.value = None
         super().__exit__(exc_type, exc_val, exc_tb)
