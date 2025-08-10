@@ -24,14 +24,14 @@ def register_op_estimator(op, machine_names: Union[str, List[str]]):
         return estimator
     return decorator
 
-def _get_op_estimator(op, machine_name) -> Callable[[OpInvokeInfo, MachineConfig], float]:
+def _get_op_estimator(op, machine_name) -> Callable[[OpInvokeInfo, MachineConfig], PerformanceModel.Result]:
     if machine_name not in _op_estimator_table:
         machine_name = None
     if op not in _op_estimator_table[machine_name]:
         op = None
     return _op_estimator_table[machine_name][op]
 
-def _estimate_default(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> float:
+def _estimate_default(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> PerformanceModel.Result:
     perf_properties = op_invoke_info.get_perf_properties()
     # By default, we do not consider instruction-level parallelism when counting computation time
     compute_time_s = 0
@@ -43,19 +43,33 @@ def _estimate_default(op_invoke_info: OpInvokeInfo, machine_config: MachineConfi
             compute_ops = perf_properties.compute_ops[dtype]
             compute_time_s += compute_ops.fused_multiply_add_ops / machine_config.ops[dtype]
             compute_time_s += compute_ops.arithmetic_ops / machine_config.ops[dtype]
-    mem_access_bytes = perf_properties.memory_read_bytes + perf_properties.memory_write_bytes + perf_properties.memory_readwrite_bytes
+    memory_read_time_s = perf_properties.memory_read_bytes / machine_config.memory_bandwidth_bytes_ps
+    memory_write_time_s = perf_properties.memory_write_bytes / machine_config.memory_bandwidth_bytes_ps
+    memory_readwrite_time_s = perf_properties.memory_readwrite_bytes / machine_config.memory_bandwidth_bytes_ps
+    mem_access_bytes = memory_read_time_s + memory_write_time_s + memory_readwrite_time_s
     memory_access_time_s = mem_access_bytes / machine_config.memory_bandwidth_bytes_ps
     time_s = max(compute_time_s, memory_access_time_s)
-    return time_s
+    result = PerformanceModel.Result(
+        execution_time_s=time_s,
+        statistics={
+            "memory_read_time_s": memory_read_time_s,
+            "memory_write_time_s": memory_write_time_s,
+            "memory_readwrite_time_s": memory_readwrite_time_s,
+            "memory_access_time_s": memory_access_time_s,
+            "compute_time_s": compute_time_s,
+        },
+    )
+    return result
 
 @register_op_estimator(None, "910B")
-def _estimate_default_A2(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> float:
+def _estimate_default_A2(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> PerformanceModel.Result:
     if is_view_op(op_invoke_info.func):
         return 0
-    time_s = _estimate_default(op_invoke_info, machine_config)
+    result = _estimate_default(op_invoke_info, machine_config)
     # XXX: what is the right static cost? 5us?
     static_cost = 5*1e-6
-    return time_s + static_cost
+    result.execution_time_s += static_cost
+    return result
 
 register_op_estimator(None, None)(_estimate_default)
 
@@ -69,7 +83,7 @@ class AnalyticPerformanceModel(PerformanceModel):
         super().__init__(machine_config)
 
     @override
-    def process_op(self, op_invoke_info: OpInvokeInfo) -> float:
+    def process_op(self, op_invoke_info: OpInvokeInfo) -> PerformanceModel.Result:
         op_estimator = _get_op_estimator(op_invoke_info.func, self.machine_config.name)
-        time = op_estimator(op_invoke_info, self.machine_config)
-        return time
+        result = op_estimator(op_invoke_info, self.machine_config)
+        return result

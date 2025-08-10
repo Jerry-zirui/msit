@@ -10,6 +10,6 @@ class EmpiricalPerformanceModel(PerformanceModel):
         super().__init__(machine_config)
 
     @override
-    def process_op(self, op_invoke_info: OpInvokeInfo) -> float:
+    def process_op(self, op_invoke_info: OpInvokeInfo) -> PerformanceModel.Result:
         # TODO:
         return 0

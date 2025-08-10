@@ -1,6 +1,6 @@
 from collections import namedtuple
 from abc import ABC, abstractmethod
-from typing import Dict
+from typing import Any, Dict
 import torch
 import dataclasses
 import itertools
@@ -104,15 +104,22 @@ class PerformanceModel(ABC):
     on a given machine.
     """
 
+    @dataclasses.dataclass
+    class Result:
+        execution_time_s: float
+        statistics: Dict[str, Any] = dataclasses.field(default_factory=dict)
+        """Misc runtime statistics produced by implementation"""
+
+
     def __init__(self, machine_config: MachineConfig):
         self.machine_config = machine_config
 
     @abstractmethod
-    def process_op(self, op_invoke_info: OpInvokeInfo) -> float:
+    def process_op(self, op_invoke_info: OpInvokeInfo) -> "PerformanceModel.Result":
         """
         Estimate the execution time of an op invocation on the given machine.
         Returns:
-            op execution time in seconds
+            op execution time in seconds and misc runtime statistics
         """
         pass
 
