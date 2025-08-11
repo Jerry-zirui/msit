@@ -1,4 +1,5 @@
 import collections
+import contextlib
 import json
 import dataclasses
 import logging
@@ -206,7 +207,7 @@ class Runtime(TorchDispatchMode):
 
         return "\n".join(output_lines)
         
-    def export_chrome_trace(self, trace_filename: str):
+    def export_chrome_trace(self, trace_file):
         """
         Dump self.event_list as the chrome trace file. Results from different performance models are
         arranged in different processes. Multiple streams are organized as threads in each process.
@@ -272,6 +273,12 @@ class Runtime(TorchDispatchMode):
                 current_time_us[pid] += duration_us
                 
         # 3. Write the final JSON object to the specified file
-        with open(trace_filename, 'w') as f:
+        if isinstance(trace_file, str):
+            f = open(trace_file, 'w')
+            file_context = f
+        else:
+            f = trace_file
+            file_context = contextlib.nullcontext()
+        with file_context:
             # The top-level object should contain the 'traceEvents' key
             json.dump({"traceEvents": trace_events}, f)
