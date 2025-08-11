@@ -46,8 +46,7 @@ def _estimate_default(op_invoke_info: OpInvokeInfo, machine_config: MachineConfi
     memory_read_time_s = perf_properties.memory_read_bytes / machine_config.memory_bandwidth_bytes_ps
     memory_write_time_s = perf_properties.memory_write_bytes / machine_config.memory_bandwidth_bytes_ps
     memory_readwrite_time_s = perf_properties.memory_readwrite_bytes / machine_config.memory_bandwidth_bytes_ps
-    mem_access_bytes = memory_read_time_s + memory_write_time_s + memory_readwrite_time_s
-    memory_access_time_s = mem_access_bytes / machine_config.memory_bandwidth_bytes_ps
+    memory_access_time_s = memory_read_time_s + memory_write_time_s + memory_readwrite_time_s
     time_s = max(compute_time_s, memory_access_time_s)
     result = PerformanceModel.Result(
         execution_time_s=time_s,

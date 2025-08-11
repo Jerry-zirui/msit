@@ -92,3 +92,17 @@ class PerfAnalysisTestCase(unittest.TestCase):
         self.assertTrue("aten.add" in result)
         self.assertTrue("aten.mul" in result)
         self.assertTrue("# of Calls" in result)
+
+    def test_export_chrome_trace(self):
+        num_tokens = 100
+        model_id = "Qwen/Qwen3-32B"
+        model_config = ModelConfig(ParallelConfig(), QuantConfig())
+        model = TransformerModel(model_id, model_config)
+        inputs = torch.empty([1, num_tokens], dtype=torch.long, device="meta")
+        position_ids = torch.empty([1, num_tokens], dtype=torch.long, device="meta")
+        machine_config = A2
+        perf_model = AnalyticPerformanceModel(machine_config)
+        with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
+            outputs = model.forward(inputs, position_ids)
+            self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
+        runtime.export_chrome_trace("d:/workspace/tmp/tensor_cast.json")
