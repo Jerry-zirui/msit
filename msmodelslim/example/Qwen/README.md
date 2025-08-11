@@ -40,6 +40,12 @@
 
 - 环境配置请参考[使用说明](https://gitee.com/ascend/msit/blob/master/msmodelslim/README.md)
 
+## 下载校准数据集
+```shell
+  git clone https://gitee.com/calibdata/calibdata.git
+  cp -r ./calibdata/* ../
+  ```
+
 ## 量化权重生成
 
 - 量化权重统一使用[quant_qwen.py](./quant_qwen.py)脚本生成，以下提供Qwen模型量化权重生成快速启动命令。

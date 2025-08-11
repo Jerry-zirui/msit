@@ -34,6 +34,11 @@
 
 - 环境配置请参考[使用说明](https://gitee.com/ascend/msit/blob/master/msmodelslim/README.md)
 
+## 下载校准数据集
+```shell
+  git clone https://gitee.com/calibdata/calibdata.git
+  cp -r ./calibdata/* ../
+  ```
 ## 量化权重生成
 
 - 量化权重可使用[quant_deepseek.py](./quant_deepseek.py)、[quant_deepseek_w8a8.py](./quant_deepseek_w8a8.py)和[quant_deepseek_w4a8.py](./quant_deepseek_w4a8.py)
