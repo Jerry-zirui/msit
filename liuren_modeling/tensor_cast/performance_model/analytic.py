@@ -64,7 +64,7 @@ def _estimate_default(op_invoke_info: OpInvokeInfo, machine_config: MachineConfi
 @register_op_estimator(None, "910B")
 def _estimate_default_A2(op_invoke_info: OpInvokeInfo, machine_config: MachineConfig) -> PerformanceModel.Result:
     if is_view_op(op_invoke_info.func):
-        return 0
+        return PerformanceModel.Result(0.0)
     result = _estimate_default(op_invoke_info, machine_config)
     # XXX: what is the right static cost? 5us?
     static_cost = 5*1e-6
@@ -80,7 +80,7 @@ class AnalyticPerformanceModel(PerformanceModel):
     TODO: add cache model to more accurately estimate the execution time.
     """
     def __init__(self, machine_config: MachineConfig):
-        super().__init__(machine_config)
+        super().__init__("analytic", machine_config)
 
     @override
     def process_op(self, op_invoke_info: OpInvokeInfo) -> PerformanceModel.Result:

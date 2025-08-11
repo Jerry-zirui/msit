@@ -22,7 +22,7 @@ The final output includes both comprehensive summary tables and detailed Chrome 
 ## TODO List
 - [ ] Qwen3-32B: op perf model, memory allocation, TP, W8A8 (dynamic quant), interconnect modeling
 - [ ] Model: Add more model support (make them compilable): kimi-k2, DSv3-671B, Qwen3-235B, GLM-4.5
-- [ ] Model: Support model auto sharding (TP/EP/CP/SP)
+- [ ] Model: Support model auto sharding (DP/TP/EP/CP/SP)
 - [ ] Model: Support model auto quantization (W8A8, W4A8, C8)
 - [ ] Compiler: Complete fusion support for Qwen3-32B
 - [ ] PerfModel: Implement empirical model. Collect empirical op perf data.

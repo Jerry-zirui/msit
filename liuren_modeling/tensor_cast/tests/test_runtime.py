@@ -15,8 +15,7 @@ class PerfAnalysisTestCase(unittest.TestCase):
         with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
             x = torch.randn([100], device="meta")
             y = func(x)
-        for op_invoke_info, estimated_result in runtime.execution_traces:
-            print(f"{op_invoke_info}: {estimated_result}")
+        self.assertEqual(len(runtime.event_list), 3)
 
     def test_simple_model_compile(self):
         @torch.compile(backend="eager")
@@ -28,8 +27,7 @@ class PerfAnalysisTestCase(unittest.TestCase):
         with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
             x = torch.randn([100], device="meta")
             y = func(x)
-        for op_invoke_info, estimated_result in runtime.execution_traces:
-            print(f"{op_invoke_info}: {estimated_result}")
+        self.assertEqual(len(runtime.event_list), 3)
 
     def test_qwen3_prefill_eager(self):
         num_tokens = 100
@@ -43,8 +41,7 @@ class PerfAnalysisTestCase(unittest.TestCase):
         with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
             outputs = model.forward(inputs, position_ids)
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
-        for op_invoke_info, estimated_result in runtime.execution_traces:
-            print(f"{op_invoke_info}: {estimated_result}")
+        self.assertEqual(len(runtime.event_list), 6049)
 
     def test_qwen3_prefill_compile(self):
         num_tokens = 100
@@ -58,5 +55,4 @@ class PerfAnalysisTestCase(unittest.TestCase):
         with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
             outputs = model.forward(inputs, position_ids)
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
-        for op_invoke_info, estimated_result in runtime.execution_traces:
-            print(f"{op_invoke_info}: {estimated_result}")
+        print(runtime.table_averages())

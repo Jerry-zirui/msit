@@ -110,8 +110,8 @@ class PerformanceModel(ABC):
         statistics: Dict[str, Any] = dataclasses.field(default_factory=dict)
         """Misc runtime statistics produced by implementation"""
 
-
-    def __init__(self, machine_config: MachineConfig):
+    def __init__(self, name, machine_config: MachineConfig):
+        self.name = name
         self.machine_config = machine_config
 
     @abstractmethod
