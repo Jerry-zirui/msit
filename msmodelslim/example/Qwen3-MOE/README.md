@@ -20,6 +20,7 @@
     - pip install transformers>=4.51.0
 
 ## 下载校准数据集
+- 校准数据集仅供参考
 ```shell
   git clone https://gitee.com/calibdata/calibdata.git
   cp -r ./calibdata/* ../

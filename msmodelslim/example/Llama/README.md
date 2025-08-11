@@ -23,6 +23,7 @@
 - 环境配置请参考[使用说明](https://gitee.com/ascend/msit/blob/master/msmodelslim/README.md)
 
 ## 下载校准数据集
+- 校准数据集仅供参考
 ```shell
   git clone https://gitee.com/calibdata/calibdata.git
   cp -r ./calibdata/* ../
