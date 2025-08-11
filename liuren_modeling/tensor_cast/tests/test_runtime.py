@@ -56,3 +56,39 @@ class PerfAnalysisTestCase(unittest.TestCase):
             outputs = model.forward(inputs, position_ids)
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
         print(runtime.table_averages())
+
+    def test_table_averages_default(self):
+        def func(x):
+            return x + 2 * x + x
+
+        machine_config = A2
+        perf_model = AnalyticPerformanceModel(machine_config)
+        with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
+            x = torch.randn([100], device="meta")
+            y = func(x)
+        result = runtime.table_averages()
+        self.assertTrue("analytic total" in result)
+        self.assertTrue("analytic avg" in result)
+        self.assertTrue("aten.randn" in result)
+        self.assertTrue("aten.add" in result)
+        self.assertTrue("aten.mul" in result)
+        self.assertTrue("# of Calls" in result)
+
+    def test_table_averages_group_by_shape(self):
+        def func(x, y):
+            return x + 2 * x + x + y
+
+        machine_config = A2
+        perf_model = AnalyticPerformanceModel(machine_config)
+        with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
+            x = torch.randn([10, 10], device="meta")
+            y = torch.randn([10, 1], device="meta")
+            z = func(x, y)
+        result = runtime.table_averages(group_by_input_shapes=True)
+        self.assertTrue("analytic total" in result)
+        self.assertTrue("analytic avg" in result)
+        self.assertTrue("Input Shapes" in result)
+        self.assertTrue("aten.randn" in result)
+        self.assertTrue("aten.add" in result)
+        self.assertTrue("aten.mul" in result)
+        self.assertTrue("# of Calls" in result)

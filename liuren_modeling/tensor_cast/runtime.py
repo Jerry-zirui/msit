@@ -134,10 +134,9 @@ class Runtime(TorchDispatchMode):
             for name in model_names:
                 headers.append(f"{name} total")
             headers.append("Input Shapes")
-        else:
-            for name in model_names:
-                headers.extend([f"{name} total", f"{name} avg"])
-            headers.append("# of Calls")
+        for name in model_names:
+            headers.extend([f"{name} total", f"{name} avg"])
+        headers.append("# of Calls")
 
         # Initialize widths with header lengths
         col_widths = {h: len(h) for h in headers}
@@ -154,13 +153,12 @@ class Runtime(TorchDispatchMode):
                 for model_name in model_names:
                     total_time_str = _format_time(data["total_runtimes"][model_name])
                     col_widths[f"{model_name} total"] = max(col_widths[f"{model_name} total"], len(total_time_str))
-            else:
-                col_widths["# of Calls"] = max(col_widths["# of Calls"], len(str(data["count"])))
-                for model_name in model_names:
-                    total_time = data["total_runtimes"][model_name]
-                    avg_time = total_time / data["count"]
-                    col_widths[f"{model_name} total"] = max(col_widths[f"{model_name} total"], len(_format_time(total_time)))
-                    col_widths[f"{model_name} avg"] = max(col_widths[f"{model_name} avg"], len(_format_time(avg_time)))
+            col_widths["# of Calls"] = max(col_widths["# of Calls"], len(str(data["count"])))
+            for model_name in model_names:
+                total_time = data["total_runtimes"][model_name]
+                avg_time = total_time / data["count"]
+                col_widths[f"{model_name} total"] = max(col_widths[f"{model_name} total"], len(_format_time(total_time)))
+                col_widths[f"{model_name} avg"] = max(col_widths[f"{model_name} avg"], len(_format_time(avg_time)))
 
         # --- Build Table String ---
         output_lines = []
@@ -185,13 +183,12 @@ class Runtime(TorchDispatchMode):
                     row.append(total_time_str.rjust(col_widths[f"{model_name} total"]))
                 shapes_str = key[1]
                 row.append(shapes_str.ljust(col_widths["Input Shapes"]))
-            else:
-                for model_name in model_names:
-                    total_time = data["total_runtimes"][model_name]
-                    avg_time = total_time / data["count"]
-                    row.append(_format_time(total_time).rjust(col_widths[f"{model_name} total"]))
-                    row.append(_format_time(avg_time).rjust(col_widths[f"{model_name} avg"]))
-                row.append(str(data["count"]).rjust(col_widths["# of Calls"]))
+            for model_name in model_names:
+                total_time = data["total_runtimes"][model_name]
+                avg_time = total_time / data["count"]
+                row.append(_format_time(total_time).rjust(col_widths[f"{model_name} total"]))
+                row.append(_format_time(avg_time).rjust(col_widths[f"{model_name} avg"]))
+            row.append(str(data["count"]).rjust(col_widths["# of Calls"]))
             
             output_lines.append("  ".join(row))
 
