@@ -5,7 +5,7 @@ import os
 
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig
 
-from msmodelslim.utils.exception import InvalidModelError
+from msmodelslim.utils.exception import InvalidModelError, InvalidDatasetError
 from msmodelslim.utils.security import get_valid_read_path
 
 MAX_KEY_LENGTH = 256
@@ -64,4 +64,40 @@ class SafeGenerator:
                 data = json.loads(line)
                 text = data.get(key_name, line)
                 dataset.append(text)
+        return dataset
+
+    @staticmethod
+    def load_json(dataset_path):
+        """
+        Load JSON file and return a list of strings
+        
+        Args:
+            dataset_path: Path to the JSON file
+            key_name: Key name to extract text from each JSON object
+            
+        Returns:
+            List of strings extracted from the JSON file
+        """
+        dataset = []
+        with os.fdopen(os.open(dataset_path, os.O_RDONLY, 0o600),
+                       'r', encoding='utf-8') as file:
+            data = json.load(file)
+            
+            # Handle different JSON structures
+            if isinstance(data, list):
+                # If it's a list of objects/strings
+                for item in data:
+                    if isinstance(item, str):
+                        dataset.append(item)
+                    else:
+                        raise InvalidDatasetError(  'Invalid dataset file.'
+                                                    "Please check the dataset file. "
+                                                    "The file should be a list of strings")
+            elif isinstance(data, str):
+                dataset.append(data)
+            else:
+                raise InvalidDatasetError(  'Invalid dataset file.'
+                                            "Please check the dataset file. "
+                                            "The file should be a list of strings")
+                
         return dataset

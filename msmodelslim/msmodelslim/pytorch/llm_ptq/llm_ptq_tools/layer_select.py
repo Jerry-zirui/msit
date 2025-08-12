@@ -11,9 +11,7 @@ from ascend_utils.common.security import check_type, check_number, check_element
 from msmodelslim import logger as msmodelslim_logger
 _SUPPORT_QUANTILE = False
 try:
-    from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.quant_funcs import (
-        get_quantile_score
-    )
+    from msmodelslim.app.analysis_service.base import get_quantile_score
 except ImportError:
     msmodelslim_logger.warning(
         "The current CANN version does not support LayerSelector quantile method."

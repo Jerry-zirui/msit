@@ -16,10 +16,28 @@ class FileDatasetLoader(DatasetLoaderInterface):
         if not isinstance(dataset_id, str):
             raise SchemaValidateError(f'dataset_id must be a str',
                                       action='Please make sure the dataset_id is a string')
-        anti_path = self.dir / dataset_id
-        get_valid_read_path(str(anti_path), "jsonl")
+        
+        # Check if dataset_id is an absolute path or relative path
+        dataset_path = Path(dataset_id)
+        if dataset_path.is_absolute() or dataset_path.exists():
+            # If it's an absolute path or the path exists, use it directly
+            dataset_path = dataset_path
+        else:
+            # If it's not a path, combine with self.dir
+            dataset_path = self.dir / dataset_id
+        
+        # Determine file type and validate path
+        if dataset_id.endswith('.json'):
+            get_valid_read_path(str(dataset_path), "json")
+        else:
+            get_valid_read_path(str(dataset_path), "jsonl")
+        
         try:
-            return SafeGenerator.load_jsonl(anti_path)
+            # Load based on file extension
+            if dataset_id.endswith('.json'):
+                return SafeGenerator.load_json(dataset_path)
+            else:
+                return SafeGenerator.load_jsonl(dataset_path)
         except Exception as e:
             raise InvalidDatasetError(f'Failed to load dataset {dataset_id}',
-                                      action='Please check the dataset path') from e
+                                      action='Please check the dataset path and format') from e
