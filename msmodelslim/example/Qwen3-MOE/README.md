@@ -19,6 +19,13 @@
 - transformers版本需要配置安装4.51.0以上版本
     - pip install transformers>=4.51.0
 
+## 下载校准数据集
+- 校准数据集仅供参考
+```shell
+  git clone https://gitee.com/calibdata/calibdata.git
+  cp -r ./calibdata/* ../
+  ```
+
 ## 量化权重生成
 
 - 量化权重可使用[quant_qwen_moe_w8a8.py](./quant_qwen_moe_w8a8.py)脚本生成。
