@@ -109,7 +109,6 @@ def signal_process(file_logger):
 
 
 file_log = FileLogger(Path(settings.benchmark.custom_collect_output_path).joinpath(f"simulate_{os.getpid()}.csv"))
-atexit.register(signal_process, file_log)
 
 
 class Simulate:
@@ -188,12 +187,12 @@ class Simulate:
             _req_input_len = all_input_length[_cache_id_index] - output_len_count[_cache_id_index]
             _total_req_input_len.append(_req_input_len)
             request_field.append(RequestField(_req_input_len,
-                                            all_need_blocks[_cache_id_index],
-                                            output_len_count[_cache_id_index]))
+                                              all_need_blocks[_cache_id_index],
+                                              output_len_count[_cache_id_index]))
         batch_field = BatchField(batch_stage, input_metadata.batch_size,
-                                np.count_nonzero(input_metadata.block_tables > -1, axis=-1).sum(),
-                                sum(_total_req_input_len), max(_total_req_input_len))
-        
+                                 np.count_nonzero(input_metadata.block_tables > -1, axis=-1).sum(),
+                                 sum(_total_req_input_len), max(_total_req_input_len))
+
         request_field = tuple(sorted(request_field))
         ServiceField.batch_field = batch_field
         ServiceField.request_field = request_field
