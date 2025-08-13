@@ -105,7 +105,6 @@ def predict_process(file_logger):
     predict_queue.put(None)
     if sub_thread:
         sub_thread.join()
-    file_logger.close()
 
 
 file_log = FileLogger(Path(settings.benchmark.custom_collect_output_path).joinpath(f"simulate_{os.getpid()}.csv"))
