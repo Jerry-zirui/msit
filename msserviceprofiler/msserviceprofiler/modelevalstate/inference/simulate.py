@@ -16,7 +16,6 @@ import atexit
 import json
 import os
 import queue
-import signal
 import stat
 import threading
 import time
@@ -102,21 +101,13 @@ def write_file(file_logger):
     file_logger.close()
 
 
-def exit_handler(file_logger):
-    file_logger.close()
-
-
-def signal_handler(signum, frame):
+def predict_process():
     predict_queue.put(None)
     if sub_thread:
         sub_thread.join()
-    raise RuntimeError("signal handel, ending...")
 
 
 file_log = FileLogger(Path(settings.benchmark.custom_collect_output_path).joinpath(f"simulate_{os.getpid()}.csv"))
-atexit.register(exit_handler, file_log)
-signal.signal(signal.SIGINT, signal_handler)
-signal.signal(signal.SIGTERM, signal_handler)
 
 
 class Simulate:
