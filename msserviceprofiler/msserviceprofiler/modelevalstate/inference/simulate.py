@@ -184,21 +184,15 @@ class Simulate:
         all_need_blocks = np.count_nonzero(input_metadata.block_tables > -1, axis=-1)
         request_field = []
         _total_req_input_len = []
-        try:
-            for _cache_id_index, _cache_id in enumerate(cached_ids):
-                _req_input_len = all_input_length[_cache_id_index] - output_len_count[_cache_id_index]
-                _total_req_input_len.append(_req_input_len)
-                request_field.append(RequestField(_req_input_len,
-                                                all_need_blocks[_cache_id_index],
-                                                output_len_count[_cache_id_index]))
-            batch_field = BatchField(batch_stage, input_metadata.batch_size,
-                                    np.count_nonzero(input_metadata.block_tables > -1, axis=-1).sum(),
-                                    sum(_total_req_input_len), max(_total_req_input_len))
-        except IndexError as e:
-            ServiceField.batch_field = None
-            ServiceField.request_field = None
-            batch_field = None
-            return batch_field, request_field
+        for _cache_id_index, _cache_id in enumerate(cached_ids):
+            _req_input_len = all_input_length[_cache_id_index] - output_len_count[_cache_id_index]
+            _total_req_input_len.append(_req_input_len)
+            request_field.append(RequestField(_req_input_len,
+                                            all_need_blocks[_cache_id_index],
+                                            output_len_count[_cache_id_index]))
+        batch_field = BatchField(batch_stage, input_metadata.batch_size,
+                                np.count_nonzero(input_metadata.block_tables > -1, axis=-1).sum(),
+                                sum(_total_req_input_len), max(_total_req_input_len))
         
         request_field = tuple(sorted(request_field))
         ServiceField.batch_field = batch_field
