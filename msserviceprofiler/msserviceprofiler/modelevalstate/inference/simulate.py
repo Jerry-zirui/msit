@@ -101,7 +101,7 @@ def write_file(file_logger):
     file_logger.close()
 
 
-def predict_process(file_logger):
+def predict_process():
     predict_queue.put(None)
     if sub_thread:
         sub_thread.join()
