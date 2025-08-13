@@ -3,6 +3,7 @@ import functools
 import os
 from pathlib import Path
 
+from ascend_utils.common.security import yaml_safe_load
 from ascend_utils.common.security.path import get_valid_read_path
 from msmodelslim.app.base import BaseModel
 from msmodelslim.model import ModelFactory
@@ -45,4 +46,35 @@ def main(args):
         device=args.device,
         quant_type=args.quant_type,
         config_path=args.config_path,
+    )
+
+
+def multimodal_quant_main(args):
+    """多模态量化主函数"""
+    from msmodelslim.app.naive_quantization.multimodal_sd_application import MultimodalQuantizationApplication
+    
+    # 加载校准配置
+    calib_config = {}
+    if args.config_path:
+        import yaml
+        with open(args.config_path, 'r', encoding='utf-8') as f:
+            calib_config = yaml_safe_load(f)
+    
+    # 创建多模态量化应用
+    app = MultimodalQuantizationApplication(
+        dataset_loader=None,  # 将在量化时动态设置
+        practice_manager=PracticeManager(official_config_dir=get_practice_dir()),
+        model_factory=functools.partial(ModelFactory.create, interface=BaseModel)
+    )
+    
+    # 执行量化
+    app.quant(
+        model_type=args.model_type,
+        pipeline_path=args.model_path,
+        save_path=args.save_path,
+        device=args.device,
+        quant_type=args.quant_type,
+        config_path=args.config_path,
+        trust_remote_code=args.trust_remote_code,
+        calib_config=calib_config
     )

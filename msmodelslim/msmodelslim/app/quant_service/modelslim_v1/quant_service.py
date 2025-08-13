@@ -20,6 +20,8 @@ import torch
 import torch.nn.functional as F
 
 from ascend_utils.common.security import safe_copy_file
+from msmodelslim.infra.dataset_loader import FileDatasetLoader
+from msmodelslim.infra.multimodal_sd_dataset_loader import DumpDatasetLoader, get_rank
 from msmodelslim.app.quant_service.base import BaseModel, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 from msmodelslim.tools import logger as msmodelslim_logger
@@ -112,9 +114,14 @@ class ModelslimV1QuantService(BaseQuantService):
         set_logger_level("info")
 
         self.logger.info(f"==========QUANTIZATION: Prepare Dataset==========")
-        calib_dataset = "mix_calib.jsonl"
-        dataset = self.dataset_loader.get_dataset_by_name(calib_dataset)
-        calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.device.value)
+        if isinstance(self.dataset_loader, FileDatasetLoader):
+            calib_dataset = "mix_calib.jsonl"
+            dataset = self.dataset_loader.get_dataset_by_name(calib_dataset)
+            calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.device.value)
+        elif isinstance(self.dataset_loader, DumpDatasetLoader):
+            calib_dataset = f'calib_data_rank_{get_rank()}.pth'
+            calib_data = self.dataset_loader.get_dataset_by_name(calib_dataset)
+            calib_data = calib_data.to(model.device.value)
 
         for cfg_group in quant_config.spec.processor_groups:
             for cfg_item in cfg_group.configs:
