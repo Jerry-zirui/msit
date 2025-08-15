@@ -4,12 +4,14 @@ from easydict import EasyDict
 from pathlib import Path
 from dataclasses import dataclass
 from tqdm import tqdm
-from hyvideo.utils.file_utils import save_videos_grid
 from msmodelslim.app.base.const import DeviceType
 from msmodelslim.tools.logger import logger
 from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
 from msmodelslim.model.factory import ModelFactory
 from msmodelslim.infra.multimodal_sd_dataset_loader import get_rank
+from typing import Optional, Dict, Any
+import argparse
+
 
 @dataclass
 class CacheConfig:
@@ -36,30 +38,74 @@ class CacheConfig:
 
 @ModelFactory.register("HunyuanVideo")
 class HunyuanVideoAdapter(MultimodalModelAdapter):
-    def __init__(self, 
-                    model_type: str,
-                    pipeline_path: Path,
-                    device: DeviceType = DeviceType.NPU,
-                    trust_remote_code: bool = False,
-                    **kwargs):
-            super().__init__(model_type, pipeline_path, device, trust_remote_code, **kwargs)
-            self.cache_config = None
-            self.cache_agents = {}
-    
+    def __init__(self,
+                 model_type: str,
+                 ori_path: Path,
+                 device: DeviceType = DeviceType.NPU,
+                 trust_remote_code: bool = False,
+                 **kwargs):
+        super().__init__(model_type, ori_path, device, trust_remote_code, **kwargs)
+        self.cache_config = None
+        self.cache_agents = {}
+
+        # 初始化默认参数
+        self.args = self._get_default_args()
+
+    def _get_default_args(self) -> Dict[str, Any]:
+        """Get default parameter configuration, integrating hyvideo config parameters"""
+        try:
+            from hyvideo.config import (
+                sanity_check_args, add_device_args, add_network_args,
+                add_extra_models_args, add_denoise_schedule_args,
+                add_inference_args, add_parallel_args, add_ditcache_args,
+                add_attentioncache_args
+            )
+        except ImportError as e:
+            # Concise import error message
+            raise ImportError(
+                "Failed to import required components from hyvideo.config. "
+                "Check: 1) hyvideo is installed 2) compatible version 3) correct environment paths."
+            ) from e
+
+        try:
+            # Create argument parser and add all necessary configurations
+            parser = argparse.ArgumentParser(description="HunyuanVideo inference script")
+            parser = add_device_args(parser)
+            parser = add_network_args(parser)
+            parser = add_extra_models_args(parser)
+            parser = add_denoise_schedule_args(parser)
+            parser = add_inference_args(parser)
+            parser = add_parallel_args(parser)
+            parser = add_ditcache_args(parser)
+            parser = add_attentioncache_args(parser)
+
+            # Parse and validate arguments
+            args = parser.parse_args([])  # Pass empty list to avoid reading CLI arguments
+            args = sanity_check_args(args)
+
+            # Convert to dictionary and return
+            return vars(args)
+
+        except Exception as e:
+            raise RuntimeError(
+                "Error processing configuration parameters. "
+                "May be due to hyvideo config changes or incompatible parameters."
+            ) from e
+
     def setup_cache(self, cache_config: CacheConfig):
         """设置Cache机制"""
         self.cache_config = cache_config
         self._setup_dit_cache()
         self._setup_attention_cache()
-    
+
     def _setup_dit_cache(self):
         """设置DIT Block Cache"""
         if not self.cache_config.use_dit_cache:
             return
-            
+
         try:
             from mindiesd import CacheConfig, CacheAgent
-            
+
             # Single Block Cache
             if hasattr(self.transformer, 'single_blocks'):
                 config_single = CacheConfig(
@@ -75,7 +121,7 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
                 cache_single = CacheAgent(config_single)
                 self.transformer.cache_single = cache_single
                 self.cache_agents['single'] = cache_single
-            
+
             # Double Block Cache
             if hasattr(self.transformer, 'double_blocks'):
                 config_double = CacheConfig(
@@ -91,18 +137,18 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
                 cache_double = CacheAgent(config_double)
                 self.transformer.cache_double = cache_double
                 self.cache_agents['double'] = cache_double
-                
+
         except ImportError as e:
             self.logger.warning(f"Failed to setup DIT cache: {e}")
-    
+
     def _setup_attention_cache(self):
         """设置Attention Cache"""
         if not self.cache_config.use_attention_cache:
             return
-            
+
         try:
             from mindiesd import CacheConfig, CacheAgent
-            
+
             # 为所有transformer块设置attention cache
             if hasattr(self.transformer, 'double_blocks'):
                 config_double = CacheConfig(
@@ -117,7 +163,7 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
                 for block in self.transformer.double_blocks:
                     block.cache = cache_double
                 self.cache_agents['attention_double'] = cache_double
-            
+
             if hasattr(self.transformer, 'single_blocks'):
                 config_single = CacheConfig(
                     method="attention_cache",
@@ -131,7 +177,7 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
                 for block in self.transformer.single_blocks:
                     block.cache = cache_single
                 self.cache_agents['attention_single'] = cache_single
-                
+
         except ImportError as e:
             self.logger.warning(f"Failed to setup attention cache: {e}")
 
@@ -196,13 +242,12 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
         embedded_cfg_scale = calib_config.get('embedded_cfg_scale', 7.5)
         save_path = calib_config.get('save_path', './result')
 
+        # # 设置并行参数 这里没必要
+        # if self.cache_config:
+        #     self.pipeline.args.ulysses_degree = self.cache_config.ulysses_degree
+        #     self.pipeline.args.ring_degree = self.cache_config.ring_degree
+        #     self.pipeline.args.vae_parallel = self.cache_config.vae_parallel
 
-        # 设置并行参数
-        if self.cache_config:
-            self.pipeline.args.ulysses_degree = self.cache_config.ulysses_degree
-            self.pipeline.args.ring_degree = self.cache_config.ring_degree
-            self.pipeline.args.vae_parallel = self.cache_config.vae_parallel
-        
         # for prompt in prompts:
         #     self.pipeline(
         #         prompt=prompt,
@@ -247,6 +292,8 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
 
             # Save samples
             if 'LOCAL_RANK' not in os.environ or int(os.environ['LOCAL_RANK']) == 0:
+                from hyvideo.utils.file_utils import save_videos_grid
+
                 for i, sample in enumerate(samples):
                     sample = samples[i].unsqueeze(0)
                     video_path = f"{save_path}/sample_{idx}.mp4"

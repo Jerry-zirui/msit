@@ -17,8 +17,10 @@
 __all__ = [
     "quant_model",
     "ModelslimV1QuantService",
+    "MultiModalModelslimV1QuantService",
 ]
 
 from .api import quant_model
 from .quant_service import ModelslimV1QuantService
+from .multimodal_quant_service import MultiModalModelslimV1QuantService
 from .save.ascendv1 import AscendV1Saver

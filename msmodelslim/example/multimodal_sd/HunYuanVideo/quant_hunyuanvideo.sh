@@ -6,11 +6,10 @@ export CPU_AFFINITY_CONF=1
 export TOKENIZERS_PARALLELISM=false
 export ALGO=0
 
-torchrun --nproc_per_node=${NPROC_PER_NODE:-8} \
-    -m msmodelslim.cli multimodal_quant \
+msmodelslim multimodal_quant \
     --model_type HunyuanVideo \
     --model_path /path/to/hunyuan_video_pipeline \
     --save_path /path/to/quantized_model \
     --device npu \
     --trust_remote_code True \
-    --config_path hunyuanvideo_w8a8_dynamic.yaml \
+    --config_path hunyuanvideo_w8a8_dynamic.yaml

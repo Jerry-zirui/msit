@@ -56,6 +56,7 @@ setup(
     entry_points={
         "msmodelslim.quant_service.plugins": [
             "modelslim_v1=modelslim_v1.quant_service:ModelslimV1QuantService",
+            "multimodal_modelslim_v1=modelslim_v1.multimodal_quant_service:MultiModalModelslimV1QuantService",
         ]
     },
 )

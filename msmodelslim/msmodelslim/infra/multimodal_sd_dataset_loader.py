@@ -14,19 +14,25 @@ from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterfa
 
 
 MAX_RECURSION_DEPTH = 20
+MAX_READ_FILE_SIZE_32G = 34359738368  # 32G, 32 * 1024 * 1024 * 1024
 
 
 class DumpDatasetLoader(DatasetLoaderInterface):
-    def __init__(self, dump_data_dir: Path):
-        self.dump_data_dir = dump_data_dir
+    # def __init__(self, dump_data_dir: Path):
+    #     self.dump_data_dir = dump_data_dir
 
     def get_dataset_by_name(self, dataset_id: str) -> Any:
-        if not isinstance(dataset_id, str):
-            raise ValueError(f'dataset_id must be a str')
+        pass
+
+    def get_dataset_by_path(self, dataset_path: str) -> Any:
+        """
+        有就读，没有就dump
+        """
+        if not isinstance(dataset_path, str):
+            raise ValueError(f'dataset_path must be a str')
         # 从dump文件加载数据
-        dump_data_path = self.dump_data_dir / dataset_id
-        get_valid_read_path(dump_data_path, "pth")
-        return safe_torch_load(dump_data_path, map_location='cpu')
+        get_valid_read_path(dataset_path, "pth", MAX_READ_FILE_SIZE_32G)
+        return safe_torch_load(dataset_path, map_location='cpu')
 
 
 class InputCapture:

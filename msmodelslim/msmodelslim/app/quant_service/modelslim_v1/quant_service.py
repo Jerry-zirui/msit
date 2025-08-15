@@ -114,15 +114,10 @@ class ModelslimV1QuantService(BaseQuantService):
         set_logger_level("info")
 
         self.logger.info(f"==========QUANTIZATION: Prepare Dataset==========")
-        if isinstance(self.dataset_loader, FileDatasetLoader):
-            calib_dataset = "mix_calib.jsonl"
-            dataset = self.dataset_loader.get_dataset_by_name(calib_dataset)
-            calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.device.value)
-        elif isinstance(self.dataset_loader, DumpDatasetLoader):
-            calib_dataset = f'calib_data_rank_{get_rank()}.pth'
-            calib_data = self.dataset_loader.get_dataset_by_name(calib_dataset)
-            calib_data = calib_data.to(model.device.value)
-
+        calib_dataset = "mix_calib.jsonl"
+        dataset = self.dataset_loader.get_dataset_by_name(calib_dataset)
+        calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.device.value)
+  
         for cfg_group in quant_config.spec.processor_groups:
             for cfg_item in cfg_group.configs:
                 if isinstance(cfg_item, AscendV1Config):

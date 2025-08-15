@@ -10,6 +10,7 @@ from msmodelslim.model import ModelFactory
 from msmodelslim.app.quant_service import load_plugins
 from msmodelslim.app.naive_quantization import NaiveQuantizationApplication
 from msmodelslim.infra.dataset_loader import FileDatasetLoader
+from msmodelslim.infra.multimodal_sd_dataset_loader import DumpDatasetLoader
 from msmodelslim.infra.practice_manager import PracticeManager
 
 
@@ -31,8 +32,11 @@ def main(args):
     load_plugins()
     config_dir = get_practice_dir()
     practice_manager = PracticeManager(official_config_dir=config_dir)
-    dataset_dir = get_dataset_dir()
-    dataset_loader = FileDatasetLoader(dataset_dir)
+    if args.command == 'multimodal_quant':
+        dataset_loader = DumpDatasetLoader()
+    else:
+        dataset_dir = get_dataset_dir()
+        dataset_loader = FileDatasetLoader(dataset_dir)
     model_factory = functools.partial(ModelFactory.create, interface=BaseModel)
 
     app = NaiveQuantizationApplication(
@@ -46,35 +50,4 @@ def main(args):
         device=args.device,
         quant_type=args.quant_type,
         config_path=args.config_path,
-    )
-
-
-def multimodal_quant_main(args):
-    """多模态量化主函数"""
-    from msmodelslim.app.naive_quantization.multimodal_sd_application import MultimodalQuantizationApplication
-    
-    # 加载校准配置
-    calib_config = {}
-    if args.config_path:
-        import yaml
-        with open(args.config_path, 'r', encoding='utf-8') as f:
-            calib_config = yaml_safe_load(f)
-    
-    # 创建多模态量化应用
-    app = MultimodalQuantizationApplication(
-        dataset_loader=None,  # 将在量化时动态设置
-        practice_manager=PracticeManager(official_config_dir=get_practice_dir()),
-        model_factory=functools.partial(ModelFactory.create, interface=BaseModel)
-    )
-    
-    # 执行量化
-    app.quant(
-        model_type=args.model_type,
-        pipeline_path=args.model_path,
-        save_path=args.save_path,
-        device=args.device,
-        quant_type=args.quant_type,
-        config_path=args.config_path,
-        trust_remote_code=args.trust_remote_code,
-        calib_config=calib_config
     )
