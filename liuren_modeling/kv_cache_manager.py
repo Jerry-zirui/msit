@@ -1,13 +1,14 @@
 from typing import List, Optional, Dict, Tuple
-import logging
 
-logger = logging.getLogger(__name__)
+import stime
 
-BLOCK_SIZE = 128          # 每块 128 个 token 的 k/v
+logger = stime.get_logger(__name__)
+
+BLOCK_SIZE = 128          # Each block contains 128 tokens of k/v
 
 
 class _KVCacheBlock:
-    """最小粒度 block，内部只记录 id 与剩余可用 slot 数"""
+    """Minimal granularity block, internally only records id and remaining available slots"""
     __slots__ = ("block_id", "free_slots")
 
     def __init__(self, block_id: int, block_size: int):
@@ -17,9 +18,9 @@ class _KVCacheBlock:
 
 class KVCacheManager:
     """
-    slot 级极简 KV-Cache 管理器：
-    - allocate_slots / free 两个接口
-    - 支持同 request 多次调用，自动复用尾部 block 的剩余 slot
+    Slot-level minimal KV-Cache manager:
+    - allocate_slots / free two interfaces
+    - Supports multiple calls by the same request, automatically reusing remaining slots in the tail block
     """
 
     def __init__(self, num_blocks: int, block_size: int = BLOCK_SIZE) -> None:
@@ -31,25 +32,25 @@ class KVCacheManager:
         # request_id -> List[block_id]
         self.req_blocks: Dict[int, List[int]] = {}
 
-    # ------------- 公共接口 -------------
+    # ------------- Public Interface -------------
     def allocate_slots(self,
                        request_id: int,
                        num_new_tokens: int) -> Optional[List[int]]:
         """
-        为 request 申请 num_new_tokens 个 slot。
-        返回 **本次真正新拿到的 block_id 列表**（不含之前已占用的块）。
-        若空间不足返回 None。
+        Allocate num_new_tokens slots for request.
+        Returns **the list of newly acquired block_ids in this call** (excluding previously occupied blocks).
+        Returns None if space is insufficient.
         """
         if num_new_tokens <= 0:
             return []
 
-        # 目前该请求已占用的块
+        # Currently occupied blocks by this request
         blocks = self.req_blocks.setdefault(request_id, [])
         new_blocks: List[int] = []
 
         remaining = num_new_tokens
 
-        # 1. 先把剩余 token 塞到最后一个已用块的剩余 slot
+        # 1. First fill the remaining tokens into the last used block's remaining slots
         if blocks:
             last_bid = blocks[-1]
             last_blk = self.blocks[last_bid]
@@ -57,7 +58,7 @@ class KVCacheManager:
             last_blk.free_slots -= take
             remaining -= take
 
-        # 2. 还需要更多 slot，申请新块
+        # 2. Need more slots, apply for new blocks
         need_new_blocks = (remaining + self.block_size - 1) // self.block_size
         if need_new_blocks > len(self.free_block_ids):
             logger.warning("allocate_slots failed: not enough free blocks")
@@ -75,7 +76,7 @@ class KVCacheManager:
         return new_blocks
 
     def free(self, request_id: int) -> None:
-        """释放该请求占用的所有 block"""
+        """Release all blocks occupied by this request"""
         if request_id not in self.req_blocks:
             return
         for bid in self.req_blocks.pop(request_id):
@@ -83,7 +84,7 @@ class KVCacheManager:
             blk.free_slots = self.block_size
             self.free_block_ids.append(bid)
 
-    # ------------- 调试 -------------
+    # ------------- Debugging -------------
     def stats(self) -> Dict[str, int]:
         return {
             "total_blocks": len(self.blocks),
@@ -92,7 +93,7 @@ class KVCacheManager:
         }
 
     def used_slots_in_request(self, request_id: int) -> int:
-        """调试：统计某 request 实际已用 slot 数"""
+        """Debugging: Count actual used slots for a request"""
         if request_id not in self.req_blocks:
             return 0
         return sum(self.block_size - self.blocks[bid].free_slots
