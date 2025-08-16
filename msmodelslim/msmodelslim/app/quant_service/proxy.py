@@ -1,5 +1,4 @@
 #  -*- coding: utf-8 -*-
-#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,7 +13,6 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from abc import abstractmethod
 from pathlib import Path
 from typing import Optional
 
@@ -23,14 +21,13 @@ from msmodelslim.app.quant_service import BaseQuantService, DatasetLoaderInterfa
 from msmodelslim.utils.logging import logger_setter
 
 
-@logger_setter(prefix='msmodeslim.app.quant_service.proxy')
+@logger_setter(prefix='msmodelslim.app.quant_service.proxy')
 class QuantServiceProxy(BaseQuantService):
 
     def __init__(self, dataset_loader: DatasetLoaderInterface):
         super().__init__(dataset_loader)
         self.quant_service: Optional[BaseQuantService] = None
 
-    @abstractmethod
     def quantize(
             self,
             model: BaseModelAdapter,

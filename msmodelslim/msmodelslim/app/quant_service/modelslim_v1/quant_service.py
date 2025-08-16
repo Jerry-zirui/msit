@@ -106,20 +106,55 @@ class ModelslimV1QuantService(BaseQuantService):
 
         return self.quant_process(model, ModelslimV1QuantConfig.from_base(quant_config), save_path)
 
+    def _setup_pipeline(self, model: BaseModelAdapter, quant_config: ModelslimV1QuantConfig) -> None:
+        """当使用 layer_wise 流程时，在模型实际加载前强制设置为在 CPU 上加载。
+
+        这样可避免在 NPU 上一次性加载全模型带来的显存压力，后续由流程控制逐层搬运到执行设备。
+        """
+        if quant_config.spec.pipeline == "model_wise":
+            get_logger().info("Model-wise pipeline detected, using model-wise pipeline.")
+            return
+        
+        if quant_config.spec.pipeline == "auto" and not model.support_layer_wise_schedule():
+            get_logger().info("Model does not support layer-wise schedule, using model-wise pipeline.")
+            quant_config.spec.pipeline = "model_wise"
+            return
+        
+        quant_config.spec.pipeline = "layer_wise"
+        get_logger().info("Layer-wise pipeline detected, using layer-wise pipeline.")
+        
+    def _set_model_load_to_cpu_if_need_laye_wise_schedule(self, model: BaseModelAdapter) -> None:
+        try:
+            model.set_loading_options(device_map='cpu')
+            get_logger().info("Layer-wise pipeline detected: force model initial loading on CPU.")
+        except Exception as err:
+            # 忽略非关键失败，保持后续流程可继续
+            get_logger().warning(f"Failed to set model loading options to CPU for layer-wise pipeline: {err}")
+
     def quant_process(self, model: BaseModelAdapter, quant_config: ModelslimV1QuantConfig, save_path: Optional[Path]):
 
-        set_logger_level("info")
+        # 选择 pipeline
+        self._setup_pipeline(model, quant_config)
+
+        # 在 layer_wise 流程下，先将模型设置为在 CPU 加载，降低初始显存占用
+        if quant_config.spec.pipeline == "layer_wise":
+            self._set_model_load_to_cpu_if_need_laye_wise_schedule(model)
 
         get_logger().info(f"==========QUANTIZATION: Prepare Dataset==========")
         dataset = self.dataset_loader.get_dataset_by_name(quant_config.spec.dataset)
-        calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.device.value)
+        calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.model.device)
 
         for save_cfg in quant_config.spec.save:
             save_cfg.set_save_directory(save_path)
 
         final_process_cfg = quant_config.spec.process + quant_config.spec.save
 
-        process_model(model.model, final_process_cfg, calib_data)
+        process_model(model=model.model,
+                      process_cfgs=final_process_cfg,
+                      pipeline=quant_config.spec.pipeline,
+                      execution_device="npu:0",
+                      offload_device="meta",
+                      calib_data=calib_data)
 
         model.persisted(save_path)
 

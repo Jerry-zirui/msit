@@ -58,6 +58,9 @@ class AutoSessionProcessor(BaseProcessor):
     def __init__(self, model: nn.Module):
         super().__init__(model)
 
+    def __repr__(self):
+        return self.__class__.__name__
+
     @classmethod
     def from_config(cls, model: nn.Module, config: AutoProcessorConfig, adapter: object, *args, **kwargs):
         return QABCRegistry.create(
