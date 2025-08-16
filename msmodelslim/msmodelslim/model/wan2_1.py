@@ -112,7 +112,7 @@ class Wan2_1Adapter(MultimodalModelAdapter):
             f"Unsupport size {args.size} for task {args.task}," \
             f" supported sizes are: {', '.join(SUPPORTED_SIZES[args.task])} "
 
-    def _get_default_args(self) -> Dict[str, Any]:
+    def _get_default_model_args(self) -> Dict[str, Any]:
         """Get default parameter configuration, integrating hyvideo config parameters"""
         try:
             import wan
@@ -316,7 +316,7 @@ class Wan2_1Adapter(MultimodalModelAdapter):
         self._load_pipeline()
         self.setup_cache()
 
-    def _init_logging(rank):
+    def _init_logging(self, rank):
         # logging
         import logging
         if rank == 0:
@@ -328,7 +328,7 @@ class Wan2_1Adapter(MultimodalModelAdapter):
         else:
             logging.basicConfig(level=logging.ERROR)
 
-    def _load_pipeline(self, calib_config: EasyDict):
+    def _load_pipeline(self):
         # 动态导入外部依赖
         try:
             import wan
@@ -474,4 +474,22 @@ class Wan2_1Adapter(MultimodalModelAdapter):
         #             video_path = f"{save_path}/sample_{idx}.mp4"
         #             save_videos_grid(sample, video_path, fps=24)
         #             logger.info('Sample save to: %r', video_path)
+        pass
+
+    def _get_model_pedigree(self) -> str:
+        pass
+
+    def _load_model(self, device: DeviceType = DeviceType.NPU, trust_remote_code: bool = False):
+        pass
+
+    def _load_config(self):
+        pass
+
+    def _load_hook(self) -> None:
+        pass
+
+    def _persist_hook(self) -> None:
+        pass
+
+    def _load_tokenizer(self, trust_remote_code=False):
         pass

@@ -29,6 +29,8 @@ from msmodelslim.tools.logger import set_logger_level
 from .api import quant_model
 from .quant_config import ModelslimV1QuantConfig
 from .save.ascendv1 import AscendV1Config
+from msmodelslim.model.hunyuanvideo import HunyuanVideoAdapter
+from msmodelslim.model.wan2_1 import Wan2_1Adapter
 
 
 def get_padding_data(tokenizer, calib_list, device_type):
@@ -117,6 +119,8 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
 
         # 覆盖配置
         model.set_model_args(quant_config.spec.multimodal_config.override_config_path)
+        # 加载模型
+        model.load_pipeline()
 
         # TODO 这里执行数据获取（先读取，读不到就dump）
         calib_dataset_name = 'calib_data.pth'
@@ -131,10 +135,10 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
                     cfg_item.save_directory = str(save_path)
 
         # TODO 多模态每个模型都不同处理，考虑提到adapter去实现
-        if quant_config.metadata.verified_model_types == 'HunyuanVideo':
+        if isinstance(model, HunyuanVideoAdapter):
             with torch.autocast(device_type='cuda', dtype=torch.bfloat16, enabled=True):
-                quant_model(model.model, quant_config.spec, calib_data)
-        elif quant_config.metadata.verified_model_types == 'Wan2_1':
+                quant_model(model.transformer, quant_config.spec, calib_data)
+        elif isinstance(model, Wan2_1Adapter):
             from contextlib import contextmanager
             import torch.cuda.amp as amp
 
@@ -144,7 +148,7 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
 
             no_sync = getattr(model, 'no_sync', noop_no_sync)
             with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
-                quant_model(model.model, quant_config.spec, calib_data)
+                quant_model(model.transformer, quant_config.spec, calib_data)
         else:
             quant_model(model.model, quant_config.spec, calib_data)
 

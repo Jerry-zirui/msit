@@ -62,8 +62,8 @@ def main():
                                          help="Path to save quantized model")
     multimodal_quant_parser.add_argument('--device', type=DeviceType, default=DeviceType.NPU, choices=DeviceType,
                                          help="Target device type for quantization")
-    quant_parser.add_argument('--config_path', type=cmd_path,
-                              help="Explicit path to quantization config file")
+    multimodal_quant_parser.add_argument('--config_path', type=cmd_path,
+                                         help="Explicit path to quantization config file")
     multimodal_quant_parser.add_argument('--quant_type', type=QuantType, choices=QuantType,
                                          help="Type of quantization to apply")
     multimodal_quant_parser.add_argument('--trust_remote_code', type=cmd_bool, default=False,
