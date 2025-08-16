@@ -299,3 +299,26 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
                     video_path = f"{save_path}/sample_{idx}.mp4"
                     save_videos_grid(sample, video_path, fps=24)
                     logger.info('Sample save to: %r', video_path)
+
+    def apply_quantization(self, quant_model_func, quant_config, calib_data):
+        import torch
+        with torch.autocast(device_type='cuda', dtype=torch.bfloat16, enabled=True):
+            quant_model_func(self.transformer, quant_config.spec, calib_data)
+
+    def _get_model_pedigree(self) -> str:
+        pass
+
+    def _load_model(self, device: DeviceType = DeviceType.NPU, trust_remote_code: bool = False):
+        pass
+
+    def _load_config(self):
+        pass
+
+    def _load_hook(self) -> None:
+        pass
+
+    def _persist_hook(self) -> None:
+        pass
+
+    def _load_tokenizer(self, trust_remote_code=False):
+        pass

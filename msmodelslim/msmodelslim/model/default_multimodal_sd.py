@@ -48,6 +48,18 @@ class MultimodalModelAdapter(BaseModel):
         """获取校准数据，支持dump机制"""
         pass
 
+    @abstractmethod
+    def apply_quantization(self, quant_model_func, quant_config, calib_data):
+        """
+        应用模型量化的抽象方法，子类需实现具体逻辑
+
+        参数:
+            quant_model_func: 量化函数（即api中的quant_model函数）
+            quant_config: 量化配置对象
+            calib_data: 校准数据
+        """
+        pass
+
     def get_model_for_quantization(self) -> Any:
         """返回用于量化的模型部分"""
         return self._get_transformer()

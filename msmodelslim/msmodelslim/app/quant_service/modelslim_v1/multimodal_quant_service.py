@@ -138,22 +138,7 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
                     cfg_item.save_directory = str(save_path)
 
         # TODO 多模态每个模型都不同处理，考虑提到adapter去实现
-        if isinstance(model, HunyuanVideoAdapter):
-            with torch.autocast(device_type='cuda', dtype=torch.bfloat16, enabled=True):
-                quant_model(model.transformer, quant_config.spec, calib_data)
-        elif isinstance(model, Wan2_1Adapter):
-            from contextlib import contextmanager
-            import torch.cuda.amp as amp
-
-            @contextmanager
-            def noop_no_sync():
-                yield
-
-            no_sync = getattr(model, 'no_sync', noop_no_sync)
-            with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
-                quant_model(model.transformer, quant_config.spec, calib_data)
-        else:
-            quant_model(model.model, quant_config.spec, calib_data)
+        model.apply_quantization(quant_model, quant_config.spec, calib_data)
 
         model.persisted(save_path)
 

@@ -471,6 +471,18 @@ class Wan2_1Adapter(MultimodalModelAdapter):
                     normalize=True,
                     value_range=(-1, 1))
 
+    def apply_quantization(self, quant_model_func, quant_config, calib_data):
+        from contextlib import contextmanager
+        import torch.cuda.amp as amp
+
+        @contextmanager
+        def noop_no_sync():
+            yield
+
+        no_sync = getattr(self, 'no_sync', noop_no_sync)
+        with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
+            quant_model_func(self.transformer, quant_config.spec, calib_data)
+
     def _get_model_pedigree(self) -> str:
         pass
 

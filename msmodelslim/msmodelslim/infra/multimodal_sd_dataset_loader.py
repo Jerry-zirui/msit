@@ -34,6 +34,7 @@ class DumpDatasetLoader(DatasetLoaderInterface):
         if not isinstance(dataset_path, str):
             raise ValueError(f'dataset_path must be a str')
         if not os.path.exists(dataset_path):  # 检查校准数据是否已存在，不存在则dump
+            os.makedirs(os.path.dirname(dataset_path), exist_ok=True)
             model.dump_calib_data(dataset_path, capture_mode=capture_mode)
 
         # 从dump文件加载数据
