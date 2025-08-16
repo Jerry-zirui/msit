@@ -14,3 +14,12 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+from .group import GroupProcessor, GroupProcessorConfig
+from .load import LoadProcessor, LoadProcessorConfig
+
+__all__ = [
+    "GroupProcessor",
+    "GroupProcessorConfig", 
+    "LoadProcessor",
+    "LoadProcessorConfig"
+]

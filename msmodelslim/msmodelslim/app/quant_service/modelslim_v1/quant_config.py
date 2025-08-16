@@ -26,7 +26,7 @@ from .save.saver import AutoSaverConfigList
 
 
 class ModelslimV1ServiceConfig(BaseModel):
-    runner: Literal['auto', 'model', 'layer_wise'] = Field(default='auto')
+    pipeline: Literal['auto', 'model_wise', 'layer_wise'] = Field(default='model_wise')
     process: AutoProcessorConfigList = Field(default_factory=list)
     save: AutoSaverConfigList = Field(default_factory=lambda: [AscendV1Config()])
     dataset: Optional[str] = Field(default=None)

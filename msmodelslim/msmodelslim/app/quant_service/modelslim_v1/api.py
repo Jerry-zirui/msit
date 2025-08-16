@@ -14,29 +14,53 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Optional, List, Any
+from typing import Optional, List, Any, cast, Literal
 
 from torch import nn as nn
 
 from msmodelslim import logger
-from msmodelslim.core.base.runner import BaseRunner
-from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
-from msmodelslim.core.runner.legacy_runner import LegacyRunner
+from msmodelslim.core.runner.generated_runner import GeneratedRunner, GeneratedForwardFuncType, GeneratedVisitFuncType
+from msmodelslim.core.runner.layer_wise_forward import transformers_generated_forward_func, \
+    generated_decoder_layer_visit_func
+from msmodelslim.core.runner.model_wise_forward import model_wise_forward_func, model_wise_visit_func
 from msmodelslim.model.default import BaseModelAdapter
 from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
+from msmodelslim.quant.processor.memory.load import LoadProcessorConfig
 
 
 def process_model(
         model: nn.Module,
         process_cfgs: List[AutoProcessorConfig],
+        pipeline: Literal['auto', 'model_wise', 'layer_wise'] = "model_wise",
         calib_data: Optional[List[Any]] = None,
-        runner: Optional[BaseRunner] = None,
-        adapter: Optional[BaseModelAdapter] = None
+        adapter: Optional[BaseModelAdapter] = None,
+        execution_device: str = "cpu",
+        offload_device: str = "cpu",
 ) -> None:
     logger.info(f"[Session] Quant model with cfg: {process_cfgs}")
 
     model_adapter = adapter
-    runner = create_runner(model, model_adapter) if runner is None else runner
+
+    generated_forward_func: Optional[GeneratedForwardFuncType] = None
+    generated_visit_func: Optional[GeneratedVisitFuncType] = None
+
+    if pipeline == "model_wise":
+        generated_forward_func = cast(GeneratedForwardFuncType, model_wise_forward_func)
+        generated_visit_func = cast(GeneratedVisitFuncType, model_wise_visit_func)
+    elif pipeline == "layer_wise":
+        generated_forward_func = cast(GeneratedForwardFuncType, transformers_generated_forward_func)
+        generated_visit_func = cast(GeneratedVisitFuncType, generated_decoder_layer_visit_func)
+    elif pipeline == "auto":
+        generated_forward_func = None
+        generated_forward_func = None
+    else:
+        raise ValueError()
+
+    if pipeline == "layer_wise":
+        process_cfgs.insert(0, LoadProcessorConfig(device=execution_device))
+        process_cfgs.append(LoadProcessorConfig(device=offload_device))
+
+    runner = GeneratedRunner(model, generated_forward_func, generated_visit_func)
 
     processors = [AutoSessionProcessor.from_config(model, cfg, model_adapter) for cfg in process_cfgs]
 
@@ -47,16 +71,3 @@ def process_model(
         runner.add_processor(processor, stage_data)
 
     runner.run()
-
-
-def create_runner(model: nn.Module, model_adapter: BaseModelAdapter) -> BaseRunner:
-    try:
-        if model_adapter is not None:
-            model_adapter.get_decoder_layers()
-            return LayerWiseRunner(model)
-        return LegacyRunner(model)
-    except NotImplementedError:
-        logger.warning(f"[Session] Can't create layer wise runner, use legacy runner instead")
-        return LegacyRunner(model)
-    except Exception as e:
-        raise e

@@ -23,11 +23,11 @@ import torch.nn as nn
 
 from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.core.base.protocol import ProcessRequest, BatchProcessRequest
-from msmodelslim.core.runner.layer_wise_runner import (
+from msmodelslim.core.runner.layer_wise_forward import (
     LayerWiseRunner,
     LayerWiseProcessUnit,
-    _generated_decoder_layer_visit_func,
-    _transformers_generated_forward_func
+    generated_decoder_layer_visit_func,
+    transformers_generated_forward_func
 )
 
 
@@ -128,7 +128,7 @@ class TestLayerWiseRunner(unittest.TestCase):
         mock_get_world_size.return_value = 1
 
         # 获取生成器
-        generator = _generated_decoder_layer_visit_func(self.model)
+        generator = generated_decoder_layer_visit_func(self.model)
 
         # 获取第一个请求
         request = next(generator)
@@ -151,7 +151,7 @@ class TestLayerWiseRunner(unittest.TestCase):
         input_data = torch.randn(5, 10)
 
         # 获取生成器
-        generator = _transformers_generated_forward_func(self.model, input_data)
+        generator = transformers_generated_forward_func(self.model, input_data)
 
         # 获取第一个请求
         request = next(generator)

@@ -41,7 +41,8 @@ class TestW8A8AscendV1Quantization(TestW8A8Quantization):
         with torch.device(test_device):
             torch.set_default_dtype(test_dtype)
             model = self.create_model()
-            process_model(model, self.service_cfg.process + self.service_cfg.save, self.calib_data)
+            process_model(model, self.service_cfg.process + self.service_cfg.save, self.service_cfg.pipeline,
+                          self.calib_data)
 
         # 验证模型文件是否被保存
         assert os.path.exists(os.path.join(self.temp_dir, "quant_model_description.json"))

@@ -119,7 +119,12 @@ class ModelslimV1QuantService(BaseQuantService):
 
         final_process_cfg = quant_config.spec.process + quant_config.spec.save
 
-        process_model(model.model, final_process_cfg, calib_data)
+        process_model(model=model.model,
+                      process_cfgs=final_process_cfg,
+                      pipeline=quant_config.spec.pipeline,
+                      execution_device="npu:0",
+                      offload_device="meta",
+                      calib_data=calib_data)
 
         model.persisted(save_path)
 

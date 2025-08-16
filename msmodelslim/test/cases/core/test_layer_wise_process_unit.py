@@ -22,7 +22,7 @@ import torch.nn as nn
 
 from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.core.base.protocol import ProcessRequest
-from msmodelslim.core.runner.layer_wise_runner import LayerWiseProcessUnit
+from msmodelslim.core.runner.layer_wise_forward import LayerWiseProcessUnit
 
 
 class DummyDecoderLayer(nn.Module):
