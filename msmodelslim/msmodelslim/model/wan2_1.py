@@ -403,7 +403,7 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
         stream = torch.npu.Stream()
         args = self.model_args
         rank = int(os.getenv("RANK", 0))
-        save_video_path = os.path.path.abspath(os.path.dirname(dataset_path))
+        save_video_path = os.path.abspath(os.path.dirname(dataset_path))
 
         # Start sampling
         for idx in tqdm(range(len(self.model_args.prompt)), desc='Dump calib data by float model inference'):
