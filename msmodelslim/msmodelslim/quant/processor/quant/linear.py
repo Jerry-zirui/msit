@@ -25,7 +25,7 @@ from msmodelslim.utils.logging import get_logger, logger_setter
 
 
 class LinearProcessorConfig(AutoProcessorConfig):
-    type: str = "linear"
+    type: str = "linear_quant"
     qconfig: LinearQConfig
     include: List[str] = []
     exclude: List[str] = []
