@@ -12,7 +12,7 @@ from msmodelslim.app.base.const import DeviceType
 from msmodelslim.tools.logger import logger
 from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
 from msmodelslim.model.factory import ModelFactory
-from msmodelslim.infra.multimodal_sd_dataset_loader import get_rank
+from msmodelslim.infra.multimodal_sd_dataset_loader import DumperManager
 from typing import Optional, Dict, Any
 import argparse
 import random
@@ -45,7 +45,7 @@ EXAMPLE_PROMPT = {
 
 
 @ModelFactory.register("Wan2_1")
-class Wan2_1Adapter(MultimodalModelAdapter):
+class Wan2Point1Adapter(MultimodalModelAdapter):
     def __init__(self,
                  model_type: str,
                  ori_path: Path,
@@ -60,6 +60,9 @@ class Wan2_1Adapter(MultimodalModelAdapter):
 
     def _set_model_args(self, override_config_path: Optional[str] = None):
         self.replace_model_args_with_yaml(override_config_path)
+
+        # 验证参数配置
+        self._validate_args(self.model_args)
 
     def add_attentioncache_args(self, parser: argparse.ArgumentParser):
         group = parser.add_argument_group(title="Attention Cache args")
@@ -270,10 +273,9 @@ class Wan2_1Adapter(MultimodalModelAdapter):
             args = parser.parse_args([])
             self.model_args = args
 
-            # 这里获取不到over_path 需要考虑换地方实现
-            self.set_model_args("")
-
-            self._validate_args(self.model_args)
+            # # 这里获取不到over_path 需要考虑换地方实现，到加载再读取
+            # self.set_model_args("")
+            # self._validate_args(self.model_args)
 
         except Exception as e:
             raise RuntimeError(
@@ -380,39 +382,28 @@ class Wan2_1Adapter(MultimodalModelAdapter):
 
     def _get_calib_data(self, calib_config: dict):
         pass
-        # # 实现dump机制
-        # if not hasattr(self, '_calib_data') or self._calib_data is None:
-        #     self._calib_data = self._dump_calib_data(calib_config)
-        # return self._calib_data
 
     def dump_calib_data(self, dataset_path: str, capture_mode: str):
         self._dump_calib_data(dataset_path, capture_mode)
 
     def _dump_calib_data(self, dataset_path: str, capture_mode: str):
         """执行dump过程获取校准数据"""
-        # from example.multimodal_sd.utils import DumperManager
-        from msmodelslim.infra.multimodal_sd_dataset_loader import DumperManager
-        from ascend_utils.common.security import get_valid_write_path
-        dataset_path = get_valid_write_path(dataset_path)
-
         # 配置dump参数
         dumper_manager = DumperManager(self.transformer, capture_mode=capture_mode)
 
         # 执行推理获取激活值
-        self._run_calib_inference()
+        self._run_calib_inference(dataset_path)
 
         # 返回dump的数据
         dumper_manager.save(dataset_path)
 
-        pass
-
-    def _run_calib_inference(self):
+    def _run_calib_inference(self, dataset_path: str = None):
         """运行校准推理"""
-        args = self.model_args
-        stream = torch.npu.Stream()
         from wan.configs import SIZE_CONFIGS
+        stream = torch.npu.Stream()
+        args = self.model_args
         rank = int(os.getenv("RANK", 0))
-        save_path = args.save_path
+        save_video_path = os.path.path.abspath(os.path.dirname(dataset_path))
 
         # Start sampling
         for idx in tqdm(range(len(self.model_args.prompt)), desc='Dump calib data by float model inference'):
@@ -439,8 +430,7 @@ class Wan2_1Adapter(MultimodalModelAdapter):
             logging.info(f"Generating video used time {end - begin: .4f}s")
 
             # Save samples
-            self.save_video(args, rank=rank, save_path=save_path, video=video)
-        pass
+            self.save_video(args, rank=rank, save_path=save_video_path, video=video)
 
     def save_video(self, args, rank, save_path, video):
         from wan.utils.utils import cache_video, cache_image
@@ -448,10 +438,22 @@ class Wan2_1Adapter(MultimodalModelAdapter):
         if rank == 0:
             if args.save_file is None:
                 formatted_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-                formatted_prompt = args.prompt.replace(" ", "_").replace("/",
-                                                                         "_")[:50]
+                formatted_prompt = args.prompt.replace(" ", "_").replace("/", "_")[:50]
                 suffix = '.png' if "t2i" in args.task else '.mp4'
-                args.save_file = f"{args.task}_{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_{args.cfg_size}_{args.ulysses_size}_{args.ring_size}_{args.tp_size}_{formatted_prompt}_{formatted_time}" + suffix
+                args.save_file = (
+                    f"{args.task}_"
+                    f"{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_"
+                    f"{args.cfg_size}_"
+                    f"{args.ulysses_size}_"
+                    f"{args.ring_size}_"
+                    f"{args.tp_size}_"
+                    f"{formatted_prompt}_"
+                    f"{formatted_time}"
+                    f"{suffix}"
+                )
+            # 拼接文件夹
+            if save_path:
+                args.save_file = os.path.join(save_path, args.save_file)
 
             if "t2i" in args.task:
                 logging.info(f"Saving generated image to {args.save_file}")

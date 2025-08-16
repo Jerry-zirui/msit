@@ -4,4 +4,4 @@ __all__ = ['ModelFactory']
 from .factory import ModelFactory
 from .qwen import Qwen25ModelAdapter, Qwen3ModelAdapter, QwqModelAdapter
 from .hunyuanvideo import HunyuanVideoAdapter
-from .wan2_1 import Wan2_1Adapter
+from .wan2_1 import Wan2Point1Adapter

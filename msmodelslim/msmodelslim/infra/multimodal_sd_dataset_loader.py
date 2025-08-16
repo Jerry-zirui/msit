@@ -12,6 +12,7 @@ from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
 from msmodelslim.tools.logger import logger
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.manager import TimestepManager
 from ascend_utils.common.security import get_valid_read_path
+from ascend_utils.common.security import get_valid_write_path
 from ascend_utils.common.security.pytorch import safe_torch_load
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 
@@ -35,6 +36,7 @@ class DumpDatasetLoader(DatasetLoaderInterface):
             raise ValueError(f'dataset_path must be a str')
         if not os.path.exists(dataset_path):  # 检查校准数据是否已存在，不存在则dump
             os.makedirs(os.path.dirname(dataset_path), exist_ok=True)
+            dataset_path = get_valid_write_path(dataset_path)
             model.dump_calib_data(dataset_path, capture_mode=capture_mode)
 
         # 从dump文件加载数据

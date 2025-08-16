@@ -29,8 +29,6 @@ from msmodelslim.tools.logger import set_logger_level
 from .api import quant_model
 from .quant_config import ModelslimV1QuantConfig
 from .save.ascendv1 import AscendV1Config
-from msmodelslim.model.hunyuanvideo import HunyuanVideoAdapter
-from msmodelslim.model.wan2_1 import Wan2_1Adapter
 
 
 def get_padding_data(tokenizer, calib_list, device_type):
@@ -138,7 +136,7 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
                     cfg_item.save_directory = str(save_path)
 
         # TODO 多模态每个模型都不同处理，考虑提到adapter去实现
-        model.apply_quantization(quant_model, quant_config.spec, calib_data)
+        model.apply_quantization(quant_model, quant_config, calib_data)
 
         model.persisted(save_path)
 
