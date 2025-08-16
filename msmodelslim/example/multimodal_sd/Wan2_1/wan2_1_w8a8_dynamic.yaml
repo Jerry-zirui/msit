@@ -30,8 +30,6 @@ spec:
               method: "minmax"      # default is minmax
           include:
             - "*"
-          exclude:
-            - "*"
 
     - name: "save"
       configs:

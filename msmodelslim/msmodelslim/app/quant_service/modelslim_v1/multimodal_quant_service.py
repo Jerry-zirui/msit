@@ -125,7 +125,10 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
         # TODO 这里执行数据获取（先读取，读不到就dump）
         calib_dataset_name = 'calib_data.pth'
         dataset_path = os.path.join(quant_config.spec.multimodal_config.dump_data_dir, calib_dataset_name)
-        calib_data = self.dataset_loader.get_dataset_by_path(dataset_path)
+        calib_data = self.dataset_loader.get_dataset_by_path(
+            dataset_path,
+            model=model,
+            capture_mode=quant_config.spec.multimodal_config.capture_mode)
 
         calib_data = to_device(calib_data, model.device.value)
 

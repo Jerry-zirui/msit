@@ -415,10 +415,17 @@ class Wan2_1Adapter(MultimodalModelAdapter):
         save_path = args.save_path
 
         # Start sampling
-        for idx in tqdm(range(len(self.model_args.prompts)), desc='Dump calib data by float model inference'):
+        for idx in tqdm(range(len(self.model_args.prompt)), desc='Dump calib data by float model inference'):
+            args.save_file = f'video_{idx}.mp4'
+
+            # set seed
+            torch.manual_seed(args.base_seed)
+            torch.npu.manual_seed(args.base_seed)
+            torch.npu.manual_seed_all(args.base_seed)
+
             begin = time.time()
             video = self.wan_t2v.generate(
-                args.prompt,
+                self.model_args.prompt[idx],
                 size=SIZE_CONFIGS[args.size],
                 frame_num=args.frame_num,
                 shift=args.sample_shift,
@@ -438,30 +445,31 @@ class Wan2_1Adapter(MultimodalModelAdapter):
     def save_video(self, args, rank, save_path, video):
         from wan.utils.utils import cache_video, cache_image
 
-        if args.save_file is None:
-            formatted_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-            formatted_prompt = args.prompt.replace(" ", "_").replace("/",
-                                                                     "_")[:50]
-            suffix = '.png' if "t2i" in args.task else '.mp4'
-            args.save_file = f"{args.task}_{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_{args.cfg_size}_{args.ulysses_size}_{args.ring_size}_{args.tp_size}_{formatted_prompt}_{formatted_time}" + suffix
+        if rank == 0:
+            if args.save_file is None:
+                formatted_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+                formatted_prompt = args.prompt.replace(" ", "_").replace("/",
+                                                                         "_")[:50]
+                suffix = '.png' if "t2i" in args.task else '.mp4'
+                args.save_file = f"{args.task}_{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_{args.cfg_size}_{args.ulysses_size}_{args.ring_size}_{args.tp_size}_{formatted_prompt}_{formatted_time}" + suffix
 
-        if "t2i" in args.task:
-            logging.info(f"Saving generated image to {args.save_file}")
-            cache_image(
-                tensor=video.squeeze(1)[None],
-                save_file=args.save_file,
-                nrow=1,
-                normalize=True,
-                value_range=(-1, 1))
-        else:
-            logging.info(f"Saving generated video to {args.save_file}")
-            cache_video(
-                tensor=video[None],
-                save_file=args.save_file,
-                fps=args.frame_num // 5,
-                nrow=1,
-                normalize=True,
-                value_range=(-1, 1))
+            if "t2i" in args.task:
+                logging.info(f"Saving generated image to {args.save_file}")
+                cache_image(
+                    tensor=video.squeeze(1)[None],
+                    save_file=args.save_file,
+                    nrow=1,
+                    normalize=True,
+                    value_range=(-1, 1))
+            else:
+                logging.info(f"Saving generated video to {args.save_file}")
+                cache_video(
+                    tensor=video[None],
+                    save_file=args.save_file,
+                    fps=args.frame_num // 5,
+                    nrow=1,
+                    normalize=True,
+                    value_range=(-1, 1))
 
     def _get_model_pedigree(self) -> str:
         pass
