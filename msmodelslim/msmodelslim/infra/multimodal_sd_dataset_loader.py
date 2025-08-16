@@ -1,4 +1,5 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+import os
 from pathlib import Path
 from typing import Any, List, Dict, Callable
 import functools
@@ -12,24 +13,27 @@ from ascend_utils.common.security import get_valid_read_path
 from ascend_utils.common.security.pytorch import safe_torch_load
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 
-
 MAX_RECURSION_DEPTH = 20
 MAX_READ_FILE_SIZE_32G = 34359738368  # 32G, 32 * 1024 * 1024 * 1024
 
 
 class DumpDatasetLoader(DatasetLoaderInterface):
-    # def __init__(self, dump_data_dir: Path):
-    #     self.dump_data_dir = dump_data_dir
+    # def __init__(self):
+    #     self.model = None
+    #     self.
 
     def get_dataset_by_name(self, dataset_id: str) -> Any:
         pass
 
-    def get_dataset_by_path(self, dataset_path: str) -> Any:
+    def get_dataset_by_path(self, dataset_path: str, model, capture_mode) -> Any:
         """
         有就读，没有就dump
         """
         if not isinstance(dataset_path, str):
             raise ValueError(f'dataset_path must be a str')
+        if not os.path.exists(dataset_path):  # 检查校准数据是否已存在，不存在则dump
+            model.dump_calib_data(dataset_path, capture_mode=capture_mode)
+
         # 从dump文件加载数据
         get_valid_read_path(dataset_path, "pth", MAX_READ_FILE_SIZE_32G)
         return safe_torch_load(dataset_path, map_location='cpu')
@@ -187,6 +191,7 @@ def to_device(data, device, depth=0):
         return data.to(device)
     else:
         return data
+
 
 def get_rank():
     """

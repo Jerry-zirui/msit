@@ -1,5 +1,9 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+import logging
 import os
+import time
+from datetime import datetime
+
 from easydict import EasyDict
 from pathlib import Path
 from dataclasses import dataclass
@@ -375,106 +379,89 @@ class Wan2_1Adapter(MultimodalModelAdapter):
         return self.transformer
 
     def _get_calib_data(self, calib_config: dict):
-        # 实现dump机制
-        if not hasattr(self, '_calib_data') or self._calib_data is None:
-            self._calib_data = self._dump_calib_data(calib_config)
-        return self._calib_data
+        pass
+        # # 实现dump机制
+        # if not hasattr(self, '_calib_data') or self._calib_data is None:
+        #     self._calib_data = self._dump_calib_data(calib_config)
+        # return self._calib_data
 
-    def _dump_calib_data(self, calib_config: dict):
+    def dump_calib_data(self, dataset_path: str, capture_mode: str):
+        self._dump_calib_data(dataset_path, capture_mode)
+
+    def _dump_calib_data(self, dataset_path: str, capture_mode: str):
         """执行dump过程获取校准数据"""
-        # # from example.multimodal_sd.utils import DumperManager
-        # from msmodelslim.infra.multimodal_sd_dataset_loader import DumperManager
-        # 
-        # dump_data_dir = calib_config.get('dump_data_dir', './dump_data')
-        # 
-        # # 配置dump参数
-        # capture_mode = calib_config.get('capture_mode', 'timestep')
-        # dumper_manager = DumperManager(
-        #     self.transformer, capture_mode=capture_mode)
-        # 
-        # # 执行推理获取激活值
-        # self._run_calib_inference(calib_config)
-        # 
-        # # 返回dump的数据
-        # dump_data_path = os.path.join(dump_data_dir, f'calib_data_rank_{get_rank()}.pth')
-        # dumper_manager.save(dump_data_path)
+        # from example.multimodal_sd.utils import DumperManager
+        from msmodelslim.infra.multimodal_sd_dataset_loader import DumperManager
+        from ascend_utils.common.security import get_valid_write_path
+        dataset_path = get_valid_write_path(dataset_path)
+
+        # 配置dump参数
+        dumper_manager = DumperManager(self.transformer, capture_mode=capture_mode)
+
+        # 执行推理获取激活值
+        self._run_calib_inference()
+
+        # 返回dump的数据
+        dumper_manager.save(dataset_path)
 
         pass
 
-    def _run_calib_inference(self, calib_config: dict):
-        # """运行校准推理"""
-        # # 根据配置运行推理，这里需要根据具体模型调整
-        # prompts = calib_config.get('prompt', ['A cat walks on the grass, realistic style.'])
-        # infer_steps = calib_config.get('steps', 50)
-        # video_size = calib_config.get('video_size', [720, 1280])
-        # video_length = calib_config.get('video_length', 129)
-        # seed = calib_config.get('seed', 42)
-        # neg_prompt = calib_config.get('neg_prompt', '')
-        # cfg_scale = calib_config.get('cfg_scale', 7.5)
-        # num_videos = calib_config.get('num_videos', 1)
-        # flow_shift = calib_config.get('flow_shift', 0)
-        # batch_size = calib_config.get('batch_size', 1)
-        # embedded_cfg_scale = calib_config.get('embedded_cfg_scale', 7.5)
-        # save_path = calib_config.get('save_path', './result')
-        # 
-        # # # 设置并行参数 这里没必要
-        # # if self.cache_config:
-        # #     self.pipeline.args.ulysses_degree = self.cache_config.ulysses_degree
-        # #     self.pipeline.args.ring_degree = self.cache_config.ring_degree
-        # #     self.pipeline.args.vae_parallel = self.cache_config.vae_parallel
-        # 
-        # # for prompt in prompts:
-        # #     self.pipeline(
-        # #         prompt=prompt,
-        # #         num_inference_steps=steps,
-        # #         # 其他必要参数
-        # #     )
-        # 
-        # # Start sampling
-        # for idx in tqdm(range(len(prompts)), desc='Dump calib data by float model inference'):
-        #     if idx == 0:
-        #         # warm
-        #         outputs = self.sampler.predict(
-        #             prompt=prompts[0],
-        #             height=video_size[0],
-        #             width=video_size[1],
-        #             video_length=video_length,
-        #             seed=seed,
-        #             negative_prompt=neg_prompt,
-        #             infer_steps=2,
-        #             guidance_scale=cfg_scale,
-        #             num_videos_per_prompt=num_videos,
-        #             flow_shift=flow_shift,
-        #             batch_size=batch_size,
-        #             embedded_guidance_scale=embedded_cfg_scale
-        #         )
-        # 
-        #     outputs = self.sampler.predict(
-        #         prompt=prompts[idx],
-        #         height=video_size[0],
-        #         width=video_size[1],
-        #         video_length=video_length,
-        #         seed=seed,
-        #         negative_prompt=neg_prompt,
-        #         infer_steps=infer_steps,
-        #         guidance_scale=cfg_scale,
-        #         num_videos_per_prompt=num_videos,
-        #         flow_shift=flow_shift,
-        #         batch_size=batch_size,
-        #         embedded_guidance_scale=embedded_cfg_scale
-        #     )
-        #     samples = outputs['samples']
-        # 
-        #     # Save samples
-        #     if 'LOCAL_RANK' not in os.environ or int(os.environ['LOCAL_RANK']) == 0:
-        #         from hyvideo.utils.file_utils import save_videos_grid
-        # 
-        #         for i, sample in enumerate(samples):
-        #             sample = samples[i].unsqueeze(0)
-        #             video_path = f"{save_path}/sample_{idx}.mp4"
-        #             save_videos_grid(sample, video_path, fps=24)
-        #             logger.info('Sample save to: %r', video_path)
+    def _run_calib_inference(self):
+        """运行校准推理"""
+        args = self.model_args
+        stream = torch.npu.Stream()
+        from wan.configs import SIZE_CONFIGS
+        rank = int(os.getenv("RANK", 0))
+        save_path = args.save_path
+
+        # Start sampling
+        for idx in tqdm(range(len(self.model_args.prompts)), desc='Dump calib data by float model inference'):
+            begin = time.time()
+            video = self.wan_t2v.generate(
+                args.prompt,
+                size=SIZE_CONFIGS[args.size],
+                frame_num=args.frame_num,
+                shift=args.sample_shift,
+                sample_solver=args.sample_solver,
+                sampling_steps=args.sample_steps,
+                guide_scale=args.sample_guide_scale,
+                seed=args.base_seed,
+                offload_model=args.offload_model)
+            stream.synchronize()
+            end = time.time()
+            logging.info(f"Generating video used time {end - begin: .4f}s")
+
+            # Save samples
+            self.save_video(args, rank=rank, save_path=save_path, video=video)
         pass
+
+    def save_video(self, args, rank, save_path, video):
+        from wan.utils.utils import cache_video, cache_image
+
+        if args.save_file is None:
+            formatted_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+            formatted_prompt = args.prompt.replace(" ", "_").replace("/",
+                                                                     "_")[:50]
+            suffix = '.png' if "t2i" in args.task else '.mp4'
+            args.save_file = f"{args.task}_{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_{args.cfg_size}_{args.ulysses_size}_{args.ring_size}_{args.tp_size}_{formatted_prompt}_{formatted_time}" + suffix
+
+        if "t2i" in args.task:
+            logging.info(f"Saving generated image to {args.save_file}")
+            cache_image(
+                tensor=video.squeeze(1)[None],
+                save_file=args.save_file,
+                nrow=1,
+                normalize=True,
+                value_range=(-1, 1))
+        else:
+            logging.info(f"Saving generated video to {args.save_file}")
+            cache_video(
+                tensor=video[None],
+                save_file=args.save_file,
+                fps=args.frame_num // 5,
+                nrow=1,
+                normalize=True,
+                value_range=(-1, 1))
 
     def _get_model_pedigree(self) -> str:
         pass
