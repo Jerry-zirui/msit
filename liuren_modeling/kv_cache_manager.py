@@ -39,7 +39,7 @@ class KVCacheManager:
         """
         Allocate num_new_tokens slots for request.
         Returns **the list of newly acquired block_ids in this call** (excluding previously occupied blocks).
-        Returns None if space is insufficient.
+        Raise if space is insufficient
         """
         if num_new_tokens <= 0:
             return []
@@ -49,6 +49,15 @@ class KVCacheManager:
         new_blocks: List[int] = []
 
         remaining = num_new_tokens
+
+        # 0. determine if the space left is enough
+        slots_left = len(self.free_block_ids) * self.block_size
+        if blocks:
+            last_bid = blocks[-1]
+            last_blk = self.blocks[last_bid]
+            slots_left += last_blk.free_slots
+        if num_new_tokens > slots_left:
+            raise ValueError("allocate_slots failed: not enough free blocks")
 
         # 1. First fill the remaining tokens into the last used block's remaining slots
         if blocks:
@@ -61,8 +70,7 @@ class KVCacheManager:
         # 2. Need more slots, apply for new blocks
         need_new_blocks = (remaining + self.block_size - 1) // self.block_size
         if need_new_blocks > len(self.free_block_ids):
-            logger.warning("allocate_slots failed: not enough free blocks")
-            return None
+            raise ValueError("allocate_slots failed: not enough free blocks")
 
         for _ in range(need_new_blocks):
             bid = self.free_block_ids.pop()

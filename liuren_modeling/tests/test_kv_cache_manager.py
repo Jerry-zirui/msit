@@ -47,10 +47,13 @@ class TestKVCacheManager(unittest.TestCase):
         need = 10 * self.BLOCK_SIZE
         self.mgr.allocate_slots(request_id=999, num_new_tokens=need)
         self.assertEqual(self.mgr.stats()["free_blocks"], 0)
+        old_state = self.mgr.stats()
 
         # Applying for 1 more slot should fail
-        res = self.mgr.allocate_slots(request_id=998, num_new_tokens=1)
-        self.assertIsNone(res)
+        with self.assertRaises(ValueError):
+            res = self.mgr.allocate_slots(request_id=998, num_new_tokens=1)
+        new_state = self.mgr.stats()
+        self.assertEqual(old_state, new_state)
 
     # ---------- Freeing ----------
     def test_free(self):
@@ -90,6 +93,18 @@ class TestKVCacheManager(unittest.TestCase):
         # Overall statistics
         self.assertEqual(self.mgr.stats()["used_blocks"], 3)   # 0,1,2
         self.assertEqual(self.mgr.stats()["free_blocks"], 7)
+
+    def test_same_request_fist_success_second_failed(self):
+        # First time: request_id=1 applies for 64 slots
+        new1 = self.mgr.allocate_slots(request_id=1, num_new_tokens=64)
+        self.assertEqual(new1, [9])
+        self.assertEqual(self.mgr.used_slots_in_request(1), 64)
+
+        # Second time: request_id=1 applies for 200000 slots
+        with self.assertRaises(ValueError):
+            new2 = self.mgr.allocate_slots(request_id=1, num_new_tokens=200000)
+        self.assertEqual(self.mgr.used_slots_in_request(1), 64)
+
 
 if __name__ == "__main__":
     unittest.main()
