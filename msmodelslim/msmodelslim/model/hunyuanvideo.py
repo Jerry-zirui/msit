@@ -8,7 +8,6 @@ from msmodelslim.app.base.const import DeviceType
 from msmodelslim.utils.logging import logger
 from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
 from msmodelslim.model.factory import ModelFactory
-from msmodelslim.infra.multimodal_sd_dataset_loader import get_rank
 from typing import Optional, Dict, Any
 import argparse
 
@@ -229,7 +228,7 @@ class HunyuanVideoAdapter(MultimodalModelAdapter):
         self._run_calib_inference(calib_config)
 
         # 返回dump的数据
-        dump_data_path = os.path.join(dump_data_dir, f'calib_data_rank_{get_rank()}.pth')
+        dump_data_path = os.path.join(dump_data_dir, 'calib_data.pth')
         dumper_manager.save(dump_data_path)
 
     def _run_calib_inference(self, calib_config: dict):
