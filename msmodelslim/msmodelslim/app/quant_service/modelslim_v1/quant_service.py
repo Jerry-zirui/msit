@@ -110,9 +110,12 @@ class ModelslimV1QuantService(BaseQuantService):
 
         set_logger_level("info")
 
+        self._set_model_load_to_cpu_if_need_laye_wise_schedule()
+        self._load_model()
+
         get_logger().info(f"==========QUANTIZATION: Prepare Dataset==========")
         dataset = self.dataset_loader.get_dataset_by_name(quant_config.spec.dataset)
-        calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.device.value)
+        calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.model.device)
 
         for save_cfg in quant_config.spec.save:
             save_cfg.set_save_directory(save_path)
