@@ -17,7 +17,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from msmodelslim.app.quant_service.modelslim_v1 import quant_model
+from msmodelslim.app.quant_service.modelslim_v1 import process_model
 from msmodelslim.quant.ir import W8A8DynamicFakeQuantLinear
 from .base import SessionTestCaseBase, is_npu_available
 
@@ -65,7 +65,7 @@ class TestW8A8DynamicQuantization(SessionTestCaseBase):
                     linear_names.add(name)
 
             # 执行量化
-            quant_model(model, self.session_cfg, self.calib_data)
+            process_model(model, self.service_cfg.process, self.service_cfg.pipeline, self.calib_data)
 
             # 检查伪量化成功部署
             for name in linear_names:

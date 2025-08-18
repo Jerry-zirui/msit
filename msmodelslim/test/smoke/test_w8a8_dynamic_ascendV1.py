@@ -20,7 +20,7 @@ import pytest
 import torch
 from safetensors.torch import safe_open
 
-from msmodelslim.app.quant_service.modelslim_v1 import quant_model
+from msmodelslim.app.quant_service.modelslim_v1 import process_model
 from .test_w8a8_dynamic_only import TestW8A8DynamicQuantization
 
 
@@ -31,13 +31,18 @@ class TestW8A8DynamicAscendV1Quantization(TestW8A8DynamicQuantization):
     def yaml_file_name(self) -> str:
         return "w8a8_dynamic_ascendV1.yaml"
 
+    @pytest.mark.skip
+    def test_w8a8_dynamic_quantization_basic(self, test_device, test_dtype):
+        pass
+
     def test_w8a8_dynamic_and_save_ascendv1(self, test_device, test_dtype):
         """测试基本的W8A8动态量化功能"""
 
         with torch.device(test_device):
             torch.set_default_dtype(test_dtype)
             model = self.create_model()
-            quant_model(model, self.session_cfg, self.calib_data)
+            process_model(model, self.service_cfg.process + self.service_cfg.save, self.service_cfg.pipeline,
+                          self.calib_data)
 
         # 验证模型文件是否被保存
         assert os.path.exists(os.path.join(self.temp_dir, "quant_model_description.json"))

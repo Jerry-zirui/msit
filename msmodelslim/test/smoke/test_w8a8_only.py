@@ -17,8 +17,11 @@ import pytest
 import torch
 import torch.nn as nn
 
-from msmodelslim.app.quant_service.modelslim_v1 import quant_model
+from msmodelslim import set_logger_level
+from msmodelslim.app.quant_service.modelslim_v1 import process_model
 from msmodelslim.quant.ir import W8A8StaticFakeQuantLinear
+from msmodelslim.utils.logging import get_logger
+from resources.fake_llama.fake_llama import get_fake_llama_model_and_tokenizer
 from .base import SessionTestCaseBase, is_npu_available
 
 
@@ -61,13 +64,15 @@ class TestW8A8Quantization(SessionTestCaseBase):
             torch.set_default_dtype(test_dtype)
             model = self.create_model()
 
+            get_logger().info(f"model device: {next(model.parameters()).device}")
+
             linear_names = set()
             for name, module in model.named_modules():
                 if isinstance(module, nn.Linear):
                     linear_names.add(name)
 
             # 执行量化
-            quant_model(model, self.session_cfg, self.calib_data)
+            process_model(model, self.service_cfg.process, self.service_cfg.pipeline, self.calib_data)
 
             # 检查伪量化成功部署
             for name in linear_names:
@@ -79,3 +84,36 @@ class TestW8A8Quantization(SessionTestCaseBase):
 
         # 验证输出形状是否正确
         assert output.shape == (self.batch_size, self.hidden_size)
+
+    def test_w8a8_quantization_layer_wise_fake_llama(self, test_device, test_dtype):
+        """测试基本的W8A8量化功能"""
+        # 记录原始模型的权重
+
+        with torch.device("cpu"):
+
+            set_logger_level("debug")
+
+            torch.set_default_dtype(test_dtype)
+            model, tokenizer = get_fake_llama_model_and_tokenizer()
+
+            test_prompt = tokenizer("hello world", return_tensors="pt", padding=True, truncation=True)
+
+            get_logger().info(f"model device: {next(model.model.layers[0].parameters()).device}")
+
+            calib_data = [[test_prompt["input_ids"], test_prompt.data["attention_mask"]]]
+
+            linear_names = set()
+            for name, module in model.named_modules():
+                if "lm_head" not in name and isinstance(module, nn.Linear):
+                    linear_names.add(name)
+
+            # 执行量化
+            process_model(model=model,
+                          process_cfgs=self.service_cfg.process,
+                          pipeline="layer_wise",
+                          execution_device=test_device,
+                          offload_device='meta', calib_data=calib_data)
+
+            # 检查伪量化成功部署
+            for name in linear_names:
+                assert isinstance(model.get_submodule(name), W8A8StaticFakeQuantLinear)

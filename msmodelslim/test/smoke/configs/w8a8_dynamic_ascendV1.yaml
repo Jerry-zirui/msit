@@ -10,15 +10,12 @@ default_w8a8_dynamic: &default_w8a8_dynamic
     symmetric: True       # default is True
     method: "minmax"      # default is minmax
 
-session_cfg:
-  processor_groups:
-    - name: "quant"
-      configs:
-        - type: "linear"
-          qconfig: *default_w8a8_dynamic
-          include:
-            - "*"
-
-    - name: "save"
-      configs:
-        - type: "ascendV1_saver"
+service_cfg:
+  process:
+    - type: "linear_quant"
+      qconfig: *default_w8a8_dynamic
+      include:
+        - "*"
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 0

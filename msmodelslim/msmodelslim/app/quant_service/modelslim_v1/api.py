@@ -1,5 +1,4 @@
 #  -*- coding: utf-8 -*-
-#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,74 +13,60 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Optional, List, Any
+from typing import Optional, List, Any, cast, Literal
 
-from torch import nn as nn, distributed as dist
+from torch import nn as nn
 
 from msmodelslim import logger
-from msmodelslim.core.base.runner import BaseRunner
-from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
-from msmodelslim.core.runner.legacy_runner import LegacyRunner
-from msmodelslim.quant.processor.base import AutoSessionProcessor
-from .config import SessionCfg
-from .model.base import BaseModelAdapter
-from .model.registry import create_model_adapter
-from .utils.merge import ProcessorMerger
+from msmodelslim.core.runner.generated_runner import GeneratedRunner, GeneratedForwardFuncType, GeneratedVisitFuncType
+from msmodelslim.core.runner.layer_wise_forward import transformers_generated_forward_func, \
+    generated_decoder_layer_visit_func
+from msmodelslim.core.runner.model_wise_forward import model_wise_forward_func, model_wise_visit_func
+from msmodelslim.model.default import BaseModelAdapter
+from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
+from msmodelslim.quant.processor.memory.load import LoadProcessorConfig
 
 
-def quant_model(
+def process_model(
         model: nn.Module,
-        session_cfg: SessionCfg,
+        process_cfgs: List[AutoProcessorConfig],
+        pipeline: Literal['auto', 'model_wise', 'layer_wise'] = "model_wise",
         calib_data: Optional[List[Any]] = None,
-        runner: Optional[BaseRunner] = None,
-        adapter: Optional[BaseModelAdapter] = None
+        adapter: Optional[BaseModelAdapter] = None,
+        execution_device: str = "cpu",
+        offload_device: str = "cpu",
 ) -> None:
-    logger.info(f"[Session] Quant model with cfg: {session_cfg}")
+    logger.info(f"[Session] Quant model with cfg: {process_cfgs}")
 
-    model_adapter = create_model_adapter(model) if adapter is None else adapter
-    runner = create_runner(model, model_adapter) if runner is None else runner
+    model_adapter = adapter
 
-    all_processors: List[AutoSessionProcessor] = []
+    generated_forward_func: Optional[GeneratedForwardFuncType] = None
+    generated_visit_func: Optional[GeneratedVisitFuncType] = None
 
-    for group in session_cfg.processor_groups:
-        logger.info(f"[Session] Create processors in group: {group.name}")
-        processors = [
-            AutoSessionProcessor.from_config(model, processor_cfg, model_adapter)
-            for processor_cfg in group.configs
-        ]
-        all_processors.extend(processors)
-        group_merger = ProcessorMerger(model, processors)
+    if pipeline == "model_wise":
+        generated_forward_func = cast(GeneratedForwardFuncType, model_wise_forward_func)
+        generated_visit_func = cast(GeneratedVisitFuncType, model_wise_visit_func)
+    elif pipeline == "layer_wise":
+        generated_forward_func = cast(GeneratedForwardFuncType, transformers_generated_forward_func)
+        generated_visit_func = cast(GeneratedVisitFuncType, generated_decoder_layer_visit_func)
+    elif pipeline == "auto":
+        generated_forward_func = None
+        generated_forward_func = None
+    else:
+        raise ValueError()
 
-        no_data_free_processors = [
-            processor.__class__.__name__
-            for processor in processors
-            if not processor.is_data_free()
-        ]
+    if pipeline == "layer_wise":
+        process_cfgs.insert(0, LoadProcessorConfig(device=execution_device))
+        process_cfgs.append(LoadProcessorConfig(device=offload_device))
 
-        if not group_merger.is_data_free() and calib_data is None:
-            raise ValueError(f"[Session] Calib data is needed because {no_data_free_processors} is not data-free")
+    runner = GeneratedRunner(model, generated_forward_func, generated_visit_func)
 
-        stage_data = None if group_merger.is_data_free() else calib_data
-        runner.add_processor(group_merger, stage_data)
+    processors = [AutoSessionProcessor.from_config(model, cfg, model_adapter) for cfg in process_cfgs]
 
-    is_distributed = dist.is_initialized()
-    support_map = {processor.__class__.__name__: processor.support_distributed() for processor in all_processors}
-    support_distributed = all(processor.support_distributed() for processor in all_processors)
-    if is_distributed and not support_distributed:
-        raise ValueError(
-            f"[Session] Distributed is enabled but some processor does not support distributed: {support_map}")
+    for processor in processors:
+        if not processor.is_data_free() and calib_data is None:
+            raise ValueError(f"[Session] Calib data is needed because {processor} is not data-free")
+        stage_data = None if processor.is_data_free() else calib_data
+        runner.add_processor(processor, stage_data)
 
     runner.run()
-
-
-def create_runner(model: nn.Module, model_adapter: BaseModelAdapter) -> BaseRunner:
-    try:
-        if model_adapter is not None:
-            model_adapter.get_decoder_layers()
-            return LayerWiseRunner(model)
-        return LegacyRunner(model)
-    except NotImplementedError:
-        logger.warning(f"[Session] Can't create layer wise runner, use legacy runner instead")
-        return LegacyRunner(model)
-    except Exception as e:
-        raise e

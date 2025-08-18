@@ -13,9 +13,12 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
+from typing import Any, List
 from typing import Type
 
+from pydantic.functional_validators import BeforeValidator
 from torch import nn
+from typing_extensions import Annotated
 
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.core.base.processor import BaseProcessor
@@ -26,6 +29,26 @@ class AutoProcessorConfig(BaseAutoConfig):
     type: str
 
 
+def validate_auto_processor_config_list(v: Any) -> List['AutoProcessorConfig']:
+    if isinstance(v, list):
+        validated_configs = []
+        for item in v:
+            if isinstance(item, dict):
+                validated_configs.append(AutoProcessorConfig.model_validate(item))
+            elif isinstance(item, AutoProcessorConfig):
+                validated_configs.append(item)
+            else:
+                raise ValueError(f"Invalid config item type: {type(item)}")
+        return validated_configs
+    raise ValueError("Expected a list of AutoProcessorConfig or dict")
+
+
+AutoProcessorConfigList = Annotated[
+    List[AutoProcessorConfig],
+    BeforeValidator(validate_auto_processor_config_list)
+]
+
+
 @QABCRegistry.register_abc(dispatch_key=Type[AutoProcessorConfig])
 class AutoSessionProcessor(BaseProcessor):
     """
@@ -34,6 +57,9 @@ class AutoSessionProcessor(BaseProcessor):
 
     def __init__(self, model: nn.Module):
         super().__init__(model)
+
+    def __repr__(self):
+        return self.__class__.__name__
 
     @classmethod
     def from_config(cls, model: nn.Module, config: AutoProcessorConfig, adapter: object, *args, **kwargs):

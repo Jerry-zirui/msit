@@ -1,5 +1,4 @@
 #  -*- coding: utf-8 -*-
-#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,12 +14,13 @@
 #  limitations under the License.
 
 __all__ = [
-    "quant_model",
+    "process_model",
     "ModelslimV1QuantService",
+    "AscendV1Saver",
     "MultiModalModelslimV1QuantService",
 ]
 
-from .api import quant_model
+from .api import process_model
 from .quant_service import ModelslimV1QuantService
-from .multimodal_quant_service import MultiModalModelslimV1QuantService
 from .save.ascendv1 import AscendV1Saver
+from .multimodal_quant_service import MultiModalModelslimV1QuantService

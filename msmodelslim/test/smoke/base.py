@@ -23,7 +23,7 @@ import pytest
 import torch
 import yaml
 
-from msmodelslim.app.quant_service.modelslim_v1.config import SessionCfg
+from msmodelslim.app.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
 from msmodelslim.app.quant_service.modelslim_v1.save import AscendV1Config
 
 
@@ -39,7 +39,8 @@ class SessionTestCaseBase:
 
         # 创建W8A8量化配置
         self.yaml_cfg_file = os.path.join(os.path.dirname(__file__), "configs", self.yaml_file_name())
-        self.session_cfg = SessionCfg.model_validate(yaml.safe_load(open(self.yaml_cfg_file, "r"))['session_cfg'])
+        self.service_cfg = ModelslimV1ServiceConfig.model_validate(
+            yaml.safe_load(open(self.yaml_cfg_file, "r"))['service_cfg'])
 
         yield
 
@@ -49,15 +50,14 @@ class SessionTestCaseBase:
     @pytest.fixture(autouse=True)
     def setup_ascendv1(self, setup_session_test):
         """设置AscendV1配置"""
-        for processor_group in self.session_cfg.processor_groups:
-            for config in processor_group.configs:
-                if isinstance(config, AscendV1Config):
-                    config.save_directory = self.temp_dir
-                    config.part_file_size = 0
+        for save_cfg in self.service_cfg.save:
+            save_cfg.set_save_directory(self.temp_dir)
+            if isinstance(save_cfg, AscendV1Config):
+                save_cfg.part_file_size = 0
 
     @abstractmethod
     def yaml_file_name(self) -> str:
-        raise NotImplementedError(f"You should provide a yaml name to init session")
+        raise NotImplementedError(f"You should provide a yaml name to init test session")
 
 
 @lru_cache(maxsize=1)

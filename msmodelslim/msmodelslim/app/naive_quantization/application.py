@@ -4,25 +4,25 @@ from pathlib import Path
 from typing import Callable, Optional, Type
 
 from msmodelslim.app.base import QuantType
-from msmodelslim.tools import logger as msmodelslim_logger
+from msmodelslim.utils.exception import SchemaValidateError
+from msmodelslim.utils.exception_decorator import exception_catcher
+from msmodelslim.utils.logging import logger_setter, get_logger
 from .practice_interface import PracticeManagerInterface
-from ..base import BaseQuantConfig, BaseModel, DeviceType
-from ..quant_service import BaseQuantService, DatasetLoaderInterface, load_quant_service_cls
+from ..base import BaseQuantConfig, BaseModelAdapter, DeviceType
+from ..quant_service import BaseQuantService
 
 DEFAULT_PEDIGREE = 'default'
 DEFAULT_CONFIG_ID = 'default'
 
 
+@logger_setter('msmodelslim.app.naive_quantization')
 class NaiveQuantizationApplication:
-    logger = msmodelslim_logger.get_logger()
-
     def __init__(self,
-                 dataset_loader: DatasetLoaderInterface,
                  practice_manager: PracticeManagerInterface,
-                 model_factory: Callable[[str], Type[BaseModel]]):
-        self.dataset_loader: DatasetLoaderInterface = dataset_loader
-        self.practice_manager: PracticeManagerInterface = practice_manager
-        self.quant_service: Optional[BaseQuantService] = None
+                 quant_service: BaseQuantService,
+                 model_factory: Callable[[str], Type[BaseModelAdapter]]):
+        self.practice_manager = practice_manager
+        self.quant_service = quant_service
         self.model_factory = model_factory
 
     @staticmethod
@@ -61,7 +61,7 @@ class NaiveQuantizationApplication:
             config = self.practice_manager.get_config_by_path(config_path)
             if config is None:
                 raise ValueError(f"Configuration not found at {config_path}")
-            self.logger.info(f"Naive Quant apply config_path: {config_path}")
+            get_logger().info(f"Naive Quant apply config_path: {config_path}")
             return config
 
         # Handle quant_type matching
@@ -84,11 +84,12 @@ class NaiveQuantizationApplication:
             if not self.check_label(config.metadata.label, w_bit, a_bit, use_kv_cache, is_sparse):
                 continue
 
-            self.logger.info(f"Naive Quant apply config_id: {config.metadata.config_id}")
+            get_logger().info(f"Naive Quant apply config_id: {config.metadata.config_id}")
             return config
 
         return self.get_default_practice(prompt=f"No matching configuration found for model_type={model_type}.")
 
+    @exception_catcher
     def quant(self,
               model_type: str,
               model_path: Path,
@@ -109,32 +110,32 @@ class NaiveQuantizationApplication:
             trust_remote_code: bool, whether to trust the remote code
         """
         if not isinstance(model_type, str):
-            raise ValueError(f"model_type must be a string, but got {type(model_type)}")
+            raise SchemaValidateError(f"model_type must be a string, but got {type(model_type)}")
         if not isinstance(model_path, Path):
-            raise ValueError(f"model_path must be a Path, but got {type(model_path)}")
+            raise SchemaValidateError(f"model_path must be a Path, but got {type(model_path)}")
         if not isinstance(save_path, Path):
-            raise ValueError(f"save_path must be a Path, but got {type(save_path)}")
+            raise SchemaValidateError(f"save_path must be a Path, but got {type(save_path)}")
         if not isinstance(device, DeviceType):
-            raise ValueError(f"device must be a DeviceType")
+            raise SchemaValidateError(f"device must be a DeviceType")
         if not ((quant_type is None) ^ (config_path is None)):
-            raise ValueError(f"quant_type and config_path only one can be provided")
+            raise SchemaValidateError(f"quant_type and config_path only one can be provided")
         if quant_type is not None and not isinstance(quant_type, QuantType):
-            raise ValueError(f"quant_type must be a QuantType")
+            raise SchemaValidateError(f"quant_type must be a QuantType")
         if config_path is not None and not isinstance(config_path, Path):
-            raise ValueError(f"config_path must be a Path, but got {type(config_path)}")
+            raise SchemaValidateError(f"config_path must be a Path, but got {type(config_path)}")
         if not isinstance(trust_remote_code, bool):
-            raise ValueError(f"trust_remote_code must be a bool")
+            raise SchemaValidateError(f"trust_remote_code must be a bool")
 
-        self.logger.info(f'quantization with following parameters:')
-        self.logger.info(f"model_type: {model_type}")
-        self.logger.info(f"model_path: {model_path}")
-        self.logger.info(f"save_path: {save_path}")
-        self.logger.info(f"device: {device}")
+        get_logger().info(f'quantization with following parameters:')
+        get_logger().info(f"model_type: {model_type}")
+        get_logger().info(f"model_path: {model_path}")
+        get_logger().info(f"save_path: {save_path}")
+        get_logger().info(f"device: {device}")
         if quant_type is not None:
-            self.logger.info(f"quant_type: {quant_type}")
+            get_logger().info(f"quant_type: {quant_type}")
         if config_path is not None:
-            self.logger.info(f"config_path: {config_path}")
-        self.logger.info(f"trust_remote_code: {trust_remote_code}")
+            get_logger().info(f"config_path: {config_path}")
+        get_logger().info(f"trust_remote_code: {trust_remote_code}")
 
         self._quant(model_type, model_path, save_path, device, quant_type, config_path, trust_remote_code)
 
@@ -148,25 +149,23 @@ class NaiveQuantizationApplication:
             config_path: Optional[Path] = None,
             trust_remote_code: bool = False
     ):
-        self.logger.info(f"===========LOAD MODEL===========")
+        get_logger().info(f"===========LOAD MODEL===========")
         model = self.model_factory(model_type)(
             model_type=model_type,
             ori_path=model_path,
             device=device,
             trust_remote_code=trust_remote_code)
-        self.logger.info(f"Load model {model_type} from {model_path} to {device} success.")
+        get_logger().info(f"Load model {model_type} from {model_path} to {device} success.")
 
-
-        self.logger.info(f"===========GET BEST PRACTICE===========")
+        get_logger().info(f"===========GET BEST PRACTICE===========")
         quant_config = self.get_best_practice(
             model_type=model.type,
             model_pedigree=model.pedigree,
             quant_type=quant_type,
             config_path=config_path
         )
-        self.quant_service = load_quant_service_cls(quant_config.apiversion)(self.dataset_loader)
-        self.logger.info(f"Get best practice {quant_config.metadata.config_id} success.")
+        get_logger().info(f"Get best practice {quant_config.metadata.config_id} success.")
 
-        self.logger.info(f"===========QUANTIZE MODEL===========")
+        get_logger().info(f"===========QUANTIZE MODEL===========")
         self.quant_service.quantize(model=model, quant_config=quant_config, save_path=save_path)
-        self.logger.info(f"===========SUCCESS===========")
+        get_logger().info(f"===========SUCCESS===========")

@@ -14,16 +14,27 @@
 #  limitations under the License.
 
 from dataclasses import dataclass
+from typing import Optional
 
-from typing_extensions import Self
+from pydantic import BaseModel, Field
+from typing_extensions import Self, Literal
 
 from msmodelslim.app.base.quant_config import BaseQuantConfig
-from .config import SessionCfg
+from msmodelslim.quant.processor.base import AutoProcessorConfigList
+from .save import AscendV1Config
+from .save.saver import AutoSaverConfigList
+
+
+class ModelslimV1ServiceConfig(BaseModel):
+    pipeline: Literal['auto', 'model_wise', 'layer_wise'] = Field(default='layer_wise')
+    process: AutoProcessorConfigList = Field(default_factory=list)
+    save: AutoSaverConfigList = Field(default_factory=lambda: [AscendV1Config()])
+    dataset: str = Field(default='mix_calib.jsonl')
 
 
 @dataclass
 class ModelslimV1QuantConfig(BaseQuantConfig):
-    spec: SessionCfg  # quantization config specification
+    spec: ModelslimV1ServiceConfig  # quantization config specification
 
     @classmethod
     def from_base(cls, quant_config: BaseQuantConfig) -> Self:
@@ -34,8 +45,8 @@ class ModelslimV1QuantConfig(BaseQuantConfig):
         )
 
 
-def load_specific_config(yaml_spec: object) -> SessionCfg:
+def load_specific_config(yaml_spec: object) -> ModelslimV1ServiceConfig:
     """Load specific configuration from YAML spec"""
     if not isinstance(yaml_spec, dict):
         raise ValueError("task spec must be dict")
-    return SessionCfg.model_validate(yaml_spec)
+    return ModelslimV1ServiceConfig.model_validate(yaml_spec)

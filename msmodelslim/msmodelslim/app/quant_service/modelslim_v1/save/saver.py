@@ -1,5 +1,4 @@
 #  -*- coding: utf-8 -*-
-#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,15 +15,47 @@
 
 from abc import abstractmethod
 from collections.abc import Callable
-from typing import Optional, Dict, Type, Any, Set
+from typing import Optional, Dict, Type, Any, Set, List
 
 import torch.distributed as dist
+from pydantic.functional_validators import BeforeValidator
 from torch import nn
+from typing_extensions import Annotated
 
 import msmodelslim.quant.ir as qir
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
 from msmodelslim.utils.dist import DistHelper
+
+
+class AutoSaverBaseConfig(AutoProcessorConfig):
+    type: str = "auto_save"
+
+    @abstractmethod
+    def set_save_directory(self, save_directory):
+        pass
+
+
+def validate_auto_saver_processor_config_list(v: Any) -> List['AutoProcessorConfig']:
+    if isinstance(v, list):
+        validated_configs = []
+        for item in v:
+            if isinstance(item, dict):
+                validated_configs.append(AutoSaverBaseConfig.model_validate(item))
+            elif isinstance(item, AutoSaverBaseConfig):
+                validated_configs.append(item)
+            else:
+                raise ValueError(f"Invalid config item type: {type(item)}")
+        if not isinstance(validated_configs[-1], AutoSaverBaseConfig):
+            raise TypeError("The save config you provide is not a saver config")
+        return validated_configs
+    raise ValueError("Expected a list of AutoSaverBaseConfig or dict")
+
+
+AutoSaverConfigList = Annotated[
+    List[AutoSaverBaseConfig],
+    BeforeValidator(validate_auto_saver_processor_config_list)
+]
 
 
 class AutoSaverProcessor(AutoSessionProcessor):

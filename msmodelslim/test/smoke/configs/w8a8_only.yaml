@@ -10,11 +10,9 @@ default_w8a8: &default_w8a8
     symmetric: True       # default is True
     method: "minmax"      # default is minmax
 
-session_cfg:
-  processor_groups:
-    - name: "quant"
-      configs:
-        - type: "linear"
-          qconfig: *default_w8a8
-          include:
-            - "*"
+service_cfg:
+  process:
+    - type: "linear_quant"
+      qconfig: *default_w8a8
+      include:
+        - "*"

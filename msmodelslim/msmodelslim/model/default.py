@@ -6,13 +6,21 @@ import torch
 from transformers import PreTrainedTokenizerBase, PreTrainedModel, PretrainedConfig
 
 from msmodelslim.app.base.const import DeviceType
-from msmodelslim.app.base.model import BaseModel
-from msmodelslim.utils.safe_utils import SafeGenerator
+from msmodelslim.app.base.model import BaseModelAdapter
+from msmodelslim.utils.exception import InvalidModelError, SchemaValidateError
+from msmodelslim.utils.exception_decorator import exception_handler
+from msmodelslim.utils.logging import logger_setter
+from msmodelslim.utils.security.model import SafeGenerator
 from .factory import ModelFactory
 
 
 @ModelFactory.register("default")
-class DefaultModel(BaseModel):
+@logger_setter()
+class DefaultModelAdapter(BaseModelAdapter):
+    @exception_handler('Using default model',
+                       err_cls=Exception,
+                       ms_err_cls=InvalidModelError,
+                       action='Please check the model type')
     def __init__(self,
                  model_type: str,
                  ori_path: Path,
@@ -23,7 +31,8 @@ class DefaultModel(BaseModel):
     def _get_model_pedigree(self) -> str:
         model_type = re.match(r'^[a-zA-Z]+', self.type)
         if model_type is None:
-            raise ValueError(f"Invalid model_name: {self.type}.")
+            raise SchemaValidateError(f"Invalid model_name: {self.type}.",
+                                      action='Please check the model name')
         return model_type.group().lower()
 
     def _load_config(self) -> PretrainedConfig:

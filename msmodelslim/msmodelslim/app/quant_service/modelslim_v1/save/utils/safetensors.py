@@ -1,5 +1,4 @@
 #  -*- coding: utf-8 -*-
-#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,7 +19,7 @@ from typing import Dict
 import torch
 from safetensors.torch import save_file
 
-from ascend_utils.common.security import get_valid_write_path, check_type, SafeWriteUmask, get_write_directory, \
+from msmodelslim.utils.security import get_valid_write_path, SafeWriteUmask, get_write_directory, \
     json_safe_dump
 
 ONE_GB_FILE_BYTES = 1073741824  # 1G, 1 * 1024 * 1024 * 1024
@@ -43,7 +42,6 @@ class SafetensorsWriter:
         self.safetensors_weight = {}
 
     def write(self, key: str, value: torch.Tensor):
-        check_type(value, torch.Tensor)
         self.safetensors_weight[key] = value.cpu().contiguous()
 
     def close(self):
@@ -120,7 +118,6 @@ class BufferedSafetensorsWriter(SafetensorsWriter):
         self.logger.debug(f"End save {full_save_file_name}")
 
     def write(self, key: str, value: torch.Tensor) -> None:
-        check_type(value, torch.Tensor)
         if value.device.type == 'meta':
             self.logger.warning(f"Skip meta tensor {key}")
             return

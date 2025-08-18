@@ -22,4 +22,5 @@ class AscendChecker(NodeChecker):
         self.error_handler.type = "ascend"
 
     def _get_rules(self):
-        return self.rule_manager.get_rules('default').get('ascend')
+        self.rule_manager.scene = "default"
+        return self.rule_manager.get_rules().get('ascend')

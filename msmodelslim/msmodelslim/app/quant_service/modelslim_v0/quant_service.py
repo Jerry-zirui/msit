@@ -6,15 +6,15 @@ from typing import Optional
 import torch
 import torch.nn.functional as F
 
-from ascend_utils.common.security import safe_copy_file
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
-from msmodelslim.tools import logger as msmodelslim_logger
-from msmodelslim.tools.logger import set_logger_level
+from msmodelslim.utils.exception import SchemaValidateError
+from msmodelslim.utils.logging import logger_setter, get_logger
+from msmodelslim.utils.security import safe_copy_file
 from .quant_config import ModelslimV0QuantConfig
 from ..base import BaseQuantService
 from ..dataset_interface import DatasetLoaderInterface
-from ...base import DeviceType, BaseModel, BaseQuantConfig
+from ...base import DeviceType, BaseModelAdapter, BaseQuantConfig
 
 
 def get_padding_data(tokenizer, calib_list, device_type):
@@ -78,32 +78,34 @@ def copy_files(input_path, output_path):
         os.chmod(dest_file, int("600", 8))
 
 
+@logger_setter('msmodelslim.app.quant_service.modelslim_v0')
 class ModelslimV0QuantService(BaseQuantService):
     backend_name: str = "modelsim_v0"
-    logger = msmodelslim_logger.get_logger()
 
     def __init__(self, dataset_loader: DatasetLoaderInterface):
         super().__init__(dataset_loader)
 
-    def quantize(self, model: BaseModel, quant_config: BaseQuantConfig, save_path: Optional[Path] = None):
-        if not isinstance(model, BaseModel):
-            raise ValueError("model must be a BaseModelAdapter")
+    def quantize(self, model: BaseModelAdapter, quant_config: BaseQuantConfig, save_path: Optional[Path] = None):
+        if not isinstance(model, BaseModelAdapter):
+            raise SchemaValidateError("model must be a BaseModelAdapter",
+                                      action='Please make sure the model is a BaseModelAdapter')
         if not isinstance(quant_config, BaseQuantConfig):
-            raise ValueError("task must be a BaseTask")
+            raise SchemaValidateError("task must be a BaseTask",
+                                      action='Please make sure the task is a BaseTask')
         if save_path is not None and not isinstance(save_path, Path):
-            raise ValueError("save_path must be a Path or None")
+            raise SchemaValidateError("save_path must be a Path or None",
+                                      action='Please make sure the save_path is a Path or None')
 
         return self.quant_process(model, ModelslimV0QuantConfig.from_base(quant_config), save_path)
 
-    def quant_process(self, model: BaseModel, quant_config: ModelslimV0QuantConfig, save_path: Optional[Path]):
+    def quant_process(self, model: BaseModelAdapter, quant_config: ModelslimV0QuantConfig, save_path: Optional[Path]):
         # init
-        set_logger_level("info")
         if model.device == DeviceType.NPU:
             # 如果使用npu进行量化需开启二进制编译，避免在线编译算子
             torch.npu.set_compile_mode(jit_compile=False)
 
         # handle dataset
-        self.logger.info(f"==========QUANTIZATION: Prepare Dataset==========")
+        get_logger().info(f"==========QUANTIZATION: Prepare Dataset==========")
         anti_dataset = quant_config.spec.anti_dataset
         calib_dataset = quant_config.spec.calib_dataset
         batch_size = quant_config.spec.batch_size
@@ -111,23 +113,23 @@ class ModelslimV0QuantService(BaseQuantService):
         calib_data = None
 
         if calib_dataset is not None:
-            self.logger.info(f"prepare calib_data from {calib_dataset}")
+            get_logger().info(f"prepare calib_data from {calib_dataset}")
             dataset = self.dataset_loader.get_dataset_by_name(calib_dataset)
             calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.device.value)
-            self.logger.info(f"prepare calib_data success")
+            get_logger().info(f"prepare calib_data success")
 
         anti_data = calib_data
 
         if anti_dataset is not None:
-            self.logger.info(f"prepare anti_data from {anti_dataset}")
+            get_logger().info(f"prepare anti_data from {anti_dataset}")
             dataset = self.dataset_loader.get_dataset_by_name(anti_dataset)
             anti_data = get_batch_tokenized_data(model.tokenizer, dataset, batch_size, device=model.device.value)
-            self.logger.info(f"prepare anti_data success")
+            get_logger().info(f"prepare anti_data success")
 
         # anti outlier
         if quant_config.spec.anti_cfg is not None:
-            self.logger.info(f"==========QUANTIZATION: ANTI OUTLIER==========")
-            self.logger.debug(f"anti outlier config: {quant_config.spec.anti_cfg}")
+            get_logger().info(f"==========QUANTIZATION: ANTI OUTLIER==========")
+            get_logger().debug(f"anti outlier config: {quant_config.spec.anti_cfg}")
             anti_cfg = AntiOutlierConfig(dev_type=model.device.value, **quant_config.spec.anti_cfg)
             anti_outlier = AntiOutlier(
                 model=model.model,
@@ -135,16 +137,17 @@ class ModelslimV0QuantService(BaseQuantService):
                 cfg=anti_cfg,
                 **quant_config.spec.anti_params)
             anti_outlier.process()
-            self.logger.info(f"anti outlier success")
+            get_logger().info(f"anti outlier success")
 
         # quantization
-        self.logger.info(f"==========QUANTIZATION: CALIBRATION==========")
-        self.logger.debug(f"calibration config: {quant_config.spec.calib_cfg}")
-        calib_cfg = QuantConfig(dev_type=model.device.value, **quant_config.spec.calib_cfg)
+        get_logger().info(f"==========QUANTIZATION: CALIBRATION==========")
+        get_logger().debug(f"calibration config: {quant_config.spec.calib_cfg}")
 
-        use_fa_quant = bool(quant_config.spec.calib_cfg.get('use_fa_quant', False))
+        use_fa_quant = bool(quant_config.spec.calib_cfg.pop('use_fa_quant', False))
+        fa_amp = quant_config.spec.calib_cfg.pop('fa_amp', 0)
+        calib_cfg = QuantConfig(dev_type=model.device.value, **quant_config.spec.calib_cfg)
         if use_fa_quant:
-            calib_cfg = calib_cfg.fa_quant(fa_amp=quant_config.spec.calib_cfg.get('fa_amp', 0))
+            calib_cfg = calib_cfg.fa_quant(fa_amp=fa_amp)
 
         calibrator = Calibrator(
             model=model.model,
@@ -152,16 +155,16 @@ class ModelslimV0QuantService(BaseQuantService):
             calib_data=calib_data,
             **quant_config.spec.calib_params)
         calibrator.run()
-        self.logger.info(f"calibration success")
+        get_logger().info(f"calibration success")
 
         # persist stage
         if not save_path:
-            self.logger.warning(f"save_path is not provided, skip persist")
-            self.logger.info(f"==========QUANTIZATION: END==========")
+            get_logger().warning(f"save_path is not provided, skip persist")
+            get_logger().info(f"==========QUANTIZATION: END==========")
             return
 
         # persist
-        self.logger.info(f"==========QUANTIZATION: PERSIST==========")
+        get_logger().info(f"==========QUANTIZATION: PERSIST==========")
         calibrator.save(
             output_path=str(save_path),
             json_name='quant_model_description.json',
@@ -173,4 +176,4 @@ class ModelslimV0QuantService(BaseQuantService):
         # copy .json and .py files
         copy_files(str(model.ori), str(model.path))
 
-        self.logger.info(f"==========QUANTIZATION: END==========")
+        get_logger().info(f"==========QUANTIZATION: END==========")

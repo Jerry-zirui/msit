@@ -1,5 +1,4 @@
 #  -*- coding: utf-8 -*-
-#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -26,9 +25,9 @@ import msmodelslim.quant.ir as qir
 from msmodelslim import logger
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
+from msmodelslim.quant.processor.base import AutoSessionProcessor
 from msmodelslim.utils.dist import DistHelper
-from .saver import AutoSaverProcessor
+from .saver import AutoSaverProcessor, AutoSaverBaseConfig
 from .utils.json import JsonWriter
 from .utils.safetensors import SafetensorsWriter, BufferedSafetensorsWriter
 
@@ -37,12 +36,12 @@ class ValidJsonExt:
     JSON_APPEND = "json_append"
 
 
-class AscendV1Config(AutoProcessorConfig):
+class AscendV1Config(AutoSaverBaseConfig):
     """
     ascendV1 量化模型保存器配置。该配置用于配置ascendV1量化模型保存器。
     
     该配置包含以下字段：
-        - type: 量化模型保存器类型，固定为"ascendV1_saver"
+        - type: 量化模型保存器类型，固定为"ascendv1_saver"
         - version: 量化模型保存器版本，固定为"v1.0.0"
         - save_directory: 量化模型保存目录，默认为"."
         - part_file_size: 量化模型权重文件大小，默认为4，单位为GB，若part_file_size为0，则不进行分文件保存
@@ -75,7 +74,10 @@ class AscendV1Config(AutoProcessorConfig):
 
     """
 
-    type: str = "ascendV1_saver"
+    def set_save_directory(self, save_directory: str):
+        self.save_directory = str(save_directory)
+
+    type: str = "ascendv1_saver"
     version: str = "v1.0.0"
     save_directory: str = "."
     part_file_size: int = 4
