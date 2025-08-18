@@ -4,10 +4,10 @@ from pathlib import Path
 from typing import Any, Dict
 
 from msmodelslim.app.base.const import DeviceType
-from msmodelslim.app.base.model import BaseModel
+from msmodelslim.app.base.model import BaseModelAdapter
 
 
-class MultimodalModelAdapter(BaseModel):
+class MultimodalModelAdapter(BaseModelAdapter):
     """多模态模型适配器基类"""
 
     def __init__(self,

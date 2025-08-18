@@ -5,7 +5,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from tqdm import tqdm
 from msmodelslim.app.base.const import DeviceType
-from msmodelslim.tools.logger import logger
+from msmodelslim.utils.logging import logger
 from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
 from msmodelslim.model.factory import ModelFactory
 from msmodelslim.infra.multimodal_sd_dataset_loader import get_rank
@@ -38,6 +38,12 @@ class CacheConfig:
 
 @ModelFactory.register("HunyuanVideo")
 class HunyuanVideoAdapter(MultimodalModelAdapter):
+    def _set_model_args(self, **kwargs) -> None:
+        pass
+
+    def _get_default_model_args(self, **kwargs) -> None:
+        pass
+
     def __init__(self,
                  model_type: str,
                  ori_path: Path,
