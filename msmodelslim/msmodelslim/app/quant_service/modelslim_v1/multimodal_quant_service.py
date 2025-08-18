@@ -12,6 +12,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 import os
 from pathlib import Path
 from typing import Optional
@@ -22,13 +23,12 @@ import torch.nn.functional as F
 from ascend_utils.common.security import safe_copy_file
 from msmodelslim.infra.dataset_loader import FileDatasetLoader
 from msmodelslim.infra.multimodal_sd_dataset_loader import DumpDatasetLoader, get_rank, to_device
-from msmodelslim.app.quant_service.base import BaseModel, BaseQuantConfig, BaseQuantService
+from msmodelslim.app.quant_service.base import BaseModelAdapter, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
-from msmodelslim.tools import logger as msmodelslim_logger
-from msmodelslim.tools.logger import set_logger_level
-from .api import quant_model
+from msmodelslim.utils.logging import get_logger
+from msmodelslim.utils.logging import set_logger_level
+from .api import process_model
 from .quant_config import ModelslimV1QuantConfig
-from .save.ascendv1 import AscendV1Config
 
 
 def get_padding_data(tokenizer, calib_list, device_type):
@@ -93,14 +93,13 @@ def copy_files(input_path, output_path):
 
 
 class MultiModalModelslimV1QuantService(BaseQuantService):
-    backend_name: str = "multimodal_modelslim_v1"
-    logger = msmodelslim_logger.get_logger()
+    backend_name: str = "modelslim_v1"
 
     def __init__(self, dataset_loader: DatasetLoaderInterface):
         super().__init__(dataset_loader)
 
-    def quantize(self, model: BaseModel, quant_config: BaseQuantConfig, save_path: Optional[Path] = None):
-        if not isinstance(model, BaseModel):
+    def quantize(self, model: BaseModelAdapter, quant_config: BaseQuantConfig, save_path: Optional[Path] = None):
+        if not isinstance(model, BaseModelAdapter):
             raise ValueError("model must be a BaseModelAdapter")
         if not isinstance(quant_config, BaseQuantConfig):
             raise ValueError("task must be a BaseTask")
@@ -109,16 +108,21 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
 
         return self.quant_process(model, ModelslimV1QuantConfig.from_base(quant_config), save_path)
 
-    def quant_process(self, model: BaseModel, quant_config: ModelslimV1QuantConfig, save_path: Optional[Path]):
+    def quant_process(self, model: BaseModelAdapter, quant_config: ModelslimV1QuantConfig, save_path: Optional[Path]):
 
         set_logger_level("info")
 
-        self.logger.info(f"==========QUANTIZATION: Prepare Dataset==========")
+        self._set_model_load_to_cpu_if_need_laye_wise_schedule()
+        self._load_model()
 
         # 覆盖配置
         model.set_model_args(quant_config.spec.multimodal_config.override_config_path)
         # 加载模型
         model.load_pipeline()
+
+        get_logger().info(f"==========QUANTIZATION: Prepare Dataset==========")
+        # dataset = self.dataset_loader.get_dataset_by_name(quant_config.spec.dataset)
+        # calib_data = get_tokenized_data(model.tokenizer, dataset, device=model.model.device)
 
         # TODO 这里执行数据获取（先读取，读不到就dump）
         calib_dataset_name = 'calib_data.pth'
@@ -130,17 +134,17 @@ class MultiModalModelslimV1QuantService(BaseQuantService):
 
         calib_data = to_device(calib_data, model.device.value)
 
-        for cfg_group in quant_config.spec.processor_groups:
-            for cfg_item in cfg_group.configs:
-                if isinstance(cfg_item, AscendV1Config):
-                    cfg_item.save_directory = str(save_path)
+        for save_cfg in quant_config.spec.save:
+            save_cfg.set_save_directory(save_path)
+
+        final_process_cfg = quant_config.spec.process + quant_config.spec.save
 
         # TODO 多模态每个模型都不同处理，考虑提到adapter去实现
-        model.apply_quantization(quant_model, quant_config, calib_data)
+        model.apply_quantization(process_model, final_process_cfg, calib_data)
 
         model.persisted(save_path)
 
         # copy_files(str(model.ori), str(model.path))  # 没有能复制的配置文件
 
-        self.logger.info(f"quantized model: \n {model.model}")
-        self.logger.info(f"==========QUANTIZATION: END==========")
+        get_logger().info(f"quantized model: \n {model.model}")
+        get_logger().info(f"==========QUANTIZATION: END==========")
