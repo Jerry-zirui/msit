@@ -21,7 +21,7 @@ from msmodelslim.core.QAL import QABCRegistry
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
 from msmodelslim.utils.logging import get_logger
-from msmodelslim.utils.memory import get_module_param_size, get_npu_allocated_memory, get_npu_reserved_memory, \
+from msmodelslim.utils.memory import get_module_param_size, get_device_allocated_memory, get_device_reserved_memory, \
     format_memory_size, register_device_alignment_hook, unregister_device_alignment_hook
 
 
@@ -48,6 +48,7 @@ class LoadProcessor(AutoSessionProcessor):
             adapter: Optional[object] = None,
     ):
         super().__init__(model)
+        self.config = config
         self.device = torch.device(config.device)
         self.non_blocking = config.non_blocking
 
@@ -71,8 +72,8 @@ class LoadProcessor(AutoSessionProcessor):
             )
 
             get_logger().debug("Before move: allocated={}, reserved={}".format(
-                format_memory_size(get_npu_allocated_memory()),
-                format_memory_size(get_npu_reserved_memory())
+                format_memory_size(get_device_allocated_memory()),
+                format_memory_size(get_device_reserved_memory())
             ))
 
             if self.config.mode == "load":
@@ -84,8 +85,8 @@ class LoadProcessor(AutoSessionProcessor):
             request.module.to(self.device, non_blocking=self.non_blocking)
 
             get_logger().debug("After move: allocated={}, reserved={}".format(
-                format_memory_size(get_npu_allocated_memory()),
-                format_memory_size(get_npu_reserved_memory())
+                format_memory_size(get_device_allocated_memory()),
+                format_memory_size(get_device_reserved_memory())
             ))
 
     def is_data_free(self) -> bool:

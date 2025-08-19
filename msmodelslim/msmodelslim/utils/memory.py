@@ -79,17 +79,23 @@ def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any) 
     # 在 debug 日志中提示移动的数据总量
     if moved_tensors_count > 0:
         get_logger().debug(
-            "Device alignment hook for %r: moved %d tensors to device %r, total size: %r",
+            "Device alignment hook for %r: moved %d tensors to device %r, total size: %r, "
+            "device memory: allocated=%r, reserved=%r",
             module.__class__.__name__,
             moved_tensors_count,
             module_device.type,
             format_memory_size(total_moved_bytes),
+            format_memory_size(get_device_allocated_memory()),
+            format_memory_size(get_device_reserved_memory())
         )
     else:
         get_logger().debug(
-            "Device alignment hook for %r: no tensors moved (already on device %r)",
+            "Device alignment hook for %r: no tensors moved (already on device %r), "
+            "device memory: allocated=%r, reserved=%r",
             module.__class__.__name__,
-            module_device.type
+            module_device.type,
+            format_memory_size(get_device_allocated_memory()),
+            format_memory_size(get_device_reserved_memory())
         )
 
     return result
@@ -206,36 +212,40 @@ def get_module_param_size(module: nn.Module) -> int:
     return total_size
 
 
-def get_npu_allocated_memory(device_id: int = 0) -> int:
+def get_device_allocated_memory(device_id: int = 0) -> int:
     """
-    获取NPU已分配内存大小
+    获取设备已分配内存大小，自动检测设备类型
 
     Args:
-        device_id: NPU设备ID
+        device_id: 设备ID，默认为0
 
     Returns:
         已分配内存大小，单位为字节
     """
-    if hasattr(torch, 'npu') and torch.npu.is_available():
+    # 自动检测设备类型
+    if hasattr(torch, 'cuda') and torch.cuda.is_available():
+        return torch.cuda.memory_allocated(device_id)
+    elif hasattr(torch, 'npu') and torch.npu.is_available():
         return torch.npu.memory_allocated(device_id)
-    else:
-        return 0
+    return 0
 
 
-def get_npu_reserved_memory(device_id: int = 0) -> int:
+def get_device_reserved_memory(device_id: int = 0) -> int:
     """
-    获取NPU已申请内存大小
+    获取设备已申请内存大小，自动检测设备类型
 
     Args:
-        device_id: NPU设备ID
+        device_id: 设备ID，默认为0
 
     Returns:
         已申请内存大小，单位为字节
     """
+    # 自动检测设备类型
     if hasattr(torch, 'npu') and torch.npu.is_available():
         return torch.npu.memory_reserved(device_id)
-    else:
-        return 0
+    elif hasattr(torch, 'cuda') and torch.cuda.is_available():
+        return torch.cuda.memory_reserved(device_id)
+    return 0
 
 
 def format_memory_size(size_bytes: int) -> str:
