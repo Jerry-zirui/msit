@@ -12,7 +12,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-from typing import List, Optional
+from typing import List, Optional, Literal
 
 from torch import nn
 
@@ -25,7 +25,7 @@ from msmodelslim.utils.logging import get_logger, logger_setter
 
 
 class LinearProcessorConfig(AutoProcessorConfig):
-    type: str = "linear_quant"
+    type: Literal['linear_quant']
     qconfig: LinearQConfig
     include: List[str] = []
     exclude: List[str] = []

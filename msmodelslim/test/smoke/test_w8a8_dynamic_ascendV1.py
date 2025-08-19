@@ -41,7 +41,7 @@ class TestW8A8DynamicAscendV1Quantization(TestW8A8DynamicQuantization):
         with torch.device(test_device):
             torch.set_default_dtype(test_dtype)
             model = self.create_model()
-            process_model(model, self.service_cfg.process + self.service_cfg.save, self.service_cfg.pipeline,
+            process_model(model, self.service_cfg.process + self.service_cfg.save, 'model_wise',
                           self.calib_data)
 
         # 验证模型文件是否被保存

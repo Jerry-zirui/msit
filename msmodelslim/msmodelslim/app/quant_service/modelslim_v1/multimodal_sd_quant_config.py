@@ -20,9 +20,6 @@ from pydantic import BaseModel, Field
 from typing_extensions import Self, Literal
 
 from msmodelslim.app.base.quant_config import BaseQuantConfig
-from msmodelslim.quant.processor.base import AutoProcessorConfigList
-from .save import AscendV1Config
-from .save.saver import AutoSaverConfigList
 from .quant_config import ModelslimV1QuantConfig, ModelslimV1ServiceConfig
 
 

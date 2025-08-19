@@ -30,7 +30,7 @@ from msmodelslim.quant.processor.memory.load import LoadProcessorConfig
 def process_model(
         model: nn.Module,
         process_cfgs: List[AutoProcessorConfig],
-        pipeline: Literal['auto', 'model_wise', 'layer_wise'] = "model_wise",
+        pipeline: Literal['model_wise', 'layer_wise'] = "model_wise",
         calib_data: Optional[List[Any]] = None,
         adapter: Optional[BaseModelAdapter] = None,
         execution_device: str = "cpu",
@@ -40,28 +40,24 @@ def process_model(
 
     model_adapter = adapter
 
-    generated_forward_func: Optional[GeneratedForwardFuncType] = None
-    generated_visit_func: Optional[GeneratedVisitFuncType] = None
-
     if pipeline == "model_wise":
         generated_forward_func = cast(GeneratedForwardFuncType, model_wise_forward_func)
         generated_visit_func = cast(GeneratedVisitFuncType, model_wise_visit_func)
-    elif pipeline == "layer_wise":
+    else:
         generated_forward_func = cast(GeneratedForwardFuncType, transformers_generated_forward_func)
         generated_visit_func = cast(GeneratedVisitFuncType, generated_decoder_layer_visit_func)
-    elif pipeline == "auto":
-        generated_forward_func = None
-        generated_forward_func = None
-    else:
-        raise ValueError()
 
     if pipeline == "layer_wise":
-        process_cfgs.insert(0, LoadProcessorConfig(device=execution_device))
-        process_cfgs.append(LoadProcessorConfig(device=offload_device))
+        process_cfgs.insert(0, LoadProcessorConfig(device=execution_device, mode="load"))
+        process_cfgs.append(LoadProcessorConfig(device=offload_device, mode="offload", cleanup=True))
 
     runner = GeneratedRunner(model, generated_forward_func, generated_visit_func)
 
     processors = [AutoSessionProcessor.from_config(model, cfg, model_adapter) for cfg in process_cfgs]
+
+    need_kv_cache = any([processor.need_kv_cache() for processor in processors])
+
+    adapter.enable_kv_cache(need_kv_cache)
 
     for processor in processors:
         if not processor.is_data_free() and calib_data is None:

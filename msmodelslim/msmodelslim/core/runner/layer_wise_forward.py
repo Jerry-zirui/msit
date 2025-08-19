@@ -55,9 +55,9 @@ def transformers_generated_forward_func(model: torch.nn.Module,
     # 存储第一个transformer block的输入
     first_block_input = None
 
-    def break_hook(module: nn.Module, args: Tuple[Any, ...], kwargs: Dict[str, Any]):
+    def break_hook(module: nn.Module, hook_args: Tuple[Any, ...], hook_kwargs: Dict[str, Any]):
         nonlocal first_block_input
-        first_block_input = (args, kwargs,)
+        first_block_input = (hook_args, hook_kwargs,)
         raise _TransformersForwardBreak()
 
     hooks = [transformer_blocks[0][1].register_forward_pre_hook(break_hook, with_kwargs=True)]

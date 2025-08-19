@@ -15,7 +15,7 @@
 import functools
 import inspect
 import os
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Literal
 
 import torch
 import torch.distributed as dist
@@ -42,7 +42,6 @@ class AscendV1Config(AutoSaverBaseConfig):
     
     该配置包含以下字段：
         - type: 量化模型保存器类型，固定为"ascendv1_saver"
-        - version: 量化模型保存器版本，固定为"v1.0.0"
         - save_directory: 量化模型保存目录，默认为"."
         - part_file_size: 量化模型权重文件大小，默认为4，单位为GB，若part_file_size为0，则不进行分文件保存
         - ext: 扩展配置，用于配置量化模型保存器的扩展功能
@@ -77,8 +76,7 @@ class AscendV1Config(AutoSaverBaseConfig):
     def set_save_directory(self, save_directory: str):
         self.save_directory = str(save_directory)
 
-    type: str = "ascendv1_saver"
-    version: str = "v1.0.0"
+    type: Literal['ascendv1_saver']
     save_directory: str = "."
     part_file_size: int = 4
     ext: Dict[str, Any] = {}

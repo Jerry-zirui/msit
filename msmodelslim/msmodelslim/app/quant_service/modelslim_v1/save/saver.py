@@ -15,7 +15,7 @@
 
 from abc import abstractmethod
 from collections.abc import Callable
-from typing import Optional, Dict, Type, Any, Set, List
+from typing import Optional, Dict, Type, Any, Set, List, Literal
 
 import torch.distributed as dist
 from pydantic.functional_validators import BeforeValidator
@@ -29,7 +29,7 @@ from msmodelslim.utils.dist import DistHelper
 
 
 class AutoSaverBaseConfig(AutoProcessorConfig):
-    type: str = "auto_save"
+    type: Literal['auto_save']
 
     @abstractmethod
     def set_save_directory(self, save_directory):

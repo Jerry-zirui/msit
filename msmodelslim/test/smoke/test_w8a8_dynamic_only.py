@@ -65,7 +65,7 @@ class TestW8A8DynamicQuantization(SessionTestCaseBase):
                     linear_names.add(name)
 
             # 执行量化
-            process_model(model, self.service_cfg.process, self.service_cfg.pipeline, self.calib_data)
+            process_model(model, self.service_cfg.process, 'model_wise', self.calib_data)
 
             # 检查伪量化成功部署
             for name in linear_names:

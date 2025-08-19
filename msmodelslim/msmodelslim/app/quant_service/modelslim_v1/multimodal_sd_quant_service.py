@@ -21,9 +21,8 @@ from msmodelslim.infra.multimodal_sd_dataset_loader import to_device
 from msmodelslim.app.quant_service.base import BaseModelAdapter, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 from msmodelslim.utils.logging import get_logger
-from msmodelslim.utils.logging import set_logger_level
 from .api import process_model
-from .quant_config import ModelslimV1QuantConfig
+from .multimodal_sd_quant_config import MultiModalModelslimV1QuantConfig
 
 
 class MultiModalSDModelslimV1QuantService(BaseQuantService):
@@ -40,14 +39,10 @@ class MultiModalSDModelslimV1QuantService(BaseQuantService):
         if save_path is not None and not isinstance(save_path, Path):
             raise ValueError("save_path must be a Path or None")
 
-        return self.quant_process(model, ModelslimV1QuantConfig.from_base(quant_config), save_path)
+        return self.quant_process(model, MultiModalModelslimV1QuantConfig.from_base(quant_config), save_path)
 
-    def quant_process(self, model: BaseModelAdapter, quant_config: ModelslimV1QuantConfig, save_path: Optional[Path]):
-
-        set_logger_level("info")
-
-        # self._set_model_load_to_cpu_if_need_laye_wise_schedule()
-        # self._load_model()
+    def quant_process(self, model: BaseModelAdapter, quant_config: MultiModalModelslimV1QuantConfig,
+                      save_path: Optional[Path]):
 
         # 覆盖配置
         model.set_model_args(quant_config.spec.multimodal_config.override_config_path)
@@ -74,8 +69,6 @@ class MultiModalSDModelslimV1QuantService(BaseQuantService):
         model.apply_quantization(process_model, final_process_cfg, calib_data)
 
         model.persisted(save_path)
-
-        # copy_files(str(model.ori), str(model.path))  # 没有能复制的配置文件
 
         get_logger().info(f"quantized model: \n {model.transformer}")
         get_logger().info(f"==========QUANTIZATION: END==========")

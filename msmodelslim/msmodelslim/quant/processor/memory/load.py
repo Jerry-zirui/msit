@@ -12,8 +12,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
-from typing import Optional
+from typing import Optional, Literal
 
 import torch
 from torch import nn
@@ -22,12 +21,16 @@ from msmodelslim.core.QAL import QABCRegistry
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
 from msmodelslim.utils.logging import get_logger
+from msmodelslim.utils.memory import get_module_param_size, get_device_allocated_memory, get_device_reserved_memory, \
+    format_memory_size, register_device_alignment_hook, unregister_device_alignment_hook
 
 
 class LoadProcessorConfig(AutoProcessorConfig):
-    type: str = "load"
+    type: Literal['load'] = 'load'
     device: str = "cpu"
     non_blocking: bool = False
+    mode: Literal['load', 'offload'] = "load"
+    cleanup: bool = False
 
 
 @QABCRegistry.register(dispatch_key=LoadProcessorConfig, abc_class=AutoSessionProcessor)
@@ -46,6 +49,7 @@ class LoadProcessor(AutoSessionProcessor):
             adapter: Optional[object] = None,
     ):
         super().__init__(model)
+        self.config = config
         self.device = torch.device(config.device)
         self.non_blocking = config.non_blocking
 
@@ -62,9 +66,32 @@ class LoadProcessor(AutoSessionProcessor):
         if request.module is not None:
             # 将模块移动到指定设备
 
-            get_logger().debug("Move {} to {}".format(request.name, self.device))
+            get_logger().debug("Move {} with size {} to {}".format(
+                request.name,
+                format_memory_size(get_module_param_size(request.module)),
+                self.device)
+            )
+
+            get_logger().debug("Before move: allocated={}, reserved={}".format(
+                format_memory_size(get_device_allocated_memory()),
+                format_memory_size(get_device_reserved_memory())
+            ))
+
+            if self.config.mode == "load":
+                register_device_alignment_hook(request.module, with_kwargs=True)
+
+            if self.config.mode == "offload":
+                unregister_device_alignment_hook(request.module)
 
             request.module.to(self.device, non_blocking=self.non_blocking)
+
+            get_logger().debug("After move: allocated={}, reserved={}".format(
+                format_memory_size(get_device_allocated_memory()),
+                format_memory_size(get_device_reserved_memory())
+            ))
+
+            if self.config.cleanup:
+                torch.cuda.empty_cache()
 
     def is_data_free(self) -> bool:
         """
