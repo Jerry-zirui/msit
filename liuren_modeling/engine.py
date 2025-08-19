@@ -9,13 +9,17 @@ from device import Device
 from model import ModelConfig
 from model_runner import ModelRunner
 from request import Request, RequestState
+from kv_cache_manager import KVCacheManager
 
 logger = stime.get_logger(__name__)
 
+MEM_LEFT_FOR_KV_CACHE = 40 * 1024 * 1024 # 40GB
+MAX_TOKENS_BUDGET = 16384
 
 class BatchScheduler:
-    def __init__(self, model_runner: ModelRunner):
+    def __init__(self, model_runner: ModelRunner, kv_manager: KVCacheManager, model_config: ModelConfig):
         self.model_runner = model_runner
+        self.kv_manager = kv_manager
         self.request_queue = stime.Queue(allow_anti_causality_put=True)
         self.batch_queue = stime.Queue()
         self._shutdown = threading.Event()
@@ -24,6 +28,10 @@ class BatchScheduler:
         self.runner_thread = stime.Thread(target=self._runner_loop, daemon=True)
         self.requests: Dict[int, Request] = {}
         self.requests_condition = stime.Condition()
+        self.max_tokens_budget = MAX_TOKENS_BUDGET
+        self.num_layers = model_config.kwargs.get("num_layers")
+        if self.num_layers is None:
+            raise ValueError("num_layers must be provided in model config")
 
     def add(self, request: Request):
         logger.debug(f"BatchScheduler adding {request}")
@@ -59,7 +67,25 @@ class BatchScheduler:
         # TOBEDONE: use more complex batching policy
 
         logger.debug("Collecting batch")
-        batch = self.request_queue.get_all_due()
+        collected_num_computed_tokens = 0
+        batch = []
+        batched_request_ids = []
+        while collected_num_computed_tokens < self.max_tokens_budget:
+            request = self.request_queue.peek_due()
+            if not request:
+                break
+            num_computed_tokens = 1 if request.state == RequestState.DECODING else request.num_input_tokens
+            if collected_num_computed_tokens + num_computed_tokens > self.max_tokens_budget:
+                break
+
+            layer_id2num_new_tokens = {layer_id: num_computed_tokens for layer_id in range(self.num_layers)}
+            if self.kv_manager.allocate_slots(request.id, layer_id2num_new_tokens):
+                request = self.request_queue.get()
+            else:
+                # not enough space
+                break
+            batch.append(request)
+            collected_num_computed_tokens += num_computed_tokens
         if not batch:
             now = stime.now()
             # move fast-forward num_timeout_waits times to get pass first_ts
@@ -99,6 +125,7 @@ class BatchScheduler:
                 with self.requests_condition:
                     self.requests.pop(request.id)
                     self.requests_condition.notify_all()
+                self.kv_manager.free(request.id)
                 request.state = RequestState.DECODE_DONE
 
             if request.state == RequestState.PREFILLING:
@@ -130,7 +157,8 @@ class Engine:
     """
     def __init__(self, devices: List[Device], dp_rank: int, model_config: ModelConfig):
         self.model_runner = ModelRunner(devices, dp_rank, model_config)
-        self.batch_scheduler = BatchScheduler(self.model_runner)
+        self.kv_manager = self._create_kv_manager(model_config)
+        self.batch_scheduler = BatchScheduler(self.model_runner, self.kv_manager, model_config)
         self.batch_scheduler.run()
 
     def handle(self, request: Request):
@@ -145,6 +173,17 @@ class Engine:
         work_load is an abstract score using to measure the inference work of engine
         """
         return self.batch_scheduler.get_work_load()
+
+    def _create_kv_manager(self, model_config):
+        head_dim = model_config.kwargs.get("head_dim")
+        num_head = model_config.kwargs.get("num_heads")
+        precision_bytes = model_config.kwargs.get("precision_bytes")
+        if head_dim is None or num_head is None or precision_bytes is None:
+            raise ValueError("head_dim, num_heads and precision_bytes must be set")
+        mem_left_for_kv_cache = MEM_LEFT_FOR_KV_CACHE
+        block_nums = mem_left_for_kv_cache // (2 * head_dim * num_head * precision_bytes)
+        kv_manager = KVCacheManager(block_nums)
+        return kv_manager
 
 
 class EngineLoadBalancer:

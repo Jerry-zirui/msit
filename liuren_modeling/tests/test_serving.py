@@ -20,13 +20,14 @@ class ServingTestCase(unittest.TestCase):
         num_decode_instances = 8
         prefill_instances = []
         decode_instances = []
+        model_config_kwargs = {"head_dim": 128, "num_heads": 64, "precision_bytes": 2, "num_layers": 64}
         for _ in range(num_prefill_instances):
             prefill = Instance(MachineConfig(DummyDeviceConfig(), 4), 
-                               ModelConfig(num_dp_partitions=2, duration=dummy_duration))
+                               ModelConfig(num_dp_partitions=2, duration=dummy_duration, **model_config_kwargs))
             prefill_instances.append(prefill)
         for _ in range(num_decode_instances):
             decode = Instance(MachineConfig(DummyDeviceConfig(), 8), 
-                              ModelConfig(num_dp_partitions=2, duration=dummy_duration))
+                              ModelConfig(num_dp_partitions=2, duration=dummy_duration, **model_config_kwargs))
             decode_instances.append(decode)
 
         num_requests = 10
@@ -79,9 +80,10 @@ class ServingTestCase(unittest.TestCase):
         dummy_duration = 0.3
         num_prefill_decode_instances = 8
         prefill_decode_instances = []
+        model_config_kwargs = {"head_dim": 128, "num_heads": 64, "precision_bytes": 2, "num_layers": 64}
         for _ in range(num_prefill_decode_instances):
             instance = Instance(MachineConfig(DummyDeviceConfig(), 4), 
-                                ModelConfig(num_dp_partitions=2, duration=dummy_duration))
+                                ModelConfig(num_dp_partitions=2, duration=dummy_duration, **model_config_kwargs))
             prefill_decode_instances.append(instance)
 
         num_requests = 10
