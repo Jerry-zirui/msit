@@ -8,8 +8,7 @@ import contextvars
 import torch
 import torch.nn as nn
 
-from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
-from msmodelslim.tools.logger import logger
+from msmodelslim.utils.logging import logger
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.manager import TimestepManager
 from ascend_utils.common.security import get_valid_read_path
 from ascend_utils.common.security import get_valid_write_path
@@ -21,14 +20,11 @@ MAX_READ_FILE_SIZE_32G = 34359738368  # 32G, 32 * 1024 * 1024 * 1024
 
 
 class DumpDatasetLoader(DatasetLoaderInterface):
-    # def __init__(self):
-    #     self.model = None
-    #     self.
 
     def get_dataset_by_name(self, dataset_id: str) -> Any:
         pass
 
-    def get_dataset_by_path(self, dataset_path: str, model: MultimodalModelAdapter, capture_mode: str) -> Any:
+    def get_dataset_by_path(self, dataset_path: str, model, capture_mode: str) -> Any:
         """
         有就读，没有就dump
         """

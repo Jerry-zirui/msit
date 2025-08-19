@@ -4,12 +4,9 @@ import os
 import time
 from datetime import datetime
 
-from easydict import EasyDict
 from pathlib import Path
-from dataclasses import dataclass
 from tqdm import tqdm
 from msmodelslim.app.base.const import DeviceType
-from msmodelslim.tools.logger import logger
 from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
 from msmodelslim.model.factory import ModelFactory
 from msmodelslim.infra.multimodal_sd_dataset_loader import DumperManager
@@ -371,8 +368,8 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
                 use_vae_parallel=args.vae_parallel,
             )
 
-            self.transformer = self.wan_t2v.model
             self.wan_t2v.model.to('npu')
+            self.transformer = self.wan_t2v.model
 
         except ImportError as e:
             raise ImportError(f"Failed to import wan: {e}")
@@ -382,9 +379,6 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
 
     def _get_calib_data(self, calib_config: dict):
         pass
-
-    def dump_calib_data(self, dataset_path: str, capture_mode: str):
-        self._dump_calib_data(dataset_path, capture_mode)
 
     def _dump_calib_data(self, dataset_path: str, capture_mode: str):
         """执行dump过程获取校准数据"""
@@ -482,6 +476,7 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
             yield
 
         no_sync = getattr(self, 'no_sync', noop_no_sync)
+        self.transformer.blocks.to('cpu')
         with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
             process_model_func(model=self.transformer,
                                process_cfgs=quant_config,

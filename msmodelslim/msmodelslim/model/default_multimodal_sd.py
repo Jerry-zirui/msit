@@ -68,6 +68,13 @@ class MultimodalModelAdapter(BaseModelAdapter):
         """返回校准数据集"""
         return self._get_calib_data(calib_config)
 
+    def dump_calib_data(self, dataset_path: str, capture_mode: str):
+        self._dump_calib_data(dataset_path, capture_mode)
+
+    def _dump_calib_data(self, dataset_path: str, capture_mode: str):
+        """dump校准数据，由子类实现"""
+        pass
+
     def replace_model_args_with_yaml(self, override_config_path: str) -> None:
         """
         从YAML文件加载配置，替换model_args中的同名参数（支持嵌套结构）
