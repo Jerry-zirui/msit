@@ -14,21 +14,19 @@
 #  limitations under the License.
 
 from dataclasses import dataclass
-from typing import Optional
 
 from pydantic import BaseModel, Field
 from typing_extensions import Self, Literal
 
 from msmodelslim.app.base.quant_config import BaseQuantConfig
 from msmodelslim.quant.processor.base import AutoProcessorConfigList
-from .save import AscendV1Config
 from .save.saver import AutoSaverConfigList
 
 
 class ModelslimV1ServiceConfig(BaseModel):
     pipeline: Literal['auto', 'model_wise', 'layer_wise'] = Field(default='auto')
     process: AutoProcessorConfigList = Field(default_factory=list)
-    save: AutoSaverConfigList = Field(default_factory=lambda: [AscendV1Config()])
+    save: AutoSaverConfigList = Field(default_factory=list)
     dataset: str = Field(default='mix_calib.jsonl')
 
 

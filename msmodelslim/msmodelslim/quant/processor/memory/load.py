@@ -26,7 +26,7 @@ from msmodelslim.utils.memory import get_module_param_size, get_device_allocated
 
 
 class LoadProcessorConfig(AutoProcessorConfig):
-    type: str = "load"
+    type: Literal['load'] = 'load'
     device: str = "cpu"
     non_blocking: bool = False
     mode: Literal['load', 'offload'] = "load"

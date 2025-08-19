@@ -24,7 +24,6 @@ from ascend_utils.common.security import safe_copy_file
 from msmodelslim.app.quant_service.base import BaseModelAdapter, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 from msmodelslim.utils.logging import get_logger
-from msmodelslim.utils.logging import set_logger_level
 from .api import process_model
 from .quant_config import ModelslimV1QuantConfig
 
@@ -114,15 +113,15 @@ class ModelslimV1QuantService(BaseQuantService):
         if quant_config.spec.pipeline == "model_wise":
             get_logger().info("Model-wise pipeline detected, using model-wise pipeline.")
             return
-        
+
         if quant_config.spec.pipeline == "auto" and not model.support_layer_wise_schedule():
             get_logger().info("Model does not support layer-wise schedule, using model-wise pipeline.")
             quant_config.spec.pipeline = "model_wise"
             return
-        
+
         quant_config.spec.pipeline = "layer_wise"
         get_logger().info("Layer-wise pipeline detected, using layer-wise pipeline.")
-        
+
     def _set_model_load_to_cpu_if_need_laye_wise_schedule(self, model: BaseModelAdapter) -> None:
         try:
             model.set_loading_options(device_map='cpu')

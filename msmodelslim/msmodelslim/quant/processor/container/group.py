@@ -13,7 +13,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Optional
+from typing import Optional, Literal
 
 from torch import nn
 
@@ -23,7 +23,7 @@ from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessor
 
 
 class GroupProcessorConfig(AutoProcessorConfig):
-    type: str = "group"
+    type: Literal['group']
     configs: AutoProcessorConfigList
 
 
