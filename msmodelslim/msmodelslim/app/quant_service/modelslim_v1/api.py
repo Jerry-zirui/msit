@@ -26,6 +26,7 @@ from msmodelslim.model.default import BaseModelAdapter
 from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
 from msmodelslim.quant.processor.memory.load import LoadProcessorConfig
 
+
 def process_model(
         model: nn.Module,
         process_cfgs: List[AutoProcessorConfig],
@@ -53,6 +54,10 @@ def process_model(
     runner = GeneratedRunner(model, generated_forward_func, generated_visit_func)
 
     processors = [AutoSessionProcessor.from_config(model, cfg, model_adapter) for cfg in process_cfgs]
+
+    need_kv_cache = any([processor.need_kv_cache() for processor in processors])
+
+    adapter.enable_kv_cache(need_kv_cache)
 
     for processor in processors:
         if not processor.is_data_free() and calib_data is None:

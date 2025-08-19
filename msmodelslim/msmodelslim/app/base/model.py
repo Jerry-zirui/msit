@@ -152,3 +152,6 @@ class BaseModelAdapter(ABC):
 
     def support_layer_wise_schedule(self) -> bool:
         return True
+
+    def enable_kv_cache(self, enable: bool):
+        self.model.config.use_cache = enable

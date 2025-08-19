@@ -12,6 +12,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
+
 from typing import Any, List, Type, ClassVar, Union, Optional, Set
 
 from pydantic import BaseModel, ConfigDict, BeforeValidator, TypeAdapter, Field
@@ -90,7 +91,7 @@ class AutoSessionProcessor(BaseProcessor):
         return self.__class__.__name__
 
     @classmethod
-    def from_config(cls, model: nn.Module, config: AutoProcessorConfig, adapter: object, *args, **kwargs):
+    def from_config(cls, model: nn.Module, config: AutoProcessorConfig, adapter: object, *args, **kwargs) -> Self:
         return QABCRegistry.create(
             AutoSessionProcessor,
             type(config),
@@ -102,4 +103,7 @@ class AutoSessionProcessor(BaseProcessor):
         return False
 
     def is_data_free(self) -> bool:
+        return False
+
+    def need_kv_cache(self):
         return False

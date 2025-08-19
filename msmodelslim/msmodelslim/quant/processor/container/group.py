@@ -13,7 +13,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import Optional, Literal
+from typing import Optional, Literal, List
 
 from torch import nn
 
@@ -40,7 +40,8 @@ class GroupProcessor(AutoSessionProcessor):
             adapter: Optional[object] = None,
     ):
         super().__init__(model)
-        self.processors = [AutoSessionProcessor.from_config(model, cfg, adapter) for cfg in config.configs]
+        self.processors: List[AutoSessionProcessor] = [AutoSessionProcessor.from_config(model, cfg, adapter) for cfg in
+                                                       config.configs]
         self.processor_names = [processor.__class__.__name__ for processor in self.processors]
 
     def __repr__(self) -> str:
@@ -67,3 +68,6 @@ class GroupProcessor(AutoSessionProcessor):
         判断处理器是否需要数据。
         """
         return all(processor.is_data_free() for processor in self.processors)
+
+    def need_kv_cache(self):
+        return any(processor.need_kv_cache() for processor in self.processors)
