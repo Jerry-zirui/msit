@@ -22,6 +22,6 @@ __all__ = [
     "GroupProcessor"
 ]
 
-from .quant.linear import LinearProcessorConfig, LinearQuantProcessor
-from .memory.load import LoadProcessorConfig, LoadProcessor
 from .container.group import GroupProcessorConfig, GroupProcessor
+from .memory.load import LoadProcessorConfig, LoadProcessor
+from .quant.linear import LinearProcessorConfig, LinearQuantProcessor
