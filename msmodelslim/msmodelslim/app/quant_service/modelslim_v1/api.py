@@ -49,7 +49,7 @@ def process_model(
 
     if pipeline == "layer_wise":
         process_cfgs.insert(0, LoadProcessorConfig(device=execution_device, mode="load"))
-        process_cfgs.append(LoadProcessorConfig(device=offload_device, mode="offload"))
+        process_cfgs.append(LoadProcessorConfig(device=offload_device, mode="offload", cleanup=True))
 
     runner = GeneratedRunner(model, generated_forward_func, generated_visit_func)
 

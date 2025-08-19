@@ -15,7 +15,7 @@
 
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Literal
 
 import torch
 import torch.nn.functional as F
@@ -105,22 +105,26 @@ class ModelslimV1QuantService(BaseQuantService):
 
         return self.quant_process(model, ModelslimV1QuantConfig.from_base(quant_config), save_path)
 
-    def _setup_pipeline(self, model: BaseModelAdapter, quant_config: ModelslimV1QuantConfig) -> None:
-        """当使用 layer_wise 流程时，在模型实际加载前强制设置为在 CPU 上加载。
+    def _setup_pipeline(self, model: BaseModelAdapter, quant_config: ModelslimV1QuantConfig) -> Literal['model_wise', 'layer_wise']:
+        """根据模型和配置确定使用的pipeline类型。
 
-        这样可避免在 NPU 上一次性加载全模型带来的显存压力，后续由流程控制逐层搬运到执行设备。
+        Args:
+            model: 模型适配器
+            quant_config: 量化配置
+
+        Returns:
+            Literal['model_wise', 'layer_wise']: 确定的pipeline类型
         """
         if quant_config.spec.pipeline == "model_wise":
             get_logger().info("Model-wise pipeline detected, using model-wise pipeline.")
-            return
+            return "model_wise"
 
         if quant_config.spec.pipeline == "auto" and not model.support_layer_wise_schedule():
             get_logger().info("Model does not support layer-wise schedule, using model-wise pipeline.")
-            quant_config.spec.pipeline = "model_wise"
-            return
+            return "model_wise"
 
-        quant_config.spec.pipeline = "layer_wise"
         get_logger().info("Layer-wise pipeline detected, using layer-wise pipeline.")
+        return "layer_wise"
 
     def _set_model_load_to_cpu_if_need_laye_wise_schedule(self, model: BaseModelAdapter) -> None:
         try:
@@ -133,10 +137,10 @@ class ModelslimV1QuantService(BaseQuantService):
     def quant_process(self, model: BaseModelAdapter, quant_config: ModelslimV1QuantConfig, save_path: Optional[Path]):
 
         # 选择 pipeline
-        self._setup_pipeline(model, quant_config)
+        pipeline_type = self._setup_pipeline(model, quant_config)
 
         # 在 layer_wise 流程下，先将模型设置为在 CPU 加载，降低初始显存占用
-        if quant_config.spec.pipeline == "layer_wise":
+        if pipeline_type == "layer_wise":
             self._set_model_load_to_cpu_if_need_laye_wise_schedule(model)
 
         get_logger().info(f"==========QUANTIZATION: Prepare Dataset==========")
@@ -150,7 +154,7 @@ class ModelslimV1QuantService(BaseQuantService):
 
         process_model(model=model.model,
                       process_cfgs=final_process_cfg,
-                      pipeline=quant_config.spec.pipeline,
+                      pipeline=pipeline_type,
                       execution_device="npu:0",
                       offload_device="meta",
                       calib_data=calib_data)

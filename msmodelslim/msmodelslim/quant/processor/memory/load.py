@@ -30,6 +30,7 @@ class LoadProcessorConfig(AutoProcessorConfig):
     device: str = "cpu"
     non_blocking: bool = False
     mode: Literal['load', 'offload'] = "load"
+    cleanup: bool = False
 
 
 @QABCRegistry.register(dispatch_key=LoadProcessorConfig, abc_class=AutoSessionProcessor)
@@ -88,6 +89,9 @@ class LoadProcessor(AutoSessionProcessor):
                 format_memory_size(get_device_allocated_memory()),
                 format_memory_size(get_device_reserved_memory())
             ))
+
+            if self.config.cleanup:
+                torch.cuda.empty_cache()
 
     def is_data_free(self) -> bool:
         """
