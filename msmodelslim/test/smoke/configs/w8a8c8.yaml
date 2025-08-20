@@ -1,0 +1,30 @@
+default_w8a8: &default_w8a8
+  act:
+    scope: "per_tensor"
+    dtype: "int8"
+    symmetric: False
+    method: "minmax"
+  weight:
+    scope: "per_channel"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+
+default_cache_quant: &default_cache_quant
+  scope: "per_channel"
+  dtype: "int8"
+  symmetric: True
+  method: "minmax"
+
+session_cfg:
+  processor_groups:
+    - name: "quant"
+      configs:
+        - type: "linear"
+          qconfig: *default_w8a8
+          include:
+            - "*"
+        - type: "dynamic_cache"
+          qconfig: *default_cache_quant
+          include:
+            - "*" 
