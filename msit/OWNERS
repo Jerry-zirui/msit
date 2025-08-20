@@ -19,18 +19,17 @@ approvers:
 - czr9775
 - hu-xiao-bo
 - Martin-M
-- yaohan404
-- panyj1993
-- mjsz
-reviewers:
-- Martin-M
-- yejiajun4
-- y30044005
 - kun_8
 - wangchao285
 - pengxiaopeng1
-- minghangc
-- yaohan404
-- jhon-117
-- zhengxinqian
-- mjsz
+- zderry
+reviewers:
+- Martin-M
+- yejiajun4
+- zjks98
+- y30044005
+- kai-ma
+- kun_8
+- wangchao285
+- pengxiaopeng1
+- zderry
