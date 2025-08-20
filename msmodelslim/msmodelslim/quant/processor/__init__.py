@@ -15,7 +15,10 @@
 
 __all__ = [
     "LinearProcessorConfig",
-    "LinearQuantProcessor"
+    "LinearQuantProcessor",
+    "DynamicCacheProcessorConfig",
+    "DynamicCacheQuantProcessor"
 ]
 
 from .quant.linear import LinearProcessorConfig, LinearQuantProcessor
+from .quant.attention import DynamicCacheProcessorConfig, DynamicCacheQuantProcessor
