@@ -15,7 +15,11 @@
 
 __all__ = [
     "LinearProcessorConfig",
-    "LinearQuantProcessor"
+    "LinearQuantProcessor",
+    "M4ProcessorConfig",
+    "M4Processor"
 ]
 
 from .quant.linear import LinearProcessorConfig, LinearQuantProcessor
+# 导入异常值抑制处理器配置和实现
+from .anti_outlier.m4 import M4ProcessorConfig, M4Processor
