@@ -57,6 +57,7 @@ def calculate_total_simulate_time(df_prefill, df3, df1):
             if pd.isna(df3.iloc[val]['reply_token_size']):
                 continue
             during_time = df3.iloc[val]['first_token_latency']
+            test_time = during_time
             decode_time = (df3.iloc[val]['execution_time(microsecond)'] - df3.iloc[val]['first_token_latency'])
             arrive_time = row['start_time(microsecond)'] - during_time
             complete_time = row['start_time(microsecond)'] + decode_time
