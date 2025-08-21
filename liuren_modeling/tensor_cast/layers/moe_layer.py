@@ -50,9 +50,7 @@ class MoELayer(torch.nn.Module):
         fused_moe_cls = (
             moe_config.fused_moe_cls if moe_config.fused_moe_cls else FusedMoETensorCast
         )
-        self.fused_moe = fused_moe_cls(
-            self.moe_config, experts, shared_experts
-        )
+        self.fused_moe = fused_moe_cls(self.moe_config, experts, shared_experts)
 
     def forward(self, hidden_states: torch.Tensor):
         if self.moe_config.gate_returns_raw_logits:
