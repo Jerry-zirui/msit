@@ -13,12 +13,10 @@ class FusedMoEBase(torch.nn.Module, ABC):
         self,
         moe_config: MoEConfig,
         experts: torch.nn.ModuleList,
-        hidden_act: str,
         shared_experts: Optional[torch.nn.Module],
     ):
         super().__init__()
         self.moe_config = moe_config
-        self.hidden_act = hidden_act
         self.experts = experts
         self.shared_experts = shared_experts
 
@@ -40,7 +38,6 @@ class MoELayer(torch.nn.Module):
         moe_config: MoEConfig,
         gate: torch.nn.Module,
         experts: torch.nn.ModuleList,
-        hidden_act: str,
         shared_experts: Optional[torch.nn.Module],
         top_k: Optional[int],
         norm_topk_prob: Optional[bool],
@@ -54,7 +51,7 @@ class MoELayer(torch.nn.Module):
             moe_config.fused_moe_cls if moe_config.fused_moe_cls else FusedMoETensorCast
         )
         self.fused_moe = fused_moe_cls(
-            self.moe_config, experts, hidden_act, shared_experts
+            self.moe_config, experts, shared_experts
         )
 
     def forward(self, hidden_states: torch.Tensor):
@@ -80,10 +77,9 @@ class FusedMoETensorCast(FusedMoEBase):
         self,
         moe_config: MoEConfig,
         experts: torch.nn.ModuleList,
-        hidden_act: str,
         shared_experts: Optional[torch.nn.Module],
     ):
-        super().__init__(moe_config, experts, hidden_act, shared_experts)
+        super().__init__(moe_config, experts, shared_experts)
 
     def forward(
         self,
