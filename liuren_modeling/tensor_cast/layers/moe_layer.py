@@ -87,10 +87,7 @@ class FusedMoETensorCast(FusedMoEBase):
         topk_indices: torch.Tensor,
         topk_weights: torch.Tensor,
     ) -> torch.Tensor:
-        # TODO: call experts and shared_experts explicitly here by distributing tokens evenly or according to
-        #       some configuration, then do GMM fusion in the graph pass
         # TODO: support quantization
-
         final_hidden_states = torch.zeros_like(hidden_states, dtype=topk_weights.dtype)
         dispatched_hidden_states, dispatched_indices, dispatched_weights = (
             torch.ops.tensor_cast.dispatch_tokens(
