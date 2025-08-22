@@ -45,6 +45,10 @@ class ExporterTrace(TaskExporterBase):
             # 过滤显示数据, Meta不显示
             all_data_df = all_data_df[~all_data_df['domain'].isin(['Meta'])]
 
+            # vllm适配特有字段method
+            if (all_data_df['name'] == 'outputSync').any():
+                all_data_df = all_data_df[~all_data_df['name'].isin(['outputSync', 'httpReq', 'httpRes', "getOutputAsync"])]
+
             if 'pid_label_map' in data:
                 pid_label_map = data['pid_label_map']
             else:
@@ -53,6 +57,14 @@ class ExporterTrace(TaskExporterBase):
             # 如果只采集到了python数据而没有采集到cpp数据，则直接认为name为domain
             if 'domain' not in all_data_df.columns:
                 all_data_df['domain'] = all_data_df['name']
+            
+            mask = ~all_data_df['domain'].isin(['Request', 'RequestState', 'KVCache'])
+            all_data_df.loc[mask, 'domain'] = (
+                all_data_df.loc[mask, 'domain'].astype(str)
+                + '('
+                + all_data_df.loc[mask, 'tid'].astype(str)
+                + ')'
+            )
 
             all_data_df['domain'] = all_data_df['domain'].replace('PDSplit', 'PDCommunication')
             msprof_data_df = data.get('msprof_data', pd.DataFrame())
@@ -208,17 +220,27 @@ def add_flow_event(flow_event_df):
     flow_event_df.loc[:, 'rid'] = flow_event_df['rid'].str.split(',')
     exploded_df = flow_event_df.explode('rid')
     exploded_df['tid'] = exploded_df['domain']
-    if 'PDCommunication' in flow_event_df['domain'].values:
-        exploded_df['ph'] = [
-            's' if 'httpReq' in name else ('f' if ('httpRes' in name and 'receiveToken=' in message) else 't')
-            for name, message in zip(exploded_df['name'], exploded_df['message'])
-        ]
-    else:
-        exploded_df['ph'] = [
-            's' if 'httpReq' in name else ('f' if 'httpRes' in name else 't')
-            for name in exploded_df['name']
-        ]
-    exploded_df['bp'] = ['b' if 'httpRes' in name else '' for name in exploded_df['name']]
+    
+    # 初始化 ph 列为默认值
+    exploded_df['ph'] = 't'
+    
+    # 找出每个 rid 的第一次和最后一次出现的位置
+    first_occurrences = exploded_df.groupby('rid').head(1).index
+    last_occurrences = exploded_df.groupby('rid').tail(1).index
+    
+    # 设置第一次出现为 's'
+    exploded_df.loc[first_occurrences, 'ph'] = 's'
+    
+    # 设置最后一次出现为 'f'
+    exploded_df.loc[last_occurrences, 'ph'] = 'f'
+    
+    # 如果某个 rid 只有一行，那么它既是第一次也是最后一次，设置为 's'
+    single_occurrences = exploded_df['rid'].value_counts()
+    single_rids = single_occurrences[single_occurrences == 1].index
+    single_mask = exploded_df['rid'].isin(single_rids)
+    exploded_df.loc[single_mask, 'ph'] = 's'
+    
+    exploded_df['bp'] = ['b' if ph == 'f' else '' for ph in exploded_df['ph']]
     exploded_df['name'] = 'flow_' + exploded_df['rid']
     exploded_df['ts'] = exploded_df['start_time']
     exploded_df['id'] = exploded_df['rid']

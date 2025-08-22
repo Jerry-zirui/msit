@@ -77,6 +77,8 @@ def extract_rid(rid_from_message, rid_map):
 
 
 def parse_rid_map(all_data_df):
+    if "type" not in all_data_df.columns:
+        return {}
     df = all_data_df[all_data_df["type"] == 3]  # already checked 'type' in all_data_df
     if "from" in df.columns and "to" in df.columns:
         rid_link_map = dict(zip(df['from'], df['to']))
@@ -93,8 +95,8 @@ def parse_rid_map(all_data_df):
 
 
 def parse_rid(tx_data_df):
-    if "type" not in tx_data_df.columns or "rid" not in tx_data_df.columns:
-        logger.warning('Missing columns "type" or "rid". Skip parsing')
+    if "rid" not in tx_data_df.columns:
+        logger.warning('Missing columns "rid". Skip parsing')
         return tx_data_df, None
     tx_data_df['res_list'] = tx_data_df['rid']
     rid_link_map = parse_rid_map(tx_data_df)

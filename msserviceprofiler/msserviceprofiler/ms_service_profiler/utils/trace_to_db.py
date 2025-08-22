@@ -69,7 +69,8 @@ UPDATA_SQL_TEMPLATES = {
 
 
 def convert_ts_to_ns(ts):
-    return float(ts) * NS_PER_US
+    from decimal import Decimal
+    return int((Decimal(str(ts)) * NS_PER_US))
 
 
 # M类型: thread, process
