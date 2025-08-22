@@ -76,7 +76,7 @@ def calculate_total_simulate_time(df_prefill, df3, df1):
 def analyze(input_path_1, input_path_2):
     profiling_path = os.path.join(input_path_1, 'request.csv')
     df3 = read_csv_s(profiling_path, header=0)
-
+    test_date = len(df3)
     total_req = df3.shape[0]
     filtered_df = df3[df3['reply_token_size'].notna()]
     success_req = filtered_df.shape[0]
