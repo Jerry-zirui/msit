@@ -80,7 +80,7 @@ def copy_files(input_path, output_path):
 
 @logger_setter('msmodelslim.app.quant_service.modelslim_v0')
 class ModelslimV0QuantService(BaseQuantService):
-    backend_name: str = "modelsim_v0"
+    backend_name: str = "modelslim_v0"
 
     def __init__(self, dataset_loader: DatasetLoaderInterface):
         super().__init__(dataset_loader)

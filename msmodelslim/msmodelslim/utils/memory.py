@@ -1,4 +1,5 @@
 #  -*- coding: utf-8 -*-
+#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -120,7 +121,8 @@ def align_input_to_module_device_hook(module: Optional[nn.Module], args: Any, kw
     return aligned_input_data[0], aligned_input_data[1]
 
 
-def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: bool = False) -> Optional[
+def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: bool = False,
+                                   name: Optional[str] = None) -> Optional[
     torch.utils.hooks.RemovableHandle]:
     """
     为模块注册设备对齐 hook。
@@ -131,6 +133,7 @@ def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: boo
     参数:
         module: 需要注册 hook 的模块
         with_kwargs: 是否使用kwargs格式的hook，默认为False
+        name: 模块名称，用于日志输出，默认为None
 
     返回:
         hook handle: 注册的 hook 句柄，用于后续移除 hook
@@ -149,39 +152,20 @@ def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: boo
     module._device_alignment_hook_registered = True
     module._device_alignment_hook_handle = hook_handle
 
-    get_logger().debug("Registered device alignment hook for %r", module.__class__.__name__)
+    # 使用提供的name或模块类名进行日志输出
+    module_name = name if name is not None else module.__class__.__name__
+    get_logger().debug("Registered device alignment hook for %r", module_name)
 
     return hook_handle
 
 
-class DeviceAlignmentHookManager:
-    """
-    设备对齐 hook 的上下文管理器，用于自动管理 hook 的生命周期。
-    """
-
-    def __init__(self, module: nn.Module, with_kwargs: bool = False) -> None:
-        self.module: nn.Module = module
-        self.hook_handle: Optional[torch.utils.hooks.RemovableHandle] = None
-        self.with_kwargs: bool = with_kwargs
-
-    def __enter__(self) -> Optional[torch.utils.hooks.RemovableHandle]:
-        """进入上下文时注册 hook"""
-        self.hook_handle = register_device_alignment_hook(self.module, with_kwargs=self.with_kwargs)
-        return self.hook_handle
-
-    def __exit__(self, exc_type: Optional[type], exc_val: Optional[Exception], exc_tb: Optional[Any]) -> None:
-        """退出上下文时移除 hook"""
-        if self.hook_handle is not None:
-            unregister_device_alignment_hook(self.module)
-            self.hook_handle = None
-
-
-def unregister_device_alignment_hook(module: Optional[nn.Module]) -> None:
+def unregister_device_alignment_hook(module: Optional[nn.Module], name: Optional[str] = None) -> None:
     """
     移除模块的设备对齐 hook。
 
     参数:
         module: 需要移除 hook 的模块
+        name: 模块名称，用于日志输出，默认为None
     """
     if module is None or not hasattr(module, '_device_alignment_hook_handle'):
         return
@@ -193,7 +177,9 @@ def unregister_device_alignment_hook(module: Optional[nn.Module]) -> None:
     delattr(module, '_device_alignment_hook_registered')
     delattr(module, '_device_alignment_hook_handle')
 
-    get_logger().debug("Unregistered device alignment hook for %r", module.__class__.__name__)
+    # 使用提供的name或模块类名进行日志输出
+    module_name = name if name is not None else module.__class__.__name__
+    get_logger().debug("Unregistered device alignment hook for %r", module_name)
 
 
 def get_module_param_size(module: nn.Module) -> int:

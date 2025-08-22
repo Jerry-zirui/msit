@@ -35,7 +35,9 @@ class RuleManager:
         "mindie_env": "env_check_dsr1_pd.yaml",
         "pd_disaggregation": "config_check_pd.yaml",
         "pd_disaggregation_single_container": "config_check_pd_single_container.yaml",
-        "mix": "pd_mix_check.yaml",
+        "pd_mix": "pd_mix_check.yaml",
+        "pd_mix_dsr1": "pd_mix_check_dsr1.yaml",
+        "ep": "ep_default.yaml",
         "default": "default.yaml",
     }
     
@@ -43,9 +45,15 @@ class RuleManager:
         "x86_64": "x86",
         "aarch64": "arm"
     }
+
+
+    FRAMEWORK_MAPPING = {
+        "vllm": "vllm",
+    }
     
-    def __init__(self, *, scene=None, custom_rule_path=None):
+    def __init__(self, *, scene=None, framework=None, custom_rule_path=None):
         self.scene = scene
+        self.framework = framework
         self.custom_rule_path = custom_rule_path
 
         self._npu_type, _ = get_npu_type()
@@ -74,28 +82,40 @@ class RuleManager:
         # 2. 获取用户自定义规则（如果有）
         custom_rules = self._get_custom_rules()
         
-        # 3. 更新每个规则
-        for rule_type, rule in custom_rules.items():
-            if rule_type not in rules:
-                rules[rule_type] = rule
-            else:
-                rules[rule_type].update(rule)
+        # 3. 更新 env 规则
+        if 'env' in custom_rules and 'env' in rules:
+            custom_env_rules = custom_rules['env']
+            rules['env'].update(custom_env_rules)
 
         return rules
-    
+
     def _get_builtin_rules(self):
         """获取指定场景的内置规则"""
         if not self.scene:
             return {}
 
+        rule_file = self.SCENE_MAPPING[self.scene]
+        cur_dir = os.path.dirname(__file__)
+
+        # 处理framework的情况
+        if self.framework == "vllm":
+            if self.framework not in self.FRAMEWORK_MAPPING:
+                raise ValueError(
+                f"Expected 'scene' to be {', '.join(self.FRAMEWORK_MAPPING)}. Got {self.framework} instead."
+            )
+            # 获取框架目录
+            framework_dir = self.FRAMEWORK_MAPPING.get(self.framework)
+
+            # 构建新路径 <preset><framework><scene>
+            rule_path = os.path.join(cur_dir, framework_dir, rule_file)
+            with open_s(rule_path, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        
         if self.scene not in self.SCENE_MAPPING:
             raise ValueError(
                 f"Expected 'scene' to be {', '.join(self.SCENE_MAPPING)}. Got {self.scene} instead."
             )
-        
-        rule_file = self.SCENE_MAPPING[self.scene]
-        cur_dir = os.path.dirname(__file__)
-        
+
         # 特殊处理default场景
         if self.scene == "default":
             rule_path = os.path.join(cur_dir, rule_file)
@@ -117,7 +137,7 @@ class RuleManager:
                         "Unsupported type: %s x86_64 but %s chips (expected 16 chips). Use '%s' as a fall back",
                         NpuType.TP_A2.display,
                         self._npu_count,
-                        NpuType.TP_A3
+                        NpuType.TP_A3.display
                     )
                     rule_path = os.path.join(cur_dir, "A3", rule_file)
             else:  # A3 or default to A3
@@ -135,5 +155,5 @@ class RuleManager:
             with open_s(self.custom_rule_path, 'r', encoding='utf-8') as f:
                 return yaml.safe_load(f) or {}
         except Exception as e:
-            global_logger.warning("'--custom-rule-path' passed an insecure path, skipped\n%s", e)
+            global_logger.warning("'--custom-config-path' passed an insecure path, skipped\n%s", e)
             return {}

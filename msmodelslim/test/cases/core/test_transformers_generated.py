@@ -137,7 +137,7 @@ class TestTransformersGenerated(unittest.TestCase):
         input_data = torch.randn(5, 10)
 
         # 获取生成器
-        generator = transformers_generated_forward_func(self.model, input_data, transformer_blocks)
+        generator = transformers_generated_forward_func(self.model, input_data)
 
         # 获取第一个请求
         request = next(generator)

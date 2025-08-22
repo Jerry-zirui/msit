@@ -57,17 +57,17 @@ def ssz_calculate_qparam(
 ) -> QParam:
     """
     SSZ (Scan-Scale-Zero) 量化算法，通过迭代搜索最优的 scale 和 offset 来最小化量化误差
-    
+
     算法原理：
     1. 使用初始的量化参数进行量化
     2. 通过最小二乘法计算当前最优的 scale 和 offset
     3. 比较新旧参数的量化误差，保留更好的参数
     4. 重复步骤2-3直到收敛或达到最大迭代次数
-    
+
     Args:
         weight: 输入张量，类型为QStorage，表示待量化的权重张量
         q_param: 初始量化参数，类型为QParam，包含初始的 scale 和 offset
-    
+
     Returns:
         QParam: 优化后的量化参数，包含最优的 scale 和 offset
     """
@@ -186,7 +186,7 @@ def ssz_calculate_qparam(
 class WeightPerChannelSsz(AutoWeightQuantizer):
     """
     Per-Channel SSZ量化器
-    
+
     特点：
     1. 每个通道使用独立的量化参数（scale和offset）
     2. 使用SSZ算法优化量化参数，减少量化误差
@@ -210,10 +210,10 @@ class WeightPerChannelSsz(AutoWeightQuantizer):
     def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
         """
         前向传播：执行量化或返回反量化结果
-        
+
         Args:
             x: 输入张量（在此量化器中不使用）
-            
+
         Returns:
             torch.Tensor: 反量化后的权重张量
         """
@@ -254,7 +254,7 @@ class WeightPerChannelSsz(AutoWeightQuantizer):
     def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
         """
         初始化权重和偏置
-        
+
         Args:
             weight: 待量化的权重张量
             bias: 偏置项（可选）
@@ -265,27 +265,27 @@ class WeightPerChannelSsz(AutoWeightQuantizer):
     def get_q_storage(self) -> QStorage:
         """
         获取量化后的权重存储
-        
+
         Returns:
             QStorage: 量化后的权重存储
-            
+
         Raises:
             SpecError: 如果还未执行量化
         """
         if self.w_q_storage is None:
-            raise SpecError("No q_storage was set", action="Please call forward first")
+            _ = self.forward(None)
         return self.w_q_storage
 
     def get_q_param(self) -> QParam:
         """
         获取量化参数
-        
+
         Returns:
             QParam: 量化参数（包含scale和offset）
-            
+
         Raises:
             SpecError: 如果还未执行量化
         """
         if self.w_q_param is None:
-            raise SpecError("No q_param was set", action="Please call forward first")
+            _ = self.forward(None)
         return self.w_q_param

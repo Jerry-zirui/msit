@@ -34,11 +34,8 @@ def get_dataset_dir():
 def main(args):
     config_dir = get_practice_dir()
     practice_manager = PracticeManager(official_config_dir=config_dir)
-    if args.command == 'multimodal_quant':
-        dataset_loader = DumpDatasetLoader()
-    else:
-        dataset_dir = get_dataset_dir()
-        dataset_loader = FileDatasetLoader(dataset_dir)
+    dataset_dir = get_dataset_dir()
+    dataset_loader = FileDatasetLoader(dataset_dir)
     quant_service = QuantServiceProxy(dataset_loader)
     model_factory = functools.partial(ModelFactory.create, interface=BaseModelAdapter)
 

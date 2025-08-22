@@ -45,7 +45,6 @@ class AscendV1Config(AutoSaverBaseConfig):
         - save_directory: 量化模型保存目录，默认为"."
         - part_file_size: 量化模型权重文件大小，默认为4，单位为GB，若part_file_size为0，则不进行分文件保存
         - ext: 扩展配置，用于配置量化模型保存器的扩展功能
-            - json_append: 该字段下的内容会被追加至量化模型描述文件中
 
     Notes:
 
@@ -76,7 +75,7 @@ class AscendV1Config(AutoSaverBaseConfig):
     def set_save_directory(self, save_directory: str):
         self.save_directory = str(save_directory)
 
-    type: Literal['ascendv1_saver']
+    type: Literal['ascendv1_saver'] = "ascendv1_saver"
     save_directory: str = "."
     part_file_size: int = 4
     ext: Dict[str, Any] = {}
@@ -139,6 +138,8 @@ class AscendV1Saver(AutoSaverProcessor):
     def __init__(self, model: nn.Module, config: AscendV1Config, adapter: object, **kwargs: Dict[str, Any]):
         super().__init__(model, config, adapter, **kwargs)
         self.config = config
+        self.version = "v1.0.0"
+        self.json_append = dict()
         self.save_directory = self.get_rank_save_directory() if dist.is_initialized() else config.save_directory
         self.json_writer = JsonWriter(config.save_directory, ASCENDV1_DESC_JSON_NAME)
         self.safetensors_writer = self.get_safetensors_writer(config)
@@ -152,7 +153,7 @@ class AscendV1Saver(AutoSaverProcessor):
 
         super().post_run()
 
-        if ValidJsonExt.JSON_APPEND in self.config.ext.keys():
+        if ValidJsonExt.JSON_APPEND in self.json_append.keys():
             json_append = self.config.ext.get(ValidJsonExt.JSON_APPEND)
             for key, val in json_append.items():
                 self.json_writer.write(key, val)
@@ -239,3 +240,20 @@ class AscendV1Saver(AutoSaverProcessor):
     def on_float_module(self, prefix: str, module: nn.Module):
         for name, param in module.named_parameters(recurse=False, prefix=prefix):
             self.write_tensor(name, "FLOAT", param)
+
+    @save_this_rank_only()
+    def on_dynamic_cache(self, prefix: str, module: qir.FakeQuantDynamicCache):
+        prefix_list = prefix.split(".")
+        prefix_no_last = '.'.join(prefix_list[:-1])
+        if "key_states" in prefix_list[-1]:
+            self.write_tensor(prefix_no_last + ".k_proj.kv_cache_scale", "C8", module.kv_cache_scale)
+            self.write_tensor(prefix_no_last + ".k_proj.kv_cache_offset", "C8", module.kv_cache_offset)
+        elif "value_states" in prefix_list[-1]:
+            self.write_tensor(prefix_no_last + ".v_proj.kv_cache_scale", "C8", module.kv_cache_scale)
+            self.write_tensor(prefix_no_last + ".v_proj.kv_cache_offset", "C8", module.kv_cache_offset)
+        else:
+            raise ValueError(f"Unknown dynamic cache prefix: {prefix}")
+        if ValidJsonExt.JSON_APPEND not in self.json_append.keys():
+            self.json_append[ValidJsonExt.JSON_APPEND] = dict()
+        self.json_append[ValidJsonExt.JSON_APPEND]['kv_cache_type'] = "C8"
+        self.json_append[ValidJsonExt.JSON_APPEND]['kv_quant_type'] = "C8"

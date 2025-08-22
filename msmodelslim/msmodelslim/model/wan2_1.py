@@ -480,7 +480,7 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
         with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
             process_model_func(model=self.transformer,
                                process_cfgs=quant_config,
-                               pipeline=quant_config.spec.pipeline,
+                               pipeline='layer_wise',
                                execution_device="npu:0",
                                offload_device="meta",
                                calib_data=calib_data)

@@ -1,4 +1,5 @@
 #  -*- coding: utf-8 -*-
+#  -*- coding: utf-8 -*-
 #  Copyright (c) 2025-2025 Huawei Technologies Co., Ltd.
 #  #
 #  Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,6 +14,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 from typing import Optional, Literal
+from pydantic import Field
 
 import torch
 from torch import nn
@@ -26,11 +28,11 @@ from msmodelslim.utils.memory import get_module_param_size, get_device_allocated
 
 
 class LoadProcessorConfig(AutoProcessorConfig):
-    type: Literal['load'] = 'load'
-    device: str = "cpu"
-    non_blocking: bool = False
-    mode: Literal['load', 'offload'] = "load"
-    cleanup: bool = False
+    type: Literal["load"] = "load"
+    device: str = Field(default="cpu", description="目标设备")
+    non_blocking: bool = Field(default=False, description="是否非阻塞加载")
+    mode: Literal['load', 'offload'] = Field(default="load", description="加载模式")
+    cleanup: bool = Field(default=False, description="是否清理缓存")
 
 
 @QABCRegistry.register(dispatch_key=LoadProcessorConfig, abc_class=AutoSessionProcessor)
@@ -78,10 +80,10 @@ class LoadProcessor(AutoSessionProcessor):
             ))
 
             if self.config.mode == "load":
-                register_device_alignment_hook(request.module, with_kwargs=True)
+                register_device_alignment_hook(request.module, with_kwargs=True, name=request.name)
 
             if self.config.mode == "offload":
-                unregister_device_alignment_hook(request.module)
+                unregister_device_alignment_hook(request.module, name=request.name)
 
             request.module.to(self.device, non_blocking=self.non_blocking)
 

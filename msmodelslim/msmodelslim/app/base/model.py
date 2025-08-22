@@ -1,11 +1,16 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import cast, Tuple, Literal
 
 import torch
 from transformers import PreTrainedTokenizerBase, PreTrainedModel, PretrainedConfig
 
-from msmodelslim.app.base.const import DeviceType
+from msmodelslim.app.base.const import DeviceType, PipelineType
+from msmodelslim.core.runner.generated_runner import GeneratedForwardFuncType, GeneratedVisitFuncType
+from msmodelslim.core.runner.layer_wise_forward import transformers_generated_forward_func, \
+    generated_decoder_layer_visit_func
+from msmodelslim.core.runner.model_wise_forward import model_wise_forward_func, model_wise_visit_func
 
 
 class BaseModelAdapter(ABC):
@@ -155,3 +160,22 @@ class BaseModelAdapter(ABC):
 
     def enable_kv_cache(self, enable: bool):
         self.model.config.use_cache = enable
+
+    def get_pipeline_functions(self, pipeline: Literal[PipelineType.MODEL_WISE, PipelineType.LAYER_WISE]) -> Tuple[
+        GeneratedForwardFuncType, GeneratedVisitFuncType]:
+        """根据pipeline类型获取对应的forward和visit函数。
+
+        Args:
+            pipeline: pipeline类型，'model_wise' 或 'layer_wise'
+
+        Returns:
+            Tuple[GeneratedForwardFuncType, GeneratedVisitFuncType]: forward函数和visit函数的元组
+        """
+        if pipeline == PipelineType.MODEL_WISE:
+            generated_forward_func = cast(GeneratedForwardFuncType, model_wise_forward_func)
+            generated_visit_func = cast(GeneratedVisitFuncType, model_wise_visit_func)
+        else:
+            generated_forward_func = cast(GeneratedForwardFuncType, transformers_generated_forward_func)
+            generated_visit_func = cast(GeneratedVisitFuncType, generated_decoder_layer_visit_func)
+
+        return generated_forward_func, generated_visit_func

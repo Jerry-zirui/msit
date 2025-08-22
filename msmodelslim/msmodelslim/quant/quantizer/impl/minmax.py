@@ -96,7 +96,43 @@ class ActPerTokenMinmax(AutoActQuantizer):
 
     def get_q_param(self) -> QParam:
         if self.q_param is None:
-            raise SpecError("No q_param was set", action="please call forward first")
+            return QParam(scheme=self.config.to_scheme())
+        return self.q_param
+
+
+@QABCRegistry.multi_register(
+    dispatch_key=[
+        (qir.int8_per_channel_sym, "minmax"),
+        (qir.int8_per_channel_asym, "minmax"),
+    ],
+    abc_type=AutoActQuantizer
+)
+class ActPerChannelMinmax(AutoActQuantizer):
+    def __init__(self, config: QConfig):
+        super().__init__()
+        self.config = config
+        minmax_config = MinMaxObserverConfig(dim=0, keepdim=False)
+        self.minmax_observer = MsMinMaxObserver(minmax_config)
+        self.q_param: Optional[QParam] = None
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x_shape = x.shape
+        x_reshaped = x.reshape(-1, x.shape[-1])
+        self.minmax_observer.reset()
+        self.minmax_observer.update(x_reshaped)
+        min_val, max_val = self.minmax_observer.get_min_max()
+        self.q_param = calculate_qparam(
+            min_val=min_val,
+            max_val=max_val,
+            q_dtype=QDType(self.config.dtype),
+            q_scope=QScope(self.config.scope),
+            symmetric=self.config.symmetric,
+        )
+        return fake_quantize(QStorage(dtype=QDType.FLOAT, value=x), self.q_param).value.reshape(x_shape)
+
+    def get_q_param(self) -> QParam:
+        if self.q_param is None:
+            raise RuntimeError("No q_param was set, please call forward first")
         return self.q_param
 
 
@@ -140,12 +176,12 @@ class WeightPerChannelMinmax(AutoWeightQuantizer):
 
     def get_q_storage(self) -> QStorage:
         if self.w_q_storage is None:
-            raise SpecError("No q_storage was set", action="Please call forward first")
+            _ = self.forward(None)
         return self.w_q_storage
 
     def get_q_param(self) -> QParam:
         if self.w_q_param is None:
-            raise SpecError("No q_param was set", action="Please call forward first")
+            _ = self.forward(None)
         return self.w_q_param
 
 
@@ -203,9 +239,11 @@ class WeightPerGroupMinmax(AutoWeightQuantizer):
         self.bias = bias
 
     def get_q_storage(self) -> QStorage:
+        if self.w_q_storage is None:
+            _ = self.forward(None)
         return self.w_q_storage
 
     def get_q_param(self) -> QParam:
         if self.w_q_param is None:
-            raise SpecError("No q_param was set", action="Please call forward first")
+            _ = self.forward(None)
         return self.w_q_param

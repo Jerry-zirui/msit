@@ -2,7 +2,7 @@
 
 MindStudio 预检工具（MindStudio Prechecker Tool）是一个帮助用户快速部署服务，快速复现基线，快速定位问题的工具。能提供推理前预检，推理中落盘和推理后比对的功能。
 - [**预检**](#预检)：
-  检测各种可能会影响服务部署或者性能的组件，包括但不限于：
+  检测各种可能会影响服务部署或者性能的组件，支持 VLLM-Ascend 和 MindIE 框架，DeepSeek 与其他模型的部署校验，包括但不限于：
   - 通用检查：检测 CPU 高性能是否开启，透明大页状态，是否为虚拟机，内核版本或昇腾驱动版本是否过低等
   - PD 混部场景：检测环境变量，检测部署服务的 config.json 字段是否合理，检测均通过百分百可以部署成功
   - 单机、双机 PD 分离场景：检测 `conf` 和 `deployment` 目录下的配置文件，确保用户需要修改的字段会进行二次确认
@@ -23,7 +23,8 @@ MindStudio 预检工具（MindStudio Prechecker Tool）是一个帮助用户快�
   - 第三方依赖包括：`psutil`, `pyyaml` 和 `importlib_metadata`
   - 相关检测项支持：
     - 机器：`800I A2`, `800I A3` 和 `G8600`
-    - 框架：`MindIE`, `VLLM-Asccend`
+    - 框架：`MindIE`, `VLLM-Ascend`
+    - 模型：`DeepSeek`，非 `DeepSeek` 模型
 
 # 安装预检工具
 **以下方式选择一种即可**
@@ -55,7 +56,12 @@ MindStudio 预检工具（MindStudio Prechecker Tool）是一个帮助用户快�
 # 预检
 在部署 PD 分离场景和 PD 混部场景时，大量的配置文件需要用户手动修改，极易出错，切难以定位。预检工具支持 PD 混部和 PD 分离场景的各个配置文件的校验，对于异常的配置，工具通过终端提示错误内容，配置文件会直接展示需要关注的行号，提高部署效率。
 
-## PD 混部场景
+工具支持 MindIE 和 VLLM-Ascend 框架（v0.9.1-dev）的预检，以下分不同框架进行介绍。
+
+## MindIE 框架
+MindIE 框架不同场景的部署需要修改不同的配置文件，因此以下介绍按照场景进行区分。
+
+### PD 混部场景
 
 ```bash
 msprechecker precheck --mies-config-path <mindie-service-config>
@@ -63,13 +69,14 @@ msprechecker precheck --mies-config-path <mindie-service-config>
 
 其中，`<mindie-service-config>` 为 `mindie-service` 的配置文件 `config.json`，通常路径为 `/usr/local/Ascend/mindie/latest/mindie-service/conf/config.json`
 
+混部校验针对 DeepSeek 模型有单独的要求，如果 `<mindie-service-config>` 文件中的 `modelWeightPath` 路径存在，且该目录下的 `config.json` 中的 `model_type` 字段是 `deepseek` 开头，那么工具会触发 DeepSeek 模型混部校验。如果该路径不存在，用户仍可以通过 `--weight-dir` 将权重目录传入，工具会判断该目录下的 `config.json` 中的 `model_type` 字段是否为 `deepseek` 开头，从而触发 DeepSeek 相关校验。
+
 预检工具会对当前终端和配置文件字段进行校验，校验等级分为 `NOK`, `WARNING` 和 `RECOMMEND`，如果当前终端存在环境变量不符合最佳配置要求，则会在当前目录下输出 `msprechecker_env.sh` 文件，便于一键更改配置。校验等级可以通过 `--severity-level [low|medium|high]` 来进行对应更改
 
 > **注意**：部分环境变量需要用户**自行进行确认**，工具无法自动推荐最佳值。比如环境变量 `RANK_TABLE_FILE`，需要用户确认其不仅路径存在，且符合 *rank table* 规范。这种环境变量无法直接通过 source 来进行一键修改。<br><br>
-另外，如果是多机混部 PD 场景，则需要在多台机器上 <strong>手动执行</strong> 预检命令，工具 <strong>不支持</strong> 一台机器控制多台机器执行。<br><br>
-目前只针对于 DeepSeek 模型部署场景进行校验。
+另外，如果是多机混部 PD 场景，则需要在多台机器上 <strong>手动执行</strong> 预检命令，工具 <strong>不支持</strong> 一台机器控制多台机器执行
 
-## 单机、多机 PD 分离场景
+### 单机、多机 PD 分离场景
 
 ```bash
 msprechecker precheck --scene <deploy-mode> --config-parent-dir <kubernetes-dir>
@@ -90,13 +97,42 @@ Passing '--scene' without providing '--config-parent-dir' will not take any affe
 
 > **注意**：目前多机 PD 分离仅支持 800I A2 机器
 
-## 大 EP 场景
+### 大 EP 场景
 
 ```bash
 msprechecker precheck --user-config <user-config> --mindie-env <mindie-env>
 ```
 
 其中 `<user-config>` 为大 EP 场景下需要手动配置的 `user_config.json` 文件；`<mindie-env>` 为管理 Pod 拉起之后的环境变量文件 `mindie_env.json`。用户通过命令行的方式将路径传入即可触发校验。
+
+## VLLM-Ascend 框架
+VLLM-Ascend 框架的配置通过命令行参数进行管理。预检工具提供针对不同部署场景的专项检查，确保环境配置的正确性和最佳性能。
+
+### 通用场景
+针对 VLLM-Ascend 的单机、多机 PD 场景，PD 混部场景
+
+```bash
+msprechecker precheck --scene vllm
+```
+相比默认场景新增校验:
+- 环境相关校验：
+  - OpenMP 多线程绑核配置性能
+  - HCCL 通信缓存等
+  - LD_PRELOAD 中有没有生效 `Jemalloc`
+- 系统相关校验
+  - 新增 `Jemalloc` 是否安装判断
+
+### PD 分离场景
+
+```bash
+msprechecker precheck --scene vllm,ep
+```
+
+相比 VLLM-Ascend **通用场景** 新增校验:
+- 昇腾相关校验：
+  - 校验当前机器的昇腾驱动版本是否大于 25.0
+- 环境相关校验：
+  - 新增 PD 分离场景相关校验
 
 ## 默认场景
 
@@ -111,10 +147,6 @@ msprechecker precheck
   - 校验当前机器的 Linux 内核版本是否大于 5.10
 - 昇腾相关校验：
   - 校验当前机器的昇腾驱动版本是否大于 24.1
-- HCCL 相关校验：
-  - 校验当前机器 RoCE 网卡配置情况
-  - 校验当前机器网卡 LINK 状态
-  - 校验当前机器网卡的 TLS 证书状态
 
 ## 其他校验
 
@@ -127,8 +159,14 @@ msprechecker precheck --hardware --threshold <threshold> --weight-dir <weight-di
 - `<weight-dir>` 为权重目录，用于检测权重目录下的 `config.json` 的字段
 - `<rank-table-path>` 为 *rank table* 路径，用于触发 `hccn_tool` 相关的校验，以及多机之前的连通性测试，并且会对配置文件字段进行检查
 
+> 须知：
+> 不同框架和硬件型号（如 MindIE 与 VLLM-Ascend，或 800I A2 与 800I A3）所使用的 *rank table* 格式存在差异。
+> 工具通过 `--scene` 参数来识别并解析对应框架的 *rank table* 格式。若未指定 `--scene`，工具将**默认**按 MindIE 框架的格式进行解析。
+
 # 落盘
 推理过程中，如果出现 **异常** 或者 ​**性能不及预期**​，可以使用 ​**落盘** 功能​，将环境相关信息进行落盘，方便后续比对。推理结束后，性能预检工具支持比对推理中落盘的环境变量和配置项，帮助快速发现可能影响性能的差异点，实现问题快速定位
+
+> 注意：目前落盘功能不具备落盘多机 PD 分离、单机 PD 分离配置文件的能力
 
 使用落盘功能只需在终端中输入 `msprechecker dump --output-path <output-path>`，其中 `<output-path>` 为用户指定的输出路径；如不指定，则默认保存在当前目录下，名为 `./msprechecker_dumped.json`。示例如下：
 ```bash
@@ -175,7 +213,6 @@ msprechecker compare baseline.json dumpoed.json
 ```
 
 # 自定义检查项配置
-## 自定义检查项配置使用说明
 在进行预检时，工具支持自定义配置校验项。用户可以传入自定义的规则 yaml 文件，通过 `--custom-config-path` 参数传递给工具从而完成自定义校验。
 
 假设需要校验 `a.b` 的值是否符合要求，那么自定义配置语法如下
@@ -196,7 +233,9 @@ a:
 - `reason` 支持任意字符串
 - `severity` 支持：`low`, `medium`, `high`，不填写默认 `high`。其中，`low` 显示为 `[RECOMMEND]`；`medium` 显示为 `[WARNING]`；`high` 显示为 `[NOK]`
 
-## 字段引用
+> 注意：目前自定义配置文件只支持用户自定义配置 **环境变量** 相关校验，且 **不支持 PD 单机分离和 PD 多机分离的场景**
+
+# 字段引用
 对于比较嵌套较深的配置文件，遇到不同字段相互关联的场景时，创建校验规则是一个挑战。预检工具支持 **字段引用** 语法，允许用户通过 `${}` 的语法来引用其他位置的字段值。比如，有如下配置文件
 ```json
 {

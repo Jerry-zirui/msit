@@ -22,6 +22,8 @@ from typing_extensions import Self, Literal
 from msmodelslim.app.base.quant_config import BaseQuantConfig
 from .quant_config import ModelslimV1QuantConfig, ModelslimV1ServiceConfig
 
+class DumpConfig:
+    ca
 
 # 多模态基础配置
 class MultiModalConfig(BaseModel):
