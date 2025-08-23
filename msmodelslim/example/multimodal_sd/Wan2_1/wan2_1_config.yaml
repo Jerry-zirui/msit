@@ -1,2 +1,2 @@
-ckpt_dir: "./path/ckpt_dir"
-prompt: "calib_prompts.txt"
+#ckpt_dir: "./path/ckpt_dir"
+#prompt: "calib_prompts.txt"

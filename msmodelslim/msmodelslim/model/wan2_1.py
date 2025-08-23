@@ -423,13 +423,12 @@ class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
     #     # 返回dump的数据
     #     dumper_manager.save(dataset_path)
 
-    def _run_calib_inference(self, dataset_path: str = None):
+    def run_calib_inference(self):
         """运行校准推理"""
         from wan.configs import SIZE_CONFIGS
         stream = torch.npu.Stream()
         args = self.model_args
         rank = int(os.getenv("RANK", 0))
-        save_video_path = os.path.abspath(os.path.dirname(dataset_path))
 
         # Start sampling
         for idx in tqdm(range(len(self.model_args.prompt)), desc='Dump calib data by float model inference'):
@@ -562,7 +561,7 @@ class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         for name, block in transformer_blocks:
             args, kwargs = current_inputs
             outputs = yield ProcessRequest(name, block, args, kwargs)
-            hidden_states = outputs[0]
+            hidden_states = outputs
             current_inputs = ((hidden_states,), current_inputs[1])
 
     def generated_decoder_layer_visit_func(self, model: torch.nn.Module,
