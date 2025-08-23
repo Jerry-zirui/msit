@@ -166,7 +166,7 @@ class DumperManager(nn.Module):
             self.module.forward = self.old_forward
             self.old_forward = None
 
-        get_logger.info('Captured data saved to: %r', path)
+        get_logger().info('Captured data saved to: %r', path)
         return data
 
     def reset(self) -> None:

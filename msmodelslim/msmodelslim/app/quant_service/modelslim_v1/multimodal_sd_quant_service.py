@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from msmodelslim.utils.cache.pth import load_cached_data, to_device
+from msmodelslim.utils.cache import load_cached_data, to_device
 from msmodelslim.app.quant_service.base import BaseModelAdapter, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 from msmodelslim.utils.logging import get_logger
@@ -60,7 +60,7 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
         calib_data = load_cached_data(
             pth_file_path=pth_file_path,
             generate_func=model.run_calib_inference,
-            model=model.transformers,
+            model=model.transformer,
             dump_config=quant_config.spec.multimodal_sd_config.dump_config
         )
 
