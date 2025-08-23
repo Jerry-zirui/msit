@@ -25,7 +25,7 @@ from .api import process_model
 from .multimodal_sd_quant_config import MultimodalSDModelslimV1QuantConfig
 
 
-class MultiModalSDModelslimV1QuantService(BaseQuantService):
+class MultimodalSDModelslimV1QuantService(BaseQuantService):
     backend_name: str = "multimodal_sd_modelslim_v1"
 
     def __init__(self, dataset_loader: DatasetLoaderInterface):

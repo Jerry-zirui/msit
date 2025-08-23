@@ -52,8 +52,8 @@ def get_ext_offset(q_param: QParam) -> torch.Tensor:
 
 
 def ssz_calculate_qparam(
-        weight: QStorage,
-        q_param: QParam,
+    weight: QStorage,
+    q_param: QParam,
 ) -> QParam:
     """
     SSZ (Scan-Scale-Zero) 量化算法，通过迭代搜索最优的 scale 和 offset 来最小化量化误差
