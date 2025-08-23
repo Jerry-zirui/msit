@@ -12,17 +12,17 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-
+import functools
 import os
 from pathlib import Path
 from typing import Optional
 
-from msmodelslim.infra.multimodal_sd_dataset_loader import to_device
+from msmodelslim.utils.cache.pth import load_cached_data, to_device
 from msmodelslim.app.quant_service.base import BaseModelAdapter, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 from msmodelslim.utils.logging import get_logger
 from .api import process_model
-from .multimodal_sd_quant_config import MultiModalModelslimV1QuantConfig
+from .multimodal_sd_quant_config import MultimodalSDModelslimV1QuantConfig
 
 
 class MultiModalSDModelslimV1QuantService(BaseQuantService):
@@ -39,24 +39,25 @@ class MultiModalSDModelslimV1QuantService(BaseQuantService):
         if save_path is not None and not isinstance(save_path, Path):
             raise ValueError("save_path must be a Path or None")
 
-        return self.quant_process(model, MultiModalModelslimV1QuantConfig.from_base(quant_config), save_path)
+        return self.quant_process(model, MultimodalSDModelslimV1QuantConfig.from_base(quant_config), save_path)
 
-    def quant_process(self, model: BaseModelAdapter, quant_config: MultiModalModelslimV1QuantConfig,
+    def quant_process(self, model: BaseModelAdapter, quant_config: MultimodalSDModelslimV1QuantConfig,
                       save_path: Optional[Path]):
 
         # 覆盖配置
-        model.set_model_args(quant_config.spec.multimodal_config.override_config_path)
+        model.set_model_args(quant_config.spec.multimodal_sd_config.model_extra['model_config'])  # TODO 修改覆盖逻辑，需检查
         # 加载模型
         model.load_pipeline()
 
         get_logger().info(f"==========QUANTIZATION: Prepare Dataset==========")
-        # TODO 这里执行数据获取（先读取，读不到就dump）
-        calib_dataset_name = 'calib_data.pth'
-        dataset_path = os.path.join(quant_config.spec.multimodal_config.dump_data_dir, calib_dataset_name)
-        calib_data = self.dataset_loader.get_dataset_by_path(
-            dataset_path,
-            model=model,
-            capture_mode=quant_config.spec.multimodal_config.capture_mode)
+        # TODO pth_file_path 自定义
+        pth_file_path = os.path.join(save_path, "calib_data.pth")
+        calib_data = load_cached_data(
+            pth_file_path=pth_file_path,
+            generate_func=model.run_calib_inference,
+            model=model.transformers,
+            dump_config=quant_config.spec.multimodal_sd_config.dump_config
+        )
 
         calib_data = to_device(calib_data, model.device.value)
 
@@ -66,7 +67,7 @@ class MultiModalSDModelslimV1QuantService(BaseQuantService):
         final_process_cfg = quant_config.spec.process + quant_config.spec.save
 
         # TODO 多模态每个模型都不同处理，考虑提到adapter去实现
-        model.apply_quantization(process_model, final_process_cfg, calib_data)
+        model.apply_quantization(functools.partial(process_model, pipeline="layer_wise"), final_process_cfg, calib_data)
 
         model.persisted(save_path)
 

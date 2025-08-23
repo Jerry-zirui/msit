@@ -8,7 +8,6 @@ from msmodelslim.app.base import BaseModelAdapter
 from msmodelslim.app.naive_quantization import NaiveQuantizationApplication
 from msmodelslim.app.quant_service.proxy import QuantServiceProxy
 from msmodelslim.infra.dataset_loader import FileDatasetLoader
-from msmodelslim.infra.multimodal_sd_dataset_loader import DumpDatasetLoader
 from msmodelslim.infra.practice_manager import PracticeManager
 from msmodelslim.model import ModelFactory
 from msmodelslim.utils.config import msmodelslim_config

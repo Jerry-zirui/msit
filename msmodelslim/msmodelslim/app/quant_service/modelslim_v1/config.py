@@ -14,7 +14,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-from typing import List, Any, Optional
+from typing import List, Any
 
 from pydantic import BaseModel, field_validator
 
@@ -41,15 +41,3 @@ class ProcessorGroupConfig(BaseModel):
                     raise ValueError(f"Invalid config item type: {type(item)}")
             return validated_configs
         return v
-
-
-class MultiModalConfig(BaseModel):
-    capture_mode: str
-    dump_data_dir: str
-    override_config_path: str
-
-
-class SessionCfg(BaseModel):
-    processor_groups: List[ProcessorGroupConfig]
-    multimodal_config: Optional[MultiModalConfig] = None
-

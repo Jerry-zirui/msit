@@ -5,16 +5,25 @@ import time
 from datetime import datetime
 
 from pathlib import Path
+
+import torch
+from torch import nn, distributed as dist
 from tqdm import tqdm
-from msmodelslim.app.base.const import DeviceType
-from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
+from msmodelslim.app.base.const import DeviceType, PipelineType
+from msmodelslim.app.quant_service.modelslim_v1.multimodal_sd_quant_inference import MultimodalSDQuantInference
+from msmodelslim.core.base.protocol import ProcessRequest
+from msmodelslim.core.runner.generated_runner import GeneratedForwardFuncType, GeneratedVisitFuncType
+from msmodelslim.core.runner.layer_wise_forward import _TransformersForwardBreak
+from msmodelslim.core.runner.model_wise_forward import model_wise_forward_func, model_wise_visit_func
+from msmodelslim.model.default_multimodal_sd import MultimodalSDModelAdapter
 from msmodelslim.model.factory import ModelFactory
-from msmodelslim.infra.multimodal_sd_dataset_loader import DumperManager
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Tuple, Generator, List, Literal, cast
 import argparse
 import random
 import sys
-import torch
+
+from msmodelslim.utils.exception import InvalidModelError
+MAX_RECURSION_DEPTH = 20
 
 EXAMPLE_PROMPT = {
     "t2v-1.3B": {
@@ -42,7 +51,7 @@ EXAMPLE_PROMPT = {
 
 
 @ModelFactory.register("Wan2_1")
-class Wan2Point1Adapter(MultimodalModelAdapter):
+class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
     def __init__(self,
                  model_type: str,
                  ori_path: Path,
@@ -51,12 +60,35 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
                  **kwargs):
         super().__init__(model_type, ori_path, device, trust_remote_code, **kwargs)
 
-    def set_model_args(self, override_config_path: Optional[str] = None):
+    def set_model_args(self, override_model_config: object):
         # 覆盖默认参数配置
-        self._set_model_args(override_config_path)
+        self._set_model_args(override_model_config)
 
-    def _set_model_args(self, override_config_path: Optional[str] = None):
-        self.replace_model_args_with_yaml(override_config_path)
+    def _set_model_args(self, override_model_config: object):
+        """
+        将 override_model_config 的属性更新到 model_args
+        :param override_model_config: 来自 YAML 的配置对象
+        """
+        # self.replace_model_args_with_yaml(override_config_path)
+
+        # 模型路径
+        self.model_args.ckpt_dir = self.ori
+
+        missing_attrs = []
+        for key in override_model_config.keys():
+            if not hasattr(self.model_args, key):
+                missing_attrs.append(key)
+
+        if missing_attrs:
+            available = [a for a in dir(self.model_args)]
+            raise AttributeError(
+                f"illegal config attributes: {missing_attrs}. \n"
+                f"supported config attributes: {available}"
+            )
+
+        # 执行更新
+        for key in override_model_config.keys():
+            setattr(self.model_args, key, override_model_config[key])
 
         # 验证参数配置
         self._validate_args(self.model_args)
@@ -377,19 +409,19 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
     def _get_transformer(self):
         return self.transformer
 
-    def _get_calib_data(self, calib_config: dict):
-        pass
-
-    def _dump_calib_data(self, dataset_path: str, capture_mode: str):
-        """执行dump过程获取校准数据"""
-        # 配置dump参数
-        dumper_manager = DumperManager(self.transformer, capture_mode=capture_mode)
-
-        # 执行推理获取激活值
-        self._run_calib_inference(dataset_path)
-
-        # 返回dump的数据
-        dumper_manager.save(dataset_path)
+    # def _get_calib_data(self, calib_config: dict):
+    #     pass
+    # 
+    # def _dump_calib_data(self, dataset_path: str, capture_mode: str):
+    #     """执行dump过程获取校准数据"""
+    #     # 配置dump参数
+    #     dumper_manager = DumperManager(self.transformer, capture_mode=capture_mode)
+    # 
+    #     # 执行推理获取激活值
+    #     self._run_calib_inference(dataset_path)
+    # 
+    #     # 返回dump的数据
+    #     dumper_manager.save(dataset_path)
 
     def _run_calib_inference(self, dataset_path: str = None):
         """运行校准推理"""
@@ -401,7 +433,7 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
 
         # Start sampling
         for idx in tqdm(range(len(self.model_args.prompt)), desc='Dump calib data by float model inference'):
-            args.save_file = f'video_{idx}.mp4'
+            # args.save_file = f'video_{idx}.mp4'
 
             # set seed
             torch.manual_seed(args.base_seed)
@@ -424,48 +456,149 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
             logging.info(f"Generating video used time {end - begin: .4f}s")
 
             # Save samples
-            self.save_video(args, rank=rank, save_path=save_video_path, video=video)
+            # self.save_video(args, rank=rank, save_path=save_video_path, video=video)
 
-    def save_video(self, args, rank, save_path, video):
-        from wan.utils.utils import cache_video, cache_image
+    # def save_video(self, args, rank, save_path, video):
+    #     from wan.utils.utils import cache_video, cache_image
+    # 
+    #     if rank == 0:
+    #         if args.save_file is None:
+    #             formatted_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+    #             formatted_prompt = args.prompt.replace(" ", "_").replace("/", "_")[:50]
+    #             suffix = '.png' if "t2i" in args.task else '.mp4'
+    #             args.save_file = (
+    #                 f"{args.task}_"
+    #                 f"{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_"
+    #                 f"{args.cfg_size}_"
+    #                 f"{args.ulysses_size}_"
+    #                 f"{args.ring_size}_"
+    #                 f"{args.tp_size}_"
+    #                 f"{formatted_prompt}_"
+    #                 f"{formatted_time}"
+    #                 f"{suffix}"
+    #             )
+    #         # 拼接文件夹
+    #         if save_path:
+    #             args.save_file = os.path.join(save_path, args.save_file)
+    # 
+    #         if "t2i" in args.task:
+    #             logging.info(f"Saving generated image to {args.save_file}")
+    #             cache_image(
+    #                 tensor=video.squeeze(1)[None],
+    #                 save_file=args.save_file,
+    #                 nrow=1,
+    #                 normalize=True,
+    #                 value_range=(-1, 1))
+    #         else:
+    #             logging.info(f"Saving generated video to {args.save_file}")
+    #             cache_video(
+    #                 tensor=video[None],
+    #                 save_file=args.save_file,
+    #                 fps=args.frame_num // 5,
+    #                 nrow=1,
+    #                 normalize=True,
+    #                 value_range=(-1, 1))
+    def to_device(self, data, device, depth=0):
+        """ recursive function to move data to the specified device """
+        if depth > MAX_RECURSION_DEPTH:
+            raise RecursionError(f"Maximum recursion depth {MAX_RECURSION_DEPTH} exceeded")
 
-        if rank == 0:
-            if args.save_file is None:
-                formatted_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-                formatted_prompt = args.prompt.replace(" ", "_").replace("/", "_")[:50]
-                suffix = '.png' if "t2i" in args.task else '.mp4'
-                args.save_file = (
-                    f"{args.task}_"
-                    f"{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_"
-                    f"{args.cfg_size}_"
-                    f"{args.ulysses_size}_"
-                    f"{args.ring_size}_"
-                    f"{args.tp_size}_"
-                    f"{formatted_prompt}_"
-                    f"{formatted_time}"
-                    f"{suffix}"
-                )
-            # 拼接文件夹
-            if save_path:
-                args.save_file = os.path.join(save_path, args.save_file)
+        if isinstance(data, dict):
+            return {k: self.to_device(v, device, depth=depth + 1) for k, v in data.items()}
+        elif isinstance(data, list):
+            return [self.to_device(item, device, depth=depth + 1) for item in data]
+        elif isinstance(data, tuple):
+            return tuple(self.to_device(item, device, depth=depth + 1) for item in data)
+        elif isinstance(data, torch.Tensor):
+            return data.to(device)
+        else:
+            return data
 
-            if "t2i" in args.task:
-                logging.info(f"Saving generated image to {args.save_file}")
-                cache_image(
-                    tensor=video.squeeze(1)[None],
-                    save_file=args.save_file,
-                    nrow=1,
-                    normalize=True,
-                    value_range=(-1, 1))
+    def transformers_generated_forward_func(self, model: torch.nn.Module,
+                                            inputs: Any,
+                                            ) -> Generator[ProcessRequest, Any, None]:
+        transformer_blocks = [
+            (name, module)
+            for name, module in model.named_modules()
+            if "attentionblock" in module.__class__.__name__.lower()
+        ]
+
+        # 存储第一个transformer block的输入
+        first_block_input = None
+
+        def break_hook(module: nn.Module, hook_args: Tuple[Any, ...], hook_kwargs: Dict[str, Any]):
+            nonlocal first_block_input
+            first_block_input = (hook_args, hook_kwargs,)
+            raise _TransformersForwardBreak()
+
+        hooks = [transformer_blocks[0][1].register_forward_pre_hook(break_hook, with_kwargs=True)]
+
+        # 执行一次前向传播以获取输入
+        try:
+            if isinstance(inputs, list) or isinstance(inputs, tuple):
+                model(*inputs)
+            elif isinstance(inputs, dict):
+                model(**inputs)
             else:
-                logging.info(f"Saving generated video to {args.save_file}")
-                cache_video(
-                    tensor=video[None],
-                    save_file=args.save_file,
-                    fps=args.frame_num // 5,
-                    nrow=1,
-                    normalize=True,
-                    value_range=(-1, 1))
+                model(inputs)
+        except _TransformersForwardBreak:
+            pass
+        except Exception as e:
+            raise e
+        finally:
+            for hook in hooks:
+                hook.remove()
+
+        if first_block_input is None:
+            raise InvalidModelError("Can't get first block input.", action="Please check the model and input")
+
+        # 循环处理每个transformer block
+        first_block_input = self.to_device(first_block_input, 'cpu')
+        current_inputs = first_block_input
+
+        if dist.is_initialized():
+            dist.barrier()
+
+        for name, block in transformer_blocks:
+            args, kwargs = current_inputs
+            outputs = yield ProcessRequest(name, block, args, kwargs)
+            hidden_states = outputs[0]
+            current_inputs = ((hidden_states,), current_inputs[1])
+
+    def generated_decoder_layer_visit_func(self, model: torch.nn.Module,
+                                           transformer_blocks: Optional[List[Tuple[str, torch.nn.Module]]] = None,
+                                           ) -> Generator[ProcessRequest, Any, None]:
+        if transformer_blocks is None:
+            transformer_blocks = [
+                (name, module)
+                for name, module in model.named_modules()
+                if "attentionblock" in module.__class__.__name__.lower()
+            ]
+
+        if dist.is_initialized():
+            dist.barrier()
+
+        for name, block in transformer_blocks:
+            yield ProcessRequest(name, block, [], {})
+
+    def get_pipeline_functions(self, pipeline: Literal[PipelineType.MODEL_WISE, PipelineType.LAYER_WISE]) -> Tuple[
+        GeneratedForwardFuncType, GeneratedVisitFuncType]:
+        """根据pipeline类型获取对应的forward和visit函数。
+
+        Args:
+            pipeline: pipeline类型，'model_wise' 或 'layer_wise'
+
+        Returns:
+            Tuple[GeneratedForwardFuncType, GeneratedVisitFuncType]: forward函数和visit函数的元组
+        """
+        if pipeline == PipelineType.MODEL_WISE:
+            generated_forward_func = cast(GeneratedForwardFuncType, model_wise_forward_func)
+            generated_visit_func = cast(GeneratedVisitFuncType, model_wise_visit_func)
+        else:
+            generated_forward_func = cast(GeneratedForwardFuncType, self.transformers_generated_forward_func)
+            generated_visit_func = cast(GeneratedVisitFuncType, self.generated_decoder_layer_visit_func)
+
+        return generated_forward_func, generated_visit_func
 
     def apply_quantization(self, process_model_func, quant_config, calib_data):
         from contextlib import contextmanager
@@ -476,14 +609,18 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
             yield
 
         no_sync = getattr(self, 'no_sync', noop_no_sync)
+        # 推理完模型会被全部下放cpu，将其移回npu
+        if self.model_args.offload_model == 'true':
+            self.transformer.to('npu')
         self.transformer.blocks.to('cpu')
         with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
             process_model_func(model=self.transformer,
                                process_cfgs=quant_config,
                                pipeline='layer_wise',
+                               calib_data=calib_data,
+                               adapter=self,
                                execution_device="npu:0",
-                               offload_device="meta",
-                               calib_data=calib_data)
+                               offload_device="meta")
 
     def _get_model_pedigree(self) -> str:
         pass
@@ -502,3 +639,9 @@ class Wan2Point1Adapter(MultimodalModelAdapter):
 
     def _load_tokenizer(self, trust_remote_code=False):
         pass
+
+    def model(self):
+        """
+        The model of the model.
+        """
+        return self._model

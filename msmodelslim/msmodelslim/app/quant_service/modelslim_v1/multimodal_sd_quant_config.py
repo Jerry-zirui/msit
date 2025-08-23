@@ -14,32 +14,54 @@
 #  limitations under the License.
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Dict, Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing_extensions import Self, Literal
 
 from msmodelslim.app.base.quant_config import BaseQuantConfig
 from .quant_config import ModelslimV1QuantConfig, ModelslimV1ServiceConfig
 
+
+@dataclass()
 class DumpConfig:
-    ca
+    capture_mode: Literal["args", "kwargs", "timestep"] = Field(default="args")
+    dump_data_dir: str = Field(default="")
+
 
 # 多模态基础配置
-class MultiModalConfig(BaseModel):
-    capture_mode: Literal["args", "kwargs", "timestep"] = Field(default="args")
-    dump_data_dir: str = Field(default="./dump_data")
-    override_config_path: Optional[str] = Field(default=None)
+class MultimodalSDConfig(BaseModel):
+    dump_config: DumpConfig = None
+    # 允许接收未定义的额外参数
+    model_config = {
+        "extra": "allow"
+    }
+
+    # 可选：将额外参数转换为字典，方便访问
+    @property
+    def extra_params(self) -> Dict[str, Any]:
+        return self.model_extra or {}
 
 
-class MultiModalServiceConfig(ModelslimV1ServiceConfig):
-    multimodal_config: MultiModalConfig = Field(default_factory=MultiModalConfig)
+class MultimodalSDServiceConfig(ModelslimV1ServiceConfig):
+    # 支持直接传入字典作为配置，或使用 MultimodalSDConfig 实例
+    multimodal_sd_config: Dict[str, Any] | MultimodalSDConfig = Field(
+        default_factory=lambda: MultimodalSDConfig().model_dump()
+    )
+
+    # 验证并转换配置格式
+    @model_validator(mode="after")
+    def normalize_config(self) -> Self:
+        if isinstance(self.multimodal_sd_config, dict):
+            # 将字典转换 MultimodalSDConfig 实例（会保留额外字段）
+            self.multimodal_sd_config = MultimodalSDConfig(**self.multimodal_sd_config)
+        return self
 
 
 @dataclass
-class MultiModalModelslimV1QuantConfig(ModelslimV1QuantConfig):
+class MultimodalSDModelslimV1QuantConfig(ModelslimV1QuantConfig):
     """支持多模态的量化配置类"""
-    spec: MultiModalServiceConfig  # 使用新的多模态配置
+    spec: MultimodalSDServiceConfig  # 使用新的多模态配置
 
     @classmethod
     def from_base(cls, quant_config: BaseQuantConfig) -> Self:
@@ -50,8 +72,8 @@ class MultiModalModelslimV1QuantConfig(ModelslimV1QuantConfig):
         )
 
 
-def load_specific_config(yaml_spec: object) -> MultiModalServiceConfig:
+def load_specific_config(yaml_spec: object) -> MultimodalSDServiceConfig:
     """Load specific configuration from YAML spec"""
     if not isinstance(yaml_spec, dict):
         raise ValueError("task spec must be dict")
-    return MultiModalServiceConfig.model_validate(yaml_spec)
+    return MultimodalSDServiceConfig.model_validate(yaml_spec)

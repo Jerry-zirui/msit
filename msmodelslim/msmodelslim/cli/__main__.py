@@ -59,31 +59,12 @@ def main():
                               help="Trust custom code (bool type, must be True or False). "
                                    "Please ensure the security of the loaded custom code file.")
 
-    # 多模态量化命令
-    multimodal_quant_parser = subparsers.add_parser('multimodal_quant', help='Multimodal model quantization')
-    multimodal_quant_parser.add_argument('--model_type', required=True,
-                                         help="Type of multimodal model (e.g. 'HunyuanVideo')")
-    multimodal_quant_parser.add_argument('--model_path', required=True, type=cmd_path,
-                                         help="Path to the pipeline directory")
-    multimodal_quant_parser.add_argument('--save_path', required=True, type=cmd_new_path,
-                                         help="Path to save quantized model")
-    multimodal_quant_parser.add_argument('--device', type=DeviceType, default=DeviceType.NPU, choices=DeviceType,
-                                         help="Target device type for quantization")
-    multimodal_quant_parser.add_argument('--config_path', type=cmd_path,
-                                         help="Explicit path to quantization config file")
-    multimodal_quant_parser.add_argument('--quant_type', type=QuantType, choices=QuantType,
-                                         help="Type of quantization to apply")
-    multimodal_quant_parser.add_argument('--trust_remote_code', type=cmd_bool, default=False,
-                                         help="Trust custom code (bool type, must be True or False). "
-                                              "Please ensure the security of the loaded custom code file.")
-
     args = parser.parse_args()
 
-    if args.command == 'multimodal_quant':
-        quant_main(args)
-    elif args.command == 'quant':
+    if args.command == 'quant':
         quant_main(args)
     else:
+        # 可扩展其他组件
         parser.print_help()
 
 

@@ -29,7 +29,8 @@ class BaseModelAdapter(ABC):
 
         # default device_map based on device type
         self._device_map = 'cpu' if device is DeviceType.CPU else 'auto'
-        self._torch_dtype = self._config.torch_dtype if device is DeviceType.NPU else torch.float32
+        # self._torch_dtype = self._config.torch_dtype if device is DeviceType.NPU else torch.float32
+        self._torch_dtype = torch.bfloat16  # TODO 多模态没有self._config.torch_dtype
 
     @property
     def ori(self) -> Path:

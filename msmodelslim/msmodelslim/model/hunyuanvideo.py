@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from tqdm import tqdm
 from msmodelslim.app.base.const import DeviceType
 from msmodelslim.utils.logging import logger
-from msmodelslim.model.default_multimodal_sd import MultimodalModelAdapter
+from msmodelslim.model.default_multimodal_sd import MultimodalSDModelAdapter
 from msmodelslim.model.factory import ModelFactory
 from typing import Optional, Dict, Any
 import argparse
@@ -36,7 +36,7 @@ class CacheConfig:
 
 
 @ModelFactory.register("HunyuanVideo")
-class HunyuanVideoAdapter(MultimodalModelAdapter):
+class HunyuanVideoAdapterSD(MultimodalSDModelAdapter):
     def _set_model_args(self, **kwargs) -> None:
         pass
 
