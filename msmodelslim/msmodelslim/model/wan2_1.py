@@ -23,6 +23,7 @@ import random
 import sys
 
 from msmodelslim.utils.exception import InvalidModelError
+
 MAX_RECURSION_DEPTH = 20
 
 EXAMPLE_PROMPT = {
@@ -92,6 +93,10 @@ class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
 
         # 验证参数配置
         self._validate_args(self.model_args)
+
+    def _initialize_torch_dtype(self):
+        """初始化torch dtype，子类可覆盖实现"""
+        return torch.bfloat16 if self._device is DeviceType.NPU else torch.float32
 
     def add_attentioncache_args(self, parser: argparse.ArgumentParser):
         group = parser.add_argument_group(title="Attention Cache args")

@@ -44,14 +44,19 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
     def quant_process(self, model: BaseModelAdapter, quant_config: MultimodalSDModelslimV1QuantConfig,
                       save_path: Optional[Path]):
 
-        # 覆盖配置
-        model.set_model_args(quant_config.spec.multimodal_sd_config.model_extra['model_config'])  # TODO 修改覆盖逻辑，需检查
+        # 覆盖配置   # TODO 修改覆盖逻辑，需检查
+        model.set_model_args(quant_config.spec.multimodal_sd_config.model_extra['model_config'])
         # 加载模型
         model.load_pipeline()
 
         get_logger().info(f"==========QUANTIZATION: Prepare Dataset==========")
-        # TODO pth_file_path 自定义
-        pth_file_path = os.path.join(save_path, "calib_data.pth")
+
+        config_dump_data_dir = quant_config.spec.multimodal_sd_config.dump_config.dump_data_dir
+        if config_dump_data_dir:
+            pth_file_path = os.path.join(config_dump_data_dir, "calib_data.pth")
+        else:
+            # 默认在保存路径下
+            pth_file_path = os.path.join(save_path, "calib_data.pth")
         calib_data = load_cached_data(
             pth_file_path=pth_file_path,
             generate_func=model.run_calib_inference,

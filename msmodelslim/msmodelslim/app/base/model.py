@@ -29,8 +29,7 @@ class BaseModelAdapter(ABC):
 
         # default device_map based on device type
         self._device_map = 'cpu' if device is DeviceType.CPU else 'auto'
-        # self._torch_dtype = self._config.torch_dtype if device is DeviceType.NPU else torch.float32
-        self._torch_dtype = torch.bfloat16  # TODO 多模态没有self._config.torch_dtype
+        self._torch_dtype = self._initialize_torch_dtype()
 
     @property
     def ori(self) -> Path:
@@ -135,6 +134,10 @@ class BaseModelAdapter(ABC):
         Run after the model is persisted.
         """
         pass
+
+    def _initialize_torch_dtype(self):
+        """初始化torch dtype，子类可覆盖实现"""
+        return self._config.torch_dtype if self._device is DeviceType.NPU else torch.float32
 
     def persisted(self, save_path: Path) -> None:
         if not isinstance(save_path, Path):
