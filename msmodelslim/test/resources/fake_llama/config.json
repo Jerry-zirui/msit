@@ -8,6 +8,7 @@
   "hidden_size": 128,
   "initializer_range": 0.02,
   "intermediate_size": 256,
+  "use_bias": true,
   "max_position_embeddings": 4096,
   "max_sequence_length": 2048,
   "model_type": "llama",

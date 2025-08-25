@@ -1,0 +1,12 @@
+# M4 处理器配置文件 - 清晰的融合配置结构
+session_cfg:
+  processor_groups:
+    - name: "anti"
+      configs:
+        # 基础 M4 配置
+        - type: "iter_smooth"
+          alpha: 0.9
+
+          
+          
+
