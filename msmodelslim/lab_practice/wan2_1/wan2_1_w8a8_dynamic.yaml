@@ -33,9 +33,6 @@ spec:
   save:
     - type: "ascendv1_saver"
       part_file_size: 0
-      ext:
-        json_append:
-          model_quant_type: "W8A8_DYNAMIC"
 
   # 基础配置
   multimodal_sd_config:
