@@ -620,7 +620,6 @@ class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
             process_model_func(model=self.transformer,
                                process_cfgs=quant_config,
-                               pipeline='layer_wise',
                                calib_data=calib_data,
                                adapter=self,
                                execution_device="npu:0",

@@ -102,6 +102,77 @@ def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any) 
     return result
 
 
+def _offload_data_to_cpu_device(module: Optional[nn.Module], target_data: Any) -> Any:
+    """
+    将模块数据卸载到 cpu 设备上的内部函数。
+
+    参数:
+        module: 目标模块
+        data: 输入数据
+
+    返回:
+        卸载后的数据
+    """
+    if module is None or target_data is None:
+        return target_data
+
+    module_device = torch.device('cpu')
+
+    # 统计移动的数据总量
+    total_moved_bytes = 0
+    moved_tensors_count = 0
+
+    def _to_device(data: Any, device: torch.device, depth: int = 0) -> Any:
+        """递归地将数据移动到指定设备"""
+        nonlocal total_moved_bytes, moved_tensors_count
+        if depth > MAX_RECURSION_DEPTH:
+            raise RecursionError(f"Maximum recursion depth {MAX_RECURSION_DEPTH} exceeded")
+
+        if isinstance(data, dict):
+            return {k: _to_device(v, device, depth=depth + 1) for k, v in data.items()}
+        elif isinstance(data, list):
+            return [_to_device(item, device, depth=depth + 1) for item in data]
+        elif isinstance(data, tuple):
+            return tuple(_to_device(item, device, depth=depth + 1) for item in data)
+        elif isinstance(data, torch.Tensor):
+            # 检查张量是否已经在目标设备上
+            if data.device != device:
+                # 统计移动的数据量
+                tensor_bytes = data.element_size() * data.numel()
+                total_moved_bytes += tensor_bytes
+                moved_tensors_count += 1
+                return data.to(device)
+            else:
+                return data
+        else:
+            return data
+
+    result = _to_device(target_data, module_device)
+
+    # 在 debug 日志中提示移动的数据总量
+    if moved_tensors_count > 0:
+        get_logger().debug(
+            "Device alignment hook for %r: moved %d tensors to device %r, total size: %r, "
+            "device memory: allocated=%r, reserved=%r",
+            module.__class__.__name__,
+            moved_tensors_count,
+            module_device.type,
+            format_memory_size(total_moved_bytes),
+            format_memory_size(get_device_allocated_memory()),
+            format_memory_size(get_device_reserved_memory())
+        )
+    else:
+        get_logger().debug(
+            "Device alignment hook for %r: no tensors moved (already on device %r), "
+            "device memory: allocated=%r, reserved=%r",
+            module.__class__.__name__,
+            module_device.type,
+            format_memory_size(get_device_allocated_memory()),
+            format_memory_size(get_device_reserved_memory())
+        )
+
+    return result
+
 def align_input_to_module_device_hook(module: Optional[nn.Module], args: Any, kwargs: Any) -> Any:
     """
     将模块的输入数据对齐到模块所在的设备上的 hook 函数。
@@ -119,6 +190,24 @@ def align_input_to_module_device_hook(module: Optional[nn.Module], args: Any, kw
     input_data = (args, kwargs,)
     aligned_input_data = _align_input_to_module_device(module, input_data)
     return aligned_input_data[0], aligned_input_data[1]
+
+
+def offload_data_to_cpu_device_hook(module: Optional[nn.Module], _: Any, output: Any) -> Any:
+    """
+    将模块的输出数据对齐到模块所在的设备上的 hook 函数。
+
+    该函数作为 forward post-hook 使用，在模块 forward 后自动将输出数据移动到 cpu 设备。
+
+    参数:
+        module: 目标模块
+        _: 位置参数（input）
+        output: 位置参数（output）
+
+    返回:
+        对齐后的输入数据
+    """
+    processed_output = _offload_data_to_cpu_device(module, output)
+    return processed_output
 
 
 def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: bool = False,
@@ -147,6 +236,8 @@ def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: boo
 
     # 注册 forward pre-hook
     hook_handle = module.register_forward_pre_hook(align_input_to_module_device_hook, with_kwargs=with_kwargs)
+    # 注册 forward post-hook
+    module.register_forward_hook(offload_data_to_cpu_device_hook(), with_kwargs=with_kwargs)
 
     # 标记已注册 hook
     module._device_alignment_hook_registered = True

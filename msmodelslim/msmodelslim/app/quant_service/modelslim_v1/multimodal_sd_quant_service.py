@@ -23,6 +23,7 @@ from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterfa
 from msmodelslim.utils.logging import get_logger
 from .api import process_model
 from .multimodal_sd_quant_config import MultimodalSDModelslimV1QuantConfig
+from ...base.const import PipelineType
 
 
 class MultimodalSDModelslimV1QuantService(BaseQuantService):
@@ -72,7 +73,9 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
         final_process_cfg = quant_config.spec.process + quant_config.spec.save
 
         # TODO 多模态每个模型都不同处理，考虑提到adapter去实现
-        model.apply_quantization(functools.partial(process_model, pipeline="layer_wise"), final_process_cfg, calib_data)
+        model.apply_quantization(functools.partial(process_model, pipeline=PipelineType.LAYER_WISE),
+                                 final_process_cfg,
+                                 calib_data)
 
         model.persisted(save_path)
 
