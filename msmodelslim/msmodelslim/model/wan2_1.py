@@ -52,7 +52,7 @@ EXAMPLE_PROMPT = {
 
 
 @ModelFactory.register("Wan2_1")
-class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
+class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
     def __init__(self,
                  model_type: str,
                  ori_path: Path,
@@ -307,10 +307,6 @@ class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             args = parser.parse_args([])
             self.model_args = args
 
-            # # 这里获取不到over_path 需要考虑换地方实现，到加载再读取
-            # self.set_model_args("")
-            # self._validate_args(self.model_args)
-
         except Exception as e:
             raise RuntimeError(
                 "Error processing configuration parameters. "
@@ -414,30 +410,14 @@ class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
     def _get_transformer(self):
         return self.transformer
 
-    # def _get_calib_data(self, calib_config: dict):
-    #     pass
-    # 
-    # def _dump_calib_data(self, dataset_path: str, capture_mode: str):
-    #     """执行dump过程获取校准数据"""
-    #     # 配置dump参数
-    #     dumper_manager = DumperManager(self.transformer, capture_mode=capture_mode)
-    # 
-    #     # 执行推理获取激活值
-    #     self._run_calib_inference(dataset_path)
-    # 
-    #     # 返回dump的数据
-    #     dumper_manager.save(dataset_path)
-
     def run_calib_inference(self):
         """运行校准推理"""
         from wan.configs import SIZE_CONFIGS
         stream = torch.npu.Stream()
         args = self.model_args
-        rank = int(os.getenv("RANK", 0))
 
         # Start sampling
         for idx in tqdm(range(len(self.model_args.prompt)), desc='Dump calib data by float model inference'):
-            # args.save_file = f'video_{idx}.mp4'
 
             # set seed
             torch.manual_seed(args.base_seed)
@@ -459,49 +439,6 @@ class Wan2Point1AdapterSD(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             end = time.time()
             logging.info(f"Generating video used time {end - begin: .4f}s")
 
-            # Save samples
-            # self.save_video(args, rank=rank, save_path=save_video_path, video=video)
-
-    # def save_video(self, args, rank, save_path, video):
-    #     from wan.utils.utils import cache_video, cache_image
-    # 
-    #     if rank == 0:
-    #         if args.save_file is None:
-    #             formatted_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-    #             formatted_prompt = args.prompt.replace(" ", "_").replace("/", "_")[:50]
-    #             suffix = '.png' if "t2i" in args.task else '.mp4'
-    #             args.save_file = (
-    #                 f"{args.task}_"
-    #                 f"{args.size.replace('*', 'x') if sys.platform == 'win32' else args.size}_"
-    #                 f"{args.cfg_size}_"
-    #                 f"{args.ulysses_size}_"
-    #                 f"{args.ring_size}_"
-    #                 f"{args.tp_size}_"
-    #                 f"{formatted_prompt}_"
-    #                 f"{formatted_time}"
-    #                 f"{suffix}"
-    #             )
-    #         # 拼接文件夹
-    #         if save_path:
-    #             args.save_file = os.path.join(save_path, args.save_file)
-    # 
-    #         if "t2i" in args.task:
-    #             logging.info(f"Saving generated image to {args.save_file}")
-    #             cache_image(
-    #                 tensor=video.squeeze(1)[None],
-    #                 save_file=args.save_file,
-    #                 nrow=1,
-    #                 normalize=True,
-    #                 value_range=(-1, 1))
-    #         else:
-    #             logging.info(f"Saving generated video to {args.save_file}")
-    #             cache_video(
-    #                 tensor=video[None],
-    #                 save_file=args.save_file,
-    #                 fps=args.frame_num // 5,
-    #                 nrow=1,
-    #                 normalize=True,
-    #                 value_range=(-1, 1))
     def to_device(self, data, device, depth=0):
         """ recursive function to move data to the specified device """
         if depth > MAX_RECURSION_DEPTH:

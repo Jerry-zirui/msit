@@ -153,7 +153,7 @@ class MindIEFormatSaver(AutoSaverProcessor):
         super().post_run()
 
         if ValidJsonExt.JSON_APPEND in self.json_append.keys():
-            json_append = self.config.ext.get(ValidJsonExt.JSON_APPEND)
+            json_append = self.json_append.get(ValidJsonExt.JSON_APPEND)
             for key, val in json_append.items():
                 self.json_writer.write(key, val)
 

@@ -237,7 +237,7 @@ def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: boo
     # 注册 forward pre-hook
     hook_handle = module.register_forward_pre_hook(align_input_to_module_device_hook, with_kwargs=with_kwargs)
     # 注册 forward post-hook
-    module.register_forward_hook(offload_data_to_cpu_device_hook(), with_kwargs=with_kwargs)
+    module.register_forward_hook(offload_data_to_cpu_device_hook, with_kwargs=with_kwargs)
 
     # 标记已注册 hook
     module._device_alignment_hook_registered = True
