@@ -18,7 +18,8 @@ from msmodelslim.core.runner.layer_wise_forward import _TransformersForwardBreak
 from msmodelslim.core.runner.model_wise_forward import model_wise_forward_func, model_wise_visit_func
 from msmodelslim.model.default_multimodal_sd import MultimodalSDModelAdapter
 from msmodelslim.model.factory import ModelFactory
-from msmodelslim.utils.exception import InvalidModelError
+from msmodelslim.utils.cache import to_device
+from msmodelslim.utils.exception import InvalidModelError, SchemaValidateError, UnsupportedError
 
 MAX_RECURSION_DEPTH = 20
 
@@ -61,39 +62,6 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         # 覆盖默认参数配置
         self._set_model_args(override_model_config)
 
-    def _set_model_args(self, override_model_config: object):
-        """
-        将 override_model_config 的属性更新到 model_args
-        :param override_model_config: 来自 YAML 的配置对象
-        """
-        # self.replace_model_args_with_yaml(override_config_path)
-
-        # 模型路径
-        self.model_args.ckpt_dir = self.ori
-
-        missing_attrs = []
-        for key in override_model_config.keys():
-            if not hasattr(self.model_args, key):
-                missing_attrs.append(key)
-
-        if missing_attrs:
-            available = [a for a in dir(self.model_args)]
-            raise AttributeError(
-                f"illegal config attributes: {missing_attrs}. \n"
-                f"supported config attributes: {available}"
-            )
-
-        # 执行更新
-        for key in override_model_config.keys():
-            setattr(self.model_args, key, override_model_config[key])
-
-        # 验证参数配置
-        self._validate_args(self.model_args)
-
-    def _initialize_torch_dtype(self):
-        """初始化torch dtype，子类可覆盖实现"""
-        return torch.bfloat16 if self._device is DeviceType.NPU else torch.float32
-
     def add_attentioncache_args(self, parser: argparse.ArgumentParser):
         group = parser.add_argument_group(title="Attention Cache args")
 
@@ -104,210 +72,6 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         group.add_argument("--end_step", type=int, default=37)
 
         return parser
-
-    def _validate_args(self, args):
-        """Get default parameter configuration, integrating hyvideo config parameters"""
-        try:
-            import wan
-            from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
-            from wan.utils.prompt_extend import DashScopePromptExpander, QwenPromptExpander
-            from wan.utils.utils import cache_video, cache_image, str2bool
-            from wan.distributed.parallel_mgr import ParallelConfig, init_parallel_env, finalize_parallel_env
-            from wan.distributed.tp_applicator import TensorParallelApplicator
-        except ImportError as e:
-            # Concise import error message
-            raise ImportError(
-                "Failed to import required components from wan. "
-            ) from e
-
-        # Basic check
-        assert args.ckpt_dir is not None, "Please specify the checkpoint directory."
-        assert args.task in WAN_CONFIGS, f"Unsupport task: {args.task}"
-        assert args.task in EXAMPLE_PROMPT, f"Unsupport task: {args.task}"
-
-        # The default sampling steps are 40 for image-to-video tasks and 50 for text-to-video tasks.
-        if args.sample_steps is None:
-            args.sample_steps = 40 if "i2v" in args.task else 50
-
-        if args.sample_shift is None:
-            args.sample_shift = 5.0
-            if "i2v" in args.task and args.size in ["832*480", "480*832"]:
-                args.sample_shift = 3.0
-
-        # The default number of frames are 1 for text-to-image tasks and 81 for other tasks.
-        if args.frame_num is None:
-            args.frame_num = 1 if "t2i" in args.task else 81
-
-        # T2I frame_num check
-        if "t2i" in args.task:
-            assert args.frame_num == 1, f"Unsupport frame_num {args.frame_num} for task {args.task}"
-
-        args.base_seed = args.base_seed if args.base_seed >= 0 else random.randint(
-            0, sys.maxsize)
-        # Size check
-        assert args.size in SUPPORTED_SIZES[args.task], \
-            f"Unsupport size {args.size} for task {args.task}," \
-            f" supported sizes are: {', '.join(SUPPORTED_SIZES[args.task])} "
-
-    def _get_default_model_args(self) -> Dict[str, Any]:
-        """Get default parameter configuration, integrating hyvideo config parameters"""
-        try:
-            import wan
-            from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
-            from wan.utils.prompt_extend import DashScopePromptExpander, QwenPromptExpander
-            from wan.utils.utils import cache_video, cache_image, str2bool
-            from wan.distributed.parallel_mgr import ParallelConfig, init_parallel_env, finalize_parallel_env
-            from wan.distributed.tp_applicator import TensorParallelApplicator
-        except ImportError as e:
-            # Concise import error message
-            raise ImportError(
-                "Failed to import required components from wan. "
-            ) from e
-
-        try:
-            # Create argument parser and add all necessary configurations
-            parser = argparse.ArgumentParser(
-                description="Generate a image or video from a text prompt or image using Wan"
-            )
-            parser.add_argument(
-                "--task",
-                type=str,
-                default="t2v-14B",
-                choices=list(WAN_CONFIGS.keys()),
-                help="The task to run.")
-            parser.add_argument(
-                "--size",
-                type=str,
-                default="1280*720",
-                choices=list(SIZE_CONFIGS.keys()),
-                help="The area (width*height) of the generated video. For the I2V task, the aspect ratio of the output video will follow that of the input image."
-            )
-            parser.add_argument(
-                "--frame_num",
-                type=int,
-                default=None,
-                help="How many frames to sample from a image or video. The number should be 4n+1"
-            )
-            parser.add_argument(
-                "--ckpt_dir",
-                type=str,
-                default=None,
-                help="The path to the checkpoint directory.")
-            parser.add_argument(
-                "--offload_model",
-                type=str2bool,
-                default=None,
-                help="Whether to offload the model to CPU after each model forward, reducing GPU memory usage."
-            )
-            parser.add_argument(
-                "--cfg_size",
-                type=int,
-                default=1,
-                help="The size of the cfg parallelism in DiT.")
-            parser.add_argument(
-                "--ulysses_size",
-                type=int,
-                default=1,
-                help="The size of the ulysses parallelism in DiT.")
-            parser.add_argument(
-                "--ring_size",
-                type=int,
-                default=1,
-                help="The size of the ring attention parallelism in DiT.")
-            parser.add_argument(
-                "--tp_size",
-                type=int,
-                default=1,
-                help="The size of the tensor parallelism in DiT.")
-            parser.add_argument(
-                "--vae_parallel",
-                action="store_true",
-                default=False,
-                help="Whether to use parallel for vae.")
-            parser.add_argument(
-                "--t5_fsdp",
-                action="store_true",
-                default=False,
-                help="Whether to use FSDP for T5.")
-            parser.add_argument(
-                "--t5_cpu",
-                action="store_true",
-                default=False,
-                help="Whether to place T5 model on CPU.")
-            parser.add_argument(
-                "--dit_fsdp",
-                action="store_true",
-                default=False,
-                help="Whether to use FSDP for DiT.")
-            parser.add_argument(
-                "--save_file",
-                type=str,
-                default=None,
-                help="The file to save the generated image or video to.")
-            parser.add_argument(
-                "--prompt",
-                type=str,
-                default=None,
-                help="The prompt to generate the image or video from.")
-            parser.add_argument(
-                "--use_prompt_extend",
-                action="store_true",
-                default=False,
-                help="Whether to use prompt extend.")
-            parser.add_argument(
-                "--prompt_extend_method",
-                type=str,
-                default="local_qwen",
-                choices=["dashscope", "local_qwen"],
-                help="The prompt extend method to use.")
-            parser.add_argument(
-                "--prompt_extend_model",
-                type=str,
-                default=None,
-                help="The prompt extend model to use.")
-            parser.add_argument(
-                "--prompt_extend_target_lang",
-                type=str,
-                default="zh",
-                choices=["zh", "en"],
-                help="The target language of prompt extend.")
-            parser.add_argument(
-                "--base_seed",
-                type=int,
-                default=-1,
-                help="The seed to use for generating the image or video.")
-            parser.add_argument(
-                "--image",
-                type=str,
-                default=None,
-                help="The image to generate the video from.")
-            parser.add_argument(
-                "--sample_solver",
-                type=str,
-                default='unipc',
-                choices=['unipc', 'dpm++'],
-                help="The solver used to sample.")
-            parser.add_argument(
-                "--sample_steps", type=int, default=None, help="The sampling steps.")
-            parser.add_argument(
-                "--sample_shift",
-                type=float,
-                default=None,
-                help="Sampling shift factor for flow matching schedulers.")
-            parser.add_argument(
-                "--sample_guide_scale",
-                type=float,
-                default=5.0,
-                help="Classifier free guidance scale.")
-            parser = self.add_attentioncache_args(parser)
-            args = parser.parse_args([])
-            self.model_args = args
-
-        except Exception as e:
-            raise RuntimeError(
-                "Error processing configuration parameters. "
-                "May be due to wan config changes or incompatible parameters."
-            ) from e
 
     def setup_cache(self):
         """设置Cache机制"""
@@ -348,73 +112,15 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         self._load_pipeline()
         self.setup_cache()
 
-    def _init_logging(self, rank):
-        # logging
-        import logging
-        if rank == 0:
-            # set format
-            logging.basicConfig(
-                level=logging.INFO,
-                format="[%(asctime)s] %(levelname)s: %(message)s",
-                handlers=[logging.StreamHandler(stream=sys.stdout)])
-        else:
-            logging.basicConfig(level=logging.ERROR)
-
-    def _load_pipeline(self):
-        # 动态导入外部依赖
-        try:
-            import wan
-            from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
-            from wan.utils.prompt_extend import DashScopePromptExpander, QwenPromptExpander
-            from wan.utils.utils import cache_video, cache_image, str2bool
-            from wan.distributed.parallel_mgr import ParallelConfig, init_parallel_env, finalize_parallel_env
-            from wan.distributed.tp_applicator import TensorParallelApplicator
-            import logging
-
-            rank = int(os.getenv("RANK", 0))
-            world_size = int(os.getenv("WORLD_SIZE", 1))
-            local_rank = int(os.getenv("LOCAL_RANK", 0))
-            device = local_rank
-            self._init_logging(rank)
-
-            args = self.model_args
-            cfg = WAN_CONFIGS[args.task]
-            if args.ulysses_size > 1:
-                assert cfg.num_heads % args.ulysses_size == 0, f"`num_heads` must be divisible by `ulysses_size`."
-            logging.info(f"Generation job args: {args}")
-            logging.info(f"Generation model config: {cfg}")
-
-            logging.info("Creating WanT2V pipeline.")
-            self.wan_t2v = wan.WanT2V(
-                config=cfg,
-                checkpoint_dir=args.ckpt_dir,
-                device_id=device,
-                rank=rank,
-                t5_fsdp=args.t5_fsdp,
-                dit_fsdp=args.dit_fsdp,
-                use_usp=(args.ulysses_size > 1 or args.ring_size > 1),
-                t5_cpu=args.t5_cpu,
-                use_vae_parallel=args.vae_parallel,
-            )
-
-            self.wan_t2v.model.to('npu')
-            self.transformer = self.wan_t2v.model
-
-        except ImportError as e:
-            raise ImportError(f"Failed to import wan: {e}")
-
-    def _get_transformer(self):
-        return self.transformer
-
     def run_calib_inference(self):
         """运行校准推理"""
         from wan.configs import SIZE_CONFIGS
         stream = torch.npu.Stream()
         args = self.model_args
 
+        self.wan_t2v.model.to('npu')
         # Start sampling
         for idx in tqdm(range(len(self.model_args.prompt)), desc='Dump calib data by float model inference'):
-
             # set seed
             torch.manual_seed(args.base_seed)
             torch.npu.manual_seed(args.base_seed)
@@ -434,22 +140,6 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             stream.synchronize()
             end = time.time()
             logging.info(f"Generating video used time {end - begin: .4f}s")
-
-    def to_device(self, data, device, depth=0):
-        """ recursive function to move data to the specified device """
-        if depth > MAX_RECURSION_DEPTH:
-            raise RecursionError(f"Maximum recursion depth {MAX_RECURSION_DEPTH} exceeded")
-
-        if isinstance(data, dict):
-            return {k: self.to_device(v, device, depth=depth + 1) for k, v in data.items()}
-        elif isinstance(data, list):
-            return [self.to_device(item, device, depth=depth + 1) for item in data]
-        elif isinstance(data, tuple):
-            return tuple(self.to_device(item, device, depth=depth + 1) for item in data)
-        elif isinstance(data, torch.Tensor):
-            return data.to(device)
-        else:
-            return data
 
     def transformers_generated_forward_func(self, model: torch.nn.Module,
                                             inputs: Any,
@@ -490,7 +180,7 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             raise InvalidModelError("Can't get first block input.", action="Please check the model and input")
 
         # 循环处理每个transformer block
-        first_block_input = self.to_device(first_block_input, 'cpu')
+        first_block_input = to_device(first_block_input, 'cpu')
         current_inputs = first_block_input
 
         if dist.is_initialized():
@@ -537,7 +227,7 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
 
         return generated_forward_func, generated_visit_func
 
-    def apply_quantization(self, process_model_func, quant_config, calib_data):
+    def apply_quantization(self, process_model_func):
         from contextlib import contextmanager
         import torch.cuda.amp as amp
 
@@ -546,17 +236,76 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             yield
 
         no_sync = getattr(self, 'no_sync', noop_no_sync)
-        # 推理完模型会被全部下放cpu，将其移回npu
-        if self.model_args.offload_model == 'true':
-            self.transformer.to('npu')
-        self.transformer.blocks.to('cpu')
+
+        # 遍历所有子模块，将非blocks部分移至npu
+        for name, module in self.transformer.named_modules():
+            # 处理非blocks模块：确保在npu上
+            if not name.startswith('blocks'):
+                if module.device.type != 'npu':
+                    module.to('npu')
+            # 处理blocks模块：确保在cpu上
+            else:
+                if module.device.type != 'cpu':
+                    module.to('cpu')
         with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
-            process_model_func(model=self.transformer,
-                               process_cfgs=quant_config,
-                               calib_data=calib_data,
-                               adapter=self,
-                               execution_device="npu:0",
-                               offload_device="meta")
+            process_model_func(model=self.transformer, adapter=self)
+
+    def model(self):
+        """
+        The model of the model.
+        """
+        return self._model
+
+    def support_layer_wise_schedule(self) -> bool:
+        return True
+
+    def _set_model_args(self, override_model_config: object):
+        """
+        将 override_model_config 的属性更新到 model_args
+        :param override_model_config: 来自 YAML 的配置对象
+        """
+        # 模型路径
+        self.model_args.ckpt_dir = self.ori
+
+        missing_attrs = []
+        for key in override_model_config.keys():
+            if not hasattr(self.model_args, key):
+                missing_attrs.append(key)
+
+        if missing_attrs:
+            available = [a for a in dir(self.model_args)]
+            raise SchemaValidateError(
+                f"illegal config attributes: {missing_attrs}. \n"
+                f"supported config attributes: {available}"
+            )
+
+        # 执行更新
+        for key in override_model_config.keys():
+            setattr(self.model_args, key, override_model_config[key])
+
+        # 验证参数配置
+        self._validate_args(self.model_args)
+
+        parser = self._get_parser()
+        # 1. 把 Namespace 还原为等价的命令行参数
+        argv = []
+        for key, val in vars(self.model_args).items():
+            if val is None:  # 允许 None 的参数直接跳过
+                continue
+            # flag 型（bool/存根）特殊处理
+            if isinstance(val, bool):
+                if val:  # True -> --flag
+                    argv.append(f"--{key}")
+                # False 时忽略
+            else:
+                argv.extend([f"--{key}", str(val)])
+
+        # 2. 重新解析，得到经过校验/类型转换的新 Namespace
+        self.model_args = parser.parse_args(argv)
+
+    def _initialize_torch_dtype(self):
+        """初始化torch dtype，子类可覆盖实现"""
+        return torch.bfloat16 if self._device is DeviceType.NPU else torch.float32
 
     def _get_model_pedigree(self) -> str:
         pass
@@ -576,8 +325,261 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
     def _load_tokenizer(self, trust_remote_code=False):
         pass
 
-    def model(self):
-        """
-        The model of the model.
-        """
-        return self._model
+    def _check_import_dependency(self):
+        try:
+            import wan
+            from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
+            from wan.utils.prompt_extend import DashScopePromptExpander, QwenPromptExpander
+            from wan.utils.utils import cache_video, cache_image, str2bool
+            from wan.distributed.parallel_mgr import ParallelConfig, init_parallel_env, finalize_parallel_env
+            from wan.distributed.tp_applicator import TensorParallelApplicator
+        except ImportError as e:
+            # Concise import error message
+            raise ImportError(
+                "Failed to import required components from wan. "
+                "Please install the Wan2.1 from Modelers,"
+                "make sure you can run the original floating-point inference successfully,"
+                "and add the Wan2.1 repository to the Python search path environment variable PYTHONPATH."
+                "e.g. export PYTHONPATH=/path/to/Wan2.1:$PYTHONPATH"
+            ) from e
+
+    def _validate_args(self, args):
+        """Get default parameter configuration, integrating wan config parameters"""
+        self._check_import_dependency()
+        from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
+
+        # Basic check
+        if args.ckpt_dir is None:
+            raise InvalidModelError("Please specify the checkpoint directory.")
+        if args.task not in WAN_CONFIGS:
+            raise UnsupportedError(f"Unsupport task: {args.task}")
+        if args.task not in EXAMPLE_PROMPT:
+            raise UnsupportedError(f"Unsupport task: {args.task}")
+
+        # The default sampling steps are 40 for image-to-video tasks and 50 for text-to-video tasks.
+        if args.sample_steps is None:
+            args.sample_steps = 40 if "i2v" in args.task else 50
+
+        if args.sample_shift is None:
+            args.sample_shift = 5.0
+            if "i2v" in args.task and args.size in ["832*480", "480*832"]:
+                args.sample_shift = 3.0
+
+        # The default number of frames are 1 for text-to-image tasks and 81 for other tasks.
+        if args.frame_num is None:
+            args.frame_num = 1 if "t2i" in args.task else 81
+
+        # T2I frame_num check
+        if "t2i" in args.task and args.frame_num != 1:
+            raise UnsupportedError(f"Unsupport frame_num {args.frame_num} for task {args.task}")
+
+        args.base_seed = args.base_seed if args.base_seed >= 0 else random.randint(
+            0, sys.maxsize)
+        # Size check
+        if args.size not in SUPPORTED_SIZES[args.task]:
+            raise UnsupportedError(
+                f"Unsupport size {args.size} for task {args.task},"
+                f" supported sizes are: {', '.join(SUPPORTED_SIZES[args.task])} "
+            )
+
+    def _get_parser(self) -> Dict[str, Any]:
+        """Get default parameter configuration, integrating wan config parameters"""
+        self._check_import_dependency()
+        from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
+        from wan.utils.utils import cache_video, cache_image, str2bool
+
+        # Create argument parser and add all necessary configurations
+        parser = argparse.ArgumentParser(
+            description="Generate a image or video from a text prompt or image using Wan"
+        )
+        parser.add_argument(
+            "--task",
+            type=str,
+            default="t2v-14B",
+            choices=list(WAN_CONFIGS.keys()),
+            help="The task to run.")
+        parser.add_argument(
+            "--size",
+            type=str,
+            default="1280*720",
+            choices=list(SIZE_CONFIGS.keys()),
+            help="The area (width*height) of the generated video. For the I2V task, the aspect ratio of the output video will follow that of the input image."
+        )
+        parser.add_argument(
+            "--frame_num",
+            type=int,
+            default=None,
+            help="How many frames to sample from a image or video. The number should be 4n+1"
+        )
+        parser.add_argument(
+            "--ckpt_dir",
+            type=str,
+            default=None,
+            help="The path to the checkpoint directory.")
+        parser.add_argument(
+            "--offload_model",
+            type=str2bool,
+            default=None,
+            help="Whether to offload the model to CPU after each model forward, reducing GPU memory usage."
+        )
+        parser.add_argument(
+            "--cfg_size",
+            type=int,
+            default=1,
+            help="The size of the cfg parallelism in DiT.")
+        parser.add_argument(
+            "--ulysses_size",
+            type=int,
+            default=1,
+            help="The size of the ulysses parallelism in DiT.")
+        parser.add_argument(
+            "--ring_size",
+            type=int,
+            default=1,
+            help="The size of the ring attention parallelism in DiT.")
+        parser.add_argument(
+            "--tp_size",
+            type=int,
+            default=1,
+            help="The size of the tensor parallelism in DiT.")
+        parser.add_argument(
+            "--vae_parallel",
+            action="store_true",
+            default=False,
+            help="Whether to use parallel for vae.")
+        parser.add_argument(
+            "--t5_fsdp",
+            action="store_true",
+            default=False,
+            help="Whether to use FSDP for T5.")
+        parser.add_argument(
+            "--t5_cpu",
+            action="store_true",
+            default=False,
+            help="Whether to place T5 model on CPU.")
+        parser.add_argument(
+            "--dit_fsdp",
+            action="store_true",
+            default=False,
+            help="Whether to use FSDP for DiT.")
+        parser.add_argument(
+            "--save_file",
+            type=str,
+            default=None,
+            help="The file to save the generated image or video to.")
+        parser.add_argument(
+            "--prompt",
+            type=str,
+            default=None,
+            help="The prompt to generate the image or video from.")
+        parser.add_argument(
+            "--use_prompt_extend",
+            action="store_true",
+            default=False,
+            help="Whether to use prompt extend.")
+        parser.add_argument(
+            "--prompt_extend_method",
+            type=str,
+            default="local_qwen",
+            choices=["dashscope", "local_qwen"],
+            help="The prompt extend method to use.")
+        parser.add_argument(
+            "--prompt_extend_model",
+            type=str,
+            default=None,
+            help="The prompt extend model to use.")
+        parser.add_argument(
+            "--prompt_extend_target_lang",
+            type=str,
+            default="zh",
+            choices=["zh", "en"],
+            help="The target language of prompt extend.")
+        parser.add_argument(
+            "--base_seed",
+            type=int,
+            default=-1,
+            help="The seed to use for generating the image or video.")
+        parser.add_argument(
+            "--image",
+            type=str,
+            default=None,
+            help="The image to generate the video from.")
+        parser.add_argument(
+            "--sample_solver",
+            type=str,
+            default='unipc',
+            choices=['unipc', 'dpm++'],
+            help="The solver used to sample.")
+        parser.add_argument(
+            "--sample_steps", type=int, default=None, help="The sampling steps.")
+        parser.add_argument(
+            "--sample_shift",
+            type=float,
+            default=None,
+            help="Sampling shift factor for flow matching schedulers.")
+        parser.add_argument(
+            "--sample_guide_scale",
+            type=float,
+            default=5.0,
+            help="Classifier free guidance scale.")
+        parser = self.add_attentioncache_args(parser)
+        return parser
+
+    def _get_default_model_args(self):
+
+        parser = self._get_parser()
+        args = parser.parse_args([])
+        self.model_args = args
+
+    def _init_logging(self, rank):
+        # logging
+        import logging
+        if rank == 0:
+            # set format
+            logging.basicConfig(
+                level=logging.INFO,
+                format="[%(asctime)s] %(levelname)s: %(message)s",
+                handlers=[logging.StreamHandler(stream=sys.stdout)])
+        else:
+            logging.basicConfig(level=logging.ERROR)
+
+    def _load_pipeline(self):
+        # 动态导入外部依赖
+        self._check_import_dependency()
+
+        import wan
+        from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
+
+        import logging
+
+        rank = int(os.getenv("RANK", 0))
+        world_size = int(os.getenv("WORLD_SIZE", 1))
+        local_rank = int(os.getenv("LOCAL_RANK", 0))
+        device = local_rank
+        self._init_logging(rank)
+
+        args = self.model_args
+        cfg = WAN_CONFIGS[args.task]
+        if args.ulysses_size > 1:
+            if cfg.num_heads % args.ulysses_size != 0:
+                raise SchemaValidateError(f"`num_heads` must be divisible by `ulysses_size`.")
+        logging.info(f"Generation job args: {args}")
+        logging.info(f"Generation model config: {cfg}")
+
+        logging.info("Creating WanT2V pipeline.")
+        self.wan_t2v = wan.WanT2V(
+            config=cfg,
+            checkpoint_dir=args.ckpt_dir,
+            device_id=device,
+            rank=rank,
+            t5_fsdp=args.t5_fsdp,
+            dit_fsdp=args.dit_fsdp,
+            use_usp=(args.ulysses_size > 1 or args.ring_size > 1),
+            t5_cpu=args.t5_cpu,
+            use_vae_parallel=args.vae_parallel,
+        )
+
+        self.transformer = self.wan_t2v.model
+
+    def _get_transformer(self):
+        return self.transformer

@@ -21,6 +21,7 @@ from msmodelslim.utils.cache import load_cached_data, to_device
 from msmodelslim.app.quant_service.base import BaseModelAdapter, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 from msmodelslim.app.base.const import PipelineType
+from msmodelslim.utils.exception import SchemaValidateError, UnsupportedError
 from msmodelslim.utils.logging import get_logger
 from .api import process_model
 from .multimodal_sd_quant_config import MultimodalSDModelslimV1QuantConfig
@@ -34,11 +35,11 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
 
     def quantize(self, model: BaseModelAdapter, quant_config: BaseQuantConfig, save_path: Optional[Path] = None):
         if not isinstance(model, BaseModelAdapter):
-            raise ValueError("model must be a BaseModelAdapter")
+            raise SchemaValidateError("model must be a BaseModelAdapter")
         if not isinstance(quant_config, BaseQuantConfig):
-            raise ValueError("task must be a BaseTask")
+            raise SchemaValidateError("task must be a BaseTask")
         if save_path is not None and not isinstance(save_path, Path):
-            raise ValueError("save_path must be a Path or None")
+            raise SchemaValidateError("save_path must be a Path or None")
 
         return self.quant_process(model, MultimodalSDModelslimV1QuantConfig.from_base(quant_config), save_path)
 
@@ -72,8 +73,17 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
 
         final_process_cfg = quant_config.spec.process + quant_config.spec.save
 
+        if not model.support_layer_wise_schedule():
+            raise UnsupportedError("Model does not support layer-wise schedule.")
+
         # 多模态每个模型都不同处理，在模型内实现
-        model.apply_quantization(functools.partial(process_model, pipeline=PipelineType.LAYER_WISE),
+        model.apply_quantization(functools.partial(process_model,
+                                                   process_cfgs=quant_config,
+                                                   calib_data=calib_data,
+                                                   pipeline=PipelineType.LAYER_WISE,
+                                                   execution_device="npu:0",
+                                                   offload_device="meta",
+                                                   post_offload=True),
                                  final_process_cfg,
                                  calib_data)
 

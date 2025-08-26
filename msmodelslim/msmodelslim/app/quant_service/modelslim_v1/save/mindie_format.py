@@ -27,6 +27,7 @@ from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.base import AutoSessionProcessor
 from msmodelslim.utils.dist import DistHelper
+from msmodelslim.utils.exception import UnsupportedError, SchemaValidateError
 from .saver import AutoSaverProcessor, AutoSaverBaseConfig
 from .utils.json import JsonWriter
 from .utils.safetensors import SafetensorsWriter, BufferedSafetensorsWriter
@@ -103,7 +104,7 @@ def save_this_rank_only():
     def decorator(func):
         # check function signature
         if inspect.signature(func).parameters.keys() != {'self', 'prefix', 'module'}:
-            raise ValueError(
+            raise SchemaValidateError(
                 f"Function {func.__name__} has incorrect signature that cannot be decorated by save_this_rank_only")
 
         @functools.wraps(func)
@@ -196,7 +197,8 @@ class MindIEFormatSaver(AutoSaverProcessor):
                 file_path=os.path.join(self.save_directory, DEFAULT_SAFETENSORS_NAME),
             )
         else:
-            raise ValueError("The save parameter part_file_size must be greater than or equal to 0. Please check.")
+            raise SchemaValidateError("The save parameter part_file_size must be greater than or equal to 0."
+                                      "Please check.")
 
     def get_rank_save_directory(self) -> str:
         return os.path.join(self.config.save_directory, f"rank_{dist.get_rank()}")
@@ -208,7 +210,7 @@ class MindIEFormatSaver(AutoSaverProcessor):
     def merge_ranks(self) -> None:
         if dist.get_rank() != 0:
             return
-        raise NotImplementedError("merge_ranks for mindie_format is not implemented now")
+        raise UnsupportedError("merge_ranks for mindie_format is not implemented now")
 
     @save_this_rank_only()
     def on_w8a8_static(self, prefix: str, module: qir.W8A8StaticFakeQuantLinear):

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 from typing_extensions import Self, Literal
 
 from msmodelslim.app.base.quant_config import BaseQuantConfig
+from msmodelslim.utils.exception import SchemaValidateError
 from .quant_config import ModelslimV1QuantConfig, ModelslimV1ServiceConfig
 
 
@@ -30,7 +31,7 @@ class DumpConfig(BaseModel):
 
 # 多模态基础配置
 class MultimodalSDConfig(BaseModel):
-    dump_config: DumpConfig = None
+    dump_config: DumpConfig
     # 允许接收未定义的额外参数
     model_config = {
         "extra": "allow"
@@ -74,5 +75,5 @@ class MultimodalSDModelslimV1QuantConfig(ModelslimV1QuantConfig):
 def load_specific_config(yaml_spec: object) -> MultimodalSDServiceConfig:
     """Load specific configuration from YAML spec"""
     if not isinstance(yaml_spec, dict):
-        raise ValueError("task spec must be dict")
+        raise SchemaValidateError("task spec must be dict")
     return MultimodalSDServiceConfig.model_validate(yaml_spec)

@@ -7,6 +7,7 @@ import contextvars
 import torch
 import torch.nn as nn
 
+from msmodelslim.utils.exception import SchemaValidateError
 from msmodelslim.utils.logging import get_logger
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.manager import TimestepManager
 from ascend_utils.common.security import get_valid_read_path
@@ -29,7 +30,7 @@ def load_cached_data(pth_file_path, generate_func, model, dump_config):
         data = safe_torch_load(pth_file_path)
         get_logger().info(f"Successfully loaded data from %r", pth_file_path)
         return data
-    except Exception as e:
+    except FileNotFoundError as e:
         get_logger().info(f"Failed to load %r: %s, will regenerate", pth_file_path, e)
         pth_file_path = get_valid_write_path(pth_file_path)
 
@@ -118,7 +119,8 @@ class InputCapture:
                     "kwargs": captured_kwargs
                 }
             else:
-                raise ValueError(f"Invalid capture_mode: {capture_mode}. Must be 'args' or 'kwargs' or 'timestep'")
+                raise SchemaValidateError(f"Invalid capture_mode: {capture_mode}."
+                                          f"Must be 'args' or 'kwargs' or 'timestep'")
 
             # Execute original function
             result = func(*args, **kwargs)
@@ -153,7 +155,8 @@ class DumperManager(nn.Module):
         self.old_forward = None
 
         if capture_mode not in {'args', 'kwargs', 'timestep'}:
-            raise ValueError(f"Invalid capture_mode: {capture_mode}. Must be 'args' or 'kwargs' or 'timestep'")
+            raise SchemaValidateError(f"Invalid capture_mode: {capture_mode}."
+                                      f"Must be 'args' or 'kwargs' or 'timestep'")
 
         self._add_hook(self.module)
 

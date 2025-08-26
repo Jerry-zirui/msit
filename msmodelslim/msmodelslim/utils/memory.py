@@ -25,13 +25,14 @@ from msmodelslim.utils.logging import get_logger
 MAX_RECURSION_DEPTH = 10
 
 
-def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any) -> Any:
+def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any, device: Any = None) -> Any:
     """
     将模块的输入数据对齐到模块所在的设备上的内部函数。
 
     参数:
         module: 目标模块
         input_data: 输入数据，通常是 (args, kwargs) 的元组
+        device: 目标设备
 
     返回:
         对齐后的输入数据
@@ -39,12 +40,15 @@ def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any) 
     if module is None or input_data is None:
         return input_data
 
-    # 获取模块所在的设备
-    try:
-        module_device = next(module.parameters()).device
-    except StopIteration:
-        # 如果模块没有参数，返回原始输入
-        return input_data
+    if device:
+        module_device = device
+    else:
+        # 获取模块所在的设备
+        try:
+            module_device = next(module.parameters()).device
+        except StopIteration:
+            # 如果模块没有参数，返回原始输入
+            return input_data
 
     # 统计移动的数据总量
     total_moved_bytes = 0
@@ -76,78 +80,6 @@ def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any) 
             return data
 
     result = _to_device(input_data, module_device)
-
-    # 在 debug 日志中提示移动的数据总量
-    if moved_tensors_count > 0:
-        get_logger().debug(
-            "Device alignment hook for %r: moved %d tensors to device %r, total size: %r, "
-            "device memory: allocated=%r, reserved=%r",
-            module.__class__.__name__,
-            moved_tensors_count,
-            module_device.type,
-            format_memory_size(total_moved_bytes),
-            format_memory_size(get_device_allocated_memory()),
-            format_memory_size(get_device_reserved_memory())
-        )
-    else:
-        get_logger().debug(
-            "Device alignment hook for %r: no tensors moved (already on device %r), "
-            "device memory: allocated=%r, reserved=%r",
-            module.__class__.__name__,
-            module_device.type,
-            format_memory_size(get_device_allocated_memory()),
-            format_memory_size(get_device_reserved_memory())
-        )
-
-    return result
-
-
-def _offload_data_to_cpu_device(module: Optional[nn.Module], target_data: Any) -> Any:
-    """
-    将模块数据卸载到 cpu 设备上的内部函数。
-
-    参数:
-        module: 目标模块
-        data: 输入数据
-
-    返回:
-        卸载后的数据
-    """
-    if module is None or target_data is None:
-        return target_data
-
-    module_device = torch.device('cpu')
-
-    # 统计移动的数据总量
-    total_moved_bytes = 0
-    moved_tensors_count = 0
-
-    def _to_device(data: Any, device: torch.device, depth: int = 0) -> Any:
-        """递归地将数据移动到指定设备"""
-        nonlocal total_moved_bytes, moved_tensors_count
-        if depth > MAX_RECURSION_DEPTH:
-            raise RecursionError(f"Maximum recursion depth {MAX_RECURSION_DEPTH} exceeded")
-
-        if isinstance(data, dict):
-            return {k: _to_device(v, device, depth=depth + 1) for k, v in data.items()}
-        elif isinstance(data, list):
-            return [_to_device(item, device, depth=depth + 1) for item in data]
-        elif isinstance(data, tuple):
-            return tuple(_to_device(item, device, depth=depth + 1) for item in data)
-        elif isinstance(data, torch.Tensor):
-            # 检查张量是否已经在目标设备上
-            if data.device != device:
-                # 统计移动的数据量
-                tensor_bytes = data.element_size() * data.numel()
-                total_moved_bytes += tensor_bytes
-                moved_tensors_count += 1
-                return data.to(device)
-            else:
-                return data
-        else:
-            return data
-
-    result = _to_device(target_data, module_device)
 
     # 在 debug 日志中提示移动的数据总量
     if moved_tensors_count > 0:
@@ -207,12 +139,12 @@ def offload_data_to_cpu_device_hook(module: Optional[nn.Module], _: Any, output:
     返回:
         对齐后的输入数据
     """
-    processed_output = _offload_data_to_cpu_device(module, output)
+    processed_output = _align_input_to_module_device(module, output, torch.device('cpu'))
     return processed_output
 
 
 def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: bool = False,
-                                   name: Optional[str] = None) -> Optional[
+                                   name: Optional[str] = None, post_offload: bool = False) -> Optional[
     torch.utils.hooks.RemovableHandle]:
     """
     为模块注册设备对齐 hook。
@@ -224,6 +156,7 @@ def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: boo
         module: 需要注册 hook 的模块
         with_kwargs: 是否使用kwargs格式的hook，默认为False
         name: 模块名称，用于日志输出，默认为None
+        post_offload: 是否注册post-hook将数据移回CPU，默认为False
 
     返回:
         hook handle: 注册的 hook 句柄字典，用于后续移除 hook
@@ -235,22 +168,30 @@ def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: boo
     if hasattr(module, '_device_alignment_hooks_registered'):
         return {
             'pre_hook': module._device_alignment_pre_hook_handle,
-            'post_hook': module._device_alignment_post_hook_handle
+            'post_hook': (
+                module._device_alignment_post_hook_handle
+                if hasattr(module, '_device_alignment_post_hook_handle')
+                else None
+            ),
         }
 
     # 注册 forward pre-hook
     pre_hook_handle = module.register_forward_pre_hook(align_input_to_module_device_hook, with_kwargs=with_kwargs)
-    # 注册 forward post-hook
-    post_hook_handle = module.register_forward_hook(offload_data_to_cpu_device_hook, with_kwargs=False)
+    # 只有当post_offload为True时才注册forward post-hook
+    post_hook_handle = None
+    if post_offload:
+        post_hook_handle = module.register_forward_hook(offload_data_to_cpu_device_hook, with_kwargs=False)
 
     # 保存句柄和注册标记
     module._device_alignment_hooks_registered = True  # 复数形式标记
     module._device_alignment_pre_hook_handle = pre_hook_handle  # pre句柄
-    module._device_alignment_post_hook_handle = post_hook_handle  # post句柄
+    # 仅在post-hook被注册时才保存其句柄
+    if post_hook_handle is not None:
+        module._device_alignment_post_hook_handle = post_hook_handle  # post句柄
 
     # 使用提供的name或模块类名进行日志输出
     module_name = name if name is not None else module.__class__.__name__
-    get_logger().debug("Registered device alignment hook for %r", module_name)
+    get_logger().debug("Registered device alignment hook for %r, post_offload: %s", module_name, post_offload)
 
     return {
         'pre_hook': pre_hook_handle,
@@ -277,7 +218,7 @@ def unregister_device_alignment_hook(module: Optional[nn.Module], name: Optional
             get_logger().warning(f"Failed to remove pre-hook: {e}")
         delattr(module, '_device_alignment_pre_hook_handle')
 
-    # 移除 post-hook
+    # 移除 post-hook（仅当存在时）
     if hasattr(module, '_device_alignment_post_hook_handle'):
         try:
             module._device_alignment_post_hook_handle.remove()

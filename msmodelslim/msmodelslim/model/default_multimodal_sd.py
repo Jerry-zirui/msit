@@ -26,22 +26,27 @@ class MultimodalSDModelAdapter(BaseModelAdapter):
     @abstractmethod
     def _set_model_args(self, **kwargs) -> None:
         """设置模型参数，由子类实现"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     def _get_default_model_args(self, **kwargs) -> None:
         """加载模型默认参数，由子类实现"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     def _load_pipeline(self, **kwargs) -> None:
         """加载完整pipeline，由子类实现"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     def _get_transformer(self) -> Any:
         """获取需要量化的transformer部分"""
-        pass
+        raise NotImplementedError
+
+    @abstractmethod
+    def _check_import_dependency(self):
+        """检查加载模型需要的依赖库"""
+        raise NotImplementedError
 
     def get_model_for_quantization(self) -> Any:
         """返回用于量化的模型部分"""

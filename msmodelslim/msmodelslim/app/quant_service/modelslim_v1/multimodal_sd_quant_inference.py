@@ -15,11 +15,13 @@
 
 from abc import ABC, abstractmethod
 
+from msmodelslim.utils.exception import UnsupportedError
+
 
 class MultimodalSDQuantInference(ABC):
     @abstractmethod
     def run_calib_inference(self):
-        pass
+        raise UnsupportedError(f"You should implement the run_calib_inference method for {self.__class__.__name__}")
 
     @abstractmethod
     def apply_quantization(self, quant_model_func, quant_config, calib_data):
@@ -31,4 +33,5 @@ class MultimodalSDQuantInference(ABC):
             quant_config: 量化配置对象
             calib_data: 校准数据
         """
-        pass
+        raise UnsupportedError(f"You should implement the apply_quantization method for {self.__class__.__name__}")
+
