@@ -193,7 +193,7 @@ def align_input_to_module_device_hook(module: Optional[nn.Module], args: Any, kw
     return aligned_input_data[0], aligned_input_data[1]
 
 
-def offload_data_to_cpu_device_hook(module: Optional[nn.Module], _: Any, output: Any) -> Any:
+def offload_data_to_cpu_device_hook(module: Optional[nn.Module], *args) -> Any:
     """
     将模块的输出数据对齐到模块所在的设备上的 hook 函数。
 
@@ -207,8 +207,14 @@ def offload_data_to_cpu_device_hook(module: Optional[nn.Module], _: Any, output:
     返回:
         对齐后的输入数据
     """
-    processed_output = _offload_data_to_cpu_device(module, output)
-    return processed_output
+    # 根据参数数量判断是哪种形式
+    if len(args) == 2:  # 旧版本: (input, output)
+        _, output = args
+        result = output
+    else:  # 新版本: (args, kwargs, result)
+        _, _, result = args
+    processed_result = _offload_data_to_cpu_device(module, result)
+    return processed_result
 
 
 def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: bool = False,
