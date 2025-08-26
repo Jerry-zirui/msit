@@ -149,7 +149,6 @@ class MindIEFormatSaver(AutoSaverProcessor):
         return True
 
     def post_run(self) -> None:
-
         super().post_run()
 
         if ValidJsonExt.JSON_APPEND in self.json_append.keys():
@@ -157,7 +156,6 @@ class MindIEFormatSaver(AutoSaverProcessor):
             for key, val in json_append.items():
                 self.json_writer.write(key, val)
 
-        if ValidJsonExt.JSON_APPEND in self.json_append.keys():
             # 更改为 mindie_format 格式
             model_quant_type = self.json_append[ValidJsonExt.JSON_APPEND]['model_quant_type']
             self.json_writer.file_name = f"quant_model_description_{model_quant_type.lower()}.json"
@@ -192,11 +190,13 @@ class MindIEFormatSaver(AutoSaverProcessor):
                 save_directory=self.save_directory,
                 save_prefix=DEFAULT_SAFETENSORS_NAME.removesuffix('.safetensors')
             )
-        else:
+        elif config.part_file_size == 0:
             return SafetensorsWriter(
                 logger=logger,
                 file_path=os.path.join(self.save_directory, DEFAULT_SAFETENSORS_NAME),
             )
+        else:
+            raise ValueError("The save parameter part_file_size must be greater than or equal to 0. Please check.")
 
     def get_rank_save_directory(self) -> str:
         return os.path.join(self.config.save_directory, f"rank_{dist.get_rank()}")

@@ -20,10 +20,10 @@ from typing import Optional
 from msmodelslim.utils.cache import load_cached_data, to_device
 from msmodelslim.app.quant_service.base import BaseModelAdapter, BaseQuantConfig, BaseQuantService
 from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
+from msmodelslim.app.base.const import PipelineType
 from msmodelslim.utils.logging import get_logger
 from .api import process_model
 from .multimodal_sd_quant_config import MultimodalSDModelslimV1QuantConfig
-from ...base.const import PipelineType
 
 
 class MultimodalSDModelslimV1QuantService(BaseQuantService):

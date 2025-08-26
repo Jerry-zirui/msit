@@ -1,6 +1,5 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import os
-from pathlib import Path
 from typing import Any, List, Dict, Callable
 import functools
 import inspect
@@ -13,7 +12,6 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.manager import TimestepM
 from ascend_utils.common.security import get_valid_read_path
 from ascend_utils.common.security import get_valid_write_path
 from ascend_utils.common.security.pytorch import safe_torch_load
-from msmodelslim.app.quant_service.dataset_interface import DatasetLoaderInterface
 
 MAX_RECURSION_DEPTH = 20
 MAX_READ_FILE_SIZE_32G = 34359738368  # 32G, 32 * 1024 * 1024 * 1024
@@ -24,14 +22,17 @@ def load_cached_data(pth_file_path, generate_func, model, dump_config):
     try:
         # 检查文件是否存在
         if not os.path.exists(pth_file_path):
-            raise FileNotFoundError(f"文件 {pth_file_path} 不存在")
+            raise FileNotFoundError(f"File %r does not exist", pth_file_path)
 
         # 加载pth文件
-        data = torch.load(pth_file_path)
-        get_logger().info(f"成功从 {pth_file_path} 加载数据")
+        pth_file_path = get_valid_read_path(pth_file_path, MAX_READ_FILE_SIZE_32G)
+        data = safe_torch_load(pth_file_path)
+        get_logger().info(f"Successfully loaded data from %r", pth_file_path)
         return data
     except Exception as e:
-        get_logger().info(f"加载 {pth_file_path} 失败: {e}")
+        get_logger().info(f"Failed to load %r: %s, will regenerate", pth_file_path, e)
+        pth_file_path = get_valid_write_path(pth_file_path)
+
         # 触发缓存未命中时的处理逻辑
         # 配置dump参数
         dumper_manager = DumperManager(model, capture_mode=dump_config.capture_mode)
@@ -42,8 +43,8 @@ def load_cached_data(pth_file_path, generate_func, model, dump_config):
         # 返回dump的数据
         dumper_manager.save(pth_file_path)
 
-        data = torch.load(pth_file_path)
-        get_logger().info(f"成功dump并从 {pth_file_path} 加载数据")
+        data = safe_torch_load(pth_file_path)
+        get_logger().info(f"Successfully dumped and loaded data from %r", pth_file_path)
         return data
 
 
