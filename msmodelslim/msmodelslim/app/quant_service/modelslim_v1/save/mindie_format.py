@@ -22,7 +22,7 @@ import torch.distributed as dist
 from torch import nn
 
 import msmodelslim.quant.ir as qir
-from msmodelslim import logger
+from msmodelslim.utils.logging import logger
 from msmodelslim.core.QAL.qregistry import QABCRegistry
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.base import AutoSessionProcessor

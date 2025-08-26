@@ -308,7 +308,7 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         return torch.bfloat16 if self._device is DeviceType.NPU else torch.float32
 
     def _get_model_pedigree(self) -> str:
-        pass
+        return 'wan2_1'
 
     def _load_model(self, device: DeviceType = DeviceType.NPU, trust_remote_code: bool = False):
         pass
