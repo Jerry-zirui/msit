@@ -26,7 +26,7 @@ def load_cached_data(pth_file_path, generate_func, model, dump_config):
             raise FileNotFoundError(f"File {repr(pth_file_path)} does not exist")
 
         # 加载pth文件
-        pth_file_path = get_valid_read_path(pth_file_path, MAX_READ_FILE_SIZE_32G)
+        pth_file_path = get_valid_read_path(pth_file_path, size_max=MAX_READ_FILE_SIZE_32G)
         data = safe_torch_load(pth_file_path)
         get_logger().info(f"Successfully loaded data from %r", pth_file_path)
         return data

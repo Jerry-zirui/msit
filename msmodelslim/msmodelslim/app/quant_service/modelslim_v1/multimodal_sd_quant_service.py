@@ -78,14 +78,12 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
 
         # 多模态每个模型都不同处理，在模型内实现
         model.apply_quantization(functools.partial(process_model,
-                                                   process_cfgs=quant_config,
+                                                   process_cfgs=final_process_cfg,
                                                    calib_data=calib_data,
                                                    pipeline=PipelineType.LAYER_WISE,
                                                    execution_device="npu:0",
                                                    offload_device="meta",
-                                                   post_offload=True),
-                                 final_process_cfg,
-                                 calib_data)
+                                                   post_offload=True))
 
         model.persisted(save_path)
 
