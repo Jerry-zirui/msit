@@ -250,6 +250,7 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
             process_model_func(model=self.transformer, adapter=self)
 
+    @property
     def model(self):
         """
         The model of the model.
@@ -403,7 +404,8 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             type=str,
             default="1280*720",
             choices=list(SIZE_CONFIGS.keys()),
-            help="The area (width*height) of the generated video. For the I2V task, the aspect ratio of the output video will follow that of the input image."
+            help="The area (width*height) of the generated video. For the I2V task,"
+                 "the aspect ratio of the output video will follow that of the input image."
         )
         parser.add_argument(
             "--frame_num",
@@ -533,7 +535,6 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
 
     def _init_logging(self, rank):
         # logging
-        import logging
         if rank == 0:
             # set format
             logging.basicConfig(
@@ -549,8 +550,6 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
 
         import wan
         from wan.configs import WAN_CONFIGS, SIZE_CONFIGS, MAX_AREA_CONFIGS, SUPPORTED_SIZES
-
-        import logging
 
         rank = int(os.getenv("RANK", 0))
         world_size = int(os.getenv("WORLD_SIZE", 1))
