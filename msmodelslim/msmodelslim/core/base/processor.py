@@ -66,27 +66,10 @@ class BaseProcessor:
         """
         pass
 
-    # TODO 这里是否会炸显存，还待考究
     def _run_forward_if_need(self, request: BatchProcessRequest) -> None:
         _ = self
         for idx, data in enumerate(request.datas):
             args, kwargs = data
             if args or kwargs:
-                # data = to_device(data, 'npu:0')
                 output = request.module(*args, **kwargs)
-                # output = to_device(output, 'cpu')
-                # data = to_device(data, 'meta')
                 request.outputs[idx] = output
-
-
-# def to_device(data, device):
-#     import torch
-#     if isinstance(data, torch.Tensor):
-#         return data.to(device, non_blocking=True)
-#     if isinstance(data, dict):
-#         return {k: to_device(v, device) for k, v in data.items()}
-#     if isinstance(data, list):
-#         return [to_device(v, device) for v in data]
-#     if isinstance(data, tuple):
-#         return tuple(to_device(v, device) for v in data)
-#     return data

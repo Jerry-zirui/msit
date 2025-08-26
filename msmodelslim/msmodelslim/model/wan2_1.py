@@ -2,10 +2,11 @@
 import logging
 import os
 import time
-from datetime import datetime
-
+import argparse
+import random
+import sys
 from pathlib import Path
-
+from typing import Optional, Dict, Any, Tuple, Generator, List, Literal, cast
 import torch
 from torch import nn, distributed as dist
 from tqdm import tqdm
@@ -17,11 +18,6 @@ from msmodelslim.core.runner.layer_wise_forward import _TransformersForwardBreak
 from msmodelslim.core.runner.model_wise_forward import model_wise_forward_func, model_wise_visit_func
 from msmodelslim.model.default_multimodal_sd import MultimodalSDModelAdapter
 from msmodelslim.model.factory import ModelFactory
-from typing import Optional, Dict, Any, Tuple, Generator, List, Literal, cast
-import argparse
-import random
-import sys
-
 from msmodelslim.utils.exception import InvalidModelError
 
 MAX_RECURSION_DEPTH = 20

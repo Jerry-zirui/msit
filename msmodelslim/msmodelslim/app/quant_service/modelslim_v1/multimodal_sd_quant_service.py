@@ -45,7 +45,7 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
     def quant_process(self, model: BaseModelAdapter, quant_config: MultimodalSDModelslimV1QuantConfig,
                       save_path: Optional[Path]):
 
-        # 覆盖配置   # TODO 修改覆盖逻辑，需检查
+        # 覆盖配置
         model.set_model_args(quant_config.spec.multimodal_sd_config.model_extra['model_config'])
         # 加载模型
         model.load_pipeline()
@@ -72,7 +72,7 @@ class MultimodalSDModelslimV1QuantService(BaseQuantService):
 
         final_process_cfg = quant_config.spec.process + quant_config.spec.save
 
-        # TODO 多模态每个模型都不同处理，考虑提到adapter去实现
+        # 多模态每个模型都不同处理，在模型内实现
         model.apply_quantization(functools.partial(process_model, pipeline=PipelineType.LAYER_WISE),
                                  final_process_cfg,
                                  calib_data)
