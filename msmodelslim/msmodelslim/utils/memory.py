@@ -173,6 +173,7 @@ def _offload_data_to_cpu_device(module: Optional[nn.Module], target_data: Any) -
 
     return result
 
+
 def align_input_to_module_device_hook(module: Optional[nn.Module], args: Any, kwargs: Any) -> Any:
     """
     将模块的输入数据对齐到模块所在的设备上的 hook 函数。
@@ -225,29 +226,36 @@ def register_device_alignment_hook(module: Optional[nn.Module], with_kwargs: boo
         name: 模块名称，用于日志输出，默认为None
 
     返回:
-        hook handle: 注册的 hook 句柄，用于后续移除 hook
+        hook handle: 注册的 hook 句柄字典，用于后续移除 hook
     """
     if module is None:
         return None
 
     # 检查是否已经注册过 hook
-    if hasattr(module, '_device_alignment_hook_registered'):
-        return module._device_alignment_hook_handle
+    if hasattr(module, '_device_alignment_hooks_registered'):
+        return {
+            'pre_hook': module._device_alignment_pre_hook_handle,
+            'post_hook': module._device_alignment_post_hook_handle
+        }
 
     # 注册 forward pre-hook
-    hook_handle = module.register_forward_pre_hook(align_input_to_module_device_hook, with_kwargs=with_kwargs)
+    pre_hook_handle = module.register_forward_pre_hook(align_input_to_module_device_hook, with_kwargs=with_kwargs)
     # 注册 forward post-hook
-    module.register_forward_hook(offload_data_to_cpu_device_hook, with_kwargs=with_kwargs)
+    post_hook_handle = module.register_forward_hook(offload_data_to_cpu_device_hook, with_kwargs=with_kwargs)
 
-    # 标记已注册 hook
-    module._device_alignment_hook_registered = True
-    module._device_alignment_hook_handle = hook_handle
+    # 保存句柄和注册标记
+    module._device_alignment_hooks_registered = True  # 复数形式标记
+    module._device_alignment_pre_hook_handle = pre_hook_handle  # pre句柄
+    module._device_alignment_post_hook_handle = post_hook_handle  # post句柄
 
     # 使用提供的name或模块类名进行日志输出
     module_name = name if name is not None else module.__class__.__name__
     get_logger().debug("Registered device alignment hook for %r", module_name)
 
-    return hook_handle
+    return {
+        'pre_hook': pre_hook_handle,
+        'post_hook': post_hook_handle
+    }
 
 
 def unregister_device_alignment_hook(module: Optional[nn.Module], name: Optional[str] = None) -> None:
@@ -261,12 +269,24 @@ def unregister_device_alignment_hook(module: Optional[nn.Module], name: Optional
     if module is None or not hasattr(module, '_device_alignment_hook_handle'):
         return
 
-    # 移除 hook
-    module._device_alignment_hook_handle.remove()
+    # 移除 pre-hook（容错处理：防止句柄意外丢失）
+    if hasattr(module, '_device_alignment_pre_hook_handle'):
+        try:
+            module._device_alignment_pre_hook_handle.remove()
+        except Exception as e:
+            get_logger().warning(f"Failed to remove pre-hook: {e}")
+        delattr(module, '_device_alignment_pre_hook_handle')
 
-    # 清除标记
-    delattr(module, '_device_alignment_hook_registered')
-    delattr(module, '_device_alignment_hook_handle')
+    # 移除 post-hook
+    if hasattr(module, '_device_alignment_post_hook_handle'):
+        try:
+            module._device_alignment_post_hook_handle.remove()
+        except Exception as e:
+            get_logger().warning(f"Failed to remove post-hook: {e}")
+        delattr(module, '_device_alignment_post_hook_handle')
+
+    # 清除注册标记
+    delattr(module, '_device_alignment_hooks_registered')
 
     # 使用提供的name或模块类名进行日志输出
     module_name = name if name is not None else module.__class__.__name__
