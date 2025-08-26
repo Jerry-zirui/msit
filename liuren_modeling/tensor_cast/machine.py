@@ -8,6 +8,8 @@ import torch
 class MachineConfig:
     name: str
 
+    all_machines: ClassVar[Dict[str, "MachineConfig"]] = {}
+
     DTYPES: ClassVar[List[torch.dtype]] = [
         torch.float32,
         torch.half,
@@ -22,6 +24,9 @@ class MachineConfig:
 
     # TODO: add cache properties
     # TODO: add interconnnect properties
+
+    def __post_init__(self):
+        self.all_machines[self.name] = self
 
 
 # TODO: name various SKUs correctly
@@ -38,7 +43,7 @@ class MachineConfig:
 # )
 
 A2 = MachineConfig(
-    name="910B",
+    name="A2",
     ops={
         torch.float32: 44 * 1e12,
         torch.bfloat16: 280 * 1e12,
