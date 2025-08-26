@@ -295,7 +295,7 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
                 continue
             # flag 型（bool/存根）特殊处理
             if key == "offload_model":  # 专门处理 offload_model，让它带值
-                argv.extend("--offload_model", str(val).lower())
+                argv.extend(["--offload_model", str(val).lower()])
             elif isinstance(val, bool):
                 if val:  # True -> --flag
                     argv.append(f"--{key}")
