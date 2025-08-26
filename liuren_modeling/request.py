@@ -13,6 +13,7 @@ class RequestState(Enum):
     ARRIVES_SERVER = auto()  # The request arrives at the server side and ready to be served
     PREFILLING = auto()      # The prefill stage is in progress
     PREFILL_DONE = auto()    # Prefill completed
+    WAITING_FOR_REMOTE_KVS = auto()
     DECODING = auto()        # The decode stage is in progress
     DECODE_DONE = auto()     # Decode completed
     COMPLETED = DECODE_DONE
@@ -39,12 +40,21 @@ class Request:
         self.prefill_done_signal = signal(f"prefill_done_{self.id}")
         self.decode_done_signal = signal(f"decode_done_{self.id}")
         self.num_decoded_tokens: int = 0
+        self.num_current_need_computed_tokens = self.num_input_tokens
 
         # The following fields are metrics
         self.leaves_client_time = 0
         self.arrives_server_time = 0
         self.prefill_done_time = 0
         self.decode_done_time = 0
+        self.prefill_done_time_already_recorded = False
+        self.decode_done_time_already_recorded = False
+        
+
+        self.need_receive_kv_transfer = False
+        self.receive_kv_transfer_done = False
+        self.need_send_kv_transfer = False
+        self.send_kv_transfer_done = False
 
     def __str__(self) -> str:
         ttft = ""
@@ -72,10 +82,14 @@ class Request:
         self._state = new_state
         self.state_change_signal.send(self, old_state=old_state, new_state=new_state)
         if new_state == RequestState.DECODE_DONE:
-            self.decode_done_time = stime.now()
+            if not self.decode_done_time_already_recorded:
+                self.decode_done_time = stime.now()
+                self.decode_done_time_already_recorded = True
             self.decode_done_signal.send(self)
         elif new_state == RequestState.PREFILL_DONE:
-            self.prefill_done_time = stime.now()
+            if not self.prefill_done_time_already_recorded:
+                self.prefill_done_time = stime.now()
+                self.prefill_done_time_already_recorded = True
             self.prefill_done_signal.send(self)
         elif new_state == RequestState.ARRIVES_SERVER:
             self.arrives_server_time = stime.now()

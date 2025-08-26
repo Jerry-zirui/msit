@@ -1,4 +1,5 @@
 from typing import List, Optional, Dict, Tuple
+
 import stime
 
 logger = stime.get_logger(__name__)
@@ -17,9 +18,9 @@ class _KVCacheBlock:
 
 class KVCacheManager:
     """
-    Slot-level KV-Cache manager with (request_id, layer_id) granularity.
-    Each (request, layer) owns its own sequence of slots, so different layers
-    of the same request will NOT share the same physical block.
+    Slot-level minimal KV-Cache manager:
+    - allocate_slots / free two interfaces
+    - Supports multiple calls by the same request, automatically reusing remaining slots in the tail block
     """
 
     def __init__(self, num_blocks: int, block_size: int = BLOCK_SIZE) -> None:
@@ -28,105 +29,69 @@ class KVCacheManager:
         ]
         self.block_size = block_size
         self.free_block_ids: List[int] = list(range(num_blocks))
-
-        # request_id -> layer_id -> List[block_id]
-        self.req_layer_blocks: Dict[int, Dict[int, List[int]]] = {}
+        # request_id -> List[block_id]
+        self.req_blocks: Dict[int, List[int]] = {}
 
     # ------------- Public Interface -------------
     def allocate_slots(self,
                        request_id: int,
-                       layer_id2num_new_tokens: Dict[int, int]):
+                       num_new_tokens: int) -> Optional[List[int]]:
         """
-        Allocate num_new_tokens slots for every (request_id, layer_id).
-        Returns:
-            1. Dict[layer_id, List[block_id]] if space is available, or False if not.
-                (List[block_id] can be empty in case of remaining slots of a allocated block is enough)
-            2. False if there is not enough space for all layers.
+        Allocate num_new_tokens slots for request.
+        Returns **the list of newly acquired block_ids in this call** (excluding previously occupied blocks).
+        Return None if space is not enough.
         """
-        if any(v <= 0 for v in layer_id2num_new_tokens.values()):
-            raise ValueError("num_new_tokens must be positive")
+        if num_new_tokens <= 0:
+            raise ValueError(f"num_new_tokens must be positive, got {num_new_tokens}")
 
-        # 1. Initialize the two-level index
-        layers = self.req_layer_blocks.setdefault(request_id, {})
-        blocks_dict = {layer_id: layers.setdefault(layer_id, []) for layer_id in layer_id2num_new_tokens.keys()}
-        new_blocks_dict: Dict[int, List[int]] = {layer_id: [] for layer_id in layer_id2num_new_tokens.keys()}
+        # Currently occupied blocks by this request
+        blocks = self.req_blocks.setdefault(request_id, [])
+        new_blocks: List[int] = []
 
-        # 2. mimic allocation to determine if the space is enough
-        needed_blocks_num = 0
-        for layer_id, blocks in blocks_dict.items():
-            remaining_space, _ = self._get_remaining_slots_from_blocks(blocks)
-            needed_blocks_num += \
-                max(0, layer_id2num_new_tokens[layer_id] - remaining_space + self.block_size - 1) // self.block_size
-            if needed_blocks_num > len(self.free_block_ids):
-                return False
+        remaining = num_new_tokens
 
-        # 3. pass space check, real allocation
-        for layer_id, blocks in blocks_dict.items():
-            num_tokens_need_computed = layer_id2num_new_tokens[layer_id]
-            # current layer_id has "blocks" which are already allocated,
-            # and need to be allocated num_tokens_need_computed more
-            if blocks:
-                remaining_space, last_bid = self._get_remaining_slots_from_blocks(blocks)
-                take = min(num_tokens_need_computed, remaining_space)
-                self.blocks[last_bid].free_slots -= take
-                num_tokens_need_computed -= take
-            need_new_blocks = (num_tokens_need_computed + self.block_size - 1) // self.block_size
-            if need_new_blocks > len(self.free_block_ids):
-                raise ValueError("unexpected out of space")
-            for _ in range(need_new_blocks):
-                bid = self.free_block_ids.pop()
-                blk = self.blocks[bid]
-                take = min(num_tokens_need_computed, blk.free_slots)
-                blk.free_slots -= take
-                num_tokens_need_computed -= take
-                blocks.append(bid)
-                new_blocks_dict[layer_id].append(bid)
+        # 0. determine if the space left is enough
+        slots_left = len(self.free_block_ids) * self.block_size
+        if blocks:
+            last_bid = blocks[-1]
+            last_blk = self.blocks[last_bid]
+            slots_left += last_blk.free_slots
+        if num_new_tokens > slots_left:
+            return None
 
-        return new_blocks_dict
+        # 1. First fill the remaining tokens into the last used block's remaining slots
+        if blocks:
+            last_bid = blocks[-1]
+            last_blk = self.blocks[last_bid]
+            take = min(remaining, last_blk.free_slots)
+            last_blk.free_slots -= take
+            remaining -= take
 
-    def free(self, request_id: int, layer_id: Optional[int] = None) -> None:
-        """
-        Release all blocks occupied by the specified (request, layer).
-        If layer_id is None, release all layers for this request.
-        """
-        if request_id not in self.req_layer_blocks:
+        # 2. Need more slots, apply for new blocks
+        need_new_blocks = (remaining + self.block_size - 1) // self.block_size
+        if need_new_blocks > len(self.free_block_ids):
+            raise ValueError("KVCacheManager.allocate_slots internal failed, not enough free blocks")
+
+        for _ in range(need_new_blocks):
+            bid = self.free_block_ids.pop()
+            blk = self.blocks[bid]
+            take = min(remaining, blk.free_slots)
+            blk.free_slots -= take
+            remaining -= take
+            blocks.append(bid)
+            new_blocks.append(bid)
+
+        return new_blocks
+
+    def free(self, request_id: int) -> None:
+        """Release all blocks occupied by this request"""
+        if request_id not in self.req_blocks:
             return
-        if layer_id is None:
-            # Release the entire request
-            for lyr, blocks in self.req_layer_blocks[request_id].items():
-                for bid in blocks:
-                    blk = self.blocks[bid]
-                    blk.free_slots = self.block_size
-                    self.free_block_ids.append(bid)
-            self.req_layer_blocks.pop(request_id)
-        else:
-            # Release a single layer
-            if layer_id not in self.req_layer_blocks[request_id]:
-                return
-            for bid in self.req_layer_blocks[request_id].pop(layer_id):
-                blk = self.blocks[bid]
-                blk.free_slots = self.block_size
-                self.free_block_ids.append(bid)
-
-    def get_req_with_least_blocks(self, exception: List[int]) -> int:
-        """
-        Return the request_id that currently holds the fewest physical blocks.
-        If `exception` is provided, those request_id(s) will be ignored.
-        If no request remains, return -1.
-        """
-        min_blocks = float('inf')
-        chosen_rid = -1
-
-        for rid, layer_dict in self.req_layer_blocks.items():
-            if rid in exception:
-                continue
-            # 计算该 request 占用的总块数
-            total_blocks = sum(len(blocks) for blocks in layer_dict.values())
-            if total_blocks < min_blocks:
-                min_blocks = total_blocks
-                chosen_rid = rid
-
-        return chosen_rid
+        for bid in self.req_blocks.pop(request_id):
+            blk = self.blocks[bid]
+            blk.free_slots = self.block_size
+            self.free_block_ids.append(bid)
+        logger.debug("free request %s done", request_id)
 
     # ------------- Debugging -------------
     def stats(self) -> Dict[str, int]:
@@ -136,39 +101,9 @@ class KVCacheManager:
             "used_blocks": len(self.blocks) - len(self.free_block_ids),
         }
 
-    def used_slots_in_request_layer(self,
-                                    request_id: int,
-                                    layer_id: Optional[int] = None) -> int:
-        """
-        Debugging: return the number of actually used slots for the given (request, layer)
-        If layer_id is None, return number of actually used slots for the given request.
-        """
-        if request_id not in self.req_layer_blocks:
+    def used_slots_in_request(self, request_id: int) -> int:
+        """Debugging: Count actual used slots for a request"""
+        if request_id not in self.req_blocks:
             return 0
-
-        # Case 1: specific layer
-        if layer_id is not None:
-            if layer_id not in self.req_layer_blocks[request_id]:
-                return 0
-            return sum(
-                self.block_size - self.blocks[bid].free_slots
-                for bid in self.req_layer_blocks[request_id][layer_id]
-            )
-
-        # Case 2: all layers under the request
-        return sum(
-            self.block_size - self.blocks[bid].free_slots
-            for layer_blocks in self.req_layer_blocks[request_id].values()
-            for bid in layer_blocks
-        )
-
-    def _get_remaining_slots_from_blocks(self, blocks: List[int]):
-        """
-        Assuming the last block has remaing slots, get the remaining slots and block id from that block list.
-        """
-        if not blocks:
-            return 0, None
-
-        last_bid = blocks[-1]
-        last_blk = self.blocks[last_bid]
-        return last_blk.free_slots, last_bid
+        return sum(self.block_size - self.blocks[bid].free_slots
+                   for bid in self.req_blocks[request_id])

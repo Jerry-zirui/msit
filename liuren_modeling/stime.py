@@ -317,6 +317,8 @@ class Queue(Generic[T]):
         """
         with self._condition:
             self._put_item(item)
+            # print("Qzx here 111")
+            # print("len heap:", len(self._heap))
             self._condition.notify_all()
 
     def put_items(self, items: Union[list, tuple]) -> None:
@@ -351,6 +353,7 @@ class Queue(Generic[T]):
             QueueEmpty: if the queue is empty and 'block' is False
         """
         with self._condition:
+            # print("qzx at get")
             while not self._heap:
                 if block:
                     self._condition.wait()
@@ -399,6 +402,26 @@ class Queue(Generic[T]):
             current_ts = now()
             return [item for item_ts, _, item in self._heap if item_ts <= current_ts]
 
+
+    def peek_latest(self) -> Optional[T]:
+        """
+        Return the item with the latest timestamp, without removing it.
+        But only if its timestamp is less than or equal to the current thread's logical time.
+
+        Returns:
+            The latest item if it is due, otherwise None.
+        """
+        with self._condition:
+            if not self._heap:
+                return None
+            res_item = None
+            for item_ts, _, item in self._heap:
+                if item_ts <= now():
+                    res_item = item
+                else:
+                    break
+            return res_item
+
     def get_due(self) -> Optional[T]:
         """
         Removes and returns the item with the earliest timestamp that is due.
@@ -408,6 +431,7 @@ class Queue(Generic[T]):
             The item if it is due, otherwise None.
         """
         with self._condition:
+            # print("qzx at get_due")
             if not self._heap:
                 return None
                 
@@ -427,12 +451,14 @@ class Queue(Generic[T]):
             The item if it is due, otherwise None.
         """
         with self._condition:
+            # print("qzx at get_all_due")
             current_ts = now()
             result: List[T] = []
             while self._heap and self._heap[0][0] <= current_ts:
                 _, _, item = heapq.heappop(self._heap)
                 result.append(item)
             return result
+
 
     def wait_till_due(self, timeout_unit: float = 0):
         """
@@ -500,6 +526,17 @@ class Queue(Generic[T]):
             elapse(waiting_timeout)
             self.allowed_earliest_ts = now()
 
+    def remove(self, request):
+        with self._condition:
+            # print("qzx at remve")
+            for i, req in enumerate(self._heap):
+                if req[2] == request:
+                    del self._heap[i]
+
+    def __getitem__(self, i: int):
+        with self._condition:
+            return self._heap[i][2]
+
     def shutdown(self):
         return
 
@@ -525,6 +562,7 @@ def get_logger(logger_name: str):
             return True    # always return True to ensure the record is processed
 
     customed_logger = logging.getLogger(logger_name)
+    # customed_logger.setLevel(logging.DEBUG)
     handler = logging.StreamHandler()
     sim_filter = SimulationTimeFilter()
     handler.addFilter(sim_filter)

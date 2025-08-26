@@ -11,6 +11,7 @@ from engine import Engine
 from instance import InstanceLoadBalancer, Instance
 from request import Request, RequestState
 import stime
+from utils import copy_and_wrap_req_decode, copy_and_wrap_req_prefill
 
 logger = stime.get_logger(__name__)
 
@@ -95,12 +96,16 @@ class PdDisaggregationServing(Serving):
     def serve(self, request: Request):
         """Handle the request from the client side"""
         self._before_serve(request)
+        
+        request_send_to_prefill_instance = copy_and_wrap_req_prefill(request)
+        request_send_to_decode_instance = copy_and_wrap_req_decode(request)
 
-        request.decode_done_signal.connect(self._complete_serve_callback)
-        request.prefill_done_signal.connect(self._continue_serve_callback)
+        request_send_to_decode_instance.decode_done_signal.connect(self._complete_serve_callback)
 
-        prefill_instance = self.prefill_balancer.select(request)
-        prefill_instance.handle(request)
+        decode_instance = self.decode_balancer.select()
+        decode_instance.handle(request_send_to_decode_instance)
+        prefill_instance = self.prefill_balancer.select()
+        prefill_instance.handle(request_send_to_prefill_instance)
 
     def _continue_serve_callback(self, request: Request):
         """Continue serving"""
@@ -112,7 +117,7 @@ class PdDisaggregationServing(Serving):
         if request.state != RequestState.PREFILL_DONE:
             raise ValueError("In continue serving: request.state shoulf be PREFILL_DONE, " \
                 "but get %s" % request.state)
-        decode_instance = self.decode_balancer.select(request)
+        decode_instance = self.decode_balancer.select()
         decode_instance.handle(request)
 
 
@@ -140,9 +145,9 @@ class PdAggregationServing(Serving):
         self._before_serve(request)
 
         request.decode_done_signal.connect(self._complete_serve_callback)
-        request.prefill_done_signal.connect(self._continue_serve_callback)  
+        # request.prefill_done_signal.connect(self._continue_serve_callback)  
 
-        prefill_decode_instance = self.prefill_decode_balancer.select(request)
+        prefill_decode_instance = self.prefill_decode_balancer.select()
         self.request2instance[request.id] = prefill_decode_instance
         prefill_decode_instance.handle(request)
 
