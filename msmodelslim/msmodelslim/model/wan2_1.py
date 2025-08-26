@@ -241,12 +241,10 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
         for name, module in self.transformer.named_modules():
             # 处理非blocks模块：确保在npu上
             if not name.startswith('blocks'):
-                if module.device.type != 'npu':
-                    module.to('npu')
+                module.to('npu')
             # 处理blocks模块：确保在cpu上
             else:
-                if module.device.type != 'cpu':
-                    module.to('cpu')
+                module.to('cpu')
         with amp.autocast(dtype=torch.bfloat16), torch.no_grad(), no_sync():
             process_model_func(model=self.transformer, adapter=self)
 
