@@ -294,7 +294,9 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             if val is None:  # 允许 None 的参数直接跳过
                 continue
             # flag 型（bool/存根）特殊处理
-            if isinstance(val, bool):
+            if key == "offload_model":  # 专门处理 offload_model，让它带值
+                argv.extend("--offload_model", str(val).lower())
+            elif isinstance(val, bool):
                 if val:  # True -> --flag
                     argv.append(f"--{key}")
                 # False 时忽略
@@ -338,9 +340,9 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
             # Concise import error message
             raise ImportError(
                 "Failed to import required components from wan. "
-                "Please install the Wan2.1 from Modelers,"
-                "make sure you can run the original floating-point inference successfully,"
-                "and add the Wan2.1 repository to the Python search path environment variable PYTHONPATH."
+                "Please install the Wan2.1 from Modelers, "
+                "make sure you can run the original floating-point inference successfully, "
+                "and add the Wan2.1 repository to the Python search path environment variable PYTHONPATH. "
                 "e.g. export PYTHONPATH=/path/to/Wan2.1:$PYTHONPATH"
             ) from e
 

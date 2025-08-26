@@ -23,7 +23,7 @@ def load_cached_data(pth_file_path, generate_func, model, dump_config):
     try:
         # 检查文件是否存在
         if not os.path.exists(pth_file_path):
-            raise FileNotFoundError(f"File %r does not exist", pth_file_path)
+            raise FileNotFoundError(f"File {repr(pth_file_path)} does not exist")
 
         # 加载pth文件
         pth_file_path = get_valid_read_path(pth_file_path, MAX_READ_FILE_SIZE_32G)
@@ -31,8 +31,8 @@ def load_cached_data(pth_file_path, generate_func, model, dump_config):
         get_logger().info(f"Successfully loaded data from %r", pth_file_path)
         return data
     except FileNotFoundError as e:
-        get_logger().info(f"Failed to load %r: %s, will regenerate", pth_file_path, e)
         pth_file_path = get_valid_write_path(pth_file_path)
+        get_logger().info(f"Failed to load %r: %s, will regenerate", pth_file_path, e)
 
         # 触发缓存未命中时的处理逻辑
         # 配置dump参数
