@@ -49,6 +49,7 @@ def apply_smooth_scale_shift(layer, scales, shift=None):
             layer.bias = nn.Parameter(shift).to(device).to(dtype)
         else:
             layer.bias.add_(shift.to(device).to(dtype))
+        layer.bias.div_(scales)
 
 
 @torch.no_grad()
