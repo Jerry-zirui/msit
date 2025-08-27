@@ -12,7 +12,6 @@ from ascend_utils.common.security import get_valid_write_path
 from ascend_utils.common.security.pytorch import safe_torch_load
 from msmodelslim.utils.exception import SchemaValidateError
 from msmodelslim.utils.logging import get_logger
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.manager import TimestepManager
 
 MAX_RECURSION_DEPTH = 20
 MAX_READ_FILE_SIZE_32G = 34359738368  # 32G, 32 * 1024 * 1024 * 1024
@@ -82,7 +81,7 @@ class InputCapture:
 
         Args:
             func: Forward function to decorate
-            capture_mode: 'args', 'kwargs', 'timestep'
+            capture_mode: 'args'
 
         Returns:
             Wrapped function
@@ -104,23 +103,13 @@ class InputCapture:
                 del captured_kwargs['self']
 
             # Apply capture mode
+            # 可拓展其他模式
             if capture_mode == 'args':
                 captured_kwargs = {}
                 record = captured_args
-            elif capture_mode == 'kwargs':
-                captured_args = []
-                record = captured_kwargs
-            elif capture_mode == 'timestep':
-                record = {
-                    "tag": "",
-                    "timestep_idx": TimestepManager.get_timestep_idx(),
-                    "module_name": func.__qualname__,
-                    "args": captured_args,
-                    "kwargs": captured_kwargs
-                }
             else:
                 raise SchemaValidateError(f"Invalid capture_mode: {capture_mode}."
-                                          f"Must be 'args' or 'kwargs' or 'timestep'")
+                                          f"Must be 'args' ")
 
             # Execute original function
             result = func(*args, **kwargs)
@@ -147,16 +136,16 @@ class DumperManager(nn.Module):
 
         Args:
             module: Module to listen to
-            capture_mode: 'args' or 'kwargs' or 'timestep'
+            capture_mode: 'args'
         """
         super().__init__()
         self.module = module
         self.capture_mode = capture_mode
         self.old_forward = None
 
-        if capture_mode not in {'args', 'kwargs', 'timestep'}:
+        if capture_mode not in {'args'}:
             raise SchemaValidateError(f"Invalid capture_mode: {capture_mode}."
-                                      f"Must be 'args' or 'kwargs' or 'timestep'")
+                                      f"Must be 'args' ")
 
         self._add_hook(self.module)
 
