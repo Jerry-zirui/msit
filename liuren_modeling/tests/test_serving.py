@@ -69,9 +69,6 @@ class ServingTestCase(unittest.TestCase):
         for request in requests_for_decode.values():
             self.assertEqual(request.num_decoded_tokens, num_output_tokens)
             self.assertAlmostEqual(request.time_to_first_token(), dummy_duration)
-            # self.assertAlmostEqual(request.time_per_output_token(), dummy_duration)
-
-
 
     def test_pd_aggregation_dummy_model(self):
         dummy_duration = 0.3
@@ -186,8 +183,6 @@ class ServingTestCase(unittest.TestCase):
         self.assertEqual(len(requests), num_requests)
         for request in requests.values():
             self.assertEqual(request.num_decoded_tokens, num_output_tokens)
-            # print(f"request.id: {request.id}, prefill_done_time: {request.prefill_done_time}, decode_done_time: {request.decode_done_time}")
-            # self.assertAlmostEqual(request.time_per_output_token(), dummy_duration)
 
 if __name__ == '__main__':
     unittest.main()

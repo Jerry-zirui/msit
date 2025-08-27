@@ -35,8 +35,6 @@ class BatchScheduler:
     def add(self, request: Request):
         logger.debug(f"BatchScheduler adding {request}")
         self.waiting_queue.put(request)
-        # # print(self.waiting_queue._heap)
-        # # print("running queue length: ", len(self.running_queue), "waiting queue length: ", len(self.waiting_queue), "self.requests len: ", len(self.requests))
         with self.requests_condition:
             self.requests[request.id] = request
             self.requests_condition.notify_all()
@@ -62,12 +60,10 @@ class BatchScheduler:
         return res
 
     def _schedule(self):
-        
         req_index = 0
         token_budget = self.max_tokens_budget
         preempt_reqs = []
-        # zero in pd disaggre case, remove the requests that are dont need to infer
-        # the request with 0 num_current_need_computed_tokens from running_queue (dont need to schedule)
+        # in pd disaggre case, remove the requests that are dont need to infer
         # and free the requests that finished transfering kv cache
         for req in self.running_queue:
             if req.num_current_need_computed_tokens == 0:
@@ -82,7 +78,6 @@ class BatchScheduler:
 
         # first schedule reqs in running_queue
         while req_index < len(self.running_queue) and token_budget > 0:
-            # # print("22222222222222222")
             request = self.running_queue[req_index]
             num_computed_tokens = min(token_budget, request.num_current_need_computed_tokens)
             if num_computed_tokens <= 0:
@@ -95,10 +90,7 @@ class BatchScheduler:
                 new_blocks = self.kv_manager.allocate_slots(request.id, num_computed_tokens)
 
                 if new_blocks is None:
-                    logger.debug("qzx here no blocks")
-                    # The request cannot be scheduled.
-                    # Preempt the lowest-priority request.
-                    # now naively preempt the last
+                    # The request cannot be scheduled. Preempt the lowest-priority request. now naively preempt the last
                     request_to_preempt = self.running_queue.peek_latest()
                     if request_to_preempt is not request: # not the current req
                         self.running_queue.remove(request_to_preempt)
@@ -114,73 +106,55 @@ class BatchScheduler:
             if not can_schedule:
                 break
             assert new_blocks is not None
-            # print("schdule once")
-            # schedule the request
+
+            # kv cache allocation success, schedule the request
             token_budget -= num_computed_tokens
             request.num_current_need_computed_tokens -= num_computed_tokens
             req_index += 1
 
-            # print(self.kv_manager.used_slots_in_request(0))
-            # print(self.kv_manager.stats())
-        # print("qzxzxzxz: ", len(preempt_reqs))
-        # second if no preempted requests, schedule the waiting_queue
-        # logger.debug(f"preempt len: {len(preempt_reqs), {self.waiting_queue}, {token_budget}}")
+        # second if no preempted requests (meaning kv cache has left), schedule the waiting_queue
         if not preempt_reqs:
-            # print("qzxqzx")
             while self.waiting_queue and token_budget > 0:
-                # print("qqq")
                 request = self.waiting_queue.peek_due()
                 if not request:
-                    # logger.debug("qzx here")
-                    # logger.debug(f"len(self.waiting_queue): {len(self.waiting_queue)}, len(self.running_queue): {len(self.running_queue)}")
-                    # self.waiting_queue.wait_till_due()
                     break
-                # print("3333333333333333")
-                # first check if need receive kv transfer, if need then try to receive
-                # if failed skip
+                # check if need receive kv transfer, if need then try to receive, if failed skip
                 if request.need_receive_kv_transfer and not request.receive_kv_transfer_done:
                     if not self.receive_from_kv_transfer(request):
                         continue
-                # # print("token budget: ", token_budget)
-                # # print("request.num_current_need_computed_tokens: ", request.num_current_need_computed_tokens)
                 num_computed_tokens = min(token_budget, request.num_current_need_computed_tokens)
-                # print("44444444444")
                 if num_computed_tokens <= 0:
                     raise ValueError(
                         f"num_computed_tokens should be positive, got {num_computed_tokens}"
                     )
                 new_blocks = self.kv_manager.allocate_slots(request.id, num_computed_tokens)
+                # try to allocate kv cache, if failed, no need to check the rest requests in waiting queue
                 if new_blocks is None:
-                    logger.debug("BatchScheduler._schedule: cannot schedule request %s, due to lack of KV cache. KV manager status: %s", request, self.kv_manager.stats())
+                    logger.debug("BatchScheduler._schedule: Schedule request %s failed, due to lack of KV cache. " \
+                        "KV manager status: %s", request, self.kv_manager.stats())
                     break
 
-                # schedule the request
+                # kv cache allocation success, schedule the request
                 token_budget -= num_computed_tokens
                 request.num_current_need_computed_tokens -= num_computed_tokens
                 self.running_queue.put(request)
                 self.waiting_queue.remove(request)
+
         if len(self.running_queue) == 0:
-            logger.debug("trigger wait till due")
+            logger.debug("BatchScheduler._schedule: no requests are scheduled, trigger wait_till_due")
             self.waiting_queue.wait_till_due()
 
     def receive_from_kv_transfer(self, request) -> bool:
-        logger.debug("qzx1111111111111")
         assert request.state == RequestState.WAITING_FOR_REMOTE_KVS
         assert request.need_receive_kv_transfer
         cache_in_kv_transfer = kv_transfer.check(request.id)
         if cache_in_kv_transfer:
-            logger.debug("qzx2222222222222")
             transferred_num_tokens = kv_transfer.get_msg(request.id, "transferred_num_tokens")
             new_blocks = self.kv_manager.allocate_slots(request.id, transferred_num_tokens)
             if new_blocks is not None:
-                logger.debug("qzx333333333333333")
-                
                 prefill_done_time = kv_transfer.get_msg(request.id, "prefill_done_time")
-                logger.debug(f"prefill_done_time: {prefill_done_time}")
                 
-                # logger.debug(kv_transfer.req_id2msg[request.id])
                 if prefill_done_time is not None:
-                    logger.debug("qzx here===========")
                     request.prefill_done_time = prefill_done_time
                     request.prefill_done_time_already_recorded = True
                 request.receive_kv_transfer_done = True
@@ -190,7 +164,6 @@ class BatchScheduler:
         return False
 
     def send_to_kv_transfer(self, request):
-        logger.debug("in send=-------------")
         transferred_num_tokens = self.kv_manager.used_slots_in_request(request.id)
         prefill_done_time = request.prefill_done_time
         kv_transfer.send(request.id, transferred_num_tokens=transferred_num_tokens, prefill_done_time=prefill_done_time)
@@ -199,7 +172,8 @@ class BatchScheduler:
     def _process_preempted_request(self, request: Request):
         """
         the request is currently in running_queue.
-        need to move it to waiting_queue, change its state to WAITING, change its num_current_need_computed_tokens, free its kvcache
+        need to move it to waiting_queue, change its state to WAITING,
+        change its num_current_need_computed_tokens, free its kvcache
         """
         self.running_queue.remove(request)
         self.waiting_queue.put(request)
@@ -207,10 +181,6 @@ class BatchScheduler:
         request.num_current_need_computed_tokens = request.num_input_tokens
         request.num_decoded_tokens = 0
         self.kv_manager.free(request.id)
-
-
-
-
 
     def _scheduling_loop(self):
         """
@@ -220,21 +190,17 @@ class BatchScheduler:
         """
         try:
             while not self._shutdown.is_set():
-                # # print("in loop")
                 self._schedule()
-                # # print("running queue length: ", len(self.running_queue), "waiting queue length: ", len(self.waiting_queue))
                 if len(self.running_queue) != 0:
-                    logger.debug(f"Scheduled batch size: {len(self.running_queue)} {[request.id for request in self.running_queue]}")
-                    # pdb.set_trace()
+                    logger.debug(f"Scheduled batch size: {len(self.running_queue)}"
+                        f"request ids: {[request.id for request in self.running_queue]}")
                     self.model_runner.process_batch(self.running_queue)
                     self._postprocess_batch()
-                
-
         except:
             logger.error(f"Unexpected exception in the scheduling loop", exc_info=True)
             raise
 
-    def _postprocess_batch(self): ### need fix!!!
+    def _postprocess_batch(self):
         """
         Mark requests done and release resources
         Put incomplete requests back into the queue
@@ -257,26 +223,18 @@ class BatchScheduler:
 
                 request.num_current_need_computed_tokens = 1
                 if request.state == RequestState.PREFILLING:
-                    # with self.requests_condition:
-                    #     self.requests.pop(request.id)
-                    #     self.requests_condition.notify_all()
                     request.state = RequestState.PREFILL_DONE
                     
                     if request.need_send_kv_transfer:
                         assert not request.send_kv_transfer_done
-                        self.send_to_kv_transfer(request) # free the kvcache in current kvmanager then send it to the kv transfer queue
+                        self.send_to_kv_transfer(request) # send the necessary info to kv transfer
                         request.num_current_need_computed_tokens = 0
                         continue
-                        # remove from current running
                     request.state = RequestState.DECODING
-                
             else:
-                # case when prefilling is half done
-                pass
-
-                
-            
-
+                # case when prefill are chunked, nothing need to do right now
+                logger.debug("requset %d are chunked, num of tokens need to compute left %d" \
+                    , request.id, request.num_current_need_computed_tokens)
     
 
 class Engine:
@@ -292,8 +250,8 @@ class Engine:
     def handle(self, request: Request):
         logger.debug(f"Engine handling {request}")
         if request.state not in [RequestState.PREFILLING, RequestState.DECODING, RequestState.WAITING_FOR_REMOTE_KVS]:
-            raise ValueError("Engine.handle failed, request.state should be PREFILLING, DECODING or WAITING_FOR_REMOTE_KVS "
-                "but get request.state: %s" % request.state)
+            raise ValueError("Engine.handle failed, request.state should be PREFILLING, DECODING or "
+                "WAITING_FOR_REMOTE_KVS but get request.state: %s" % request.state)
         self.batch_scheduler.add(request)
 
     def get_work_load(self) -> int:

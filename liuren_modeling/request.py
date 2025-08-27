@@ -22,8 +22,7 @@ class RequestState(Enum):
 
 class Request:
     id_counter = itertools.count()
-    # 记录每个原始 id 已经被复制了多少次
-    _copied_id = {}
+    _copied_id = {} # request id -> copied times
     def __init__(self, **kwargs):
         # generate global unique counting id if id is not given
         given_id = kwargs.get("id", None)
@@ -84,11 +83,10 @@ class Request:
         cls = self.__class__
         new_obj = cls.__new__(cls)
 
-        # 计算本次的 copied_id
+        # compute the current copied_id
         copied_id = cls._copied_id.get(self.id, 0) + 1
         cls._copied_id[self.id] = copied_id
 
-        # 浅拷贝普通字段
         signal_keys = {
             "state_change_signal",
             "before_prefill_done_signal",
@@ -100,7 +98,7 @@ class Request:
             if k not in signal_keys:
                 setattr(new_obj, k, v)
 
-        # 用新的 copied_id 重新生成 signal
+        # use copied id to generate new signal
         sid = self.id
         new_obj.state_change_signal = signal(f"state_changed_{sid}_{copied_id}")
         new_obj.before_prefill_done_signal = signal(f"before_prefill_done_{sid}_{copied_id}")

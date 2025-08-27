@@ -308,6 +308,16 @@ class Queue(Generic[T]):
                 snapshot.append(item)
         return iter(snapshot)
 
+    def __getitem__(self, i: int):
+        """
+        Get the i-th item in the queue, without timestamp.
+
+        Args:
+            i: The index of the item to get.
+        """
+        with self._condition:
+            return self._heap[i][2]
+
     def put(self, item: T) -> None:
         """
         Puts an item into the queue, ordered by current thread's timestamp.
@@ -317,8 +327,6 @@ class Queue(Generic[T]):
         """
         with self._condition:
             self._put_item(item)
-            # print("Qzx here 111")
-            # print("len heap:", len(self._heap))
             self._condition.notify_all()
 
     def put_items(self, items: Union[list, tuple]) -> None:
@@ -353,7 +361,6 @@ class Queue(Generic[T]):
             QueueEmpty: if the queue is empty and 'block' is False
         """
         with self._condition:
-            # print("qzx at get")
             while not self._heap:
                 if block:
                     self._condition.wait()
@@ -431,7 +438,6 @@ class Queue(Generic[T]):
             The item if it is due, otherwise None.
         """
         with self._condition:
-            # print("qzx at get_due")
             if not self._heap:
                 return None
                 
@@ -451,7 +457,6 @@ class Queue(Generic[T]):
             The item if it is due, otherwise None.
         """
         with self._condition:
-            # print("qzx at get_all_due")
             current_ts = now()
             result: List[T] = []
             while self._heap and self._heap[0][0] <= current_ts:
@@ -527,15 +532,16 @@ class Queue(Generic[T]):
             self.allowed_earliest_ts = now()
 
     def remove(self, request):
+        """
+        Remove a request from the heap.
+        
+        Args:
+            request: The request to remove.
+        """
         with self._condition:
-            # print("qzx at remve")
             for i, req in enumerate(self._heap):
                 if req[2] == request:
                     del self._heap[i]
-
-    def __getitem__(self, i: int):
-        with self._condition:
-            return self._heap[i][2]
 
     def shutdown(self):
         return
@@ -562,7 +568,6 @@ def get_logger(logger_name: str):
             return True    # always return True to ensure the record is processed
 
     customed_logger = logging.getLogger(logger_name)
-    # customed_logger.setLevel(logging.DEBUG)
     handler = logging.StreamHandler()
     sim_filter = SimulationTimeFilter()
     handler.addFilter(sim_filter)

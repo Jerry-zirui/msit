@@ -28,8 +28,6 @@ class KVTransfer:
             if request_id in self.req_id2msg:
                 raise ValueError('request id already exists')
             self.req_id2msg[request_id] = msg
-            logger.debug("qzxaaaaaaaaaaaa")
-            logger.debug(self.req_id2msg[request_id])
 
 
 kv_transfer = KVTransfer()
