@@ -1,33 +1,19 @@
-from typing import Dict, Optional, Protocol, Union
-import torch
-from dataclasses import dataclass
 import contextlib
+from typing import Dict, Optional, Union
+
+import torch
 
 from transformers import AutoConfig, AutoModel
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
-from .attention import flash_attention_forward, AttentionTensorCast
+
+from .layers import moe_defaults
+from .layers.attention import flash_attention_forward
+from .layers.moe_layer import MoELayer
+from .layers.rotary_embedding import CachingRotaryEmb
+from .model_config import ModelConfig, MoEConfig
+
 
 ALL_ATTENTION_FUNCTIONS["tensor_cast"] = flash_attention_forward
-
-
-@dataclass
-class QuantConfig:
-    # TODO
-    pass
-
-
-@dataclass
-class ParallelConfig:
-    # TODO
-    pass
-
-
-@dataclass
-class ModelConfig:
-    parallel_config: ParallelConfig
-    quant_config: QuantConfig
-    dtype: torch.dtype = torch.bfloat16
-    trust_remote_code: bool = True
 
 
 class TensorDict:
@@ -67,7 +53,8 @@ def init_on_device_without_buffers(device: torch.device):
             kwargs = module._parameters[name].__dict__
             kwargs["requires_grad"] = param.requires_grad
             module._parameters[name] = param_cls(
-                module._parameters[name].to(device), **kwargs)
+                module._parameters[name].to(device), **kwargs
+            )
 
     tensor_constructors_to_patch = [
         # Not a full list of tensor factory functions
@@ -83,7 +70,6 @@ def init_on_device_without_buffers(device: torch.device):
     old_tensor_constructors = {}
 
     def patch_tensor_constructor(fn):
-
         def wrapper(*args, **kwargs):
             kwargs["device"] = device
             return fn(*args, **kwargs)
@@ -93,65 +79,172 @@ def init_on_device_without_buffers(device: torch.device):
     try:
         torch.nn.Module.register_parameter = register_empty_parameter
         for torch_function_name in tensor_constructors_to_patch:
-            old_tensor_constructors[torch_function_name] = getattr(torch, torch_function_name)
+            old_tensor_constructors[torch_function_name] = getattr(
+                torch, torch_function_name
+            )
             setattr(
-                torch, torch_function_name,
-                patch_tensor_constructor(getattr(torch, torch_function_name)))
+                torch,
+                torch_function_name,
+                patch_tensor_constructor(getattr(torch, torch_function_name)),
+            )
         yield
     finally:
         torch.nn.Module.register_parameter = old_register_parameter
-        for torch_function_name, old_torch_function in (
-                old_tensor_constructors.items()):
+        for torch_function_name, old_torch_function in old_tensor_constructors.items():
             setattr(torch, torch_function_name, old_torch_function)
 
 
 class TransformerModel(ModelBase):
+    def __init__(
+        self, model_id: str, model_config: ModelConfig, disable_auto_map=False
+    ):
+        """
+        Construct a transformer model wrapper that auto-loads a transformer model and converts
+        it into a model according to the given model configuration.
 
-    def __init__(self, model_id: str, model_config: ModelConfig):
+        Args:
+            model_id: transformer model id
+            model_config: specify how we should load and convert the transformer model
+            disable_auto_map: set it to True if we want to use a local model definition, not
+                loading it from remote. Useful when the local transformer model is known to
+                be newer than the remote one, such as DeepSeek-V3.
+        """
         super().__init__()
         self.model_id = model_id
         self.model_config = model_config
         with init_on_device_without_buffers("meta"):
             self.hf_config = AutoConfig.from_pretrained(model_id)
             self.text_config = self.hf_config.get_text_config()
-            self.text_config._attn_implementation = "tensor_cast"
+            if (
+                self.model_config.attention_cls
+                and self.model_config.attention_cls.attn_implmentation
+            ):
+                self.text_config._attn_implementation = (
+                    self.model_config.attention_cls.attn_implmentation
+                )
+            if disable_auto_map and hasattr(self.hf_config, "auto_map"):
+                delattr(self.hf_config, "auto_map")
             self.model = AutoModel.from_config(
                 self.hf_config,
                 torch_dtype=self.model_config.dtype,
                 trust_remote_code=self.model_config.trust_remote_code,
             )
-        self.build_attentions()
         self.patch_model()
         self.shard_model()
         self.quantize_model()
         self.load_weights()
 
-    def build_attentions(self):
-        self.attention_by_layers = {}
-        for i in range(self.text_config.num_hidden_layers):
-            # TODO: should not hard-code AttentionTensorCast class here
-            self.attention_by_layers[i] = AttentionTensorCast()
-
     def patch_model(self):
         """
-        TODO:
         Patch the transformer model for
         1. torch.compile compatible
         2. Frontend PyTorch module-level fusion
         """
-        pass
+        # replace attention with custom implementation if defined
+        if self.model_config.attention_cls is not None:
+            self.attention_by_layers = {}
+            for i in range(self.text_config.num_hidden_layers):
+                self.attention_by_layers[i] = self.model_config.attention_cls()
+                if i in self.model_config.quant_config.attention_configs:
+                    self.attention_by_layers[
+                        i
+                    ].quant_config = self.model_config.quant_config.attention_configs[i]
+
+        # cache rotary embedding to avoid computing it each time per forward
+        if self.model_config.cache_rotary_embedding and hasattr(
+            self.model, "rotary_emb"
+        ):
+            self.model.rotary_emb = CachingRotaryEmb(
+                self.model.rotary_emb,
+                act_dtype=self.model_config.dtype,
+                max_position_embeddings=self.text_config.max_position_embeddings,
+            )
+
+        # replace the vanilla mixture-of-expert (MOE) module with the fused one
+        # so that it can be "meta" and torch.compile traced and easily optimized
+        # by the backend.
+        #
+        # NOTE: Why we have to replace the vanilla moe module with the fused one:
+        # 1. MOE is data-dependent and the vanilla MOE module usually uses the
+        #    data-dependent ops like torch.nonzero or torch.where to route the
+        #    experts. This makes it impossible to trace with the "meta" device and
+        #    torch.compile based on which we conduct the analysis and graph optimizations.
+        # 2. The vanilla MOE usually uses a naive python-based for-loop to distribute
+        #    the tokens to the experts, which is slow.
+        # 3. The vanilla MOE is not written in a way that can be easily scaled up/out
+        #    with expert-parallelism (EP).
+        self.fuse_moe(self.model_config.moe_config)
+
+    def fuse_moe(self, moe_config: Optional[MoEConfig]):
+        if not moe_config:
+            moe_config = moe_defaults.model_id_to_config.setdefault(self.model_id, None)
+            if not moe_config:
+                return
+
+        for name, module in self.model.named_modules():
+            if type(module).__name__ == moe_config.module_name:
+                gate = getattr(module, moe_config.field_names.gate, None)
+                experts = getattr(module, moe_config.field_names.experts, None)
+                shared_experts = getattr(
+                    module, moe_config.field_names.shared_experts, None
+                )
+                top_k = getattr(module, moe_config.field_names.top_k, None)
+                norm_topk_prob = getattr(
+                    module, moe_config.field_names.norm_topk_prob, None
+                )
+                if gate is None or experts is None:
+                    # TODO: also check intermediate_size and hidden_size
+                    continue
+                moe_layer = MoELayer(
+                    moe_config,
+                    gate,
+                    experts,
+                    shared_experts,
+                    top_k,
+                    norm_topk_prob,
+                )
+                self._replace_module(name, moe_layer)
 
     def shard_model(self):
         """TODO: Model parallel"""
-        pass
+
+    def quant_linear(self):
+        """
+        Replaces all nn.Linear modules with QuantLinear modules based on the
+        quantization configuration stored in self.model_config.
+        """
+        if self.model_config.quant_linear_cls is None:
+            return
+
+        for name, module in self.model.named_modules():
+            # We need to find the parent module to replace the child
+            if (
+                isinstance(module, torch.nn.Linear)
+                and name in self.model_config.quant_config.linear_configs
+            ):
+                quant_config = self.model_config.quant_config.linear_configs[name]
+                # Create and set the new quantized module
+                quantized_module = self.model_config.quant_linear_cls(
+                    module, quant_config
+                )
+                self._replace_module(name, quantized_module)
 
     def quantize_model(self):
-        """TODO: """
-        pass
+        self.quant_linear()
 
     def load_weights(self):
         """TODO: load real weights"""
-        pass
+
+    def _replace_module(self, name: str, new_module: torch.nn.Module):
+        # Split module path to get parent and child name
+        path = name.split(".")
+        parent_name = ".".join(path[:-1])
+        child_name = path[-1]
+        # Find the parent module
+        parent_module = self.model
+        if parent_name:
+            parent_module = self.model.get_submodule(parent_name)
+        setattr(parent_module, child_name, new_module)
 
     @property
     def num_hidden_layers(self):
@@ -160,6 +253,10 @@ class TransformerModel(ModelBase):
     @property
     def hidden_size(self):
         return self.text_config.hidden_size
+
+    @property
+    def intermediate_size(self):
+        return self.text_config.intermediate_size
 
     def forward(
         self,
@@ -173,7 +270,8 @@ class TransformerModel(ModelBase):
             use_cache=False,
             position_ids=position_ids,
             inputs_embeds=inputs_embeds,
-            attention_by_layers=self.attention_by_layers,
+            attention_by_layers=getattr(self, "attention_by_layers", None),
             return_dict=False,
-            **kwargs)[0]
+            **kwargs,
+        )[0]
         return hidden_states

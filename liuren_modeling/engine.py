@@ -1,7 +1,4 @@
 # Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
-import math
-import time
-from typing import Dict, List
 import threading
 import pdb
 
@@ -12,6 +9,7 @@ from model_runner import ModelRunner
 from request import Request, RequestState
 from kv_cache_manager import KVCacheManager
 from kv_cache_transfer import kv_transfer
+
 
 logger = stime.get_logger(__name__)
 
@@ -241,6 +239,7 @@ class Engine:
     """
     Process request, PREFILLING --> PREFILL_DONE or DECODING --> DECODE_DONE
     """
+
     def __init__(self, devices: List[Device], dp_rank: int, model_config: ModelConfig):
         self.model_runner = ModelRunner(devices, dp_rank, model_config)
         self.kv_manager = self._create_kv_manager(model_config)

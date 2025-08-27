@@ -1,17 +1,14 @@
 # serving.py
 # Copyright Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 
-from typing import Dict, List
-import threading
-import logging
 from abc import ABC, abstractmethod
+from typing import Dict, List
 
-import config
-from engine import Engine
-from instance import InstanceLoadBalancer, Instance
-from request import Request, RequestState
 import stime
 from utils import initialize_decode_instance_request, initialize_prefill_instance_request
+from instance import Instance, InstanceLoadBalancer
+from request import Request, RequestState
+
 
 logger = stime.get_logger(__name__)
 
@@ -20,11 +17,12 @@ class Serving(ABC):
     """
     The abstract class for inference request serving.
 
-    Requests could come from either the client side (an initial request) or some server instance such as 
+    Requests could come from either the client side (an initial request) or some server instance such as
     Prefill instance which has completed prefill and wants to hand over the request to the Decode instance.
     Serving is responsible for picking the right server instances to dispatch to according
     to a pre-defined policy.
     """
+
     def __init__(self):
         self.requests: Dict[int, Request] = {}
         self.requests_condition = stime.Condition()
@@ -70,7 +68,9 @@ class PdDisaggregationServing(Serving):
         - After kv cache is received, decode instance process the rest inference tasks
     """
 
-    def __init__(self, prefill_instances: List[Instance], decode_instances: List[Instance]):
+    def __init__(
+        self, prefill_instances: List[Instance], decode_instances: List[Instance]
+    ):
         # TOBEDONEL use InstanceGroup to group these prefill and decode instances, pass InstanceGroup to Serving
         super().__init__()
         self.prefill_instances = prefill_instances
@@ -111,7 +111,6 @@ class PdDisaggregationServing(Serving):
         prefill_instance = self.prefill_balancer.select()
         prefill_instance.handle(request_prefill)
 
-
 class PdAggregationServing(Serving):
     """
     P/D aggregation case
@@ -123,6 +122,7 @@ class PdAggregationServing(Serving):
     After the requests are scheduled to running queue, the ModelRunner will start to execute the requests.
     
     """
+
     def __init__(self, prefill_decode_instances: List[Instance]):
         # TOBEDONEL use InstanceGroup to group these prefill and decode instances, pass InstanceGroup to Serving
         super().__init__()
