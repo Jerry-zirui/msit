@@ -127,7 +127,7 @@ class Wan2Point1Adapter(MultimodalSDModelAdapter, MultimodalSDQuantInference):
 
         self.wan_t2v.model.to('npu')
         # Start sampling
-        for idx in tqdm(range(1), desc='Dump calib data by float model inference'):
+        for _ in tqdm(range(1), desc='Dump calib data by float model inference'):
             # set seed
             torch.manual_seed(args.base_seed)
             torch.npu.manual_seed(args.base_seed)
