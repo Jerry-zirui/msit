@@ -24,39 +24,39 @@ class TestKVTransferSingleThreaded(unittest.TestCase):
     def test_send_and_check(self):
         """After send(), check() must return True for that request."""
         req = Request(123)
-        self.assertFalse(self.kv.check(req))
-        self.kv.send(req, foo="bar")
-        self.assertTrue(self.kv.check(req))
+        self.assertFalse(self.kv.check(req.id))
+        self.kv.send(req.id, foo="bar")
+        self.assertTrue(self.kv.check(req.id))
 
     def test_get_msg_found(self):
         """get_msg() must retrieve the value previously stored."""
         req = Request(456)
-        self.kv.send(req, key1="value1", key2="value2")
-        self.assertEqual(self.kv.get_msg(req, "key1"), "value1")
-        self.assertEqual(self.kv.get_msg(req, "key2"), "value2")
+        self.kv.send(req.id, key1="value1", key2="value2")
+        self.assertEqual(self.kv.get_msg(req.id, "key1"), "value1")
+        self.assertEqual(self.kv.get_msg(req.id, "key2"), "value2")
 
     def test_get_msg_not_found(self):
         """get_msg() must return None for non-existing request or key."""
         req = Request(789)
-        self.assertIsNone(self.kv.get_msg(req, "whatever"))
-        self.kv.send(req, x=1)
-        self.assertIsNone(self.kv.get_msg(req, "nonexistent"))
+        self.assertIsNone(self.kv.get_msg(req.id, "whatever"))
+        self.kv.send(req.id, x=1)
+        self.assertIsNone(self.kv.get_msg(req.id, "nonexistent"))
 
     def test_remove(self):
         """remove() must delete the entry and subsequent operations behave accordingly."""
         req = Request(555)
-        self.kv.send(req, data="to-be-deleted")
-        self.assertTrue(self.kv.check(req))
-        self.kv.remove(req)
-        self.assertFalse(self.kv.check(req))
-        self.assertIsNone(self.kv.get_msg(req, "data"))
+        self.kv.send(req.id, data="to-be-deleted")
+        self.assertTrue(self.kv.check(req.id))
+        self.kv.remove(req.id)
+        self.assertFalse(self.kv.check(req.id))
+        self.assertIsNone(self.kv.get_msg(req.id, "data"))
 
     def test_send_duplicate_raises(self):
         """Attempting to send the same request id twice must raise ValueError."""
         req = Request(999)
-        self.kv.send(req, x=1)
+        self.kv.send(req.id, x=1)
         with self.assertRaises(ValueError):
-            self.kv.send(req, x=2)
+            self.kv.send(req.id, x=2)
 
 
 # ------------------------------------------------------------------
@@ -83,7 +83,7 @@ class TestKVTransferMultiThreaded(unittest.TestCase):
         def worker():
             nonlocal success_count
             try:
-                self.kv.send(req, key="value")
+                self.kv.send(req.id, key="value")
                 with lock:
                     success_count += 1
             except ValueError:
@@ -101,7 +101,7 @@ class TestKVTransferMultiThreaded(unittest.TestCase):
         # All other threads raised ValueError
         self.assertEqual(len(errors), 29)
         # State is consistent: exactly one stored message
-        self.assertTrue(self.kv.check(req))
+        self.assertTrue(self.kv.check(req.id))
 
     # --------------------------------------------------------------
     # 2. Concurrent readers while writers mutate
@@ -122,10 +122,10 @@ class TestKVTransferMultiThreaded(unittest.TestCase):
             while not stop.is_set():
                 r = req_odd[idx % len(req_odd)]
                 try:
-                    self.kv.send(r, data="odd")
+                    self.kv.send(r.id, data="odd")
                 except ValueError:
                     pass  # duplicate, ignore
-                self.kv.remove(r)
+                self.kv.remove(r.id)
                 idx += 1
 
         # Reader threads: only read even ids (should always exist)
@@ -134,15 +134,15 @@ class TestKVTransferMultiThreaded(unittest.TestCase):
         def reader():
             while not stop.is_set():
                 for r in req_even:
-                    if self.kv.check(r):
-                        val = self.kv.get_msg(r, "data")
+                    if self.kv.check(r.id):
+                        val = self.kv.get_msg(r.id, "data")
                         with threading.Lock():
                             results.append(val)
                 time.sleep(0)  # yield, increase interleaving
 
         # Pre-populate even ids
         for r in req_even:
-            self.kv.send(r, data="even")
+            self.kv.send(r.id, data="even")
 
         # Start 5 writers and 5 readers
         threads = []
@@ -180,9 +180,9 @@ class TestKVTransferMultiThreaded(unittest.TestCase):
             r = requests[idx]
             barrier.wait()  # all threads start together
             try:
-                self.kv.send(r, val=idx)
-                v = self.kv.get_msg(r, "val")
-                self.kv.remove(r)
+                self.kv.send(r.id, val=idx)
+                v = self.kv.get_msg(r.id, "val")
+                self.kv.remove(r.id)
                 outcomes[idx] = v
             except Exception as e:
                 outcomes[idx] = e

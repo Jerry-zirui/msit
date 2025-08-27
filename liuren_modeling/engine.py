@@ -139,7 +139,7 @@ class BatchScheduler:
                 # first check if need receive kv transfer, if need then try to receive
                 # if failed skip
                 if request.need_receive_kv_transfer and not request.receive_kv_transfer_done:
-                    if not self.receive_from_kv_transfer():
+                    if not self.receive_from_kv_transfer(request):
                         continue
                 # # print("token budget: ", token_budget)
                 # # print("request.num_current_need_computed_tokens: ", request.num_current_need_computed_tokens)
@@ -164,22 +164,36 @@ class BatchScheduler:
             self.waiting_queue.wait_till_due()
 
     def receive_from_kv_transfer(self, request) -> bool:
+        logger.debug("qzx1111111111111")
         assert request.state == RequestState.WAITING_FOR_REMOTE_KVS
         assert request.need_receive_kv_transfer
-        cache_in_kv_transfer = kv_transfer.check(request)
+        cache_in_kv_transfer = kv_transfer.check(request.id)
         if cache_in_kv_transfer:
-            transferred_num_tokens = kv_transfer.get_transfered_num_tokens(request)
+            logger.debug("qzx2222222222222")
+            transferred_num_tokens = kv_transfer.get_msg(request.id, "transferred_num_tokens")
             new_blocks = self.kv_manager.allocate_slots(request.id, transferred_num_tokens)
             if new_blocks is not None:
-                kv_transfer.remove(request)
+                logger.debug("qzx333333333333333")
+                
+                prefill_done_time = kv_transfer.get_msg(request.id, "prefill_done_time")
+                logger.debug(f"prefill_done_time: {prefill_done_time}")
+                
+                # logger.debug(kv_transfer.req_id2msg[request.id])
+                if prefill_done_time is not None:
+                    logger.debug("qzx here===========")
+                    request.prefill_done_time = prefill_done_time
+                    request.prefill_done_time_already_recorded = True
                 request.receive_kv_transfer_done = True
                 request.state = RequestState.DECODING
+                kv_transfer.remove(request.id)
                 return True
         return False
 
-    def send_to_kv_transfer(self, requset):
+    def send_to_kv_transfer(self, request):
+        logger.debug("in send=-------------")
         transferred_num_tokens = self.kv_manager.used_slots_in_request(request.id)
-        kv_transfer.send(request, transferred_num_tokens)
+        prefill_done_time = request.prefill_done_time
+        kv_transfer.send(request.id, transferred_num_tokens=transferred_num_tokens, prefill_done_time=prefill_done_time)
 
 
     def _process_preempted_request(self, request: Request):
@@ -247,14 +261,19 @@ class BatchScheduler:
                     #     self.requests.pop(request.id)
                     #     self.requests_condition.notify_all()
                     request.state = RequestState.PREFILL_DONE
-                    request.state = RequestState.DECODING
+                    
                     if request.need_send_kv_transfer:
                         assert not request.send_kv_transfer_done
-                        self._send_kv_cache() # free the kvcache in current kvmanager then send it to the kv transfer queue
+                        self.send_to_kv_transfer(request) # free the kvcache in current kvmanager then send it to the kv transfer queue
+                        request.num_current_need_computed_tokens = 0
+                        continue
                         # remove from current running
+                    request.state = RequestState.DECODING
+                
             else:
                 # case when prefilling is half done
                 pass
+
                 
             
 
@@ -272,8 +291,8 @@ class Engine:
 
     def handle(self, request: Request):
         logger.debug(f"Engine handling {request}")
-        if request.state not in [RequestState.PREFILLING, RequestState.DECODING]:
-            raise ValueError("Engine.handle failed, request.state should be PREFILLING or DECODING, "
+        if request.state not in [RequestState.PREFILLING, RequestState.DECODING, RequestState.WAITING_FOR_REMOTE_KVS]:
+            raise ValueError("Engine.handle failed, request.state should be PREFILLING, DECODING or WAITING_FOR_REMOTE_KVS "
                 "but get request.state: %s" % request.state)
         self.batch_scheduler.add(request)
 

@@ -11,7 +11,7 @@ from engine import Engine
 from instance import InstanceLoadBalancer, Instance
 from request import Request, RequestState
 import stime
-from utils import copy_and_wrap_req_decode, copy_and_wrap_req_prefill
+from utils import initialize_decode_instance_request, initialize_prefill_instance_request
 
 logger = stime.get_logger(__name__)
 
@@ -93,19 +93,37 @@ class PdDisaggregationServing(Serving):
         self.prefill_balancer = InstanceLoadBalancer(prefill_instances)
         self.decode_balancer = InstanceLoadBalancer(decode_instances)
 
-    def serve(self, request: Request):
-        """Handle the request from the client side"""
-        self._before_serve(request)
-        
-        request_send_to_prefill_instance = copy_and_wrap_req_prefill(request)
-        request_send_to_decode_instance = copy_and_wrap_req_decode(request)
+    def _before_serve_two_request(self, request_prefill, request_decode):
+        """
+        process request, LEAVES_CLIENT --> ARRIVES_SERVER. Same for all kinds of serving
+        """
+        if request_prefill.state != RequestState.LEAVES_CLIENT:
+            raise ValueError("request_prefill.state != RequestState.LEAVES_CLIENT")
+        if request_decode.state != RequestState.LEAVES_CLIENT:
+            raise ValueError("request_decode.state != RequestState.LEAVES_CLIENT")
+        request_prefill.state = RequestState.ARRIVES_SERVER
+        request_decode.state = RequestState.ARRIVES_SERVER
+        logger.debug("Start serving %s", request_prefill)
+        with self.requests_condition:
+            if request_prefill.id in self.requests:
+                raise ValueError("request.id in self.requests")
+            # TOBEDONE: stop serving new requests if concurrency
+            #       is already reached.
+            self.requests[request_prefill.id] = request_prefill
 
-        request_send_to_decode_instance.decode_done_signal.connect(self._complete_serve_callback)
+    def serve(self, request_prefill, request_decode):
+        """Handle the request from the client side"""
+        self._before_serve_two_request(request_prefill, request_decode)
+        
+        initialize_prefill_instance_request(request_prefill)
+        initialize_decode_instance_request(request_decode)
+
+        request_decode.decode_done_signal.connect(self._complete_serve_callback)
 
         decode_instance = self.decode_balancer.select()
-        decode_instance.handle(request_send_to_decode_instance)
+        decode_instance.handle(request_decode)
         prefill_instance = self.prefill_balancer.select()
-        prefill_instance.handle(request_send_to_prefill_instance)
+        prefill_instance.handle(request_prefill)
 
     def _continue_serve_callback(self, request: Request):
         """Continue serving"""

@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 from typing import Dict, Protocol
 from request import Request, RequestState
 import stime
+import copy
 
 
 class LoadGen(ABC):
@@ -45,7 +46,6 @@ class FixedLengthLoadGen(LoadGen):
         self.requests: Dict[int, Request] = {}
         for _ in range(num_requests):
             request = Request(num_input_tokens=num_input_tokens, num_output_tokens=num_output_tokens)
-            request.decode_done_signal.connect(self._on_complete)
             self.requests[request.id] = request
 
     def next_request(self) -> Request:
@@ -56,11 +56,18 @@ class FixedLengthLoadGen(LoadGen):
         stime.elapse(1 / self.request_rate)
         request.state = RequestState.LEAVES_CLIENT
         return request
-    
+
+    def next_request_for_pd(self):
+        if not self.requests:
+            raise ValueError("self.requests is None")
+        first_key = next(iter(self.requests))
+        request_prefill = self.requests.pop(first_key)
+        request_decode = copy.copy(request_prefill)
+        stime.elapse(1 / self.request_rate)
+        request_decode.state = RequestState.LEAVES_CLIENT
+        request_prefill.state = RequestState.LEAVES_CLIENT
+        return request_prefill, request_decode
+
+
     def has_request(self) -> Request:
         return self.requests
-    
-    def _on_complete(self, request: Request):
-        # TOBEDONE: record metrics of this request
-        if request.state != RequestState.DECODE_DONE:
-            raise ValueError("request.state != RequestState.DECODE_DONE")
