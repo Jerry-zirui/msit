@@ -19,6 +19,7 @@ class FluxAdapter(ModelAdapter):
                                  norm_class: Optional[List[Type[nn.Module]]] = None):
         norm_linear = {}
         double_layer_num = self.model.config.num_layers
+        # ci ut test
         if not isinstance(double_layer_num, int):
             raise TypeError("num_layers must be an integer.")
         if double_layer_num < 1 or double_layer_num > 999:
