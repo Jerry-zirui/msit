@@ -11,19 +11,16 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import sys
+
 import traceback
 import importlib
 import inspect
 import functools
-from collections import namedtuple
 from abc import ABC, abstractmethod
-from typing import Union, Tuple, List, Optional, Callable, Dict, Any
+from typing import Union, Tuple, List, Optional, Callable, Any, Set
 from packaging.version import Version
 from .utils import logger
-
-# 全局注册表存储所有hookers
-HOOK_REGISTRY = []
+from .registry import get_hook_registry, add_to_hook_registry
 
 
 def import_object_from_string(import_path: str, module_path: str) -> Any:
@@ -69,7 +66,7 @@ class HookHelper:
             self.ori_function = ori_function_define.__call__
             self.location, self.attr_name = self.get_location(self.ori_function)
 
-        if not all((self.ori_function, self.location, self.attr_name, self.new_function)):
+        if not all([self.ori_function, self.location, self.attr_name, self.new_function]):
             warn_msg = f"{ori_function_define} replace failed."
             logger.error(warn_msg)
             raise ValueError(warn_msg)
@@ -100,11 +97,11 @@ class HookHelper:
         return location, attr_name
 
     def replace(self):
-        if all((self.ori_function, self.location, self.attr_name, self.new_function)):
+        if all([self.ori_function, self.location, self.attr_name, self.new_function]):
             setattr(self.location, self.attr_name, self._get_method(self.new_function))
 
     def recover(self):
-        if all((self.ori_function, self.location, self.attr_name, self.new_function)):
+        if all([self.ori_function, self.location, self.attr_name, self.new_function]):
             setattr(self.location, self.attr_name, self._get_method(self.ori_function))
 
     def _get_method(self, func):
@@ -136,6 +133,11 @@ class VLLMHookerBase(ABC):
 
     def __init__(self):
         self.hooks = []
+        # 记录文本形式的 hook 点（未解析成对象前的 (import_path, attr_path) 列表）
+        self.hook_list: List[Tuple[str, str]] = []
+        self.caller_filter: Optional[str] = None
+        # 对应的 hook 处理函数，用于配置化时复用
+        self.hook_func: Optional[Callable] = None
 
     @abstractmethod
     def init(self):
@@ -179,7 +181,7 @@ class VLLMHookerBase(ABC):
 
     def register(self):
         """注册hooker到全局注册表"""
-        HOOK_REGISTRY.append(self)
+        add_to_hook_registry(self)
 
 
 def vllm_hook(
@@ -211,22 +213,43 @@ def vllm_hook(
                     pname=caller_filter,
                 )
         hooker = AutoHooker()
+        # 在注册阶段即缓存文本点位与处理函数，便于配置化复用
+        try:
+            hook_list_local = [hook_points] if isinstance(hook_points, tuple) else list(hook_points)
+        except Exception:
+            hook_list_local = []
+        hooker.hook_list = hook_list_local
+        hooker.caller_filter = caller_filter
+        hooker.hook_func = hook_func
         hooker.register()
         return hook_func
 
     return decorator
 
 
-def apply_hooks(version: str = None):
-    """应用所有注册的hookers"""
+def apply_hooks(version: str = None, filter_points: Optional[Set[Tuple[str, str]]] = None):
+    """应用注册的hookers
+    :param version: vllm 版本，缺省时自动探测
+    :param filter_points: 若提供，则仅应用其文本点位列表中出现的 hookers；
+                          当某 hooker 含多个点位时，会整体应用（具体点位拆分请使用动态注册能力）。
+    """
     if version is None:
-        import vllm
+        import vllm  # noqa: F401
         version = vllm.__version__
-    for hooker in HOOK_REGISTRY:
-        if hooker.support_version(version):
-            try:
-                hooker.init()
-            except Exception as e:
-                logger.error(f"Failed to apply hooker: {str(e)}")
-        else:
+    for hooker in get_hook_registry():
+        if not hooker.support_version(version):
             logger.debug(f"Skipping hooker: {hooker.__class__.__name__} for version not matched")
+            continue
+        if filter_points is not None:
+            # 仅当 hooker 的任一文本点位命中筛选集合时才应用
+            try:
+                hook_list = getattr(hooker, "hook_list", []) or []
+                if not any(point in filter_points for point in hook_list):
+                    continue
+            except Exception:
+                # 兼容旧对象，若取不到 hook_list，则跳过筛选逻辑
+                pass
+        try:
+            hooker.init()
+        except Exception as e:
+            logger.error(f"Failed to apply hooker: {str(e)}")

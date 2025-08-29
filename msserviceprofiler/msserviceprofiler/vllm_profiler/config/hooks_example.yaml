@@ -1,0 +1,48 @@
+# vLLM profiler 配置示例（说明 + 可运行范例）
+#
+# 一、文件命名与加载
+# - 文件名建议：hooks_v{MAJOR_MINOR_PATCH}_{V0|V1}.yaml，例如 hooks_v0_9_1_V1.yaml
+# - 也可用环境变量 VLLM_PROFILER_CONFIG 指定完整路径，优先级更高
+#
+# 二、handler 模式
+# - builtin：复用内置实现（仅 fixed 支持；custom 禁止 builtin）
+# - timer：默认耗时统计处理（生成 span_start/span_end）
+# - 自定义：使用 handler: "pkg.mod:func" 指向可导入函数
+#   - 要求签名：(original_func, this, *args, **kwargs)
+#   - 导入失败将自动回退：custom 回退 timer；fixed 先回退 builtin，再回退 timer
+#
+# 三、custom 与 fixed 的差异
+# - custom：默认 handler=timer；不支持 builtin；忽略 min_version/max_version
+# - fixed：默认 handler=builtin；支持 min_version/max_version；找不到内置实现则回退 timer
+#
+# 四、字段说明
+# - points: 列表（或单项）点位，每个点位需包含 module 与 symbol
+# - module/symbol: Python 导入路径 + 属性链，例如 module: vllm.v1.core.sched.scheduler, symbol: Scheduler.schedule
+# - caller_filter: 可选，仅当由特定调用者触发时才生效
+# - domain/name: 仅在使用 timer（默认耗时）或自定义 handler 时用于埋点
+
+custom:
+  # 示例 A：自定义 handler（推荐演示）
+  - points:
+      - module: vllm.v1.core.kv_cache_manager
+        symbol: KVCacheManager.free
+    handler: msserviceprofiler.vllm_profiler.config.custom_handler_example:kvcache_manager_free_example_handler
+    domain: Example
+    name: example_custom
+
+  # 示例 B：省略 handler（将使用默认 timer）
+  - module: vllm.v1.engine.core
+    symbol: EngineCore.execute_model
+    domain: ModelExecute
+    name: EngineCoreExecute
+
+fixed:
+  # 示例 C：固定点位使用 builtin（默认即 builtin，可省略 handler 字段）
+  # 下面的例子只给一个作为基础格式的演示，实际使用请搭配预设好的对应版本的 yaml 文件使用
+  - points:
+      - module: vllm.v1.executor.abstract
+        symbol: Executor.execute_model
+      - module: vllm.v1.executor.multiproc_executor
+        symbol: MultiprocExecutor.execute_model
+    min_version: "0.9.1"
+    handler: builtin
