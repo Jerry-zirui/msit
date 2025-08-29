@@ -28,3 +28,14 @@ def init_logger(name: str):
     logger = logging.getLogger(name)
     logger.setLevel(_LOG_LEVEL)
     return logger
+
+
+def divide(numerator, denominator):
+    assert numerator % denominator == 0, (
+        f"{numerator} is not divisible by {denominator}"
+    )
+    return numerator // denominator
+
+
+def merge_dict(dict1, dict2):
+    return {**dict1, **dict2}

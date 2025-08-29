@@ -1,4 +1,6 @@
 import contextlib
+
+import re
 from typing import Dict, Optional, Union
 
 import torch
@@ -6,11 +8,23 @@ import torch
 from transformers import AutoConfig, AutoModel
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
+from .utils import merge_dict
+
 from .layers import moe_defaults
 from .layers.attention import flash_attention_forward
 from .layers.moe_layer import MoELayer
+from .layers.parallel_linear import COLWISE, PARALLEL_LINEAR_CLS, ROWWISE
 from .layers.rotary_embedding import CachingRotaryEmb
 from .model_config import ModelConfig, MoEConfig
+from .parallel_group import (
+    get_attn_dp_group,
+    get_attn_tp_group,
+    get_dp_group,
+    get_lmhead_dp_group,
+    get_lmhead_tp_group,
+    get_tp_group,
+    initialize_model_parallel,
+)
 
 
 ALL_ATTENTION_FUNCTIONS["tensor_cast"] = flash_attention_forward
@@ -205,8 +219,75 @@ class TransformerModel(ModelBase):
                 )
                 self._replace_module(name, moe_layer)
 
+    def get_shard_plan(self):
+        parallel_config = self.model_config.parallel_config
+
+        def get_tp_plan():
+            # to-do: the name of modules should be configured
+            dp_group = get_dp_group()
+            attn_dp_group = get_attn_dp_group()
+            lmhead_dp_group = get_lmhead_dp_group()
+
+            tp_plan = dict()
+
+            tp_params = {"tp_group": get_attn_tp_group()}
+            dp_params = {"dp_group": attn_dp_group, "prev_dp_group": dp_group}
+            tp_plan.update(
+                **{
+                    "layers.*.self_attn.q_proj": (
+                        COLWISE,
+                        merge_dict(tp_params, dp_params),
+                    ),
+                    "layers.*.self_attn.k_proj": (
+                        COLWISE,
+                        merge_dict(tp_params, dp_params),
+                    ),
+                    "layers.*.self_attn.v_proj": (
+                        COLWISE,
+                        merge_dict(tp_params, dp_params),
+                    ),
+                    "layers.*.self_attn.o_proj": (ROWWISE, tp_params),
+                }
+            )
+
+            tp_params = {"tp_group": get_tp_group()}
+            dp_params = {"dp_group": dp_group, "prev_dp_group": attn_dp_group}
+            tp_plan.update(
+                **{
+                    "layers.*.mlp.gate_proj": (
+                        COLWISE,
+                        merge_dict(tp_params, dp_params),
+                    ),
+                    "layers.*.mlp.up_proj": (COLWISE, merge_dict(tp_params, dp_params)),
+                    "layers.*.mlp.down_proj": (ROWWISE, tp_params),
+                }
+            )
+
+            tp_params = {"tp_group": get_lmhead_tp_group(), "gather_output": True}
+            dp_params = {"dp_group": lmhead_dp_group, "prev_dp_group": dp_group}
+            tp_plan.update(lm_head=(COLWISE, merge_dict(tp_params, dp_params)))
+            return tp_plan
+
+        return {"tp_plan": get_tp_plan()}
+
     def shard_model(self):
-        """TODO: Model parallel"""
+        """
+        Replaces all nn.Linear moudles with ParallelLinear moudles based on the
+        parallel configuration stored in self.model_config.
+        """
+        initialize_model_parallel(self.model_config.parallel_config)
+
+        shard_plan = self.get_shard_plan()
+        tp_plan = shard_plan["tp_plan"]
+
+        for name, module in self.model.named_modules():
+            for pattern, cls in tp_plan.items():
+                if (
+                    isinstance(module, torch.nn.Linear)
+                    and re.search(pattern, name) is not None
+                ):
+                    parallel_model = PARALLEL_LINEAR_CLS[cls[0]](module, **cls[1])
+                    self._replace_module(name, parallel_model)
 
     def quant_linear(self):
         """
