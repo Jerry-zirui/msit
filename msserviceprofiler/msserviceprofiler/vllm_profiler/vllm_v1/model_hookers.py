@@ -54,6 +54,32 @@ def _extract_request_id_from_scheduler_output(scheduler_output):
     return request_id_list, request_id_with_iter_list
 
 
+def _iter_cached_req_id_and_num_comp(cached):
+    """兼容 v0.9.2+ 的 CachedRequestData 与旧版 list 的统一迭代器。
+    产出 (req_id, num_computed_tokens)。
+    """
+    if cached is None:
+        return
+    req_ids = getattr(cached, "req_ids", None)
+    if req_ids is not None:
+        for rid, num_comp in zip(cached.req_ids, cached.num_computed_tokens):
+            yield rid, num_comp
+        return
+    try:
+        for item in cached:
+            rid = getattr(item, "req_id", None)
+            num_comp = getattr(item, "num_computed_tokens", None)
+            if rid is not None and num_comp is not None:
+                yield rid, num_comp
+    except TypeError:
+        return
+
+
+def _iter_new_req_id_and_num_comp(new_reqs):
+    for item in new_reqs or []:
+        yield item.req_id, item.num_computed_tokens
+
+
 @vllm_hook(
     hook_points=("vllm.model_executor.layers.logits_processor", "LogitsProcessor.forward"), 
     min_version="0.9.1"
@@ -91,11 +117,14 @@ def execute_model(original_func, this, scheduler_output, *args, **kwargs):
     request_id_list, request_id_with_iter_list = _extract_request_id_from_scheduler_output(scheduler_output)
 
     is_prefill = False
-    for scheduled_req in scheduler_output.scheduled_cached_reqs + scheduler_output.scheduled_new_reqs:
-        request_id = scheduled_req.req_id
-        if request_id not in state.request_id_to_prompt_token_len:
+    for request_id, num_comp in (
+        list(_iter_cached_req_id_and_num_comp(scheduler_output.scheduled_cached_reqs))
+        + list(_iter_new_req_id_and_num_comp(scheduler_output.scheduled_new_reqs))
+    ):
+        prompt_len = state.request_id_to_prompt_token_len.get(request_id)
+        if prompt_len is None:
             continue
-        is_prefill |= (scheduled_req.num_computed_tokens < state.request_id_to_prompt_token_len[request_id])
+        is_prefill |= (num_comp < prompt_len)
 
     if request_id_list:
         prof = Profiler(Level.INFO).domain("ModelExecute")
