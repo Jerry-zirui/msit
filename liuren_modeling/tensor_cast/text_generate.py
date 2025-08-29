@@ -121,10 +121,15 @@ def run_inference(
 
     block_table_tensor = torch.tensor(block_tables, dtype=torch.long)
 
+    slot_mapping = torch.empty(
+        (batch_size * query_len,), dtype=torch.long, device="meta"
+    )
+
     attn_meta = AttentionMetadataTensorCast(
         query_start_loc=query_start_loc,
         seq_lens=seq_lens,
         block_table_tensor=block_table_tensor,
+        slot_mapping=slot_mapping,
     )
 
     # Initialize Model
@@ -177,7 +182,7 @@ def run_inference(
     result = runtime.table_averages(group_by_input_shapes=dump_input_shapes)
     print(result)
     if chrome_trace:
-        runtime.save_chrome_trace(chrome_trace)
+        runtime.export_chrome_trace(chrome_trace)
 
 
 def main():

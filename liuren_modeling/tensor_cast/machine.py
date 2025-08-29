@@ -19,8 +19,10 @@ class MachineConfig:
     ]
 
     ops: Dict[torch.dtype, float] = field(default_factory=dict)
+    compute_efficiency: float = 1.0
     memory_size_bytes: float = 0
     memory_bandwidth_bytes_ps: float = 0  # Bytes/s
+    memory_efficiency: float = 1.0
 
     # TODO: add cache properties
     # TODO: add interconnnect properties
@@ -52,4 +54,7 @@ A2 = MachineConfig(
     },
     memory_size_bytes=64 * (1024**3),
     memory_bandwidth_bytes_ps=1.6 * (1024**4),
+    # The efficiencies are something we need to calibrate
+    compute_efficiency=0.7,
+    memory_efficiency=0.6,
 )
