@@ -370,5 +370,5 @@ class TestQuantLinear(unittest.TestCase):
             outputs = qmodel.forward(inputs, position_ids)
             self.assertEqual(outputs.shape, (1, num_tokens, qmodel.hidden_size))
         result = runtime.table_averages()
-        self.assertTrue("tensor_cast.quantize.default" in result)
-        self.assertTrue("tensor_cast.static_quant_linear.default" in result)
+        self.assertIn("tensor_cast.quantize.default", result)
+        self.assertIn("tensor_cast.static_quant_linear.default", result)
