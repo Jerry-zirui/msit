@@ -5,9 +5,12 @@ from parameterized import parameterized
 
 from ..compilation import get_backend
 from ..compilation.pattern_manager import PatternManager
+from ..machine import A2
 
 from ..model_config import ModelConfig, ParallelConfig, QuantConfig
 from ..patch_torch import patch_torch
+from ..performance_model.analytic import AnalyticPerformanceModel
+from ..runtime import Runtime
 from ..transformer_model import TransformerModel
 
 
@@ -46,3 +49,26 @@ class PatternReplaceTestCase(unittest.TestCase):
         graph = self.compile_backend.get_graph()
         graph_str = str(graph.graph)
         self.assertIn("rms_norm", graph_str)
+
+    @parameterized.expand(
+        [
+            ["Qwen/Qwen3-32B"],
+            # ["Qwen/Qwen3-235B-A22B"],
+            # ["deepseek-ai/DeepSeek-V3"],
+            # ["zai-org/GLM-4.5"],
+        ]
+    )
+    def test_rms_norm_pattern_in_runtime(self, model_id):
+        # FIXME: this test cannot pass with torch>=2.8, we should fix it
+        num_tokens = 100
+        model_config = ModelConfig(ParallelConfig(), QuantConfig())
+        model = TransformerModel(model_id, model_config)
+        model = torch.compile(
+            model, backend=self.compile_backend, fullgraph=True, dynamic=True
+        )
+        machine_config = A2
+        perf_model = AnalyticPerformanceModel(machine_config)
+        with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
+            outputs = model.forward(self.inputs, self.position_ids)
+            self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
+        self.assertIn("rms_norm", runtime.table_averages())
