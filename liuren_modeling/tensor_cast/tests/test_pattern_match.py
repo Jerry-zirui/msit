@@ -6,10 +6,32 @@ from parameterized import parameterized
 from ..compilation import get_backend
 from ..machine import A2
 
-from ..model_config import ModelConfig, ParallelConfig, QuantConfig
+from ..model_config import (
+    LinearQuantConfig,
+    LinearQuantType,
+    ModelConfig,
+    ParallelConfig,
+    QuantConfig,
+)
 from ..performance_model.analytic import AnalyticPerformanceModel
 from ..runtime import Runtime
 from ..transformer_model import TransformerModel
+
+
+def get_linear_quant_config():
+    quant_type = LinearQuantType.W8A8
+    config_args = {
+        "weight_scale": torch.max(torch.abs(torch.randn(1))) / 127.0,
+        "quant_type": quant_type,
+        "activation_scale": torch.max(torch.abs(torch.randn(1))) / 127.0,
+    }
+    return LinearQuantConfig(**config_args)
+
+
+def get_quant_config():
+    quant_config = QuantConfig()
+    quant_config.linear_configs["*"] = get_linear_quant_config()
+    return quant_config
 
 
 class PatternReplaceTestCase(unittest.TestCase):
@@ -38,4 +60,28 @@ class PatternReplaceTestCase(unittest.TestCase):
         with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
             outputs = model.forward(self.inputs, self.position_ids)
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
-        self.assertIn("rms_norm", runtime.table_averages())
+        result = runtime.table_averages()
+        self.assertIn("tensor_cast.rms_norm", result)
+        self.assertIn("tensor_cast.add_rms_norm", result)
+
+    @parameterized.expand(
+        [
+            ["Qwen/Qwen3-32B"],
+        ]
+    )
+    def test_rms_norm_quant_pattern(self, model_id):
+        num_tokens = 100
+        model_config = ModelConfig(ParallelConfig(), get_quant_config())
+        model = TransformerModel(model_id, model_config)
+        model = torch.compile(
+            model, backend=self.compile_backend, fullgraph=True, dynamic=True
+        )
+        machine_config = A2
+        perf_model = AnalyticPerformanceModel(machine_config)
+        with Runtime(perf_model, machine_config) as runtime, torch.no_grad():
+            outputs = model.forward(self.inputs, self.position_ids)
+            self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
+        result = runtime.table_averages()
+        self.assertIn("tensor_cast.rms_norm", result)
+        self.assertIn("tensor_cast.add_rms_norm", result)
+        self.assertIn("tensor_cast.rms_norm_quant", result)

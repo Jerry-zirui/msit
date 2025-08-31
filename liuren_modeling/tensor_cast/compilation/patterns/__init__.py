@@ -19,5 +19,6 @@ def register_pattern(
     all_passes[level].register_pattern(name, pattern, replacement)
 
 
-# register all patterns below
-rms_norm.register_all_patterns()
+def lazy_init():
+    # register all patterns below
+    rms_norm.register_all_patterns()

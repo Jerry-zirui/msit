@@ -1,12 +1,12 @@
+import logging
 from typing import Any, Callable, Dict, Tuple
 
 import torch
 from torch.fx.subgraph_rewriter import replace_pattern
 
-from ..utils import init_logger
 from .pass_base import TensorCastGraphModulePass
 
-logger = init_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class PatternMatchPass(TensorCastGraphModulePass):

@@ -12,6 +12,17 @@ def _rms_norm(
     return torch.empty_like(x).contiguous()
 
 
+@register_tensor_cast_op("rms_norm_quant")
+def _rms_norm_quant(
+    x: torch.Tensor,
+    weight: torch.Tensor,
+    quant_scale: torch.Tensor,
+    quant_offset: torch.Tensor,
+    eps: float,
+) -> torch.Tensor:
+    return torch.empty_like(x).contiguous()
+
+
 @register_tensor_cast_op("add_rms_norm")
 def _add_rms_norm(
     x: torch.Tensor,
