@@ -1,7 +1,6 @@
 import torch
 
-from ..pattern_manager import PatternManager
-from .utils import NORMAL_PATTERN_DTYPES
+from ... import config
 
 
 class RMSNormPattern:
@@ -13,7 +12,7 @@ class RMSNormPattern:
     eps = 1e-6
 
     @staticmethod
-    def create_pattern_replace(dtype, eps: float = 1e-6):
+    def create(dtype, eps: float = 1e-6):
         RMSNormPattern.eps = eps
 
         def pattern(hidden_states, weight):
@@ -23,16 +22,18 @@ class RMSNormPattern:
             out = weight * hidden_states.to(dtype)
             return out
 
-        def replace(hidden_states, weight):
+        def replacement(hidden_states, weight):
             out = torch.ops.tensor_cast.rms_norm(hidden_states, weight, eps)
             return out
 
-        return (pattern, replace)
+        return (pattern, replacement)
 
 
-for dtype in NORMAL_PATTERN_DTYPES:
-    pattern, replace = RMSNormPattern.create_pattern_replace(dtype)
-    # Register the pattern with the PatternManager
-    PatternManager.register_pattern(
-        f"rms_norm_pattern_{dtype}", (pattern, replace), level=0
-    )
+def register_all_patterns():
+    from . import register_pattern
+
+    if config.compilation.fusion_patterns.enable_rms_norm:
+        for dtype in [torch.float16, torch.bfloat16]:
+            pattern, replacement = RMSNormPattern.create(dtype)
+            # Register the pattern with the PatternManager
+            register_pattern(f"rms_norm_pattern_{dtype}", pattern, replacement, level=0)
