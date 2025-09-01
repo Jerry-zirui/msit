@@ -18,6 +18,7 @@ __all__ = [
     "AutoFakeQuantDynamicCache",
     "W8A8StaticFakeQuantLinear",
     "W8A8DynamicFakeQuantLinear",
+    "W4A8DynamicFakeQuantLinear",
     "FakeQuantDynamicCache",
 
     "int8_per_tensor_sym",
@@ -27,10 +28,11 @@ __all__ = [
     "int8_per_group_sym",
     "int8_per_tensor_asym",
     "int8_per_token_asym",
+    "int4_per_channel_sym"
 ]
 
 from .auto import AutoFakeQuantLinear, AutoFakeQuantDynamicCache
 from .const import int8_per_tensor_sym, int8_per_channel_sym, int8_per_token_sym, int8_per_group_sym, \
-    int8_per_tensor_asym, int8_per_token_asym, int8_per_channel_asym
-from .w8a8 import W8A8DynamicFakeQuantLinear, W8A8StaticFakeQuantLinear
+    int8_per_tensor_asym, int8_per_token_asym, int8_per_channel_asym, int4_per_channel_sym
+from .w8a8 import W8A8DynamicFakeQuantLinear, W8A8StaticFakeQuantLinear, W4A8DynamicFakeQuantLinear
 from .attention import FakeQuantDynamicCache

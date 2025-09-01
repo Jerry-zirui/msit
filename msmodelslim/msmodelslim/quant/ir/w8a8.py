@@ -28,7 +28,8 @@ from .const import (
     int8_per_token_sym,
     int8_per_tensor_asym,
     int8_per_tensor_sym,
-    int8_per_channel_sym
+    int8_per_channel_sym,
+    int4_per_channel_sym
 )
 
 
@@ -116,3 +117,24 @@ class W8A8DynamicFakeQuantLinear(AutoFakeQuantLinear):
         x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x_reshape), x_q_param)
         weight_q_dq = dequantize(self.w_q_storage.same_like(self.weight).T, self.w_q_param).T
         return F.linear(x_q_dq.value.reshape(x_shape), weight_q_dq.value, self.bias)
+
+
+@QABCRegistry.multi_register(
+    dispatch_key=[
+        (int8_per_token_sym, int4_per_channel_sym),
+        (int8_per_token_asym, int4_per_channel_sym)
+    ],
+    abc_type=AutoFakeQuantLinear
+)
+@logger_setter('msmodelslim.quant.ir.w4a8_dynamic')
+class W4A8DynamicFakeQuantLinear(W8A8DynamicFakeQuantLinear):
+    def __init__(
+            self,
+            x_q_param: QParam,
+            w_q_param: QParam,
+            w_q: QStorage,
+            bias: torch.Tensor
+    ):
+        super().__init__(x_q_param, w_q_param, w_q, bias)
+
+    pass
