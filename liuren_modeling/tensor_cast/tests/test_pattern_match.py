@@ -62,8 +62,9 @@ class PatternReplaceTestCase(unittest.TestCase):
             outputs = model.forward(self.inputs, self.position_ids)
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
         result = runtime.table_averages()
-        self.assertIn("tensor_cast.rms_norm", result)
-        self.assertIn("tensor_cast.add_rms_norm", result)
+        self.assertIn("tensor_cast.rms_norm.default", result)
+        self.assertIn("tensor_cast.add_rms_norm.default", result)
+        self.assertIn("tensor_cast.add_rms_norm2.default", result)
 
     @parameterized.expand(
         [
@@ -85,6 +86,7 @@ class PatternReplaceTestCase(unittest.TestCase):
             outputs = model.forward(self.inputs, self.position_ids)
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
         result = runtime.table_averages()
-        self.assertIn("tensor_cast.rms_norm", result)
-        self.assertIn("tensor_cast.add_rms_norm", result)
-        self.assertIn("tensor_cast.rms_norm_quant", result)
+        self.assertIn("tensor_cast.rms_norm.default", result)
+        self.assertIn("tensor_cast.add_rms_norm.default", result)
+        self.assertIn("tensor_cast.rms_norm_quant.default", result)
+        self.assertIn("tensor_cast.add_rms_norm_quant2.default", result)

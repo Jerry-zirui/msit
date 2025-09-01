@@ -4,7 +4,7 @@ from typing import Any, Callable, Dict, Tuple
 import torch
 from torch.fx.subgraph_rewriter import replace_pattern
 
-from .pass_base import TensorCastGraphModulePass
+from ..pass_base import TensorCastGraphModulePass
 
 logger = logging.getLogger(__name__)
 

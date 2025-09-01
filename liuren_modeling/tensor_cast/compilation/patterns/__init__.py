@@ -1,6 +1,7 @@
+from functools import lru_cache
 from typing import Any, Callable
 
-from ..pattern_match_pass import PatternMatchPass
+from ..passes.pattern_match_pass import PatternMatchPass
 from . import rms_norm
 
 # three levels of graph passes, apply them in order
@@ -19,6 +20,7 @@ def register_pattern(
     all_passes[level].register_pattern(name, pattern, replacement)
 
 
+@lru_cache(None)
 def lazy_init():
     # register all patterns below
     rms_norm.register_all_patterns()
