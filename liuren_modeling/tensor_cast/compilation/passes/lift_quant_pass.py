@@ -125,7 +125,12 @@ class LiftCombineQuantPass(TensorCastGraphModulePass):
             # --- Phase 4: Replacement ---
             # Replace all uses of the original quantize node with our new chain's output.
             original_quant_node.replace_all_uses_with(final_node)
+            # TODO(jgong5): after we enable AOT dispatcher, we should be able to do DCE
+            #               and don't need explicit removal of nodes
+            graph.erase_node(original_quant_node)
+            for swappable_node in swappable_ops_chain:
+                graph.erase_node(swappable_node)
 
-        # Clean up the graph by removing the old, now-unreferenced nodes.
-        graph.eliminate_dead_code()
+        # TODO(jgong5): turn on DCE after enabling AOT dispatcher
+        # graph.eliminate_dead_code()
         graph_module.recompile()

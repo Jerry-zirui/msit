@@ -4,6 +4,7 @@ import torch
 from parameterized import parameterized
 
 from ..compilation import get_backend
+from ..layers.quant_linear import TensorCastQuantLinear
 from ..machine import A2
 
 from ..model_config import (
@@ -71,7 +72,9 @@ class PatternReplaceTestCase(unittest.TestCase):
     )
     def test_rms_norm_quant_pattern(self, model_id):
         num_tokens = 100
-        model_config = ModelConfig(ParallelConfig(), get_quant_config())
+        model_config = ModelConfig(
+            ParallelConfig(), get_quant_config(), quant_linear_cls=TensorCastQuantLinear
+        )
         model = TransformerModel(model_id, model_config)
         model = torch.compile(
             model, backend=self.compile_backend, fullgraph=True, dynamic=True
