@@ -638,13 +638,13 @@ class HistogramObserver(TorchHistogramObserver):
                 # decide the next move
                 next_start_bin = start_bin
                 next_end_bin = end_bin
-                if (right_bin - start_bin) > (end_bin - left_bin):
+                if (left_bin - start_bin) > (end_bin - right_bin):
                     # move the start bin
-                    next_end_bin = left_bin
+                    next_start_bin = left_bin
                     beta = next_beta
                 else:
                     # move the end bin
-                    next_start_bin = right_bin
+                    next_end_bin = right_bin
                     alpha = next_alpha
 
                 if next_start_bin == start_bin and next_end_bin == end_bin:
