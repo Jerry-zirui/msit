@@ -23,6 +23,7 @@
 
 """
 import os
+import atexit
 import queue
 import signal
 import time
@@ -44,6 +45,7 @@ from msserviceprofiler.modelevalstate.inference.dataset import InputData, DataPr
     CustomLabelEncoder, preset_category_data
 from msserviceprofiler.modelevalstate.inference.file_reader import FileHanlder, StaticFile
 from msserviceprofiler.modelevalstate.common import read_csv_s
+from msserviceprofiler.modelevalstate.inference.utils import save_dataframe_to_csv
 
 
 sub_thread = None
@@ -97,7 +99,8 @@ class CachePredict:
             return
         data = self.new_data.copy()
         data[self.new_label.name] = self.new_label
-        data.to_csv(self.output, index=False)
+        parent_dir, filename = os.path.split(self.output)
+        save_dataframe_to_csv(data, parent_dir, filename)
 
 
 def update_cache(cache_predict: Optional[CachePredict], persistent_threshold: int = 100):
@@ -119,15 +122,15 @@ def update_cache(cache_predict: Optional[CachePredict], persistent_threshold: in
     cache_predict.save()
 
 
-def signal_handler(signum, frame):
+def signal_process():
     predict_queue.put(None)
     if sub_thread:
-        sub_thread.join()
-    raise RuntimeError("signal handel, ending...")
+        sub_thread.join(timeout=3)
+        if sub_thread.is_alive():
+            raise TimeoutError("子线程未在指定时间完成")
+    
 
-
-signal.signal(signal.SIGINT, signal_handler)
-signal.signal(signal.SIGTERM, signal_handler)
+atexit.register(signal_process)
 
 
 class XGBStateEvaluate:

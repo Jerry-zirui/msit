@@ -22,4 +22,5 @@ class UserConfigChecker(NodeChecker):
         self.error_handler.type = "user config"
 
     def _get_rules(self):
-        return self.rule_manager.get_rules('user_config')
+        self.rule_manager.scene = "user_config"
+        return self.rule_manager.get_rules()

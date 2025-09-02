@@ -14,8 +14,23 @@
 #  limitations under the License.
 
 __all__ = [
+    "AutoProcessorConfig",
     "LinearProcessorConfig",
-    "LinearQuantProcessor"
+    "LinearQuantProcessor",
+    "IterSmoothProcessorConfig",
+    "IterSmoothProcessor"
+    "LinearQuantProcessor",
+    "LoadProcessorConfig",
+    "LoadProcessor",
+    "GroupProcessorConfig",
+    "GroupProcessor",
+    "DynamicCacheProcessorConfig",
+    "DynamicCacheQuantProcessor"
 ]
 
+from .anti_outlier.iter_smooth import IterSmoothProcessorConfig, IterSmoothProcessor
+from .base import AutoProcessorConfig
+from .container.group import GroupProcessorConfig, GroupProcessor
+from .memory.load import LoadProcessorConfig, LoadProcessor
 from .quant.linear import LinearProcessorConfig, LinearQuantProcessor
+from .quant.attention import DynamicCacheProcessorConfig, DynamicCacheQuantProcessor

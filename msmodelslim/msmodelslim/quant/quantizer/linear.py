@@ -17,13 +17,13 @@ from typing import Optional
 
 import torch
 import torch.nn.functional as F
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from pydantic import validate_call
 from torch import nn
 
 from msmodelslim.core import QDType, QStorage
 from msmodelslim.quant.ir import AutoFakeQuantLinear
-from msmodelslim.utils.logger import logger_setter
+from msmodelslim.utils.logging import logger_setter
 from .base import AutoActQuantizer, AutoWeightQuantizer, QConfig
 
 
@@ -31,8 +31,10 @@ class LinearQConfig(BaseModel):
     act: QConfig
     weight: QConfig
 
+    model_config = ConfigDict(extra="forbid")
 
-@logger_setter(__name__)
+
+@logger_setter()
 class LinearQuantizer(nn.Module):
 
     @validate_call(config=dict(arbitrary_types_allowed=True))
