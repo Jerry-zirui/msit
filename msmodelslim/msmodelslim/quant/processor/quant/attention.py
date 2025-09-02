@@ -18,8 +18,11 @@ from collections import defaultdict
 import re
 import torch
 from torch import nn
-
-from transformers.cache_utils import DynamicCache
+DYNAMIC_AVAILABLE = True
+try:
+    from transformers.cache_utils import DynamicCache
+except ImportError:
+    DYNAMIC_AVAILABLE = False
 
 from msmodelslim.utils.logging import get_logger, logger_setter
 from msmodelslim.core.QAL.qregistry import QABCRegistry
@@ -31,7 +34,7 @@ from msmodelslim.utils.hook_utils import add_before_hook, add_after_hook, restor
 from msmodelslim.quant.ir import FakeQuantDynamicCache
 from msmodelslim.quant.quantizer.base import QConfig
 from msmodelslim.core.QAL.qbase import QScope
-
+from msmodelslim.utils.exception import VersionError
 
 HOOK_TARGET = (DynamicCache, 'update')
 CACHE_INPUT_NAME = ("key_states", "value_states")
@@ -98,6 +101,8 @@ class DynamicCacheQuantProcessor(AutoSessionProcessor):
             adapter: Optional[object] = None,
     ):
         super().__init__(model)
+        if not DYNAMIC_AVAILABLE:
+            raise VersionError("DynamicCache is not available", action = "please install transformers>=4.36.0")
         self.config = config
         if self.config.qconfig.scope != QScope.PER_CHANNEL:
             raise ValueError("DynamicCacheQuantProcessor only supports per_channel quantization!")
