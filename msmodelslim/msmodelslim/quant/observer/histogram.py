@@ -119,6 +119,7 @@ from enum import Enum
 from dataclasses import dataclass
 
 import torch
+import numpy as np
 from pydantic import BaseModel
 from torch import distributed as dist
 from torch.ao.quantization import HistogramObserver as TorchHistogramObserver
@@ -614,6 +615,8 @@ class HistogramObserver(TorchHistogramObserver):
                     )
                 return self.min_val, self.max_val
             c_sum = torch.cumsum(self.histogram, dim=0).to(device='cpu')
+            # Cache numpy conversion for efficient binary search
+            c_sum_np = c_sum.numpy()
 
             stepsize = 1e-5  # granularity
             alpha = 0.0  # lower bound
@@ -627,13 +630,16 @@ class HistogramObserver(TorchHistogramObserver):
                 next_alpha = alpha + stepsize
                 next_beta = beta - stepsize
 
-                # find the left and right bins between the quantile bounds
-                left_bin = start_bin
-                right_bin = end_bin
-                while left_bin < end_bin and c_sum[left_bin] < next_alpha * total:
-                    left_bin = left_bin + 1
-                while right_bin > start_bin and c_sum[right_bin] > next_beta * total:
-                    right_bin = right_bin - 1
+                # find the left and right bins between the quantile bounds using optimized binary search
+                target_alpha = next_alpha * total
+                target_beta = next_beta * total
+                
+                # Use searchsorted for efficient binary search
+                left_bin = np.searchsorted(c_sum_np[start_bin:end_bin + 1], target_alpha, side='right') + start_bin
+                left_bin = min(left_bin, end_bin)
+                
+                right_bin = np.searchsorted(c_sum_np[start_bin:end_bin + 1], target_beta, side='left') + start_bin - 1
+                right_bin = max(right_bin, start_bin)
 
                 # decide the next move
                 next_start_bin = start_bin
