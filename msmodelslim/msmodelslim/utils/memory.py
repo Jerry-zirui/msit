@@ -73,7 +73,11 @@ def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any, 
                 tensor_bytes = data.element_size() * data.numel()
                 total_moved_bytes += tensor_bytes
                 moved_tensors_count += 1
-                return data.to(device)
+                # 对于 CPU offload，使用 detach().cpu() 来真正移动张量
+                if device.type == 'cpu':
+                    return data.detach().cpu()
+                else:
+                    return data.to(device)
             else:
                 return data
         else:
@@ -83,10 +87,12 @@ def _align_input_to_module_device(module: Optional[nn.Module], input_data: Any, 
 
     # 在 debug 日志中提示移动的数据总量
     if moved_tensors_count > 0:
+        operation = "offloaded" if module_device.type == 'cpu' else "moved"
         get_logger().debug(
-            "Device alignment hook for %r: moved %d tensors to device %r, total size: %r, "
+            "Device alignment hook for %r: %s %d tensors to device %r, total size: %r, "
             "device memory: allocated=%r, reserved=%r",
             module.__class__.__name__,
+            operation,
             moved_tensors_count,
             module_device.type,
             format_memory_size(total_moved_bytes),
@@ -127,9 +133,10 @@ def align_input_to_module_device_hook(module: Optional[nn.Module], args: Any, kw
 
 def offload_data_to_cpu_device_hook(module: Optional[nn.Module], _: Any, output: Any) -> Any:
     """
-    将模块的输出数据对齐到模块所在的设备上的 hook 函数。
+    将模块的输出数据下放到 CPU 设备的 hook 函数。
 
-    该函数作为 forward post-hook 使用，在模块 forward 后自动将输出数据移动到 cpu 设备。
+    该函数作为 forward post-hook 使用，在模块 forward 后自动将输出数据下放到 CPU 设备，
+    释放 GPU 显存。使用 detach().cpu() 来真正移动张量，而不是复制。
 
     参数:
         module: 目标模块
@@ -137,9 +144,10 @@ def offload_data_to_cpu_device_hook(module: Optional[nn.Module], _: Any, output:
         output: 位置参数（output）
 
     返回:
-        对齐后的输入数据
+        下放到 CPU 后的输出数据
     """
     processed_output = _align_input_to_module_device(module, output, torch.device('cpu'))
+
     return processed_output
 
 

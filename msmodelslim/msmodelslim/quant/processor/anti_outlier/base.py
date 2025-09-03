@@ -19,27 +19,14 @@ from typing import List, Optional, Dict, Any
 import torch
 from torch import nn
 
-from msmodelslim.utils.config_map import ConfigSet
 from msmodelslim.core.QAL.qtypes import SmoothContext
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.model.adapter_types import AdapterConfig
 from msmodelslim.model.adapter_types import MappingConfig, FusionConfig, SubgraphInfo
 from msmodelslim.quant.processor.base import AutoSessionProcessor, AutoProcessorConfig
+from msmodelslim.utils.config_map import ConfigSet
 from msmodelslim.utils.exception import MisbehaviorError
 from msmodelslim.utils.logging import get_logger
-
-
-class GraphOpt:
-    @staticmethod
-    def set_module(model,
-                   submodule_key,
-                   module):
-        tokens = submodule_key.split('.')
-        sub_tokens = tokens[:-1]
-        cur_mod = model
-        for s in sub_tokens:
-            cur_mod = getattr(cur_mod, s)
-        setattr(cur_mod, tokens[-1], module)
 
 
 class StatKey(str, Enum):
@@ -100,7 +87,7 @@ class VirtualVModule(nn.Module):
             return "MQA"  # Multi-Query Attention
         elif self.num_key_value_heads == self.num_attention_heads:
             return "MHA"  # Multi-Head Attention
-        elif (self.num_key_value_heads < self.num_attention_heads and 
+        elif (self.num_key_value_heads < self.num_attention_heads and
               self.num_attention_heads % self.num_key_value_heads == 0):
             return "GQA"  # Grouped-Query Attention
         else:
@@ -226,7 +213,6 @@ class SubgraphProcessor:
         Returns:
             List[SubgraphInfo]: 子图信息列表
         """
-        result = []
         if not self.adapter_config:
             raise MisbehaviorError("adapter_config cannot be empty")
         result = self._get_adapter_based_subgraph_info()
@@ -289,41 +275,19 @@ class SubgraphProcessor:
             source_name = mapping.source
             target_names = mapping.targets
 
-            # 获取源模块
-            source_module = None
-            for name, module in self.model.named_modules():
-                if name == source_name:
-                    source_module = module
-                    break
-
-            if source_module is None:
-                get_logger().warning(f"Cannot find source module: {source_name}")
+            # 仅存储名称信息，模块对象按需解析
+            if not source_name:
+                get_logger().warning("Empty source module name in mapping")
                 return None
 
-            # 获取目标模块列表
-            target_modules = []
-            for target_name in target_names:
-                target_module = None
-                for name, module in self.model.named_modules():
-                    if name == target_name:
-                        target_module = module
-                        break
-
-                if target_module is not None:
-                    target_modules.append(target_module)
-                else:
-                    get_logger().warning(f"Cannot find target module: {target_name}")
-
-            if not target_modules:
-                get_logger().warning(f"No valid target modules found for source: {source_name}")
+            if not target_names:
+                get_logger().warning(f"No target names provided for source: {source_name}")
                 return None
 
-            # 构建基础元数据
+            # 构建基础元数据（仅名称）
             metadata = {
                 'source_name': source_name,
-                'source_module': source_module,
                 'target_names': target_names,
-                'target_modules': target_modules,
             }
 
             # 添加额外的元数据

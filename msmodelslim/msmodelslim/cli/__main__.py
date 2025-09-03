@@ -1,10 +1,10 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
 import argparse
 
-from msmodelslim import set_logger_level
 from msmodelslim.app import QuantType, DeviceType
 from msmodelslim.cli.naive_quantization.__main__ import main as quant_main
 from msmodelslim.utils.config import msmodelslim_config
+from msmodelslim.utils.logging import set_logger_level
 from msmodelslim.utils.validation.conversion import (
     convert_to_readable_dir,
     convert_to_readable_file,
@@ -17,6 +17,8 @@ MIND_STUDIO_LOGO = "[Powered by MindStudio]"
 
 
 def main():
+    set_logger_level(msmodelslim_config.env_vars.log_level)
+
     parser = argparse.ArgumentParser(prog='msmodelslim',
                                      formatter_class=argparse.RawDescriptionHelpFormatter,
                                      description=f"MsModelSlim(MindStudio Model-Quantization Tools), "
@@ -54,5 +56,4 @@ def main():
 
 
 if __name__ == '__main__':
-    set_logger_level(msmodelslim_config.env_vars.log_level)
     main()

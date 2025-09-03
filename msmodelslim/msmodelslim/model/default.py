@@ -1,38 +1,107 @@
 # Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
-import re
 from pathlib import Path
-from typing import List, Any
+from typing import List, Any, Optional, Tuple, Generator
 
-import torch
 import torch.nn as nn
-from transformers import PreTrainedTokenizerBase, PreTrainedModel, PretrainedConfig
 
 from msmodelslim.app.base.const import DeviceType
-from msmodelslim.app.base.model import BaseModelAdapter
+from msmodelslim.app.quant_service.modelslim_v0.pipeline_interface import PipelineInterface as PipelineInterfaceV0
+from msmodelslim.core.runner.pipeline_interface import PipelineInterface as PipelineInterfaceV1
 from msmodelslim.model.adapter_types import (
     SUPPORTED_SUBGRAPH_TYPES,
     SubgraphInfo
 )
+from msmodelslim.model.common.layer_wise_forward import transformers_generated_forward_func, \
+    generated_decoder_layer_visit_func
+from msmodelslim.model.transformers import TransformersModel
 from msmodelslim.utils.exception import InvalidModelError, SchemaValidateError
 from msmodelslim.utils.exception_decorator import exception_handler
 from msmodelslim.utils.logging import logger_setter, get_logger
-from msmodelslim.utils.security.model import SafeGenerator
 from .factory import ModelFactory
+from ..app.naive_quantization.model_info_interface import ModelInfoInterface
+from ..core.base.protocol import ProcessRequest
 
 
 @ModelFactory.register("default")
 @logger_setter()
-class DefaultModelAdapter(BaseModelAdapter):
-    @exception_handler('Using default model',
-                       err_cls=Exception,
+class DefaultModelAdapter(TransformersModel,
+                          ModelInfoInterface,  # support naive quantization
+                          PipelineInterfaceV0, # support modelslim v0
+                          PipelineInterfaceV1,  # support modelslim v1
+                          ):
+    """
+    Default model adapter which implements some widely used interface.
+    You can try to quant new unadapted model by using this model adapter.
+    HOWEVER, it may be not functional.
+    You can treat this model adapter as a reference to implement your own model adapter.
+    """
+
+    @exception_handler('You are creating default model adapter but failed',
                        ms_err_cls=InvalidModelError,
-                       action='Please check the model type')
+                       action='Please ensure default model adapter is supported for your model')
     def __init__(self,
                  model_type: str,
                  ori_path: Path,
-                 device: DeviceType = DeviceType.NPU,
                  trust_remote_code: bool = False):
-        super().__init__(model_type, ori_path, device, trust_remote_code)
+        super().__init__(model_type, ori_path, trust_remote_code)
+
+    def get_model_type(self) -> str:
+        get_logger().warning(f"You are using default get_model_type, "
+                             f"which may be not functional. "
+                             f"Please implement get_model_type for your model.")
+        return self.model_type
+
+    def get_model_pedigree(self) -> str:
+        get_logger().warning(f"You are using default get_model_pedigree, "
+                             f"which may be not functional. "
+                             f"Please implement get_model_pedigree for your model.")
+        return self.model_pedigree
+
+    @exception_handler('You are using default load_model to load model but failed',
+                       ms_err_cls=InvalidModelError,
+                       action='Please ensure default model adapter is supported for your model')
+    def load_model(self, device: DeviceType = DeviceType.NPU) -> nn.Module:
+        get_logger().warning(f"You are using default load_model, "
+                             f"which may be not functional. "
+                             f"Please implement load_model for your model.")
+        return self._load_model(device)
+
+    def handle_dataset(self, dataset: Any, device: DeviceType = DeviceType.NPU) -> List[Any]:
+        get_logger().warning(f"You are using default generate_dataset, "
+                             f"which may be not functional. "
+                             f"Please implement generate_dataset for your model.")
+        return self._get_tokenized_data(dataset, device)
+
+    def handle_dataset_by_batch(self,
+                                dataset: Any,
+                                batch_size: int,
+                                device: DeviceType = DeviceType.NPU) -> List[Any]:
+        get_logger().warning(f"You are using default generate_dataset_by_batch, "
+                             f"which may be not functional. "
+                             f"Please implement generate_dataset_by_batch for your model.")
+        return self._get_batch_tokenized_data(calib_list=dataset,
+                                              batch_size=batch_size,
+                                              device=device)
+
+    def generate_model_visit(self, model: nn.Module, transformer_blocks: Optional[List[Tuple[str, nn.Module]]] = None,
+                             ) -> Generator[ProcessRequest, Any, None]:
+        get_logger().warning(f"You are using default generate_model_visit, "
+                             f"which may be not functional. "
+                             f"Please implement generate_model_visit for your model.")
+        yield from generated_decoder_layer_visit_func(model, transformer_blocks)
+
+    def generate_model_forward(self, model: nn.Module, inputs: Any,
+                               ) -> Generator[ProcessRequest, Any, None]:
+        get_logger().warning(f"You are using default generate_model_forward, "
+                             f"which may be not functional. "
+                             f"Please implement generate_model_forward for your model.")
+        yield from transformers_generated_forward_func(model, inputs)
+
+    def enable_kv_cache(self, model: nn.Module, need_kv_cache: bool) -> None:
+        get_logger().warning(f"You are using default enable_kv_cache, "
+                             f"which may be not functional. "
+                             f"Please implement enable_kv_cache for your model.")
+        return self._enable_kv_cache(model, need_kv_cache)
 
     def get_default_global_subgraph_info(self, module: nn.Module, dummy_input: Any) -> List[SubgraphInfo]:
         """获取所有全局子图信息，优先使用子类实现"""
@@ -49,13 +118,6 @@ class DefaultModelAdapter(BaseModelAdapter):
             else:
                 raise ValueError(f"Unsupported subgraph type: {subgraph}")
         return result
-
-    def _get_model_pedigree(self) -> str:
-        model_type = re.match(r'^[a-zA-Z]+', self.type)
-        if model_type is None:
-            raise SchemaValidateError(f"Invalid model_name: {self.type}.",
-                                      action='Please check the model name')
-        return model_type.group().lower()
 
     def _get_default_norm_linear_subgraph(self,
                                           module: nn.Module,
@@ -174,30 +236,3 @@ class DefaultModelAdapter(BaseModelAdapter):
                                       dummy_input: Any) -> List[SubgraphInfo]:
         """获取Up-Down子图（默认实现）"""
         return self._get_default_linear_linear_subgraph(module, dummy_input, subgraph_type='up-down')
-
-    def _load_config(self) -> PretrainedConfig:
-        return SafeGenerator.get_config_from_pretrained(model_path=str(self.ori))
-
-    def _load_tokenizer(self, trust_remote_code=False) -> PreTrainedTokenizerBase:
-        return SafeGenerator.get_tokenizer_from_pretrained(
-            model_path=str(self.ori),
-            use_fast=False,
-            legacy=False,
-            trust_remote_code=trust_remote_code)
-
-    def _load_model(self, device_map=None, torch_dtype=None) -> PreTrainedModel:
-        device_map = device_map if device_map is not None else self._device_map
-        dtype = torch_dtype if torch_dtype is not None else self._torch_dtype
-
-        return SafeGenerator.get_model_from_pretrained(
-            model_path=str(self.ori),
-            device_map=device_map,
-            torch_dtype=dtype,
-            low_cpu_mem_usage=True,
-            trust_remote_code=self._trust_remote_code)
-
-    def _load_hook(self) -> None:
-        pass
-
-    def _persist_hook(self) -> None:
-        pass

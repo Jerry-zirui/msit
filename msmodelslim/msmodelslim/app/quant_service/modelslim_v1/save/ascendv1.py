@@ -24,12 +24,33 @@ from torch import nn
 import msmodelslim.quant.ir as qir
 from msmodelslim import logger
 from msmodelslim.core.QAL.qregistry import QABCRegistry
+from msmodelslim.core.base.model import BaseModelInterface
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.quant.processor.base import AutoSessionProcessor
 from msmodelslim.utils.dist import DistHelper
+from msmodelslim.utils.security import safe_copy_file
 from .saver import AutoSaverProcessor, AutoSaverBaseConfig
 from .utils.json import JsonWriter
 from .utils.safetensors import SafetensorsWriter, BufferedSafetensorsWriter
+
+
+def copy_files(input_path, output_path):
+    """
+    复制模型配置文件
+    @param input_path: 源目录
+    @param output_path: 目标目录
+    """
+    for file in os.listdir(input_path):
+        if not any((file.endswith(subfix) for subfix in ['.json', '.py'])):
+            continue
+
+        if any((file.endswith(subfix) for subfix in ['index.json'])):
+            continue
+
+        ori_file = os.path.join(input_path, file)
+        dest_file = os.path.join(output_path, file)
+        safe_copy_file(src_path=ori_file, dest_path=dest_file)
+        os.chmod(dest_file, int("600", 8))
 
 
 class ValidJsonExt:
@@ -138,7 +159,8 @@ class AscendV1Saver(AutoSaverProcessor):
     def __init__(self, model: nn.Module, config: AscendV1Config, adapter: object, **kwargs: Dict[str, Any]):
         super().__init__(model, config, adapter, **kwargs)
         self.config = config
-        self.version = "v1.0.0"
+        self.adapter: BaseModelInterface = adapter
+        self.version = "1.0.0"
         self.json_append = dict()
         self.save_directory = self.get_rank_save_directory() if dist.is_initialized() else config.save_directory
         self.json_writer = JsonWriter(config.save_directory, ASCENDV1_DESC_JSON_NAME)
@@ -153,6 +175,8 @@ class AscendV1Saver(AutoSaverProcessor):
 
         super().post_run()
 
+        self.json_writer.write("version", self.version)
+        self.json_writer.write("group_size", 0)
         if ValidJsonExt.JSON_APPEND in self.json_append.keys():
             json_append = self.config.ext.get(ValidJsonExt.JSON_APPEND)
             for key, val in json_append.items():
@@ -160,6 +184,8 @@ class AscendV1Saver(AutoSaverProcessor):
 
         self.json_writer.close()
         self.safetensors_writer.close()
+
+        copy_files(self.adapter.model_path, self.config.save_directory)
 
     def preprocess(self, request: BatchProcessRequest) -> None:
         if dist.is_initialized():
@@ -233,6 +259,21 @@ class AscendV1Saver(AutoSaverProcessor):
                 self.write_tensor(prefix + ".bias", "W8A8_DYNAMIC", module.bias.to(torch.float32))
 
     @save_this_rank_only()
+    def on_w4a8_dynamic(self, prefix: str, module: qir.W4A8DynamicFakeQuantLinear):
+        with torch.device(module.weight.device):
+            weight_scale = module.weight_scale.unsqueeze(-1)
+            weight_offset = module.weight_offset.unsqueeze(-1)
+            weight = module.weight.to(torch.float32)
+            deq_weight = weight.T * module.weight_scale
+            scale_bias = process_scale(prefix, deq_weight.T, 16)
+            self.write_tensor(prefix + ".weight", "W4A8_DYNAMIC", _w4a8_pack_int4(module.weight.to(torch.int8)))
+            self.write_tensor(prefix + ".weight_scale", "W4A8_DYNAMIC", weight_scale.to(torch.float32))
+            self.write_tensor(prefix + ".weight_offset", "W4A8_DYNAMIC", weight_offset.to(torch.float32))
+            self.write_tensor(prefix + '.scale_bias', "W4A8_DYNAMIC", scale_bias.to(torch.float32))
+            if module.bias is not None:
+                self.write_tensor(prefix + ".bias", "W4A8_DYNAMIC", module.bias.to(torch.float32))
+
+    @save_this_rank_only()
     def on_float_linear(self, prefix: str, module: nn.Linear):
         return self.on_float_module(prefix, module)
 
@@ -257,3 +298,69 @@ class AscendV1Saver(AutoSaverProcessor):
             self.json_append[ValidJsonExt.JSON_APPEND] = dict()
         self.json_append[ValidJsonExt.JSON_APPEND]['kv_cache_type'] = "C8"
         self.json_append[ValidJsonExt.JSON_APPEND]['kv_quant_type'] = "C8"
+
+
+def _pack_int4(weight) -> torch.Tensor:
+    """
+    Pack int4 weight to int8 weight
+    @param weight: torch.Tensor, int4 weight
+    @return: torch.Tensor, int8 weight
+    """
+    weight = weight.to(torch.int8)
+    e = 0  # number of experts
+    if len(weight.shape) == 2:
+        k, n = weight.shape
+    elif len(weight.shape) == 3:
+        e, k, n = weight.shape
+    n_new = n // 2 + n % 2
+
+    if n_new != n // 2:
+        raise AssertionError("n dimension should be even")
+
+    weight = weight.reshape(-1, 2)
+    weight0 = weight[:, :1]
+    weight1 = weight[:, 1:]
+
+    weight1_4 = torch.bitwise_left_shift(weight1, 4)
+    weight2_4 = weight0 & 0b00001111
+
+    weight_add = torch.bitwise_or(weight1_4, weight2_4)
+    if e == 0:
+        weight_res = weight_add.reshape(k, n_new)
+    else:
+        weight_res = weight_add.reshape(e, k, n_new)
+    return weight_res
+
+
+def _w4a8_pack_int4(save_quant_weight):
+    """
+    Pack int4 weight to int8 weight
+    @param save_quant_weight: torch.Tensor, int4 weight
+    @return: torch.Tensor, int8 weight
+    """
+    weight = save_quant_weight.transpose(-1, -2).contiguous()
+    packed_weight_tensor = _pack_int4(weight)
+    packed_weight_tensor = packed_weight_tensor.transpose(-1, -2).contiguous()
+    return packed_weight_tensor
+
+
+def process_scale(name, bias, tp_num):
+    """
+    Pack int4 weight to int8 weight
+    @param name: 输入tensor名
+    @param bias: sum 前bias
+    @param tp_num: 推理时tp数
+    @return: bias, fp32格式gmm算子所需的偏置量
+    """
+    if any(char in name for char in ['up_proj', 'gate_proj', 'q_proj', 'k_proj', 'v_proj']):
+        up_bias = bias
+        up_bias = 8 * up_bias.sum(dim=1, keepdim=True)
+        bias = up_bias
+
+    elif any(char in name for char in ['down_proj', 'o_proj']):
+        pre_shape = bias.shape[0]
+        sum_shape = bias.shape[1] // tp_num
+        down_bias = bias.reshape(-1, sum_shape)
+        down_bias = 8 * down_bias.sum(dim=1, keepdim=True)
+        bias = down_bias.reshape(pre_shape, -1)
+    return bias

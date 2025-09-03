@@ -34,13 +34,13 @@ from msmodelslim.core.api import iter_smooth
 from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.model.adapter_types import SubgraphInfo
 from msmodelslim.quant.processor.anti_outlier.base import BaseSmoothProcessor, VirtualVModule
-from msmodelslim.quant.processor.anti_outlier.base import GraphOpt
 from msmodelslim.quant.processor.anti_outlier.base import StatKey
 from msmodelslim.quant.processor.anti_outlier.base import SubgraphProcessor
 from msmodelslim.quant.processor.base import AutoProcessorConfig, AutoSessionProcessor
 from msmodelslim.utils.dist import DistHelper
 from msmodelslim.utils.exception import SchemaValidateError
 from msmodelslim.utils.logging import get_logger
+from msmodelslim.utils.model import GraphOpt
 
 
 class IterSmoothProcessorConfig(AutoProcessorConfig):
@@ -196,12 +196,12 @@ class IterSmoothProcessor(BaseSmoothProcessor):
             request.name
         )
 
-        # 遍历 subgraph_info，将 norm_module 替换为 RMSNormBias
+        # 遍历 subgraph_info，将 norm_module 替换为 RMSNormBias（按名称解析模块）
         for subgraph in self.subgraph_info:
             if subgraph.subgraph_type == "norm-linear" and subgraph.metadata:
                 # 获取 norm_module 信息
                 norm_name = subgraph.metadata.get('source_name')
-                norm_module = subgraph.metadata.get('source_module')
+                norm_module = GraphOpt.get_module(self.model, norm_name) if norm_name else None
 
                 if norm_name and norm_module is not None:
                     try:
@@ -216,7 +216,6 @@ class IterSmoothProcessor(BaseSmoothProcessor):
                                 norm_bias.bias.data = norm_bias.bias.data.type(norm_module.weight.data.dtype)
                             norm_bias.to(norm_module.weight.data.device)
                             GraphOpt.set_module(self.model, norm_name, norm_bias)
-                            subgraph.metadata['source_module'] = norm_bias
                             get_logger().debug(f"{norm_name}: {type(norm_module)} -> {type(norm_bias)}")
                         else:
                             get_logger().warning(f"Norm module {norm_name} does not have weight attribute")
@@ -228,15 +227,14 @@ class IterSmoothProcessor(BaseSmoothProcessor):
 
     def _get_stats_hook(self, name: str) -> Callable:
         def stats_hook(name: str, module: nn.Linear, args: tuple, kwargs: dict) -> None:
-            tensor = args[0]
+            tensor = args[0].detach()
 
             if name not in self.act_stats:
                 self.act_stats[name] = {}
-                # 存储收集的tensor到CPU，避免OOM
                 self.act_stats[name][StatKey.TENSOR] = tensor.cpu()
 
             hidden_dim = tensor.shape[-1]
-            tensor = tensor.reshape(-1, hidden_dim).detach()  # [N,C]
+            tensor = tensor.reshape(-1, hidden_dim)  # [N,C]
 
             if self.dist_helper is not None and self.dist_helper.is_shared(name):
                 tensor = torch.cat(self.dist_helper.gather_variable_shapes(tensor), dim=0)
@@ -443,8 +441,6 @@ class IterSmoothProcessor(BaseSmoothProcessor):
         """
         return {
             'source_name': metadata.get('source_name', ''),
-            'source_module': metadata.get('source_module'),
-            'target_modules': metadata.get('target_modules', []),
             'target_names': metadata.get('target_names', []),
             'fusion_flag': metadata.get('fusion_flag', False),
             'num_attention_heads': metadata.get('num_attention_heads'),
@@ -453,28 +449,39 @@ class IterSmoothProcessor(BaseSmoothProcessor):
 
     def _apply_norm_linear_smooth(self, common_metadata: Dict[str, Any]) -> None:
         """应用Norm-Linear平滑"""
+        # 解析模块
+        source_name = common_metadata['source_name']
+        target_names = common_metadata['target_names']
+        source_module = GraphOpt.get_module(self.model, source_name) if source_name else None
+        target_modules = [GraphOpt.get_module(self.model, n) for n in target_names]
+
         # 验证模块类型
-        if not isinstance(common_metadata['source_module'], RMSNormBias):
-            get_logger().warning(f"Norm module {common_metadata['source_name']} is not RMSNormBias type, skipping")
+        if not isinstance(source_module, RMSNormBias):
+            get_logger().warning(f"Norm module {source_name} is not RMSNormBias type, skipping")
             return
 
         # 应用平滑
         self._apply_smooth_to_subgraph(
-            NormLinearSubgraph(common_metadata['source_module'], common_metadata['target_modules']),
-            common_metadata['target_modules']
+            NormLinearSubgraph(source_module, target_modules),
+            target_modules
         )
 
     def _apply_linear_linear_smooth(self, common_metadata: Dict[str, Any]) -> None:
         """应用Linear-Linear平滑"""  # 获取第一个目标模块（Linear-Linear通常只有一个目标）
-        target_module = common_metadata['target_modules'][0] if common_metadata['target_modules'] else None
+        target_name = common_metadata['target_names'][0] if common_metadata['target_names'] else ''
+        target_module = GraphOpt.get_module(self.model, target_name) if target_name else None
 
         if not target_module:
             get_logger().warning("Linear-Linear subgraph missing target module")
             return
 
+        # 解析源模块
+        source_name = common_metadata['source_name']
+        source_module = GraphOpt.get_module(self.model, source_name) if source_name else None
+
         # 应用平滑
         self._apply_smooth_to_subgraph(
-            LinearLinearSubgraph(common_metadata['source_module'], target_module),
+            LinearLinearSubgraph(source_module, target_module),
             [target_module]
         )
 
@@ -483,8 +490,8 @@ class IterSmoothProcessor(BaseSmoothProcessor):
         # 获取OV特定的信息
         o_name = common_metadata['target_names'][0] if common_metadata['target_names'] else ''
         v_name = common_metadata['source_name']
-        o_module = common_metadata['target_modules'][0] if common_metadata['target_modules'] else None
-        v_module = common_metadata['source_module']
+        o_module = GraphOpt.get_module(self.model, o_name) if o_name else None
+        v_module = GraphOpt.get_module(self.model, v_name) if v_name else None
         fusion_flag = common_metadata['fusion_flag']
 
         # 获取注意力头数量
@@ -591,10 +598,12 @@ class IterSmoothProcessor(BaseSmoothProcessor):
 
     def _apply_up_down_smooth(self, common_metadata: Dict[str, Any]) -> None:
         """应用Up-Down平滑（MLP门控机制）"""
-        # 获取Up-Down特定的模块
-        up_module = common_metadata['source_module']
-        down_module = common_metadata['target_modules'][0] if len(common_metadata['target_modules']) > 0 else None
-        gate_module = common_metadata['target_modules'][1] if len(common_metadata['target_modules']) > 1 else None
+        # 获取Up-Down特定的模块（按名称解析）
+        up_name = common_metadata['source_name']
+        target_names = common_metadata['target_names']
+        up_module = GraphOpt.get_module(self.model, up_name) if up_name else None
+        down_module = GraphOpt.get_module(self.model, target_names[0]) if len(target_names) > 0 else None
+        gate_module = GraphOpt.get_module(self.model, target_names[1]) if len(target_names) > 1 else None
 
         if not all([up_module, down_module]):
             get_logger().warning(

@@ -24,7 +24,7 @@ import torch.nn as nn
 from msmodelslim.core.base.processor import BaseProcessor
 from msmodelslim.core.base.protocol import ProcessRequest, BatchProcessRequest
 from msmodelslim.core.runner.generated_runner import GeneratedRunner
-from msmodelslim.core.runner.layer_wise_forward import (
+from msmodelslim.model.common.layer_wise_forward import (
     generated_decoder_layer_visit_func,
     transformers_generated_forward_func
 )

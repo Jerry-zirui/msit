@@ -19,7 +19,7 @@ import torch.nn as nn
 
 from msmodelslim import set_logger_level
 from msmodelslim.app.quant_service.modelslim_v1 import process_model
-from msmodelslim.app.base.const import PipelineType
+from msmodelslim.app.base.const import RunnerType
 from msmodelslim.quant.ir import W8A8StaticFakeQuantLinear
 from msmodelslim.utils.logging import get_logger
 from resources.fake_llama.fake_llama import get_fake_llama_model_and_tokenizer
@@ -73,7 +73,7 @@ class TestW8A8Quantization(SessionTestCaseBase):
                     linear_names.add(name)
 
             # 执行量化
-            process_model(model, self.service_cfg.process, PipelineType.MODEL_WISE, self.calib_data)
+            process_model(model, self.service_cfg.process, RunnerType.MODEL_WISE, self.calib_data)
 
             # 检查伪量化成功部署
             for name in linear_names:
@@ -111,7 +111,7 @@ class TestW8A8Quantization(SessionTestCaseBase):
             # 执行量化
             process_model(model=model,
                           process_cfgs=self.service_cfg.process,
-                          pipeline=PipelineType.LAYER_WISE,
+                          pipeline=RunnerType.LAYER_WISE,
                           execution_device=test_device,
                           offload_device='meta', calib_data=calib_data)
 
