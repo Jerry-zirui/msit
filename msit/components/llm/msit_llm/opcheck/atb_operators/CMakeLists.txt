@@ -23,7 +23,7 @@ target_compile_options(${LIB_NAME} PRIVATE
     -fPIC
     -pie
     -fstack-protector-all
-    -D_FORTIFY_SOURCE=2
+    -D_FORTIFY_SOURCE=2 -O2
     -ftrapv
 )
 add_compile_options(-fstack-check)
