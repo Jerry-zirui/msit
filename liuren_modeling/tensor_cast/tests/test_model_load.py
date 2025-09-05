@@ -128,7 +128,7 @@ class ModelLoadTestCase(unittest.TestCase):
             outputs = model.forward(inputs, position_ids)
             self.assertEqual(outputs.shape, (2, num_tokens, model.hidden_size))
 
-    def test_deepseekv3_eager(self):
+    def test_deepseekv3_eager_without_kvcache(self):
         model_id = "deepseek-ai/DeepSeek-V3"
         num_tokens = 100
         model_config = ModelConfig(ParallelConfig(), QuantConfig())
