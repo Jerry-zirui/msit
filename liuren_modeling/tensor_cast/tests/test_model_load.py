@@ -10,6 +10,7 @@ from ..layers.mla import MultiheadLatentAttentionTensorCast
 from ..model_config import MlaConfig, ModelConfig, ParallelConfig, QuantConfig
 from ..patch_torch import patch_torch
 from ..transformer_model import TransformerModel
+from ..transformer_utils import model_id_to_json
 
 from .test_common import (
     create_attn_metadata_and_kv_cache,
@@ -27,7 +28,6 @@ class ModelLoadTestCase(unittest.TestCase):
         [
             ["Qwen/Qwen3-32B"],
             ["Qwen/Qwen3-235B-A22B"],
-            # ["deepseek-ai/DeepSeek-V3"],
             ["zai-org/GLM-4.5"],
         ]
     )
@@ -41,8 +41,13 @@ class ModelLoadTestCase(unittest.TestCase):
             outputs = model.forward(inputs, position_ids)
             self.assertEqual(outputs.shape, (2, num_tokens, model.hidden_size))
 
-    def test_deepseekv3_eager_without_kvcache(self):
-        model_id = "deepseek-ai/DeepSeek-V3"
+    @parameterized.expand(
+        [
+            ["deepseek-ai/DeepSeek-V3.1"],
+            ["moonshotai/Kimi-K2-Base"],
+        ]
+    )
+    def test_deepseek_eager_without_kvcache(self, model_id):
         num_tokens = 100
         model_config = ModelConfig(ParallelConfig(), QuantConfig())
         mla_config = MlaConfig(
@@ -50,7 +55,9 @@ class ModelLoadTestCase(unittest.TestCase):
             mla_cls=MultiheadLatentAttentionTensorCast,
         )
         model_config.mla_config = mla_config
-        model = TransformerModel(model_id, model_config, disable_auto_map=True)
+        hf_config_json = model_id_to_json(model_id)
+        self.assertIsNotNone(hf_config_json)
+        model = TransformerModel(model_id, model_config, hf_config_json=hf_config_json)
         # make sure all original attention modules have been replaced
         self.assertTrue(
             has_submodule_with_cls_name(model, "MultiheadLatentAttentionTensorCast")
@@ -61,15 +68,22 @@ class ModelLoadTestCase(unittest.TestCase):
             outputs = model.forward(inputs, position_ids)
             self.assertEqual(outputs.shape, (2, num_tokens, model.hidden_size))
 
-    def test_deepseekv3_eager_with_kvcache(self):
-        model_id = "deepseek-ai/DeepSeek-V3"
+    @parameterized.expand(
+        [
+            ["deepseek-ai/DeepSeek-V3.1"],
+            ["moonshotai/Kimi-K2-Base"],
+        ]
+    )
+    def test_deepseek_eager_with_kvcache(self, model_id):
         model_config = ModelConfig(ParallelConfig(), QuantConfig())
         mla_config = MlaConfig(
             module_name="DeepseekV3Attention",
             mla_cls=MultiheadLatentAttentionTensorCast,
         )
         model_config.mla_config = mla_config
-        model = TransformerModel(model_id, model_config, disable_auto_map=True)
+        hf_config_json = model_id_to_json(model_id)
+        self.assertIsNotNone(hf_config_json)
+        model = TransformerModel(model_id, model_config, hf_config_json=hf_config_json)
         attn_meta, kv_cache_by_layers, num_tokens = create_mla_metadata_and_kv_cache(
             model, model_config
         )

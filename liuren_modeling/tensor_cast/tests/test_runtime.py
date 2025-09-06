@@ -13,6 +13,7 @@ from ..model_config import MlaConfig, ModelConfig, ParallelConfig, QuantConfig
 from ..performance_model.analytic import AnalyticPerformanceModel
 from ..runtime import Runtime
 from ..transformer_model import TransformerModel
+from ..transformer_utils import model_id_to_json
 
 from .test_common import create_mla_metadata_and_kv_cache, has_submodule_with_cls_name
 
@@ -69,15 +70,22 @@ class PerfAnalysisTestCase(unittest.TestCase):
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
         self.assertIn("tensor_cast.", runtime.table_averages())
 
-    def test_deepseekv3(self):
-        model_id = "deepseek-ai/DeepSeek-V3"
+    @parameterized.expand(
+        [
+            ["deepseek-ai/DeepSeek-V3.1"],
+            ["moonshotai/Kimi-K2-Base"],
+        ]
+    )
+    def test_deepseek(self, model_id):
         model_config = ModelConfig(ParallelConfig(), QuantConfig())
         mla_config = MlaConfig(
             module_name="DeepseekV3Attention",
             mla_cls=MultiheadLatentAttentionTensorCast,
         )
         model_config.mla_config = mla_config
-        model = TransformerModel(model_id, model_config, disable_auto_map=True)
+        hf_config_json = model_id_to_json(model_id)
+        self.assertIsNotNone(hf_config_json)
+        model = TransformerModel(model_id, model_config, hf_config_json=hf_config_json)
         attn_meta, kv_cache_by_layers, num_tokens = create_mla_metadata_and_kv_cache(
             model, model_config
         )
