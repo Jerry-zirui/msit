@@ -147,14 +147,22 @@ class MlaFieldNames:
     qk_head_dim: str = "qk_head_dim"
     kv_lora_rank: str = "kv_lora_rank"
     v_head_dim: str = "v_head_dim"
-    q_proj: str = "q_proj"
-    q_a_proj: str = "q_a_proj"
-    q_b_proj: str = "q_b_proj"
+    q_proj: Optional[str] = "q_proj"
+    q_a_proj: Optional[str] = "q_a_proj"
+    q_b_proj: Optional[str] = "q_b_proj"
     kv_a_proj_with_mqa: str = "kv_a_proj_with_mqa"
     kv_b_proj: str = "kv_b_proj"
     o_proj: str = "o_proj"
-    q_a_layernorm: str = "q_a_layernorm"
+    q_a_layernorm: Optional[str] = "q_a_layernorm"
     kv_a_layernorm: str = "kv_a_layernorm"
+
+    def __post_init__(self):
+        if self.q_proj is None and (
+            self.q_a_proj is None or self.q_b_proj is None or self.q_a_layernorm is None
+        ):
+            raise ValueError(
+                "Either q_proj or all of q_a_proj/q_b_proj/q_a_layernorm must be specified"
+            )
 
 
 @dataclasses.dataclass

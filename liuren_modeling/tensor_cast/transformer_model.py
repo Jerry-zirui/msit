@@ -1,6 +1,8 @@
 import contextlib
+import dataclasses
 import fnmatch
 import logging
+import types
 from typing import Dict, Optional, Union
 
 import torch
@@ -11,7 +13,7 @@ from .layers import moe_defaults
 from .layers.attention import flash_attention_forward
 from .layers.moe_layer import MoELayer
 from .layers.rotary_embedding import CachingRotaryEmb
-from .model_config import ModelConfig, MoEConfig
+from .model_config import MlaFieldNames, ModelConfig, MoEConfig
 
 logger = logging.getLogger(__name__)
 
@@ -180,22 +182,29 @@ class TransformerModel(ModelBase):
         self.fuse_moe(self.model_config.moe_config)
 
     def patch_mla(self):
+        def is_optional(annotation):
+            if isinstance(annotation, types.UnionType):
+                return type(None) in annotation.__args__
+            return False
+
         if self.model_config.mla_config:
             mla_config = self.model_config.mla_config
             named_modules = list(self.model.named_modules())
             for name, module in named_modules:
                 if type(module).__name__ == mla_config.module_name:
                     # check if all the required fields exist
-                    # for field in dataclasses.fields(mla_config.field_names):
-                    #     if not hasattr(
-                    #         module, getattr(mla_config.field_names, field.name)
-                    #     ):
-                    #         logger.warning(
-                    #             "Field %s not found in module %s",
-                    #             getattr(mla_config.field_names, field.name),
-                    #             module,
-                    #         )
-                    #         continue
+                    for field in dataclasses.fields(mla_config.field_names):
+                        if not is_optional(
+                            MlaFieldNames.__annotations__[field.name]
+                        ) and not hasattr(
+                            module, getattr(mla_config.field_names, field.name)
+                        ):
+                            logger.warning(
+                                "Field %s not found in module %s",
+                                getattr(mla_config.field_names, field.name),
+                                module,
+                            )
+                            continue
                     mla = mla_config.mla_cls(mla_config, module)
                     self._replace_module(name, mla)
 
