@@ -13,11 +13,11 @@ import torch
 from transformers import AutoConfig, AutoModel, PretrainedConfig
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
-from .layers import moe_defaults
 from .layers.attention import flash_attention_forward
 from .layers.moe_layer import MoELayer
 from .layers.rotary_embedding import CachingRotaryEmb
 from .model_config import MlaFieldNames, ModelConfig, MoEConfig
+from .transformer_utils import model_id_to_moe_config
 
 logger = logging.getLogger(__name__)
 
@@ -253,7 +253,7 @@ class TransformerModel(ModelBase):
 
     def fuse_moe(self, moe_config: Optional[MoEConfig]):
         if not moe_config:
-            moe_config = moe_defaults.model_id_to_config.setdefault(self.model_id, None)
+            moe_config = model_id_to_moe_config(self.model_id)
             if not moe_config:
                 return
 
