@@ -400,8 +400,9 @@ class DisaggregationSimulator(CustomProcess):
         kubectl_monitor_command = self.KubectlCommand(self.mindie_config.command).monitor_command
         kubectl_monitor_command.append(mindie_name[1])
         logger.info(f"mindie_name: {mindie_name[1]}")
-        self.log_process = subprocess.Popen(kubectl_monitor_command, stdout=self.mindie_log_fp, stderr=subprocess.STDOUT, 
-                                        env=os.environ, text=True, cwd=self.mindie_config.kubectl_default_path)
+        self.log_process = subprocess.Popen(kubectl_monitor_command, stdout=self.mindie_log_fp, 
+                                            stderr=subprocess.STDOUT, env=os.environ, text=True, 
+                                            cwd=self.mindie_config.kubectl_default_path)
         logger.info(f"command: {' '.join(kubectl_monitor_command)}, log file: {self.run_log}")
 
     def run(self, run_params: Tuple[OptimizerConfigField]):
