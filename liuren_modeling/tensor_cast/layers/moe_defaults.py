@@ -15,4 +15,10 @@ model_id_to_config: Dict[str, MoEConfig] = {
         module_name="Qwen3MoeSparseMoeBlock",
         gate_returns_raw_logits=True,
     ),
+    "moonshotai/Kimi-K2-Base": MoEConfig(
+        module_name="DeepseekV3MoE",
+    ),
+    "deepseek-ai/DeepSeek-V3.1": MoEConfig(
+        module_name="DeepseekV3MoE",
+    ),
 }
