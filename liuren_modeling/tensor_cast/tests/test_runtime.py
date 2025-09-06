@@ -97,10 +97,9 @@ class PerfAnalysisTestCase(unittest.TestCase):
                 kv_cache_by_layers=kv_cache_by_layers,
             )
             self.assertEqual(outputs.shape, (1, num_tokens, model.hidden_size))
-        self.assertIn("tensor_cast.concat_and_cache_mla", runtime.table_averages())
-        self.assertIn(
-            "tensor_cast.multihead_latent_attention", runtime.table_averages()
-        )
+        result = runtime.table_averages()
+        self.assertIn("tensor_cast.concat_and_cache_mla", result)
+        self.assertIn("tensor_cast.multihead_latent_attention", result)
 
     def test_table_averages_default(self):
         def func(x):
