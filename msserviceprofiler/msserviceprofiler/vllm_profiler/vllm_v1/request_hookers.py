@@ -39,8 +39,8 @@ def process_outputs(original_func, this, engine_core_outputs, *args, **kwargs):
             
             profiler = Profiler(Level.INFO).domain("Request").res(request_id)
             profiler = profiler.\
-                metric_scope("recvTokenSize", recv_token_size).\
-                metric_scope("replyTokenSize", reply_token_size)
+                metric("recvTokenSize", recv_token_size).\
+                metric("replyTokenSize", reply_token_size)
             profiler.event("httpRes")
 
     ret = original_func(this, engine_core_outputs, *args, **kwargs)

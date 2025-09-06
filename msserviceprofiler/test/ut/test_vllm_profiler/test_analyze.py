@@ -107,8 +107,8 @@ def test_process_outputs_given_finished_request_when_called_then_httpres_logged_
     assert http_res_calls == [
         ("domain", "Request"),
         ("res", "req_finished"),
-        ("metric_scope", "recvTokenSize", 3),
-        ("metric_scope", "replyTokenSize", 5),
+        ("metric", "recvTokenSize", 3),
+        ("metric", "replyTokenSize", 5),
         ("event", "httpRes"),
     ]
 
