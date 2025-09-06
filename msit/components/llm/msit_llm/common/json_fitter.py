@@ -249,4 +249,13 @@ def atb_json_to_onnx(atb_json_path, target_level=-1, cache_csv_file: typing.Unio
     onnx_str = json.dumps(onnx_json)
     convert_model = Parse(onnx_str, onnx.ModelProto())
     onnx_dir = atb_json_path[0:-5] + ".onnx"
-    onnx.save(convert_model, onnx_dir)
+    save_onnx(convert_model, onnx_dir)
+
+
+def save_onnx(model, filepath):
+    filepath = os.path.realpath(filepath)
+    try:
+        onnx.save(model, filepath)
+    except Exception as e:
+        logger.error(f"The onnx model failed to save. Please check the path: {filepath}.")
+        raise RuntimeError(f"Save onnx model {filepath} failed.") from e
