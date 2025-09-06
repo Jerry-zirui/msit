@@ -6,6 +6,7 @@ import sys
 import shutil
 import stat
 import json
+import csv
 from example.common.security.type import check_dict_character, check_type
 from msmodelslim.tools.logger import LOGGER_FUNC
 from msmodelslim import logger
@@ -256,3 +257,15 @@ class SafeWriteUmask:
 
     def __exit__(self, exc_type=None, exc_val=None, exc_tb=None):
         os.umask(self.ori_umask)
+
+
+def csv_safe_load(path, extensions=("csv",), size_max=MAX_READ_FILE_SIZE_4G, check_user_stat=True):
+    path = get_valid_read_path(path, extensions, size_max, check_user_stat)
+    csv_data = []
+    
+    with open(path, 'r', encoding='utf-8') as csv_file:
+        reader = csv.reader(csv_file)
+        for row in reader:
+            csv_data.append(row)
+    
+    return csv_data
