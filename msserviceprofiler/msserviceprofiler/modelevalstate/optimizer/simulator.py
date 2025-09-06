@@ -345,7 +345,7 @@ class DisaggregationSimulator(CustomProcess):
 
         try:
             # 发送 POST 请求
-            response = requests.post(url, json=payload, headers=headers)
+            response = requests.post(url, json=payload, headers=headers, timeout=10)
             
             # 检查响应状态码
             if response.status_code == 200:
