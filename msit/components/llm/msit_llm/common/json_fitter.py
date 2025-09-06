@@ -23,6 +23,7 @@ from msit_llm.common.utils import load_file_to_read_common_check
 from components.utils.check import Rule, validate_params
 from components.utils.file_open_check import ms_open
 from components.utils.constants import TENSOR_MAX_SIZE
+from components.utils.file_utils import save_onnx
 
 
 def atb_node_to_plain_node(atb_node_dict, level, target_level):
@@ -249,4 +250,4 @@ def atb_json_to_onnx(atb_json_path, target_level=-1, cache_csv_file: typing.Unio
     onnx_str = json.dumps(onnx_json)
     convert_model = Parse(onnx_str, onnx.ModelProto())
     onnx_dir = atb_json_path[0:-5] + ".onnx"
-    onnx.save(convert_model, onnx_dir)
+    save_onnx(convert_model, onnx_dir)

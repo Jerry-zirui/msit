@@ -760,3 +760,15 @@ def split_zip_file_path(zip_file_path):
     check_file_suffix(zip_file_path, FileCheckConst.ZIP_SUFFIX)
     zip_file_path = os.path.realpath(zip_file_path)
     return os.path.dirname(zip_file_path), os.path.basename(zip_file_path)
+
+
+def save_onnx(model, filepath):
+    check_path_before_create(filepath)
+    filepath = os.path.realpath(filepath)
+    try:
+        import onnx
+        onnx.save(model, filepath)
+    except Exception as e:
+        logger.error(f"The onnx model failed to save. Please check the path: {filepath}.")
+        raise RuntimeError(f"Save onnx model {filepath} failed.") from e
+    change_mode(filepath, FileCheckConst.DATA_FILE_AUTHORITY)
