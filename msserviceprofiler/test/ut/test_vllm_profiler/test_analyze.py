@@ -107,8 +107,8 @@ def test_process_outputs_given_finished_request_when_called_then_httpres_logged_
     assert http_res_calls == [
         ("domain", "Request"),
         ("res", "req_finished"),
-        ("metric_scope", "recvTokenSize", 3),
-        ("metric_scope", "replyTokenSize", 5),
+        ("metric", "recvTokenSize", 3),
+        ("metric", "replyTokenSize", 5),
         ("event", "httpRes"),
     ]
 
@@ -157,7 +157,7 @@ def test_process_outputs_given_missing_stats_when_none_reply_tokens():
 
     # Verify
     http_res_calls = Profiler.instance_calls[0]
-    metrics = [call[1:] for call in http_res_calls if call[0] == "metric_scope"]
+    metrics = [call[1:] for call in http_res_calls if call[0] == "metric"]
     assert metrics == [("recvTokenSize", 3), ("replyTokenSize", None)]  # Missing stats
 
 
