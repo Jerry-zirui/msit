@@ -2,10 +2,26 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) Huawei Technologies Co., Ltd. 2023-2024. All rights reserved.
 from typing import List, Optional
-
+import sys
+import types
 import numpy as np
 from loguru import logger
-from pyswarms.backend.operators import compute_pbest
+
+
+class NoOpReporter:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def log(self, *args, **kwargs):
+        pass
+fake_module = types.ModuleType("pyswarms.utils.reporter.reporter")
+fake_module.Reporter = NoOpReporter
+fake_package = types.ModuleType("pyswarms.utils.reporter")
+fake_package.__path__ = []
+fake_package.reporter = fake_module
+fake_package.Reporter = NoOpReporter
+sys.modules["pyswarms.utils.reporter"] = fake_package
+sys.modules["pyswarms.utils.reporter.reporter"] = fake_module
 from pyswarms.single.global_best import GlobalBestPSO
 
 
@@ -18,6 +34,7 @@ class CustomGlobalBestPSO(GlobalBestPSO):
             self.computer_next_pos()
 
     def computer_next_pos(self):
+        from pyswarms.backend.operators import compute_pbest
         self.swarm.pbest_cost = np.full(self.swarm_size[0], np.inf)
         if self.n_particles == 0:
             raise ValueError("n_particles cannot be zero")
