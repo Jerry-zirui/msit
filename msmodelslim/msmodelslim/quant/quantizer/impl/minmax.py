@@ -154,26 +154,33 @@ class WeightPerChannelMinmax(AutoWeightQuantizer):
         self.bias: Optional[torch.Tensor] = None
         self.w_q_param: Optional[QParam] = None
         self.w_q_storage: Optional[QStorage] = None
+        self.weight_q_dq: Optional[torch.Tensor] = None
+        self.is_quantized: bool = False
 
     def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
-        if self.weight is None:
+        if not self.is_quantized and self.weight is None:
             raise SpecError("No weight was set", action="please call init_weight first")
-        self.minmax_observer.update(self.weight.T.value)
-        min_val, max_val = self.minmax_observer.get_min_max()
-        self.w_q_param = calculate_qparam(
-            min_val=min_val,
-            max_val=max_val,
-            q_dtype=QDType(self.config.dtype),
-            q_scope=QScope(self.config.scope),
-            symmetric=self.config.symmetric,
-        )
-        self.w_q_storage = quantize(self.weight.T, self.w_q_param).T
-        return dequantize(self.w_q_storage.T, self.w_q_param).T.value
+        if not self.is_quantized:
+            self.minmax_observer.update(self.weight.T.value)
+            min_val, max_val = self.minmax_observer.get_min_max()
+            self.w_q_param = calculate_qparam(
+                min_val=min_val,
+                max_val=max_val,
+                q_dtype=QDType(self.config.dtype),
+                q_scope=QScope(self.config.scope),
+                symmetric=self.config.symmetric,
+            )
+            self.w_q_storage = quantize(self.weight.T, self.w_q_param).T
+            self.weight_q_dq = dequantize(self.w_q_storage.T, self.w_q_param).T.value
+            self.weight = None
+            self.is_quantized = True
+        return self.weight_q_dq
 
     @validate_call(config=dict(arbitrary_types_allowed=True))
     def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
         self.weight = weight
         self.bias = bias
+        self.is_quantized = False
 
     def get_q_storage(self) -> QStorage:
         if self.w_q_storage is None:
@@ -214,30 +221,37 @@ class WeightPerGroupMinmax(AutoWeightQuantizer):
         self.bias: Optional[torch.Tensor] = None
         self.w_q_param: Optional[QParam] = None
         self.w_q_storage: Optional[QStorage] = None
+        self.weight_q_dq: Optional[torch.Tensor] = None
+        self.is_quantized: bool = False
 
     def forward(self, x: Optional[torch.Tensor] = None) -> torch.Tensor:
-        if self.weight is None:
-            raise SpecError("No weight was set", action="Please call init_weight first")
+        if not self.is_quantized and self.weight is None:
+            raise SpecError("No weight was set", action="please call init_weight first")
         if self.weight.value.shape[-1] % self.group_size != 0:
             raise SpecError("The last dimension of weight must be divisible by group_size",
                             action="Please make sure the last dimension of weight can be divisible by group_size")
-        grouped_w = self.weight.value.reshape(-1, self.group_size)
-        self.minmax_observer.update(grouped_w)
-        min_val, max_val = self.minmax_observer.get_min_max()
-        self.w_q_param = calculate_qparam(
-            min_val=min_val,
-            max_val=max_val,
-            q_dtype=QDType(self.config.dtype),
-            q_scope=QScope(self.config.scope),
-            symmetric=self.config.symmetric,
-        )
-        self.w_q_storage = quantize(self.weight, self.w_q_param)
-        return dequantize(self.w_q_storage, self.w_q_param).value
+        if not self.is_quantized:
+            grouped_w = self.weight.value.reshape(-1, self.group_size)
+            self.minmax_observer.update(grouped_w)
+            min_val, max_val = self.minmax_observer.get_min_max()
+            self.w_q_param = calculate_qparam(
+                min_val=min_val,
+                max_val=max_val,
+                q_dtype=QDType(self.config.dtype),
+                q_scope=QScope(self.config.scope),
+                symmetric=self.config.symmetric,
+            )
+            self.w_q_storage = quantize(self.weight, self.w_q_param)
+            self.weight_q_dq = dequantize(self.w_q_storage, self.w_q_param).value
+            self.weight = None
+            self.is_quantized = True
+        return self.weight_q_dq
 
     @validate_call(config=dict(arbitrary_types_allowed=True))
     def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:
         self.weight = weight
         self.bias = bias
+        self.is_quantized = False
 
     def get_q_storage(self) -> QStorage:
         if self.w_q_storage is None:
