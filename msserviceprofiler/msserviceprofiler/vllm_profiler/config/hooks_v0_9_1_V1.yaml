@@ -1,0 +1,77 @@
+# vLLM 0.9.1 + V1 配置
+# 自定义 hooks 留空；固定 hooks 覆盖 v1 内置点位
+
+custom: []
+
+fixed:
+  # ===== Batch / Scheduler 相关 =====
+  - module: vllm.v1.engine.processor
+    symbol: Processor.process_inputs
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.v1.core.sched.scheduler
+    symbol: Scheduler.schedule
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.v1.core.sched.scheduler
+    symbol: Scheduler._free_request
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.v1.core.sched.scheduler
+    symbol: Scheduler.add_request
+    min_version: "0.9.1"
+    handler: builtin
+
+  # ===== KV Cache 相关 =====
+  - module: vllm.v1.core.kv_cache_manager
+    symbol: KVCacheManager.allocate_slots
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.v1.core.kv_cache_manager
+    symbol: KVCacheManager.free
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.v1.core.kv_cache_manager
+    symbol: KVCacheManager.get_computed_blocks
+    min_version: "0.9.1"
+    handler: builtin
+
+  # ===== Model 执行相关 =====
+  - module: vllm.model_executor.layers.logits_processor
+    symbol: LogitsProcessor.forward
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.v1.sample.sampler
+    symbol: Sampler.forward
+    min_version: "0.9.1"
+    handler: builtin
+
+  - points:
+      - module: vllm.v1.executor.abstract
+        symbol: Executor.execute_model
+      - module: vllm.v1.executor.multiproc_executor
+        symbol: MultiprocExecutor.execute_model
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.forward_context
+    symbol: set_forward_context
+    min_version: "0.9.1"
+    handler: builtin
+
+  # ===== Request 生命周期相关 =====
+  - module: vllm.engine.async_llm_engine
+    symbol: AsyncLLMEngine.add_request
+    min_version: "0.9.1"
+    handler: builtin
+
+  - module: vllm.v1.engine.output_processor
+    symbol: OutputProcessor.process_outputs
+    min_version: "0.9.1"
+    handler: builtin
