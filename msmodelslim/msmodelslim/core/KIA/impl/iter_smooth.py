@@ -45,10 +45,11 @@ def apply_smooth_scale_shift(layer, scales, shift=None):
     dtype = layer.weight.dtype
     layer.weight.mul_(scales)
     if shift is not None:
+        shift = shift.to(device).to(dtype)
         if layer.bias is None:
-            layer.bias = nn.Parameter(shift).to(device).to(dtype)
+            layer.bias = nn.Parameter(shift)
         else:
-            layer.bias.add_(shift.to(device).to(dtype))
+            layer.bias.add_(shift)
 
 
 @torch.no_grad()
@@ -90,7 +91,7 @@ def iter_smooth_impl_OV(subgraph: Subgraph, config: IterSmoothConfig, context: S
     if config.shift:
         # 使用非原地操作避免梯度问题
         o_shift = torch.mm(context.shift.unsqueeze(0), subgraph.o_proj.weight.data.clone().T).squeeze(0)
-        v_shift = context.shift * -1
+        v_shift = context.shift * -1 * (1.0 /scales)
     apply_smooth_scale_shift(subgraph.o_proj, o_scales.view(1, -1), o_shift)
     apply_smooth_scale_shift(subgraph.v_proj, 1.0 / v_scales.view(-1, 1), v_shift)
     return
