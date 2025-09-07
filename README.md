@@ -31,4 +31,4 @@ MindStudio Inference Tools，昇腾推理工具链。 【Powered by MindStudio�
     
     **预检工具**：msprechecker 提供推理场景的预检能力，支持环境预检，多级连通性预检，多机比对，推理过程中的落盘和比对功能。帮助用户在推理业务部署前，提前发现异常问题。推理时，提高推理性能，快速复现基线。
 #### 许可证
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE) 
