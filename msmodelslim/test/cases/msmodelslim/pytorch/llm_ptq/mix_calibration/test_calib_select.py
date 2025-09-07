@@ -3,7 +3,7 @@ import json
 import os
 import tempfile
 import pandas as pd
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch, call
 from transformers import PreTrainedModel, AutoTokenizer, PreTrainedTokenizerBase
 from msmodelslim.pytorch.llm_ptq.mix_calibration.calib_select import (
     DatasetFactory,
@@ -11,6 +11,7 @@ from msmodelslim.pytorch.llm_ptq.mix_calibration.calib_select import (
     CalibrationData,
     SUPPORTED_DATASET_NAME
 )
+from msmodelslim.pytorch.llm_ptq.mix_calibration.dataset_processor_base import DatasetProcessorBase
 
 
 @pytest.fixture
@@ -165,6 +166,32 @@ class TestCalibHandler:
         assert "prompt" in samples[0]
         assert "ans" in samples[0]
 
+    def test_large_batch_sampling(self, mock_tokenizer, tmp_path):
+        """测试batch_size大于数据集大小的情况"""
+        processor = DatasetFactory.create_dataset_processor(
+            "boolq", str(os.path.join(tmp_path, "boolq", "boolq.jsonl")), {}, mock_tokenizer)
+
+        handler = CalibHandler(
+            dataset_name="boolq",
+            dataset_processor=processor,
+            shuffle_seed=42,
+            batch_size=20  # 大于实际数据量
+        )
+        handler.set_sample_size(5)
+
+        samples = handler.run()
+        assert len(samples) == 1  # 实际只有1个样本可用
+
+    def test_empty_dataset(self, mock_tokenizer, tmp_path):
+        """测试空数据集场景"""
+        # 创建空数据集目录
+        empty_path = os.path.join(tmp_path, "empty_data")
+        os.mkdir(empty_path)
+
+        with pytest.raises(ValueError):
+            DatasetFactory.create_dataset_processor(
+                "boolq", str(empty_path), {}, mock_tokenizer)
+
     def test_positive_prompt_verification(self, mock_tokenizer, mock_model, tmp_path):
         # 配置mock model返回值
         mock_model.generate.return_value = ["aaaaa"]
@@ -196,6 +223,113 @@ class TestCalibrationData:
         assert len(calib.handlers) == 4
         assert "boolq" in calib.handlers
         assert "ceval_5_shot" in calib.handlers
+
+    def test_customized_processor(self, mock_tokenizer, tmp_path):
+        """测试添加自定义dataset processor"""
+
+        # 创建自定义processor
+        class CustomProcessor(DatasetProcessorBase):
+            def process_data(self, indexs):
+                return {"prompt": "test", "ans": True}
+
+            def verify_positive_prompt(self, prompts, labels):
+                return [{"prompt": "test", "ans": True}]
+
+        calib = CalibrationData(config_path=str(os.path.join(tmp_path, "test_config.json")), tokenizer=mock_tokenizer)
+        custom_processor = CustomProcessor("")
+
+        # 添加自定义processor
+        calib.add_custormized_dataset_processor("custom", custom_processor)
+
+        assert "custom" in calib.custormized_dataset_processor
+        assert "custom" in calib.handlers
+
+    def test_invalid_sample_size_type(self, tmp_path, mock_tokenizer):
+        """测试非dict类型的sample_size"""
+        calib = CalibrationData(
+            config_path=str(os.path.join(tmp_path, "test_config.json")),
+            tokenizer=mock_tokenizer
+        )
+
+        with pytest.raises(TypeError):
+            calib.set_sample_size("invalid_type")
+
+    def test_shuffle_seed_effect(self, tmp_path, mock_tokenizer):
+        """测试随机种子对结果的影响"""
+        calib1 = CalibrationData(
+            config_path=str(os.path.join(tmp_path, "test_config.json")),
+            tokenizer=mock_tokenizer,
+        )
+        calib1.set_sample_size({"boolq": 1, "ceval_5_shot": 1})
+        data1 = calib1.process()
+
+        calib2 = CalibrationData(
+            config_path=str(os.path.join(tmp_path, "test_config.json")),
+            tokenizer=mock_tokenizer,
+        )
+        calib2.set_sample_size({"boolq": 1, "ceval_5_shot": 1})
+        data2 = calib2.process()
+
+        assert data1 == data2  # 相同随机种子应产生相同结果
+
+    def test_batch_size_adjustment(self, tmp_path, mock_tokenizer):
+        """测试batch_size调整功能"""
+        calib = CalibrationData(
+            config_path=str(os.path.join(tmp_path, "test_config.json")),
+            tokenizer=mock_tokenizer,
+        )
+
+        # 设置不同的batch_size
+        test_sizes = [2, 4, 8]
+        for size in test_sizes:
+            calib.set_batch_size(size)
+            assert calib.batch_size == size
+
+        with pytest.raises(ValueError):
+            calib.set_batch_size(0)
+
+    @patch("msmodelslim.pytorch.llm_ptq.mix_calibration.calib_select.json_safe_load")
+    def test_invalid_config_handling(self, mock_load, tmp_path):
+        """测试无效配置文件处理"""
+        mock_load.side_effect = Exception("Invalid config")
+        bad_config = os.path.join(tmp_path, "bad_config.json")
+        os.open(bad_config, os.O_CREAT, 0o644)
+
+        with pytest.raises(Exception):
+            CalibrationData(
+                config_path=str(bad_config),
+                tokenizer=MagicMock()
+            )
+
+    def test_model_validation(self, tmp_path):
+        """测试模型验证逻辑"""
+        # 创建无效模型
+        invalid_model = "not_a_model"
+
+        with pytest.raises(TypeError):
+            CalibrationData(
+                config_path=str(os.path.join(tmp_path, "test_config.json")),
+                tokenizer=MagicMock(),
+                model=invalid_model
+            )
+
+    def test_file_saving(self, mock_tokenizer, tmp_path):
+        """测试混合数据集文件保存"""
+        save_path = os.path.join(tmp_path, "mixed_data.json")
+        calib = CalibrationData(
+            config_path=str(os.path.join(tmp_path, "test_config.json")),
+            tokenizer=mock_tokenizer,
+            save_path=str(save_path)
+        )
+        calib.set_sample_size({"boolq": 1, "ceval_5_shot": 1})
+
+        mixed_data = calib.process()
+        assert os.path.exists(save_path)
+
+        # 验证文件内容
+        with open(save_path) as f:
+            saved_data = json.load(f)
+            assert len(saved_data) == len(mixed_data)
 
     def test_mixed_dataset_generation(self, tmp_path, mock_tokenizer):
         save_path = str(os.path.join(tmp_path, "output.json"))
