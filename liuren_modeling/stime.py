@@ -103,6 +103,17 @@ def elapse(ts: float):
     set_now(now() + ts)
 
 
+def elapse_till(ts: float):
+    """
+    Explicitly advance the logical time of the current thread to a specified time.
+
+    Args:
+        ts (float): The logical time (in seconds) to set.
+    """
+    if ts > now():
+        set_now(ts)
+
+
 class DurationDecorator:
     """
     A decorator to specify a duration to elapse after a function call.
@@ -607,6 +618,7 @@ def get_logger(logger_name: str):
             return True  # always return True to ensure the record is processed
 
     customed_logger = logging.getLogger(logger_name)
+    # customed_logger.setLevel(logging.DEBUG)
     handler = logging.StreamHandler()
     sim_filter = SimulationTimeFilter()
     handler.addFilter(sim_filter)

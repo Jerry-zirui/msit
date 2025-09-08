@@ -60,17 +60,5 @@ class FixedLengthLoadGen(LoadGen):
         request.state = RequestState.LEAVES_CLIENT
         return request
 
-    def next_request_for_pd(self):
-        if not self.requests:
-            raise ValueError("self.requests is None")
-        first_key = next(iter(self.requests))
-        request_prefill = self.requests.pop(first_key)
-        request_decode = copy.copy(request_prefill)
-        stime.elapse(1 / self.request_rate)
-        request_decode.state = RequestState.LEAVES_CLIENT
-        request_prefill.state = RequestState.LEAVES_CLIENT
-        return request_prefill, request_decode
-
-
     def has_request(self) -> Request:
         return self.requests

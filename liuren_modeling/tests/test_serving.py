@@ -41,34 +41,25 @@ class ServingTestCase(unittest.TestCase):
             num_output_tokens=num_output_tokens,
             request_rate=1.0,
         )
-        requests_for_prefill = {}
-        requests_for_decode = {}
+        requests = {}
 
-        def count_prefill_completed(request: Request):
-            nonlocal requests_for_prefill
-            requests_for_prefill[request.id] = request
-
-        def count_decode_completed(request: Request):
-            nonlocal requests_for_decode
-            requests_for_decode[request.id] = request
+        def count_completed(request: Request):
+            nonlocal requests
+            requests[request.id] = request
 
         while load_runner.has_request():
-            request_prefill, request_decode = load_runner.next_request_for_pd()
-            request_prefill.prefill_done_signal.connect(count_prefill_completed)
-            request_decode.decode_done_signal.connect(count_decode_completed)
-            serving.serve(request_prefill, request_decode)
+            request = load_runner.next_request()
+            request.decode_done_signal.connect(count_completed)
+            serving.serve(request)
         serving.join()
         # all requests have been served
-        self.assertEqual(len(requests_for_prefill), num_requests)
-        self.assertEqual(len(requests_for_decode), num_requests)
+        self.assertEqual(len(requests), num_requests)
         
-        for request in requests_for_prefill.values():
-            self.assertEqual(request.num_decoded_tokens, 1)
+        for request in requests.values():
             self.assertAlmostEqual(request.time_to_first_token(), dummy_duration)
-
-        for request in requests_for_decode.values():
             self.assertEqual(request.num_decoded_tokens, num_output_tokens)
-            self.assertAlmostEqual(request.time_to_first_token(), dummy_duration)
+            self.assertGreaterEqual(request.time_per_output_token(), dummy_duration)
+            self.assertLess(request.time_per_output_token(), dummy_duration + 0.1)
 
     def test_pd_aggregation_dummy_model(self):
         dummy_duration = 0.3

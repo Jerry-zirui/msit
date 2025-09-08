@@ -5,7 +5,6 @@ from abc import ABC, abstractmethod
 from typing import Dict, List
 
 import stime
-from utils import initialize_decode_instance_request, initialize_prefill_instance_request
 from instance import Instance, InstanceLoadBalancer
 from request import Request, RequestState
 
@@ -39,6 +38,21 @@ class Serving(ABC):
         with self.requests_condition:
             self.requests_condition.wait_for(lambda: len(self.requests) == 0)
 
+    def _before_serve(self, request: Request):
+        """
+        process request, LEAVES_CLIENT --> ARRIVES_SERVER. Same for all kinds of serving
+        """
+        if request.state != RequestState.LEAVES_CLIENT:
+            raise ValueError("request.state != RequestState.LEAVES_CLIENT")
+        request.state = RequestState.ARRIVES_SERVER
+        logger.debug("Start serving %s", request)
+        with self.requests_condition:
+            if request.id in self.requests:
+                raise ValueError("request.id in self.requests")
+            # TOBEDONE: stop serving new requests if concurrency
+            #       is already reached.
+            self.requests[request.id] = request
+
     def _complete_serve_callback(self, request: Request):
         """Completed serving"""
         logger.debug("Completed serving %s", request)
@@ -64,7 +78,7 @@ class PdDisaggregationServing(Serving):
         - Prefill instance handles the prefilling period inference
         - After prefilling is done, the requests' kv cache is sent to kv_transfer
     - Decode instance:
-        - Decode instance handles the request with state WAITING_FOR_REMOTE_KVS
+        - Decode instance handles the request with state KVS_TRANSFERRING
         - After kv cache is received, decode instance process the rest inference tasks
     """
 
@@ -79,37 +93,24 @@ class PdDisaggregationServing(Serving):
         self.prefill_balancer = InstanceLoadBalancer(prefill_instances)
         self.decode_balancer = InstanceLoadBalancer(decode_instances)
 
-    def _before_serve_pd_requests(self, request_prefill, request_decode):
-        """
-        process request, LEAVES_CLIENT --> ARRIVES_SERVER.
-        """
-        if request_prefill.state != RequestState.LEAVES_CLIENT:
-            raise ValueError("request_prefill.state != RequestState.LEAVES_CLIENT")
-        if request_decode.state != RequestState.LEAVES_CLIENT:
-            raise ValueError("request_decode.state != RequestState.LEAVES_CLIENT")
-        request_prefill.state = RequestState.ARRIVES_SERVER
-        request_decode.state = RequestState.ARRIVES_SERVER
-        logger.debug("Start serving %s", request_prefill)
-        with self.requests_condition:
-            if request_prefill.id in self.requests:
-                raise ValueError("request.id in self.requests")
-            # TOBEDONE: stop serving new requests if concurrency
-            #       is already reached.
-            self.requests[request_prefill.id] = request_prefill
 
-    def serve(self, request_prefill, request_decode):
+    def serve(self, request):
         """Handle the request from the client side"""
-        self._before_serve_pd_requests(request_prefill, request_decode)
+        self._before_serve(request)
+        request.need_kv_transfer = True
+
+        request.kvs_transferring_signal.connect(self._continue_serve_callback)
+        request.decode_done_signal.connect(self._complete_serve_callback)
+
+        prefill_instance = self.prefill_balancer.select(request)
+        prefill_instance.handle(request)
+
+    def _continue_serve_callback(self, request: Request):
+        stime.elapse_till(request.kvs_transferring_time)
+        decode_instance = self.decode_balancer.select(request)
+        decode_instance.handle(request)
+
         
-        initialize_prefill_instance_request(request_prefill)
-        initialize_decode_instance_request(request_decode)
-
-        request_decode.decode_done_signal.connect(self._complete_serve_callback)
-
-        decode_instance = self.decode_balancer.select()
-        decode_instance.handle(request_decode)
-        prefill_instance = self.prefill_balancer.select()
-        prefill_instance.handle(request_prefill)
 
 class PdAggregationServing(Serving):
     """
@@ -135,20 +136,7 @@ class PdAggregationServing(Serving):
 
         request.decode_done_signal.connect(self._complete_serve_callback)
 
-        prefill_decode_instance = self.prefill_decode_balancer.select()
+        prefill_decode_instance = self.prefill_decode_balancer.select(request)
         prefill_decode_instance.handle(request)
 
-    def _before_serve(self, request: Request):
-        """
-        process request, LEAVES_CLIENT --> ARRIVES_SERVER. Same for all kinds of serving
-        """
-        if request.state != RequestState.LEAVES_CLIENT:
-            raise ValueError("request.state != RequestState.LEAVES_CLIENT")
-        request.state = RequestState.ARRIVES_SERVER
-        logger.debug("Start serving %s", request)
-        with self.requests_condition:
-            if request.id in self.requests:
-                raise ValueError("request.id in self.requests")
-            # TOBEDONE: stop serving new requests if concurrency
-            #       is already reached.
-            self.requests[request.id] = request
+

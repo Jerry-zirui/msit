@@ -14,8 +14,8 @@ class RequestState(Enum):
     ARRIVES_SERVER = auto()  # The request arrives at the server side and ready to be served
     PREFILLING = auto()      # The prefill stage is in progress
     PREFILL_DONE = auto()    # Prefill completed
-    KVS_TRANSFER_DONE = auto()
-    WAITING_FOR_REMOTE_KVS = auto()
+    KVS_TRANSFERRING = auto()
+    # WAITING_FOR_REMOTE_KVS = auto()
     DECODING = auto()        # The decode stage is in progress
     DECODE_DONE = auto()     # Decode completed
     COMPLETED = DECODE_DONE
@@ -48,7 +48,7 @@ class Request:
         self._state: RequestState = RequestState.INITIAL
         self.state_change_signal = signal(f"state_changed_{self.id}")  # general signal
         self.before_prefill_done_signal = signal(f"before_prefill_done_{self.id}")
-        self.kvs_transfer_done_signal = signal(f"kvs_transfer_done_{self.id}")
+        self.kvs_transferring_signal = signal(f"kvs_transferring_{self.id}")
         self.prefill_done_signal = signal(f"prefill_done_{self.id}")
         self.decode_done_signal = signal(f"decode_done_{self.id}")
         self.num_decoded_tokens: int = 0
@@ -63,10 +63,8 @@ class Request:
         self.decode_done_time_already_recorded = False
         
 
-        self.need_receive_kv_transfer = False
-        self.receive_kv_transfer_done = False
-        self.need_send_kv_transfer = False
-        self.send_kv_transfer_done = False
+        self.need_kv_transfer = False
+        self.kv_transfer_done = False
 
     def __str__(self) -> str:
         ttft = ""
@@ -83,36 +81,6 @@ class Request:
             f"num_outputs={self.num_output_tokens})"
         )
         return res
-
-    def __copy__(self) -> "Request":
-        cls = self.__class__
-        new_obj = cls.__new__(cls)
-
-        # compute the current copied_id
-        copied_id = cls._copied_id.get(self.id, 0) + 1
-        cls._copied_id[self.id] = copied_id
-
-        signal_keys = {
-            "state_change_signal",
-            "before_prefill_done_signal",
-            "prefill_done_signal",
-            "decode_done_signal",
-            "kvs_transfer_done_signal",
-        }
-        for k, v in self.__dict__.items():
-            if k not in signal_keys:
-                setattr(new_obj, k, v)
-
-        # use copied id to generate new signal
-        sid = self.id
-        new_obj.state_change_signal = signal(f"state_changed_{sid}_{copied_id}")
-        new_obj.before_prefill_done_signal = signal(f"before_prefill_done_{sid}_{copied_id}")
-        new_obj.prefill_done_signal = signal(f"prefill_done_{sid}_{copied_id}")
-        new_obj.decode_done_signal = signal(f"decode_done_{sid}_{copied_id}")
-        new_obj.kvs_transfer_done_signal = signal(f"kvs_transfer_done_{sid}_{copied_id}")
-        
-
-        return new_obj
 
     @property
     def state(self):
@@ -139,8 +107,9 @@ class Request:
             self.arrives_server_time = stime.now()
         elif new_state == RequestState.LEAVES_CLIENT:
             self.leaves_client_time = stime.now()
-        elif new_state == RequestState.KVS_TRANSFER_DONE:
-            self.kvs_transfer_done_signal.send(self)
+        elif new_state == RequestState.KVS_TRANSFERRING:
+            self.kvs_transferring_time = stime.now()
+            self.kvs_transferring_signal.send(self)
 
     def time_to_first_token(self):
         return self.prefill_done_time - self.leaves_client_time

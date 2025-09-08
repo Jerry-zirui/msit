@@ -46,12 +46,14 @@ class Instance(ABC):
 
     def handle(self, request: Request):
         logger.debug("Instance %d handling %s", self.id, request)
-        if request.state not in [RequestState.ARRIVES_SERVER, RequestState.WAITING_FOR_REMOTE_KVS]:
+        if request.state not in [RequestState.ARRIVES_SERVER, RequestState.KVS_TRANSFERRING]:
             raise ValueError("Instance.handle failed, request.state should be ARRIVES_SERVER " \
-                "or WAITING_FOR_REMOTE_KVS, but get %s" % request.state)
+                "or KVS_TRANSFERRING, but get %s" % request.state)
 
         if request.state == RequestState.ARRIVES_SERVER:
             request.state = RequestState.PREFILLING
+        else:
+            request.state = RequestState.DECODING
 
         engine = self.load_balancer.select(request)
         engine.handle(request)
@@ -64,7 +66,7 @@ class InstanceLoadBalancer:
     def __init__(self, instances: List[Instance]):
         self.instances = instances
 
-    def select(self) -> Instance:
+    def select(self, request: Request) -> Instance:
         # greedily choose the instance having the least total number of input tokens to handle
         # TOBEDONE: support  heterogeneous instances
         work_loads = [instance.get_work_load() for instance in self.instances]
