@@ -190,10 +190,11 @@ def register_all_patterns():
     from . import register_pattern
 
     if config.compilation.fusion_patterns.enable_rms_norm:
-        for dtype, eps in zip(_RMS_NORM_DTYPE_LIST, _RMS_NORM_EPS_LIST):
-            pattern, replacement, example_inputs = RMSNormPattern.create(dtype, eps)
-            # Register the pattern with the PatternManager
-            register_pattern(f"rms_norm_pattern_{dtype}_{eps}", pattern, replacement, example_inputs, level=0)
+        for dtype in _RMS_NORM_DTYPE_LIST:
+            for eps in _RMS_NORM_EPS_LIST:
+                pattern, replacement, example_inputs = RMSNormPattern.create(dtype, eps)
+                # Register the pattern with the PatternManager
+                register_pattern(f"rms_norm_pattern_{dtype}_{eps}", pattern, replacement, example_inputs, level=0)
 
     if config.compilation.fusion_patterns.enable_rms_norm_quant:
         for has_offset in [True, False]:

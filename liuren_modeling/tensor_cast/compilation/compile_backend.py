@@ -66,7 +66,8 @@ class CompilerBackend:
     It is used to process the FX graph and perform custom operation fusing etc.
     """
     def __init__(self):
-        self.compiler = AotCompiler()        
+        self.compiler = AotCompiler()
+        patterns.lazy_init()
 
     def __call__(self, graph: fx.GraphModule, example_inputs) -> Callable:
         """

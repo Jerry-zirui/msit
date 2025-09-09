@@ -22,6 +22,7 @@ class PatternMatchPass(TensorCastGraphModulePass):
     def __call__(self, graph: torch.fx.GraphModule) -> None:
         count = self.patterns_pass.apply(graph)
         logger.debug(f"PatternMatchPass replace {count} patterns.")
+        logger.debug(f"{self.patterns_pass.patterns = }")
         return graph
 
     def uuid(self) -> Any:
@@ -36,6 +37,7 @@ class PatternMatchPass(TensorCastGraphModulePass):
             raise ValueError(f"Pattern '{name}' is already registered.")
 
         self.pattern_replacements[name] = (pattern, replacement)
+        logger.debug(f"Register pattern: {name}")
         pm.register_replacement(pattern, replacement, example_inputs, pm.fwd_only, self.patterns_pass)
 
     @staticmethod
