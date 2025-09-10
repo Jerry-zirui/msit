@@ -22,8 +22,6 @@ def register_pattern(
 
 
 @lru_cache(None)
-def lazy_init():
-    # register all patterns below
-    rms_norm.register_all_patterns()
-
-# lazy_init()
+def lazy_init(dtype):
+    # register all patterns of a certain dtype below
+    rms_norm.register_all_patterns(dtype)

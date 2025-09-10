@@ -3,7 +3,7 @@ import unittest
 import torch
 from parameterized import parameterized
 
-from ..compilation import get_backend
+from ..compilation.compile_backend import CompilerBackend
 from ..layers.quant_linear import TensorCastQuantLinear
 from ..machine import A2
 
@@ -38,7 +38,6 @@ def get_quant_config():
 class PatternReplaceTestCase(unittest.TestCase):
     def setUp(self):
         num_tokens = 100
-        self.compile_backend = get_backend()
         with torch.device("meta"):
             self.inputs = torch.empty([1, num_tokens], dtype=torch.long)
             self.position_ids = torch.empty([1, num_tokens], dtype=torch.long)
@@ -53,8 +52,9 @@ class PatternReplaceTestCase(unittest.TestCase):
         num_tokens = 100
         model_config = ModelConfig(ParallelConfig(), QuantConfig())
         model = TransformerModel(model_id, model_config)
+        backend = CompilerBackend(model_config.dtype)
         model = torch.compile(
-            model, backend=self.compile_backend, fullgraph=True, dynamic=True
+            model, backend=backend, fullgraph=True, dynamic=True
         )
         machine_config = A2
         perf_model = AnalyticPerformanceModel(machine_config)
@@ -77,8 +77,9 @@ class PatternReplaceTestCase(unittest.TestCase):
             ParallelConfig(), get_quant_config(), quant_linear_cls=TensorCastQuantLinear
         )
         model = TransformerModel(model_id, model_config)
+        backend = CompilerBackend(model_config.dtype)
         model = torch.compile(
-            model, backend=self.compile_backend, fullgraph=True, dynamic=True
+            model, backend=backend, fullgraph=True, dynamic=True
         )
         machine_config = A2
         perf_model = AnalyticPerformanceModel(machine_config)

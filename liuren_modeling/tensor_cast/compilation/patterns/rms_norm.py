@@ -15,8 +15,8 @@ class RMSNormPattern:
     @staticmethod
     def create(dtype, eps: float = 1e-6):
         def get_inputs():
-            hidden_states = torch.empty(2, 4)
-            weight = torch.empty(4)
+            hidden_states = torch.empty(2, 4, dtype=dtype, device='meta')
+            weight = torch.empty(4, dtype=dtype, device='meta')
             return [hidden_states, weight]
 
         def pattern(hidden_states, weight):
@@ -35,11 +35,11 @@ class RMSNormPattern:
 
 class AddRMSNormPattern:
     @staticmethod
-    def create(eps: float = 1e-6):
+    def create(dtype, eps: float = 1e-6):
         def get_inputs():
-            hidden_states = torch.empty(2, 4)
-            residual = torch.empty(2, 4)
-            weight = torch.empty(4)
+            hidden_states = torch.empty(2, 4, dtype=dtype, device='meta')
+            residual = torch.empty(2, 4, dtype=dtype, device='meta')
+            weight = torch.empty(4, dtype=dtype, device='meta')
             return [hidden_states, residual, weight]
 
         def pattern(hidden_states, residual, weight):
@@ -57,11 +57,11 @@ class AddRMSNormPattern:
 
 class AddRMSNorm2Pattern:
     @staticmethod
-    def create(eps: float = 1e-6):
+    def create(dtype, eps: float = 1e-6):
         def get_inputs():
-            hidden_states = torch.empty(2, 4)
-            residual = torch.empty(2, 4)
-            weight = torch.empty(4)
+            hidden_states = torch.empty(2, 4, dtype=dtype, device='meta')
+            residual = torch.empty(2, 4, dtype=dtype, device='meta')
+            weight = torch.empty(4, dtype=dtype, device='meta')
             return [hidden_states, residual, weight]
 
         def pattern(hidden_states, residual, weight):
@@ -100,12 +100,12 @@ def add_quant_no_offset_wrapper(pattern, replacement):
 
 class RMSNormQuantPattern:
     @staticmethod
-    def create(eps: float = 1e-6, has_offset=True):
+    def create(dtype, eps: float = 1e-6, has_offset=True):
         def get_inputs():
-            hidden_states = torch.empty(2, 4)
-            weight = torch.empty(4)
-            scale = torch.empty(4)
-            offset = torch.empty(4) if has_offset else None
+            hidden_states = torch.empty(2, 4, dtype=dtype, device='meta')
+            weight = torch.empty(4, dtype=dtype, device='meta')
+            scale = torch.empty(4, dtype=dtype, device='meta')
+            offset = torch.empty(4, dtype=dtype, device='meta') if has_offset else None
             return [hidden_states, weight, scale, offset]
 
         def pattern(hidden_states, weight, scale, offset):
@@ -129,13 +129,13 @@ class RMSNormQuantPattern:
 
 class AddRMSNormQuantPattern:
     @staticmethod
-    def create(eps: float = 1e-6, has_offset=True):
+    def create(dtype, eps: float = 1e-6, has_offset=True):
         def get_inputs():
-            hidden_states = torch.empty(2, 4)
-            residual = torch.empty(2, 4)
-            weight = torch.empty(4)
-            scale = torch.empty(4)
-            offset = torch.empty(4) if has_offset else None
+            hidden_states = torch.empty(2, 4, dtype=dtype, device='meta')
+            residual = torch.empty(2, 4, dtype=dtype, device='meta')
+            weight = torch.empty(4, dtype=dtype, device='meta')
+            scale = torch.empty(4, dtype=dtype, device='meta')
+            offset = torch.empty(4, dtype=dtype, device='meta') if has_offset else None
             return [hidden_states, residual, weight, scale, offset]
 
         def pattern(hidden_states, residual, weight, scale, offset):
@@ -158,13 +158,13 @@ class AddRMSNormQuantPattern:
 
 class AddRMSNormQuant2Pattern:
     @staticmethod
-    def create(eps: float = 1e-6, has_offset=True):
+    def create(dtype, eps: float = 1e-6, has_offset=True):
         def get_inputs():
-            hidden_states = torch.empty(2, 4)
-            residual = torch.empty(2, 4)
-            weight = torch.empty(4)
-            scale = torch.empty(4)
-            offset = torch.empty(4) if has_offset else None
+            hidden_states = torch.empty(2, 4, dtype=dtype, device='meta')
+            residual = torch.empty(2, 4, dtype=dtype, device='meta')
+            weight = torch.empty(4, dtype=dtype, device='meta')
+            scale = torch.empty(4, dtype=dtype, device='meta')
+            offset = torch.empty(4, dtype=dtype, device='meta') if has_offset else None
             return [hidden_states, residual, weight, scale, offset]
 
         def pattern(hidden_states, residual, weight, scale, offset):
@@ -186,40 +186,39 @@ class AddRMSNormQuant2Pattern:
             return (*add_quant_no_offset_wrapper(pattern, replacement), get_inputs())
 
 
-def register_all_patterns():
+def register_all_patterns(dtype):
     from . import register_pattern
 
     if config.compilation.fusion_patterns.enable_rms_norm:
-        for dtype in _RMS_NORM_DTYPE_LIST:
-            for eps in _RMS_NORM_EPS_LIST:
-                pattern, replacement, example_inputs = RMSNormPattern.create(dtype, eps)
-                # Register the pattern with the PatternManager
-                register_pattern(f"rms_norm_pattern_{dtype}_{eps}", pattern, replacement, example_inputs, level=0)
+        for eps in _RMS_NORM_EPS_LIST:
+            pattern, replacement, example_inputs = RMSNormPattern.create(dtype, eps)
+            # Register the pattern with the PatternManager
+            register_pattern(f"rms_norm_pattern_{dtype}_{eps}", pattern, replacement, example_inputs, level=0)
 
     if config.compilation.fusion_patterns.enable_rms_norm_quant:
         for has_offset in [True, False]:
             register_pattern(
-                f"rms_norm_quant_pattern_{has_offset}",
-                *RMSNormQuantPattern.create(has_offset=has_offset),
+                f"rms_norm_quant_pattern_{has_offset}_{dtype}",
+                *RMSNormQuantPattern.create(dtype, has_offset=has_offset),
             )
 
     if config.compilation.fusion_patterns.enable_add_rms_norm:
         register_pattern(
-            "add_rms_norm_pattern",
-            *AddRMSNormPattern.create(),
+            f"add_rms_norm_pattern_{dtype}",
+            *AddRMSNormPattern.create(dtype),
         )
         register_pattern(
-            "add_rms_norm2_pattern",
-            *AddRMSNorm2Pattern.create(),
+            f"add_rms_norm2_pattern_{dtype}",
+            *AddRMSNorm2Pattern.create(dtype),
         )
         if config.compilation.fusion_patterns.enable_rms_norm_quant:
             for has_offset in [True, False]:
                 register_pattern(
-                    f"add_rms_norm_quant_pattern_{has_offset}",
-                    *AddRMSNormQuantPattern.create(has_offset=has_offset),
+                    f"add_rms_norm_quant_pattern_{has_offset}_{dtype}",
+                    *AddRMSNormQuantPattern.create(dtype, has_offset=has_offset),
                 )
             for has_offset in [True, False]:
                 register_pattern(
-                    f"add_rms_norm_quant2_pattern_{has_offset}",
-                    *AddRMSNormQuant2Pattern.create(has_offset=has_offset),
+                    f"add_rms_norm_quant2_pattern_{has_offset}_{dtype}",
+                    *AddRMSNormQuant2Pattern.create(dtype, has_offset=has_offset),
                 )
