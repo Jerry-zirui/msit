@@ -15,21 +15,22 @@ class PatternMatchPass(TensorCastGraphModulePass):
         self.pattern_replacements: Dict[
             str, Tuple[Callable[..., Any], Callable[..., Any]]
         ] = {}
-        self.patterns_pass: PatternMatcherPass = PatternMatcherPass(
-            pass_name="tensor_cast_pattern_match_pass"
-        )
+        self.pattern_pass_list: List[PatternMatcherPass] = []
 
     def __call__(self, graph: torch.fx.GraphModule) -> None:
-        count = self.patterns_pass.apply(graph)
-        logger.debug(f"PatternMatchPass replace {count} patterns.")
-        logger.debug(f"{self.patterns_pass.patterns = }")
-        total_pattern_cnt = 0
-        for _, pattern_entry in self.patterns_pass.patterns.items():
-            logger.debug(f"Patterns resgistered for replacement:")
-            for p in pattern_entry:
-                p_str = PatternPrettyPrinter.run(p.pattern)
-                logger.debug(f"Pattern {total_pattern_cnt}: {p_str}")
-                total_pattern_cnt += 1
+        matched_cnt = 0
+        for pattern_pass in self.pattern_pass_list:
+            cnt = pattern_pass.apply(graph)
+            matched_cnt += cnt
+        logger.debug(f"PatternMatchPass replace {matched_cnt} patterns.")
+        pattern_idx = 0
+        logger.debug(f"Patterns resgistered for replacement:")
+        for pattern_pass in self.pattern_pass_list:
+            for _, pattern_entry in pattern_pass.patterns.items():
+                for p in pattern_entry:
+                    p_str = PatternPrettyPrinter.run(p.pattern)
+                    logger.debug(f"Pattern {pattern_idx}: {p_str}")
+                    pattern_idx += 1
         return graph
 
     def uuid(self) -> Any:
@@ -46,7 +47,11 @@ class PatternMatchPass(TensorCastGraphModulePass):
         self.pattern_replacements[name] = (pattern, replacement)
         logger.debug(f"Registering pattern: {name}")
         try:
-            pm.register_replacement(pattern, replacement, example_inputs, pm.fwd_only, self.patterns_pass)
+            cur_pass = PatternMatcherPass(
+                pass_name=f"{name}_pass"
+            )
+            pm.register_replacement(pattern, replacement, example_inputs, pm.fwd_only, cur_pass)
+            self.pattern_pass_list.append(cur_pass)
             logger.debug(f"Successfully register pattern: {name}")
         except RuntimeError as e:
             if "Duplicate pattern" in str(e):
