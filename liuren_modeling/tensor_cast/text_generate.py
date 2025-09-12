@@ -7,7 +7,7 @@ from typing import Optional
 import torch
 
 from . import config
-from .compilation import get_backend
+from .compilation.compile_backend import CompilerBackend
 
 from .layers.attention import AttentionMetadataTensorCast, AttentionTensorCast
 from .layers.quant_linear import TensorCastQuantLinear
@@ -151,8 +151,9 @@ def run_inference(
     model = TransformerModel(model_id, model_config)
     if do_compile:
         print("   Compiling model with torch.compile...")
+        backend = CompilerBackend(model_config.dtype)
         model = torch.compile(
-            model, backend=get_backend(), dynamic=True, fullgraph=True
+            model, backend=backend, dynamic=True, fullgraph=True
         )
         print("   ...compilation complete.")
 

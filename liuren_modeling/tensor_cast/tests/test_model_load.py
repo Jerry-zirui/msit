@@ -3,7 +3,7 @@ import unittest
 import torch
 from parameterized import parameterized
 
-from ..compilation import get_backend
+from ..compilation.compile_backend import CompilerBackend
 
 from ..layers.attention import AttentionTensorCast
 from ..layers.mla import MultiheadLatentAttentionTensorCast
@@ -116,8 +116,9 @@ class ModelLoadTestCase(unittest.TestCase):
         model = TransformerModel(model_id, model_config)
         inputs = torch.empty([1, num_tokens], dtype=torch.long, device="meta")
         position_ids = torch.empty([1, num_tokens], dtype=torch.long, device="meta")
+        backend = CompilerBackend(model_config.dtype)
         model = torch.compile(
-            model, backend=get_backend(), fullgraph=True, dynamic=True
+            model, backend=backend, fullgraph=True, dynamic=True
         )
         with torch.no_grad(), patch_torch():
             outputs = model.forward(inputs, position_ids)
@@ -159,8 +160,9 @@ class ModelLoadTestCase(unittest.TestCase):
         model = TransformerModel(model_id, model_config)
         inputs = torch.empty([1, num_tokens], dtype=torch.long, device="meta")
         position_ids = torch.empty([1, num_tokens], dtype=torch.long, device="meta")
+        backend = CompilerBackend(model_config.dtype)
         model_compiled = torch.compile(
-            model, backend=get_backend(), fullgraph=True, dynamic=True
+            model, backend=backend, fullgraph=True, dynamic=True
         )
         with torch.no_grad(), patch_torch():
             outputs = model_compiled.forward(inputs, position_ids)
@@ -186,8 +188,9 @@ class ModelLoadTestCase(unittest.TestCase):
             model, model_config
         )
         if do_compile:
+            backend = CompilerBackend(model_config.dtype)
             model = torch.compile(
-                model, backend=get_backend(), dynamic=True, fullgraph=True
+                model, backend=backend, dynamic=True, fullgraph=True
             )
         inputs = torch.empty([1, num_tokens], dtype=torch.long, device="meta")
         position_ids = torch.empty([1, num_tokens], dtype=torch.long, device="meta")

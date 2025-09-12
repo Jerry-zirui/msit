@@ -1,9 +1,11 @@
 import functools
 import logging
-from typing import Callable
+from typing import Callable, Any, Optional
 
 import torch
 import torch.fx as fx
+from torch._dynamo.backends.common import aot_autograd
+from torch._inductor.decomposition import select_decomp_table
 
 from .. import config
 
@@ -18,6 +20,8 @@ class CompilerBackend:
     The compilation backend for 'torch.compile'.
     It is used to process the FX graph and perform custom operation fusing etc.
     """
+    def __init__(self, dtype):
+        self.dtype = dtype
 
     def __call__(self, graph: fx.GraphModule, example_inputs) -> Callable:
         """
@@ -30,13 +34,30 @@ class CompilerBackend:
         Returns:
             fx.Graph: The processed FX graph with custom operation fusing applied.
         """
-        logger.debug("Graph before compiling:")
-        logger.debug(graph.print_readable(print_output=False))
-        self.apply_quantization_passes(graph)
-        self.apply_pattern_match_passes(graph)
-        logger.debug("Graph after compiling:")
-        logger.debug(graph.print_readable(print_output=False))
+        graph, _ = self.compile(graph, example_inputs)
         return graph
+    
+    def compile(
+        self,
+        gm: fx.GraphModule,
+        example_inputs,
+        **kwargs,
+    ) -> tuple[Callable, Optional[Any]]:
+        def compile_inner(fx_graph, inputs):
+            logger.debug("Initial FXGraph: ")
+            logger.debug(fx_graph.print_readable(print_output=False))
+            self.apply_quantization_passes(fx_graph)
+            logger.debug("FXGraph after quantization passes:")
+            logger.debug(fx_graph.print_readable(print_output=False))
+            self.apply_pattern_match_passes(fx_graph)
+            logger.debug("FXGraph after pattern match passes:")
+            logger.debug(fx_graph.print_readable(print_output=False))
+            return fx_graph
+
+        # Use the default decomposition table to decompose operators.
+        decompositions = (select_decomp_table())
+        # Use AOT Autograd to handle the forward compilation.
+        return aot_autograd(fw_compiler=compile_inner, decompositions=decompositions)(gm, example_inputs), None
 
     def apply_quantization_passes(self, graph: fx.GraphModule):
         GraphTransformObserver = functools.partial(
@@ -50,7 +71,7 @@ class CompilerBackend:
             )
 
     def apply_pattern_match_passes(self, graph: fx.GraphModule):
-        patterns.lazy_init()
+        patterns.lazy_init(self.dtype)
         GraphTransformObserver = functools.partial(
             torch.fx.passes.graph_transform_observer.GraphTransformObserver,
             subsystem="pattern_match_passes",
